@@ -1,5 +1,8 @@
 # Where the project stands
 
+> Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
+> Earlier stages below are preserved; the reconciliation identifies superseded next steps.
+
 **Date:** 2026-10-21
 
 ## What exists
