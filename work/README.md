@@ -15,14 +15,15 @@ published.
 | `toolchain-src/` | the published toolchain sources of the SDK 1.9.0 generation |
 | `ps3gcc-190/` | the build of that toolchain, and its log |
 | `compiler/` | what `tools/compiler/build.py` fetches and builds: `src/`, `cell/`, and a patched compiler in its own directory |
-| `lots/` | one directory per lot of bodies: its scripts, its candidates, its gate output |
+| `drafts/` | one directory per area of work: its scripts, its candidates, its gate output |
+| `lift/` | the lifter's chain: the decoded instructions, the screen's results, the drafts and their controls |
 | `rebuild/` | the linked candidates kept by the gate, and the executable composed from them |
 | `tools/` | the private helpers: the SELF decryption and the key extraction |
 | `tools_pub/` | a copy of the published tools, for the measurements |
 
 The rules are the same as everywhere else in the project: the workspace
 holds the game-derived material, the repository holds the written result.
-A lot directory is temporary; what matters is what the pull request says.
+A drafts directory is temporary; what matters is what the pull request says.
 
 ## The pipeline
 
@@ -62,7 +63,7 @@ A lot directory is temporary; what matters is what the pull request says.
    draft's header, or given on the command line):
 
    ```sh
-   python master/tools/try_body.py lots/<lot>/sub_XXXXXX.c --cell compiler/cell \
+   python master/tools/try_body.py drafts/<area>/sub_XXXXXX.c --cell compiler/cell \
        --docker rac6-ppu-toolchain --disc disc/EBOOT.elf
    python master/tools/todo.py --class ready --limit 20 --disc disc/EBOOT.elf
    ```
@@ -71,6 +72,18 @@ A lot directory is temporary; what matters is what the pull request says.
    applies the SDK's TOC-adjusting call rule and compares every word with
    the retail ones; the differing words are shown and classed.
    `todo.py` sorts the functions no source claims yet.
+
+   Drafts in number come from the lifting chain (the published tool;
+   its steps are listed in `docs/GATES.md`):
+
+   ```sh
+   python master/tools/todo.py --disc disc/EBOOT.elf --tsv todo-disc.tsv
+   python master/tools/lift_bodies.py lift --work lift --todo todo-disc.tsv \
+       --disc disc/EBOOT.elf --cell compiler/cell --docker rac6-ppu-toolchain
+   ```
+
+   With `--work lift`, the decoded instructions, the screen's
+   results, the drafts and the controls stay in this workspace.
 
 6. **Run every accepted body again** (the published tool; the paths are
    given on the command line, relative to this workspace):

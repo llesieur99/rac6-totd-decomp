@@ -9,7 +9,7 @@
  * Extent   : 0x00704FAC .. 0x00704FD4 (40 bytes, 10 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x73061C by its unique bytes; the package is
- *            not run for this lot, and a match there is not claimed
+ *            not run for this source, and a match there is not claimed
  * Callee   : `sub_706408`, at 0x00706408 (disc)
  * Source   : the sibling project's `wrapper_740190.c` (ef0fb7a), renamed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),

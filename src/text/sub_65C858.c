@@ -9,7 +9,7 @@
  * Extent   : 0x0065C858 .. 0x0065C868 (16 bytes, 4 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x685030 by its unique bytes; the package is
- *            not run for this lot, and a match there is not claimed
+ *            not run for this source, and a match there is not claimed
  * Source   : the sibling project's `store_two_const_4f2400.c` (844f53d),
  *            renamed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),

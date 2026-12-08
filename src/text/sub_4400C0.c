@@ -9,7 +9,7 @@
  * Extent   : 0x004400C0 .. 0x004400C8 (8 bytes, 2 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x47303C by its unique bytes; the package is
- *            not run for this lot, and a match there is not claimed
+ *            not run for this source, and a match there is not claimed
  * Source   : the sibling project's `load_u32_6ce894.c` (844f53d), renamed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0

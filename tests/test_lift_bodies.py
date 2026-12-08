@@ -1,0 +1,432 @@
+"""Tests for the lifting chain: tools/ppu_lift.py, ppu_disasm.py,
+ppu_screen.py, body_text.py and lift_bodies.py.
+
+Every instruction here is written for the test: generic PowerPC, no byte of
+the game.  Neither the compiler nor the retail executable is needed: what
+is tested is how instructions become C, how an objdump listing is read, how
+an object's code is compared under the screen's rules, how a header is
+written so that the gate can read its claim, and how the negative controls
+are made.
+"""
+
+import os
+import struct
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+
+import body_text  # noqa: E402
+import lift_bodies  # noqa: E402
+import ppu_disasm  # noqa: E402
+import ppu_lift  # noqa: E402
+import ppu_screen  # noqa: E402
+import verify_bodies as vb  # noqa: E402
+
+BLR = 0x4E800020
+NOP = 0x60000000
+BASE = 0x20000                      # a TOC base, for the tests
+FLOAT_08 = 0x3F4CCCCD               # 0.8f
+
+
+class FakeTarget:
+    """The TOC base of each function and the TOC's entries, in memory."""
+
+    def __init__(self, bases, entries):
+        self.bases, self.entries = bases, entries
+
+    def entry(self, slot):
+        return self.entries[slot]
+
+
+def bl(at, target):
+    return 0x48000001 | ((target - at) & 0x03FFFFFC)
+
+
+def rows_of(*texts):
+    """(word, text) pairs; the words matter only for branches and calls."""
+    return [(BLR if t == "blr" else 0, t) for t in texts]
+
+
+def codes(rows, address=0x10000, target=None):
+    lifted, variants = ppu_lift.lift_variants(rows, address, target or FakeTarget({}, {}))
+    return lifted, [code for _key, _flags, code in variants]
+
+
+# ---------------------------------------------------------------- the lifter
+class FloatLiteralTest(unittest.TestCase):
+    def test_shortest_forms(self):
+        self.assertEqual(ppu_lift.float_literal(FLOAT_08), "0.8f")
+        self.assertEqual(ppu_lift.float_literal(0x41F00000), "30.0f")
+        self.assertEqual(ppu_lift.float_literal(0xC2A00000), "-80.0f")
+        self.assertEqual(ppu_lift.float_literal(0), "0.0f")
+        self.assertEqual(ppu_lift.float_literal(0x80000000), "-0.0f")
+        # outside the plain range, the exponent form
+        self.assertEqual(ppu_lift.float_literal(struct.unpack(">I", struct.pack(">f", 1e-5))[0]),
+                         "1e-05f")
+
+    def test_not_finite_is_unknown(self):
+        with self.assertRaises(ppu_lift.Unknown):
+            ppu_lift.float_literal(0x7F800000)
+
+
+class LiftTest(unittest.TestCase):
+    def test_accessor(self):
+        lifted, cs = codes(rows_of("lwz r3,8(r3)", "blr"))
+        self.assertIsNotNone(lifted)
+        self.assertIn("unsigned int {fn}(char *p0)\n{\n"
+                      "    return *(unsigned int const *)(p0 + 0x8);\n}\n", cs)
+        self.assertEqual(lifted.slots, [])
+
+    def test_setter_orders(self):
+        _, cs = codes(rows_of("li r9,1", "stw r9,4(r3)", "stb r9,0(r3)", "blr"))
+        # both orders of the two stores are tried
+        # (Python's %#x writes 0x0 for zero, and so does the lifter)
+        both = [c for c in cs if "+ 0x4)" in c and "+ 0x0)" in c]
+        self.assertTrue(any(c.index("+ 0x4)") < c.index("+ 0x0)") for c in both))
+        self.assertTrue(any(c.index("+ 0x0)") < c.index("+ 0x4)") for c in both))
+
+    def test_global_from_the_toc(self):
+        target = FakeTarget({0x10000: BASE}, {BASE - 0x7FF8: 0x10100000})
+        lifted, cs = codes(rows_of("lwz r9,-32760(r2)", "lwz r3,0(r9)", "blr"), target=target)
+        self.assertEqual(lifted.base, BASE)
+        self.assertEqual(lifted.slots, [BASE - 0x7FF8])
+        self.assertTrue(any(c.startswith("extern char g_10100000[];\n") for c in cs))
+        self.assertTrue(any("return *(unsigned int const *)(g_10100000 + 0x0);" in c for c in cs))
+
+    def test_float_constant_from_the_toc(self):
+        target = FakeTarget({0x10000: BASE}, {BASE + 0x10: FLOAT_08})
+        lifted, cs = codes(rows_of("lfs f1,16(r2)", "blr"), target=target)
+        self.assertEqual(lifted.slots, [BASE + 0x10])
+        self.assertIn("float {fn}(void)\n{\n    return 0.8f;\n}\n", cs)
+
+    def test_toc_without_a_base_gives_up(self):
+        lifted, cs = codes(rows_of("lwz r9,-32760(r2)", "lwz r3,0(r9)", "blr"))
+        self.assertIsNone(lifted)
+        self.assertEqual(cs, [])
+
+    def test_call(self):
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(len(lifted.calls), 1)
+        self.assertEqual(lifted.calls[0]["target"], 0x10200)
+        self.assertIn("extern void {callee:10200}(void);\n\nvoid {fn}(void)\n{\n"
+                      "    {callee:10200}();\n}\n", cs)
+        self.assertEqual(ppu_lift.callees(cs[0]), [0x10200])
+
+    def test_flags_order(self):
+        _, variants = ppu_lift.lift_variants(rows_of("li r3,0", "blr"), 0x10000,
+                                             FakeTarget({}, {}))
+        self.assertEqual([f for _k, f, _c in variants[:3]], ppu_lift.FLAG_SETS)
+
+    def test_what_the_lifter_does_not_know(self):
+        for rows in (rows_of("beq 0x10", "blr"),            # a branch
+                     rows_of("blr", "li r3,0", "blr"),       # an early return
+                     rows_of("lwz r3,8(r4)", "nop"),         # no final return
+                     rows_of("stw r5,8(r1)", "blr"),         # a local on the stack
+                     rows_of("mr r3,r12", "blr")):           # a register read before it is written
+            self.assertEqual(codes(rows), (None, []), rows)
+
+    def test_seg_orders(self):
+        self.assertEqual(len(ppu_lift.seg_orders(3)), 6)
+        self.assertEqual(len(ppu_lift.seg_orders(5)), 8)
+
+
+# ---------------------------------------------------------------- objdump
+LISTING = """
+functions.bin:     file format binary
+
+
+Disassembly of section .data:
+
+0000000000000000 <.data>:
+   0:	38 60 00 00 	li      r3,0
+   4:	4e 80 00 20 	blr
+   8:	60 00 00 00 	nop
+   c:	4e 80 00 20 	blr
+"""
+
+
+class DisasmTest(unittest.TestCase):
+    def test_parse_listing(self):
+        out = ppu_disasm.parse_listing(LISTING, {0: 0x10000, 8: 0x20000})
+        self.assertEqual(out, {0x10000: [(0x38600000, "li r3,0"), (BLR, "blr")],
+                               0x20000: [(NOP, "nop"), (BLR, "blr")]})
+
+    def test_blob(self):
+        memory = {0x10000: b"\x01\x02\x03\x04", 0x20000: b"\x05\x06\x07\x08\x09\x0a\x0b\x0c"}
+        elf = SimpleNamespace(read_vaddr=lambda a, n: memory[a][:n])
+        blob, where = ppu_disasm.blob_of(elf, [(0x10000, 4), (0x20000, 8)])
+        self.assertEqual(blob, memory[0x10000] + memory[0x20000])
+        self.assertEqual(where, {0: 0x10000, 4: 0x20000})
+
+    def test_command_decodes_zeros(self):
+        command = ppu_disasm.objdump_command("w", "cell", "image")
+        self.assertEqual(command[:3], ["docker", "run", "--rm"])
+        self.assertIn("-z", command)
+        self.assertTrue(command[-1].endswith(ppu_disasm.BLOB))
+
+
+# ---------------------------------------------------------------- the screen
+def words(*ws):
+    return b"".join(struct.pack(">I", w) for w in ws)
+
+
+def relocatable(text, functions, relocations, undefined):
+    """A minimal big-endian relocatable ELF64: `.text`, its relocations, a
+    symbol table.  functions: (name, offset, size); relocations: (offset,
+    type, symbol name); undefined: names of undefined symbols."""
+    strtab = b"\0"
+    names = {}
+    for name in [f[0] for f in functions] + list(undefined):
+        names[name] = len(strtab)
+        strtab += name.encode() + b"\0"
+    symbols = [struct.pack(">IBBHQQ", 0, 0, 0, 0, 0, 0)]
+    index = {}
+    for name, offset, size in functions:
+        index[name] = len(symbols)
+        symbols.append(struct.pack(">IBBHQQ", names[name], 0x12, 0, 1, offset, size))
+    for name in undefined:
+        index[name] = len(symbols)
+        symbols.append(struct.pack(">IBBHQQ", names[name], 0x10, 0, 0, 0, 0))
+    symtab = b"".join(symbols)
+    rela = b"".join(struct.pack(">QQq", off, (index[sym] << 32) | typ, 0)
+                    for off, typ, sym in relocations)
+    shstr = b"\0.text\0.rela.text\0.symtab\0.strtab\0.shstrtab\0"
+    offs = {n: shstr.index(n.encode() + b"\0") for n in
+            (".text", ".rela.text", ".symtab", ".strtab", ".shstrtab")}
+    body = bytearray(64)
+    placed = {}
+    for name, data in ((".text", text), (".rela.text", rela), (".symtab", symtab),
+                       (".strtab", strtab), (".shstrtab", shstr)):
+        placed[name] = (len(body), len(data))
+        body += data
+    shoff = len(body)
+    headers = [struct.pack(">IIQQQQIIQQ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)]
+    spec = [(".text", 1, 0, 0), (".rela.text", 4, 3, 1), (".symtab", 2, 4, 0),
+            (".strtab", 3, 0, 0), (".shstrtab", 3, 0, 0)]
+    for name, typ, link, info in spec:
+        off, size = placed[name]
+        headers.append(struct.pack(">IIQQQQIIQQ", offs[name], typ, 0, 0, off, size, link, info,
+                                   4, 24 if typ in (2, 4) else 0))
+    body += b"".join(headers)
+    struct.pack_into(">Q", body, 0x28, shoff)
+    struct.pack_into(">3H", body, 0x3A, 64, len(headers), 5)
+    return bytes(body)
+
+
+class ScreenTest(unittest.TestCase):
+    def test_elf_functions(self):
+        text = words(0x38600000, BLR, 0x48000001, NOP)
+        data = relocatable(text, [("f1", 0, 8), ("f2", 8, 8)], [(8, 10, "sub_10200_0")],
+                           ["sub_10200_0"])
+        funcs = ppu_screen.elf_functions(data)
+        self.assertEqual(funcs["f1"], (words(0x38600000, BLR), []))
+        self.assertEqual(funcs["f2"], (words(0x48000001, NOP), [(0, 10, "sub_10200_0")]))
+
+    def test_equal_words(self):
+        self.assertTrue(ppu_screen.compare(0x10000, words(0x38600000, BLR), [],
+                                           words(0x38600000, BLR)))
+        self.assertFalse(ppu_screen.compare(0x10000, words(0x38600001, BLR), [],
+                                            words(0x38600000, BLR)))
+        self.assertFalse(ppu_screen.compare(0x10000, words(BLR), [], words(0x38600000, BLR)))
+
+    def test_call_by_its_target(self):
+        body = words(0x7C0802A6, 0x48000001, NOP)
+        retail = words(0x7C0802A6, bl(0x10004, 0x10200), ppu_screen.TOC_RESTORE)
+        rel = [(4, ppu_screen.R_PPC64_REL24, "sub_10200_7")]
+        self.assertTrue(ppu_screen.compare(0x10000, body, rel, retail))
+        rel = [(4, ppu_screen.R_PPC64_REL24, "sub_10300_7")]
+        self.assertFalse(ppu_screen.compare(0x10000, body, rel, retail))
+        # the TOC restore stands only after a call
+        self.assertFalse(ppu_screen.compare(0x10000, words(NOP), [],
+                                            words(ppu_screen.TOC_RESTORE)))
+
+    def test_toc_relocations(self):
+        # lwz r9,0(r2) against lwz r9,-0x7FF8(r2): the displacement is the link's
+        rel = [(2, ppu_screen.R_PPC64_TOC16, ".TOC.")]
+        self.assertTrue(ppu_screen.compare(0, words(0x81220000), rel, words(0x81228008)))
+        self.assertFalse(ppu_screen.compare(0, words(0x81420000), rel, words(0x81228008)))
+        # ld r9,0(r2): the low two bits are the opcode's
+        rel = [(2, ppu_screen.R_PPC64_TOC16_DS, ".TOC.")]
+        self.assertTrue(ppu_screen.compare(0, words(0xE9220000), rel, words(0xE9228008)))
+        self.assertFalse(ppu_screen.compare(0, words(0xE9220000), rel, words(0xE9228009)))
+        # a relocation the screen does not know
+        self.assertFalse(ppu_screen.compare(0, words(0x81220000), [(2, 1, "x")],
+                                            words(0x81220000)))
+
+    def test_unit_text(self):
+        index = {}
+        parts = ppu_screen.unit_text([(0x10000, "000|k", "-O2", "void {fn}(void)\n{\n"
+                                       "    {callee:10200}();\n}\n")], "t0_0", index)
+        self.assertEqual(index, {("t0_0", "c_10000_0"): (0x10000, "000|k")})
+        self.assertIn("sub_10200_10000_0();", parts["c_10000_0"])
+
+    def test_failing_functions(self):
+        err = ("t0_0.c: In function 'c_10000_0':\nt0_0.c:3: error: expected ';'\n"
+               "t0_0.c: In function 'c_10000_1':\nt0_0.c:9: warning: unused\n")
+        self.assertEqual(ppu_screen.failing_functions(err), {"c_10000_0"})
+
+
+# ---------------------------------------------------------------- the header
+def toc_meta(lifted, code, name="sub_10000"):
+    return dict(disc=0x10000, size=12, paired=None, pair=None, kinds=["G"], callees=[],
+                globals=[0x10100000], toc=lifted.base, slots=lifted.slots,
+                flags="-O2 -falign-functions=4", key="001|r3", code=code)
+
+
+class BodyTextTest(unittest.TestCase):
+    def setUp(self):
+        target = FakeTarget({0x10000: BASE}, {BASE - 0x7FF8: 0x10100000})
+        rows = rows_of("lwz r9,-32760(r2)", "lwz r3,0(r9)", "blr")
+        self.lifted = ppu_lift.lift(rows, 0x10000, target)
+        self.code = ("extern char g_10100000[];\n\nunsigned int sub_10000(void)\n{\n"
+                     "    return *(unsigned int const *)(g_10100000 + 0x0);\n}\n")
+        self.ctx = body_text.Context(set(), set(), 3)
+
+    def test_the_gate_reads_the_claim(self):
+        text, title = body_text.body_file("sub_10000", toc_meta(self.lifted, self.code),
+                                          self.lifted, "lwz r9,-32760(r2)", self.ctx)
+        self.assertTrue(all(len(line) <= 79 for line in text.splitlines()))
+        claim = vb.parse_claim("sub_10000.c", text)
+        self.assertEqual((claim.disc, claim.size), (0x10000, 12))
+        self.assertEqual(claim.toc["disc"], BASE)
+        self.assertEqual(claim.slot["disc"], BASE - 0x7FF8)
+        self.assertEqual(claim.callees["g_10100000"][0], 0x10100000)
+        self.assertEqual(title, "An accessor: it returns a value it reads or computes.")
+        self.assertIn("one of the disc's three", text)
+        self.assertIn("`lwz r9,-0x7FF8(r2)`", text)
+        self.assertIn("return *(const unsigned int *)g_10100000;", text)
+
+    def test_package_reasons(self):
+        m = toc_meta(self.lifted, self.code)
+        self.assertIn("does not place it", body_text.package_reason(m, self.ctx))
+        m.update(paired=0x10008, pair="order")
+        self.assertIn("TOC base and slot are not measured", body_text.package_reason(m, self.ctx))
+        m.update(slots=[])
+        self.assertIn("the package is not run for this source",
+                      body_text.package_reason(m, self.ctx))
+
+    def test_a_call_through_an_import_stub(self):
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted = ppu_lift.lift(rows, a, FakeTarget({}, {}))
+        code = "extern void sub_10200(void);\n\nvoid sub_10000(void)\n{\n    sub_10200();\n}\n"
+        m = dict(disc=a, size=36, paired=None, pair=None, kinds=[], callees=[("sub_10200", 0x10200)],
+                 globals=[], toc=None, slots=[], flags="-O2 -falign-functions=4", key="0", code=code)
+        ctx = body_text.Context({0x10200}, {0x10200}, 3)
+        text, title = body_text.body_file("sub_10000", m, lifted, None, ctx)
+        self.assertEqual(title, "A wrapper: it calls `sub_10200`.")
+        prose = " ".join(" ".join(line.strip().lstrip("*").split()) for line in text.splitlines())
+        self.assertIn("the import stub of a system library's function", prose)
+        self.assertEqual(vb.parse_claim("sub_10000.c", text).callees["sub_10200"][0], 0x10200)
+
+    def test_style(self):
+        self.assertEqual(body_text.style("    x = *(unsigned int const *)(p0 + 0x0) + -0x10;"),
+                         "    x = *(const unsigned int *)p0 - 0x10;\n")
+        self.assertEqual(body_text.style("    *(float *)(p0 + 0x24) = 8e-01f;"),
+                         "    *(float *)(p0 + 0x24) = 0.8f;\n")
+        long_call = "    sub_10200(%s);" % ", ".join("*(char *const *)(p0 + 0x%X)" % (8 * i)
+                                                     for i in range(4))
+        self.assertTrue(all(len(line) <= 79 for line in body_text.style(long_call).splitlines()))
+
+    def test_kind_of(self):
+        self.assertEqual(body_text.kind_of("A wrapper: it calls `x`."), "a wrapper")
+        self.assertEqual(body_text.kind_of("A routine of two calls."), "a routine of two calls")
+
+
+# ---------------------------------------------------------------- the chain
+DRAFT_TOC = """/*
+ * Address  : 0x00010000
+ * Extent   : 0x00010000 .. 0x0001000C (12 bytes, 3 instructions)
+ * TOC      : 0x00020000 (disc)
+ * Slot     : 0x00018008 (disc)
+ * Global   : `g_10100000`, at 0x10100000 (disc)
+ * Flags    : -O2 -falign-functions=4
+ */
+
+extern char g_10100000[];
+
+float sub_10000(void)
+{
+    *(float *)(g_10100000 + 0x4) = 0.8f;
+    return 0.8f;
+}
+"""
+
+DRAFT_CALL = """/*
+ * Address  : 0x00010000
+ * Extent   : 0x00010000 .. 0x00010024 (36 bytes, 9 instructions)
+ * Callee   : `sub_10200`, at 0x00010200 (disc)
+ * Flags    : -O2 -falign-functions=4
+ */
+
+extern void sub_10200(void);
+
+void sub_10000(void)
+{
+    sub_10200();
+}
+"""
+
+
+class ChainTest(unittest.TestCase):
+    def test_controls_of_a_toc_reader(self):
+        out = lift_bodies.controls_of(DRAFT_TOC)
+        self.assertEqual(sorted(out), ["entries", "slot"])
+        self.assertIn("Slot     : 0x0001800C", out["slot"])
+        self.assertIn("at 0x10100004 (disc)", out["entries"])
+        self.assertEqual(out["entries"].count("0.800000072f"), 2)
+        for text in out.values():
+            self.assertNotEqual(text, DRAFT_TOC)
+
+    def test_controls_of_a_caller(self):
+        out = lift_bodies.controls_of(DRAFT_CALL)
+        self.assertEqual(list(out), ["other"])
+        self.assertIn("at 0x00010204 (disc)", out["other"])
+
+    def test_controls_of_a_leaf(self):
+        leaf = DRAFT_CALL.replace(" * Callee   : `sub_10200`, at 0x00010200 (disc)\n", "") \
+            .replace("    sub_10200();", "    *(int *)(p0 + 0x8) = 0;")
+        out = lift_bodies.controls_of(leaf)
+        self.assertIn("(p0 + 0xc)", out["other"])
+
+    def test_writable_data(self):
+        segment = lambda vaddr, memsz, flags: SimpleNamespace(  # noqa: E731
+            is_load=True, vaddr=vaddr, memsz=memsz, flags=flags)
+        elf = SimpleNamespace(program_headers=lambda: [
+            segment(0x10000, 0x1000, 5),                # code
+            segment(0x40000, 0x10000, 6),               # writable, holds the TOC
+            segment(0x100000, 0x1000, 4),               # read-only data
+            segment(0x200000, 0x8000, 6)])              # writable data
+        self.assertEqual(lift_bodies.writable_data(elf, {0x48000}), [(0x200000, 0x208000)])
+
+    def test_tables(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            table = os.path.join(tmp, "table.tsv")
+            with open(table, "w", encoding="utf-8") as handle:
+                handle.write("package\tdisc\talias\trole\tevidence\n"
+                             "0x00010010\t0x00010000\tsub_10010\taccepted\tbody-gate\n"
+                             "0x00020000\t-\tsub_20000\tparked\t-\n")
+            self.assertEqual(lift_bodies.read_table(table), {0x10000: (0x10010, "sub_10010")})
+            pairs = os.path.join(tmp, "pairs.tsv")
+            with open(pairs, "w", encoding="utf-8") as handle:
+                handle.write("package\tdisc\tevidence\n0x00010010\t0x00010000\torder\n")
+            self.assertEqual(lift_bodies.read_pairs(pairs), {0x10000: (0x10010, "order")})
+            self.assertEqual(lift_bodies.read_pairs(None), {})
+
+    def test_first_toc_text(self):
+        rows = rows_of("std r2,40(r1)", "lwz r9,-32760(r2)", "blr")
+        self.assertEqual(lift_bodies.first_toc_text(rows), "lwz r9,-32760(r2)")
+        self.assertIsNone(lift_bodies.first_toc_text(rows_of("blr")))
+
+
+if __name__ == "__main__":
+    unittest.main()

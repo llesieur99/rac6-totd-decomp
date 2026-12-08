@@ -1,0 +1,229 @@
+"""The batch screen: many candidate sources compiled at once and compared
+with the retail bytes.
+
+The lifter (`ppu_lift.py`) writes tens of variants per function; compiling
+and linking each one through the gate would take hours.  The screen puts
+hundreds of candidates in one translation unit, compiles a few units per
+run of the compiler, and compares each function's object code with the
+retail bytes at its address:
+
+* a call (`R_PPC64_REL24`) matches when the retail `bl` goes to the
+  address the callee's name says - the candidates name a callee
+  `sub_XXXXXX_<tag>`, after its address;
+* a TOC access (`R_PPC64_TOC16`, `R_PPC64_TOC16_DS`) matches on the rest
+  of the instruction: the displacement is the link's, and the screen does
+  not link;
+* the `nop` after a call matches the TOC restore the link step writes
+  there (docs/ABI.md);
+* every other word must be equal, and the length must be the function's.
+
+It is a screen, not the gate: what it keeps still goes through
+`verify_bodies.py`, which links each candidate at its address with its
+callees, its globals and its TOC entries placed, and compares every byte.
+A candidate that fails to compile only drops out of its unit.
+"""
+from __future__ import annotations
+
+import os
+import re
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import verify_bodies as vb  # noqa: E402
+from ppu_elf import PpuElf  # noqa: E402
+
+R_PPC64_REL24 = 10
+R_PPC64_TOC16 = 47
+R_PPC64_TOC16_DS = 63
+NOP = 0x60000000
+TOC_RESTORE = 0xE8410028
+# the options of the gate's compile step, with the candidate's flags after
+COMPILE = ["-c", "-nostdinc", "-fno-builtin"]
+
+
+def elf_functions(data: bytes) -> dict[str, tuple[bytes, list[tuple[int, int, str]]]]:
+    """{symbol name: (bytes, relocations)} for the functions of the `.text`
+    of a relocatable ELF64; a relocation is (offset in the function, type,
+    symbol name)."""
+    shoff = struct.unpack_from(">Q", data, 0x28)[0]
+    shentsize, shnum, shstrndx = struct.unpack_from(">3H", data, 0x3A)
+    secs = []
+    for i in range(shnum):
+        name, typ, _flags, _addr, off, size, link, info, _align, _entsize = struct.unpack_from(
+            ">IIQQQQIIQQ", data, shoff + i * shentsize)
+        secs.append((name, typ, off, size, link, info))
+
+    def cstr(off):
+        return data[off:data.index(bytes(1), off)].decode()
+
+    def sname(i):
+        return cstr(secs[shstrndx][2] + secs[i][0])
+
+    text = [i for i in range(shnum) if sname(i) == ".text"][0]
+    symtab = [i for i, s in enumerate(secs) if s[1] == 2][0]
+    strs = secs[secs[symtab][4]]
+    symbols = []
+    for k in range(secs[symtab][3] // 24):
+        st_name, st_info, _other, st_shndx, st_value, st_size = struct.unpack_from(
+            ">IBBHQQ", data, secs[symtab][2] + 24 * k)
+        symbols.append((cstr(strs[2] + st_name), st_info, st_shndx, st_value, st_size))
+    relocs = []
+    for s in secs:
+        if s[1] == 4 and s[5] == text:
+            for k in range(s[3] // 24):
+                r_off, r_info, _addend = struct.unpack_from(">QQq", data, s[2] + 24 * k)
+                relocs.append((r_off, r_info & 0xFFFFFFFF, symbols[r_info >> 32][0]))
+    out = {}
+    base = secs[text][2]
+    for name, info, shndx, value, size in symbols:
+        if shndx != text or (info & 15) != 2:
+            continue
+        body = data[base + value: base + value + size]
+        rel = [(r - value, t, n) for r, t, n in relocs if value <= r < value + size]
+        out[name.lstrip(".")] = (body, rel)
+    return out
+
+
+def compare(address: int, body: bytes, rel: list[tuple[int, int, str]], retail: bytes) -> bool:
+    """True when the object code is the retail code, under the screen's
+    rules (see the module's description)."""
+    if len(body) != len(retail):
+        return False
+    # a TOC16 relocation applies to the instruction's low half-word (+2)
+    rel_at = {o & ~3: (t, n) for o, t, n in rel}
+    for i in range(0, len(body), 4):
+        w = int.from_bytes(body[i:i + 4], "big")
+        r = int.from_bytes(retail[i:i + 4], "big")
+        if i in rel_at:
+            t, n = rel_at[i]
+            if t == R_PPC64_REL24:
+                if (r & 0xFC000003) != 0x48000001:
+                    return False
+                d = r & 0x03FFFFFC
+                if d & 0x02000000:
+                    d -= 0x04000000
+                m = re.match(r"\.?sub_([0-9A-Fa-f]+)", n)
+                if not m or int(m.group(1), 16) != address + i + d:
+                    return False
+            elif t == R_PPC64_TOC16:
+                if (w & 0xFFFF0000) != (r & 0xFFFF0000):
+                    return False
+            elif t == R_PPC64_TOC16_DS:
+                if (w & 0xFFFF0003) != (r & 0xFFFF0003):
+                    return False
+            else:
+                return False
+        elif w != r and not (w == NOP and r == TOC_RESTORE and i - 4 in rel_at):
+            return False
+    return True
+
+
+def unit_text(chunk: list[tuple[int, str, str, str]], name: str,
+              index: dict) -> dict[str, str]:
+    """The functions of one translation unit, by their name in the unit."""
+    parts = {}
+    for j, (address, key, _flags, code) in enumerate(chunk):
+        fn = "c_%X_%d" % (address, j)
+        index[(name, fn)] = (address, key)
+        tag = "%X_%d" % (address, j)
+        code = re.sub(r"\{callee:([0-9A-F]+)\}", r"sub_\1_{tag}", code)
+        parts[fn] = code.replace("{fn}", fn).replace("{tag}", tag)
+    return parts
+
+
+def failing_functions(err: str) -> set[str]:
+    """The functions gcc names in front of its errors."""
+    bad, current = set(), None
+    for line in err.splitlines():
+        match = re.search(r"In function '(\w+)'", line)
+        if match:
+            current = match.group(1)
+        elif "error:" in line and current:
+            bad.add(current)
+    return bad
+
+
+def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str | None) -> None:
+    """Compile run/<name>.c to run/<name>.o with each unit's flags."""
+    if image:
+        gcc = "%s/%s/ppu-lv2-gcc" % (vb.CELL_IN_IMAGE, vb.BIN)
+        script = " ; ".join("%s %s %s -o /w/%s.o /w/%s.c 2>/w/%s.err"
+                            % (gcc, " ".join(COMPILE), flags, n, n, n) for n, flags in units)
+        subprocess.run(["docker", "run", "--rm", "-v", "%s:/w" % os.path.abspath(run),
+                        "-v", "%s:%s:ro" % (os.path.abspath(cell), vb.CELL_IN_IMAGE),
+                        image, "sh", "-c", script], capture_output=True, text=True)
+        return
+    gcc = os.path.join(cell, *vb.BIN.split("/"), "ppu-lv2-gcc")
+    for n, flags in units:
+        with open(os.path.join(run, n + ".err"), "w", encoding="utf-8") as err:
+            subprocess.run([gcc] + COMPILE + shlex.split(flags)
+                           + ["-o", os.path.join(run, n + ".o"), os.path.join(run, n + ".c")],
+                           stdout=subprocess.DEVNULL, stderr=err)
+
+
+def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int, int],
+           work: str, cell: str, image: str | None, batch: int = 400,
+           keep: bool = False) -> dict:
+    """{(address, key): True or False} for every candidate (address, key,
+    flags, code): True when its object code is the retail code at the
+    address and as long as the function (`sizes`).  The units are compiled
+    in a directory of `work`, removed at the end unless `keep`."""
+    os.makedirs(work, exist_ok=True)
+    run = tempfile.mkdtemp(prefix="screen-", dir=work)
+    groups = defaultdict(list)
+    for c in cands:
+        groups[c[2]].append(c)
+    units, index, texts = [], {}, {}
+    for g, (flags, items) in enumerate(groups.items()):
+        for b in range(0, len(items), batch):
+            name = "t%d_%d" % (g, b // batch)
+            texts[name] = unit_text(items[b:b + batch], name, index)
+            units.append((name, flags))
+    pending = list(units)
+    for _attempt in range(4):
+        for name, _flags in pending:
+            with open(os.path.join(run, name + ".c"), "w", encoding="utf-8", newline="\n") as h:
+                h.write("\n".join(texts[name].values()))
+        compile_units(pending, run, cell, image)
+        failed = []
+        for name, flags in pending:
+            if os.path.exists(os.path.join(run, name + ".o")):
+                continue
+            with open(os.path.join(run, name + ".err"), encoding="utf-8") as h:
+                err = h.read()
+            bad = failing_functions(err)
+            if not bad:
+                raise RuntimeError("unit %s failed: %s" % (name, err[-2000:]))
+            for fn in bad:
+                texts[name].pop(fn, None)
+            failed.append((name, flags))
+        if not failed:
+            break
+        pending = failed
+    result = {}
+    for name, _flags in units:
+        path = os.path.join(run, name + ".o")
+        if not os.path.exists(path):
+            with open(os.path.join(run, name + ".err"), encoding="utf-8") as h:
+                raise RuntimeError("unit %s failed: %s" % (name, h.read()[-2000:]))
+        with open(path, "rb") as h:
+            funcs = elf_functions(h.read())
+        for (n, fn), (a, key) in index.items():
+            if n != name:
+                continue
+            if fn not in funcs:
+                result[(a, key)] = False
+                continue
+            body, rel = funcs[fn]
+            retail = elf.read_vaddr(a, len(body))
+            result[(a, key)] = len(body) == sizes[a] and compare(a, body, rel, retail)
+    if not keep:
+        shutil.rmtree(run, ignore_errors=True)
+    return result

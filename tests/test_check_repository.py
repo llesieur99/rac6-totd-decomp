@@ -80,3 +80,24 @@ class PersonalPathTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkHistoryTest(unittest.TestCase):
+    """The public text describes the result, not the history of the work."""
+
+    def test_a_batch_of_the_work_is_refused(self):
+        for line in ("**The tenth wave** (2026-12-08) took 339 functions",
+                     "so are 191 of the fifth wave",
+                     "Waves of bodies",
+                     "the package is not run for this lot",
+                     "Work only in work/lots/<lot>/"):
+            self.assertTrue(check_repository.WORK_HISTORY.search(line), line)
+
+    def test_a_quantity_is_not_a_batch(self):
+        for line in ("the working copy needs a lot of space",
+                     "lots of functions call a stub",
+                     "a lot",
+                     "the waveform of the sound",
+                     "the slot moved by one entry",
+                     "the TOC's lowest address"):
+            self.assertIsNone(check_repository.WORK_HISTORY.search(line), line)

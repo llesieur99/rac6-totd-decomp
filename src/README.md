@@ -2366,15 +2366,16 @@ the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
-[docs/TARGET.md](../docs/TARGET.md)); so are 191 of the fifth wave, 402
-of the eighth and 47 of the ninth.  The other 1,609 are claimed on the
+[docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
+402 of the bodies written from source forms or by the lifter, and 47 of
+the twins.  The other 1,609 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives
 every alias its disc address.
 
-**The fourth wave** (2026-12-08) is the first one run on the disc, and
-it took the **leaf** functions: no frame, no call, so no link step - an
+**The leaves** (2026-12-08) are the first bodies measured on the disc:
+the **leaf** functions, with no frame and no call, so no link step - an
 accessor that returns a field, a setter that stores one, a function that
 returns a constant.  Ten shapes were written as ten source forms, read
 from the instruction words themselves, and **every** leaf of those shapes
@@ -2393,10 +2394,10 @@ source with the offset moved, the constant changed, `int` for `unsigned
 int`, `double` for `float` or a 64-bit integer for the pointer fails.
 What the leaves do not show is the level of their file.
 
-**The fifth wave** (2026-12-08) promoted the other **357** leaves of those
-shapes - every one of the 423 is now a file - with the same ten forms and
-the same header.  It adds nothing to what the leaves teach; it is the
-count.  **191** of them are placed in the package by the pairing of the
+**The other leaves** (2026-12-08): the other **357** leaves of those
+shapes are promoted - every one of the 423 is now a file - with the same
+ten forms and the same header.  They add nothing to what the leaves
+teach; they are the count.  **191** of them are placed in the package by the pairing of the
 two builds and match there with the same source.  The other **166** are
 claimed on the **disc only**: 163 have bytes that begin from 7 to 118
 bounded functions in each build (a `return 0` begins 116 on the disc and
@@ -2406,8 +2407,8 @@ and gives the disc's proof alone.  The same negative controls fail on
 them: a constant moved by one, an offset by four, `int` for `unsigned
 int`.
 
-**The sixth wave** (2026-12-08) took **131** more, all on the disc
-only, in two lots.
+**The first TOC reads, and the sibling's bodies** (2026-12-08): **131**
+more, all on the disc only, of two kinds.
 
 * **34 read the TOC.**  The first functions that read a global: 22 return
   a float constant the TOC holds (`lfs f1, d(r2)`), 11 return the address
@@ -2430,7 +2431,7 @@ only, in two lots.
   `Source` line in the header names the sibling's file and commit, and a
   section says what was taken and what was changed.
 
-**The seventh wave** (2026-12-08) took **108** wrappers, on the disc
+**`-frename-registers`** (2026-12-08): **108** wrappers, on the disc
 only, whose prologue keeps the link register in `r3`, `r4`, `r5` or `r7`
 instead of `r0`.  The cause is a flag of their file,
 `-frename-registers`: the register-renaming pass moves the prologue's
@@ -2441,10 +2442,10 @@ or with one argument more, fail on all 108; the compiler is the
 unpatched one.  How the flag was found and shown to be a property of the
 file is in [docs/COMPILER.md](../docs/COMPILER.md#the-link-register).
 
-**The eighth wave** (2026-12-08) took **874** of the functions
+**Source forms and the lifter** (2026-12-08): **874** of the functions
 `tools/todo.py` calls ready - their calls go to functions of the
 catalogue, and they read no global - all byte-exact on the disc, **402**
-of them in the package too, in two lots.  None of them calls a function
+of them in the package too, of two kinds.  None of them calls a function
 of its own file: such a call is a `bl` with no `nop` after it, which
 the compiler writes only to a function defined in the same file, and
 each file here holds one function.
@@ -2457,7 +2458,9 @@ each file here holds one function.
   that return an entry's pointer when its tag matches (81), and tests
   that return 1 or 0 (16).
 * **583 from a lifter.**  For the straight-line functions - no branch,
-  calls allowed - a private tool reads the instructions as values (an
+  calls allowed - a tool, now
+  [`tools/lift_bodies.py`](../tools/lift_bodies.py), reads the
+  instructions as values (an
   argument, a constant, a field at an offset, a call's result) and writes
   them as C, in up to a few hundred variants each: the order of the
   stores, which values are named, the return, the number of each call's
@@ -2466,7 +2469,7 @@ each file here holds one function.
   as a draft and goes through the gate like any other.  180 leaves came
   out, and 403 functions with one to five calls.
 
-What the wave teaches is the compiler's freedom, and where the source
+What these bodies teach is the compiler's freedom, and where the source
 has to give it a form:
 
 * **The scheduler moves stores.**  Two independent stores do not keep
@@ -2502,8 +2505,8 @@ Two leads were set aside, not promoted:
 * **Eleven functions match at `-O1` only**: six leaves and five with
   calls, in pairs and runs of neighbours (four from `0x747C1C` to
   `0x747CA4`).  The leaves keep an order of their stores that the
-  scheduler of `-O2` does not.  Files at `-O1` are known - the second
-  wave reads the level from the epilogue - but here the level is the
+  scheduler of `-O2` does not.  Files at `-O1` are known - the order of
+  the epilogue gives a file's level - but here the level is the
   only form the lifter found, and it has to be shown a property of each
   file before they are claimed.
 * **A leaf whose last label is aligned** (`.p2align 3`, 16 of the
@@ -2512,8 +2515,8 @@ Two leads were set aside, not promoted:
   candidate's whole section, and fails on its size.  In the retail file
   another function must follow it.
 
-**The ninth wave** (2026-12-08) took the **440** functions
-`tools/todo.py` calls twins: their bytes are those of a body accepted
+**The twins** (2026-12-08) are the **440** functions `tools/todo.py`
+calls twins: their bytes are those of a body accepted
 before, and they make no call and read no global, so nothing in them
 ties the bytes to an address.  Each file holds the code of its twin with
 only the function's name changed, and goes through the gate at its own
@@ -2525,7 +2528,7 @@ address.  All 440 are byte-exact on the disc.
   method with nothing to do, an empty destructor, a hook - and a
   function that takes arguments and ignores them gives the same bytes:
   the files write `void (void)`.
-* **Seven are short leaves**, the twins of bodies of earlier waves:
+* **Seven are short leaves**, the twins of bodies accepted before:
   three setters of a constant, three accessors of a signed field, and a
   function that returns a constant.
 
@@ -2547,8 +2550,8 @@ a return: a match there is not claimed.  387 are not placed.  The 47
 have their `body-gate` row in
 [`config/package-to-disc.tsv`](../config/package-to-disc.tsv).
 
-**The tenth wave** (2026-12-08) took **339** functions, all on the disc
-only, in two lots.  The lifter of the eighth wave was taught the TOC: a
+**The lifter reads the TOC** (2026-12-08): **339** functions, all on the
+disc only, of two kinds.  The lifter was taught the TOC: a
 `lwz` from `r2` reads the address of a global, which the source names
 (`g_` and its disc address, declared `extern char g_...[]`), and an `lfs`
 from `r2` reads a float constant, which the source writes as a literal.
@@ -2556,7 +2559,8 @@ It took the 14,431 functions `tools/todo.py` calls toc and the 645 it
 calls ready since the tools know the stubs, wrote 2,300 of them -
 straight-line code - as C, and a batch compile screened the variants
 against the disc: 427 match.  Of those, 60 reach an address outside the
-writable data segment and are left for later, as in the sixth wave; 26
+writable data segment and are left for later, as they were for the
+first TOC reads; 26
 read entries that are not consecutive, and the gate lays a file's
 entries from one slot; two have a twin the package table places, and a
 claim there needs the package's TOC base and slot, which are not
@@ -2567,7 +2571,8 @@ measured.  The 339 left are byte-exact on the disc, 12,804 bytes.
   one entry, one reads two.  The base is the module descriptor's for each
   function: 112 at `0x8AFE5C`, 73 at `0x89FF20`, 44 at `0x88FF38`.  111
   make calls too.  The header has the `TOC`, `Slot` and `Global` lines
-  of the sixth wave, and the gate compares the code and the entries.
+  of the first TOC reads, and the gate compares the code and the
+  entries.
 * **110 call through stubs.**  `tools/todo.py` called them unbounded
   until the tools knew the stub groups between the functions and the
   import stubs of the system libraries; now they are ready.  Each calls
@@ -2584,13 +2589,12 @@ callee or one field offset moved by four bytes, fail on all 110.
 
 In the package, 104 are placed by the pairing of the two builds; none is
 claimed there, since the package's TOC bases and slots are not measured
-and this wave is run on the disc only.  Their headers say so.
+and the package is not run for these sources.  Their headers say so.
 
-The nine wrappers of the first wave
-came from one recipe: the compiler of the right family, the optimisation
-level of the file, the link rule and `-falign-functions=4`.  The second
-wave added **twenty-three** more, and measured the two rules the first
-wave had only guessed at:
+The first nine wrappers came from one recipe: the compiler of the right
+family, the optimisation level of the file, the link rule and
+`-falign-functions=4`.  **Twenty-three** more followed, and measured the
+two rules the recipe had only guessed at:
 
 * the size of the frame is the number of the callee's arguments - `0x70`
   for up to eight, `0x80` for nine, whose last argument is floating

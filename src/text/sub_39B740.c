@@ -9,7 +9,7 @@
  * Extent   : 0x0039B740 .. 0x0039B748 (8 bytes, 2 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x3C80D8 by its order; the package is not run
- *            for this lot, and a match there is not claimed
+ *            for this source, and a match there is not claimed
  * Source   : the sibling project's `const_1e14b0.c` (844f53d), renamed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0

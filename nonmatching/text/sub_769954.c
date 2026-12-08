@@ -10,14 +10,15 @@
  *            from the call displacements, 0x769954 at 0x73E518; their
  *            routines are paired by position
  *            (config/package-to-disc.tsv).  Not run again on the disc.
- * Addresses: thirteen small wrappers of the shape the second wave
- *            matched, that call a routine of their **own** file
+ * Addresses: thirteen small wrappers of the matched wrappers' shape,
+ *            that call a routine of their **own** file
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $)
  * Flags    : -O1 -falign-functions=4
  * Result   : **not a match**.  The frame and the epilogue are the ones
- *            the second wave's rules give, and the delay slot of the
- *            call holds the reload of the link register instead of the
- *            `nop` the compiler leaves after a call it does not know.
+ *            the rules of the frame and of the level give, and the
+ *            delay slot of the call holds the reload of the link
+ *            register instead of the `nop` the compiler leaves after a
+ *            call it does not know.
  *
  * The addresses and the routines they call:
  *
@@ -39,15 +40,15 @@
  *
  * What the shape says
  * -------------------
- * The wrapper of `0x769954` is the shape the second wave matched, with
+ * The wrapper of `0x769954` has the shape of the matched wrappers, with
  * two differences:
  *
  * * the delay slot of the call holds the reload of the link register,
- *   where the wrappers of the wave hold the `nop` the compiler leaves
+ *   where the matched wrappers hold the `nop` the compiler leaves
  *   after a call;
  * * the frame is 0x80, and the routine of the same file takes nine
- *   arguments, the last one floating point - the rule the second wave
- *   measured.
+ *   arguments, the last one floating point - the measured rule of the
+ *   frame.
  *
  * The `nop` is not the compiler's taste: it is the patch point of the
  * linker's TOC-adjusting rule (see [ABI.md](../../docs/ABI.md)).  The
@@ -62,9 +63,9 @@
  * Why it is parked
  * ----------------
  * The wrapper's own bytes are reachable: the frame and the epilogue are
- * the ones the second wave's rules give.  What is missing is the
- * *routine* the wrapper calls - 188 bytes of code that has not been
- * reproduced yet.
+ * the ones the rules of the frame and of the level give.  What is
+ * missing is the *routine* the wrapper calls - 188 bytes of code that
+ * has not been reproduced yet.
  *
  * It cannot be replaced by a placeholder: the compiler inlines a static
  * function whose body is trivial, and the wrapper then becomes a leaf.

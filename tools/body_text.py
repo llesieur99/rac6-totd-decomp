@@ -1,0 +1,477 @@
+"""The header and the explanations of a lifted body, as src/text keeps them.
+
+`lift_bodies.py write` turns each draft the gate matched into the file of
+src/text: the claim the gate reads (address, extent, callees, globals, TOC
+and slot, flags), the result and the command that reproduces it, what the
+code does - read from the lifted structure, not from the C - the extent,
+the TOC when the function reads it, and what is still a hypothesis.  The
+code is restyled: the literals in their shortest form, the lines folded at
+79 columns.
+"""
+from __future__ import annotations
+
+import os
+import re
+import struct
+import sys
+import textwrap
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from ppu_lift import Lifted, float_literal  # noqa: E402
+
+PASSES = {"hash": "its unique bytes", "hash-order": "its repeated bytes, in address order",
+          "order": "its order", "shape": "its shape, the immediates masked",
+          "call": "a call that names it", "call-site": "the call site of a body matched in both"}
+ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
+NUM = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+       "eleven", "twelve"]
+WIDTH = {"unsigned int": "32-bit", "int": "32-bit", "unsigned char": "byte",
+         "unsigned short": "16-bit", "short": "16-bit", "unsigned long long": "64-bit",
+         "float": "float", "double": "double"}
+NBSP = chr(160)
+
+
+class Context:
+    """What the text needs from the build: its stubs, which of them are
+    import stubs, and how many TOC bases its module descriptor gives."""
+
+    def __init__(self, stubs: set[int], imports: set[int], bases: int):
+        self.stubs, self.imports, self.bases = stubs, imports, bases
+
+
+def what(t: str) -> str:
+    w = WIDTH.get(t, t)
+    return "the byte" if w == "byte" else "the %s field" % w
+
+
+def num(n: int) -> str:
+    return NUM[n] if n < len(NUM) else str(n)
+
+
+def wrap(text: str, first: int, rest: str = " * ", width: int = 74) -> str:
+    """Fill `text` for a comment whose first line already has `first`
+    characters; a `code span` is never broken."""
+    lead = " " * first
+    text = re.sub(r"`[^`]*`", lambda m: m.group(0).replace(" ", NBSP), text)
+    out = textwrap.fill(text, width=width, initial_indent=lead, subsequent_indent=rest,
+                        break_on_hyphens=False, break_long_words=False)[first:]
+    return out.replace(NBSP, " ")
+
+
+def para(text: str) -> str:
+    return wrap(text, 3)
+
+
+def bullets(items: list[str]) -> str:
+    return "\n".join(" * * " + wrap(it, 5, rest=" *   ") for it in items)
+
+
+# ---------------------------------------------------------------- the code
+def fold(line: str) -> list[str]:
+    """A code line over 79 characters, folded after its `=` or its commas."""
+    if len(line) <= 79:
+        return [line]
+    indent = len(line) - len(line.lstrip())
+    if " = " in line and len(line.split(" = ", 1)[0]) + 2 <= 79:
+        lhs, rhs = line.split(" = ", 1)
+        rest = " " * (indent + 4) + rhs
+        if len(rest) <= 79:
+            return [lhs + " =", rest]
+        return [lhs + " ="] + fold(rest)
+    m = re.match(r"(\s*)(.*?\()(.*)(\);?)$", line)
+    if m and ", " in m.group(3):
+        args = m.group(3).split(", ")
+        out = [m.group(1) + m.group(2) + args[0] + ","]
+        pad = " " * len(m.group(1) + m.group(2))
+        for i, x in enumerate(args[1:]):
+            out.append(pad + x + ("," if i < len(args) - 2 else m.group(4)))
+        if all(len(o) <= 79 for o in out):
+            return out
+    # break before a binary operator at the lowest depth, nearest the end
+    best, depth = None, 0
+    for i, ch in enumerate(line):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch == " " and i < 79 and re.match(r" (\+|-|&|\||\^|<<|>>|\*) ", line[i:]):
+            if best is None or depth < best[1] or (depth == best[1] and i > best[0]):
+                best = (i, depth)
+    if best:
+        i = best[0]
+        rest = " " * (indent + 8) + line[i + 1:]
+        return [line[:i]] + fold(rest)
+    raise ValueError("cannot fold: %r" % line)
+
+
+def nice_float(m) -> str:
+    bits = struct.unpack(">I", struct.pack(">f", float(m.group(1))))[0]
+    return float_literal(bits)
+
+
+def style(code: str) -> str:
+    """The code as src/text writes it."""
+    code = re.sub(r"(?<![\w.])(-?\d+(?:\.\d*)?(?:e[+-]?\d+)?)f\b", nice_float, code)
+    code = re.sub(r"\((\w+) \+ 0[xX]0\)", r"\1", code)
+    code = re.sub(r" \+ 0[xX]0\)", ")", code)
+    code = re.sub(r"0X([0-9A-F]+)", r"0x\1", code)
+    code = re.sub(r" \+ -(0x[0-9A-Fa-f]+|\d+)", r" - \1", code)
+    code = re.sub(r"0x([0-9a-fA-F]+)", lambda m: "0x" + m.group(1).upper(), code)
+    code = re.sub(r"\*\(((?:unsigned |signed )?(?:int|char|short|long long|float|double)) const \*\)",
+                  r"*(const \1 *)", code)
+    out = []
+    for line in code.splitlines():
+        out += fold(line)
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- what it does
+def node_text(n, depth: int = 0) -> str:
+    k = n.kind
+    if k == "P":
+        return "its %s argument" % ORD[n.args[0]]
+    if k == "F":
+        return "its %s floating point argument" % ORD[n.args[0]]
+    if k == "K":
+        v = n.args[0]
+        return "%d" % v if -100 < v < 100 else ("0x%X" % v if v >= 0 else "-0x%X" % -v)
+    if k == "L":
+        t, base, d = n.args
+        return "%s at 0x%X of %s" % (what(t), d, base_text(base, depth + 1))
+    if k == "A":
+        if n.args[0].kind == "L":
+            load = n.args[0]
+            return "the pointer at 0x%X of %s, advanced by 0x%X" % (
+                load.args[2], base_text(load.args[1], depth + 1), n.args[1])
+        return "the address 0x%X bytes into %s" % (n.args[1], node_text(n.args[0], depth + 1))
+    if k == "Z":
+        return node_text(n.args[0], depth)
+    if k == "C":
+        return "the result of the %s call" % ORD[n.args[0]]
+    if k == "G":
+        return "the address of the global `g_%08X`" % n.args[0]
+    if k == "KF":
+        return "the float constant %s" % float_literal(n.args[0])[:-1]
+    if k == "OP":
+        op = n.args[0]
+        if op in ("extsw", "extsh", "extsb", "zext", "frsp"):
+            return node_text(n.args[1], depth)
+        return "a value computed from %s" % node_text(n.args[1], depth + 1)
+    return "a value"
+
+
+def base_text(b, depth: int = 0) -> str:
+    if b.kind == "P":
+        return "the object its %s argument points to" % ORD[b.args[0]] if depth == 0 else \
+            "its %s argument" % ORD[b.args[0]]
+    if b.kind == "L":
+        return "the object pointed to by the pointer at 0x%X of %s" % (
+            b.args[2], base_text(b.args[1], depth + 1))
+    if b.kind == "Z":
+        return base_text(b.args[0], depth)
+    if b.kind == "A":
+        return "the member 0x%X bytes into %s" % (b.args[1], base_text(b.args[0], depth + 1))
+    if b.kind == "C":
+        return "the object the %s call returns" % ORD[b.args[0]]
+    if b.kind == "G":
+        return "the global `g_%08X`" % b.args[0]
+    return "an object"
+
+
+def store_text(e) -> str:
+    field = "%s at 0x%X of %s" % (what(e[1]), e[3], base_text(e[2]))
+    v = e[4]
+    if v.kind == "L":
+        return "copies %s to %s" % (node_text(v), field)
+    if v.kind == "OP" and v.args[0] in ("|", "+", "&", "-", "^") and len(v.args) == 3 \
+            and v.args[1].kind == "L" and v.args[1].args[1] is e[2] and v.args[1].args[2] == e[3] \
+            and v.args[2].kind == "K":
+        k = v.args[2].args[0]
+        return {"|": "sets the bits 0x%X of %s" % (k, field),
+                "+": "adds %d to %s" % (k, field) if k >= 0 else "subtracts %d from %s" % (-k, field),
+                "-": "subtracts %d from %s" % (k, field),
+                "&": "keeps only the bits 0x%X of %s" % (k & 0xFFFFFFFF, field),
+                "^": "flips the bits 0x%X of %s" % (k, field)}[v.args[0]]
+    return "writes %s into %s" % (node_text(v), field)
+
+
+def stores_text(stores) -> str:
+    if len(stores) <= 4:
+        parts = [store_text(e) for e in sorted(stores, key=lambda e: e[3])]
+        return "It " + "; it ".join(parts) + "."
+    offs = sorted(e[3] for e in stores)
+    bases = {base_text(e[2]) for e in stores}
+    return "It writes %s fields, at offsets from 0x%X to 0x%X of %s." % (
+        num(len(stores)), offs[0], offs[-1],
+        bases.pop() if len(bases) == 1 else "%s objects" % num(len(bases)))
+
+
+def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
+    """(title, what it does, facts) from the lifted structure."""
+    events, regs, calls = lifted.events, lifted.regs, lifted.calls
+    code = m["code"]
+    sig = code[code.index(name + "("):] if name + "(" in code else ""
+    rtype = code[:code.index(name + "(")].split("\n")[-1].strip() if sig else "void"
+    stores = [e for e in events if e[0] == "store"]
+    sentences = []
+    names = {c[1]: c[0] for c in m["callees"]}
+    # the segments: the stores before each call, then the call
+    segs, cur = [], []
+    for e in events:
+        if e[0] == "store":
+            cur.append(e)
+        elif e[0] == "call":
+            segs.append((cur, calls[e[1]]))
+            cur = []
+    segs.append((cur, None))
+    if calls and not stores and all(
+            re.search(r"^extern .*?\b%s\(void\);$" % re.escape(names[c["target"]]), code, re.M)
+            for c in calls):
+        called = ["`%s`" % names[c["target"]] for c in calls]
+        if len(called) == 1:
+            sentences.append("It calls %s, with no argument." % called[0])
+        else:
+            sentences.append("It calls %s and %s in turn, with no argument." % (
+                ", ".join(called[:-1]), called[-1]))
+        segs = []
+    first_call = True
+    for seg_stores, c in segs:
+        if seg_stores:
+            sentences.append(stores_text(seg_stores))
+        if c is None:
+            continue
+        callee = names[c["target"]]
+        proto = re.search(r"^extern .*?\b%s\((.*)\);$" % re.escape(callee), code, re.M)
+        n = 0 if proto.group(1) == "void" else proto.group(1).count(",") + 1
+        if n == 0:
+            args = "nothing"
+        else:
+            items = [node_text(c["snap"][j]) for j in range(n)]
+            args = items[0] if n == 1 else "%s arguments: %s" % (
+                num(n), " and ".join(items) if n == 2 else "; ".join(items[:-1]) + "; and " + items[-1])
+        sentences.append("It%s calls `%s` and passes it %s." % (
+            "" if first_call else " then", callee, args))
+        first_call = False
+    if rtype != "void":
+        r = regs.get(("f", 1)) if rtype in ("float", "double") and "return" in code \
+            else regs.get(("r", 3))
+        if r is not None:
+            sentences.append("It returns %s." % node_text(r))
+    if not sentences:
+        sentences.append("It returns at once.")
+    # the title
+    if calls:
+        if len(calls) == 1:
+            title = "A wrapper: it calls `%s`." % names[calls[0]["target"]]
+        else:
+            title = "A routine of %s calls." % num(len(calls))
+    elif stores and rtype == "void":
+        title = "A setter: it writes %s field%s." % (num(len(stores)), "" if len(stores) == 1 else "s") \
+            if len(stores) <= 4 else "An initialiser: it writes %s fields." % num(len(stores))
+    elif rtype != "void" and not stores:
+        title = "An accessor: it returns a value it reads or computes."
+    else:
+        title = "A leaf: it writes %s field%s and returns a value." % (
+            num(len(stores)), "" if len(stores) == 1 else "s")
+    return title, " ".join(sentences), dict(stores=len(stores), calls=len(calls), rtype=rtype)
+
+
+def kind_of(title: str) -> str:
+    """The title's kind, as the table of src/README.md writes it."""
+    t = title.split(":")[0].rstrip(".")
+    return t[0].lower() + t[1:]
+
+
+# ---------------------------------------------------------------- the header
+def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
+    """The section on the TOC; `first_toc` is the text of the first
+    instruction that reads it."""
+    insn = re.sub(r"\s*#.*$", "", first_toc)
+    disp = int(re.search(r"(-?\d+)\(r2\)", insn).group(1))
+    insn = re.sub(r"(-?\d+)\(r2\)", lambda x: ("-0x%X" % -disp if disp < 0 else "0x%X" % disp)
+                  + "(r2)", insn)
+    n = len(m["slots"])
+    kinds = []
+    if m["globals"]:
+        kinds.append("an entry that holds the address of a global is relocated to the global, "
+                     "which the link places at its disc address")
+    if "KF" in m.get("kinds", []):
+        kinds.append("an entry that holds a constant is the constant itself, so the literal of "
+                     "the source is checked bit for bit")
+    return ("The function reads %s, the first time with `%s`.  The base is the module "
+            "descriptor's for this function - %s - and the gate checks "
+            "it; the slot is the base plus the displacement.  The compiler writes %s four-byte "
+            "%s (`.tc32`) for the file, the link lays %s from the slot, and the SDK's linker "
+            "computes the displacements from the base, which it takes 0x8000 past the start "
+            "of the output's `.got`.  The bytes of the %s are compared too: %s."
+            % ("one entry of the TOC" if n == 1 else "%s entries of the TOC, which follow each "
+               "other in the order the code first reads them" % num(n), insn,
+               "the disc's only one" if ctx.bases == 1 else "one of the disc's %s" % num(ctx.bases),
+               "one" if n == 1 else num(n), "entry" if n == 1 else "entries",
+               "it" if n == 1 else "them", "entry" if n == 1 else "entries",
+               "; ".join(kinds)))
+
+
+def package_reason(m: dict, ctx: Context) -> str:
+    if m.get("paired") is None:
+        return ("The pairing of the two builds (docs/TARGET.md) does not place it, and a "
+                "match in the package is not claimed")
+    how = PASSES.get(m["pair"].split(":")[-1], m["pair"])
+    if m["slots"]:
+        return ("The pairing of the two builds (docs/TARGET.md) places it at 0x%X by %s, "
+                "and the package's TOC base and slot are not measured: a match in the "
+                "package is not claimed" % (m["paired"], how))
+    return ("The pairing of the two builds (docs/TARGET.md) places it at 0x%X by %s; "
+            "the package is not run for this source, and a match there is not "
+            "claimed" % (m["paired"], how))
+
+
+def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
+           ctx: Context) -> tuple[str, str]:
+    """(the header comment, the title) of a body claimed on the disc."""
+    a, size = m["disc"], m["size"]
+    title, does, info = describe(name, m, lifted)
+    lines = ["/*", " * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)", " *",
+             " * " + wrap(title, 3), " *",
+             " * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,",
+             " *            rebuilt PPU ELF",
+             " * Address  : 0x%08X" % a,
+             " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)" % (a, a + size, size, size // 4)]
+    lines.append(" * Package  : not claimed.  " + wrap(package_reason(m, ctx),
+                                                     len(" * Package  : not claimed.  "),
+                                                     rest=" *            "))
+    for alias, disc in m["callees"]:
+        lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, disc))
+    n_slots = len(m["slots"])
+    if n_slots:
+        lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % m["toc"],
+                  " *            gives the function",
+                  " * Slot     : 0x%08X (disc), %s" % (
+                      m["slots"][0], "the TOC entry it reads" if n_slots == 1 else
+                      "the first of the %s TOC entries it reads" % num(n_slots))]
+    for gaddr in m["globals"]:
+        lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (gaddr, gaddr))
+    lines += [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
+              " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
+              " *            generation",
+              " * Flags    : " + m["flags"]]
+    res = "**byte-exact on the disc**, the target.  The %d bytes at 0x%08X are reproduced" % (
+        size, a)
+    res += (", and the linked TOC %s what the disc's %s at 0x%08X."
+            % ("entry holds" if n_slots == 1 else "entries hold",
+               "holds" if n_slots == 1 else "hold", m["slots"][0])) if n_slots else "."
+    lines.append(" * Result   : " + wrap(res, len(" * Result   : "), rest=" *            "))
+    lines += [" *", " * The proof", " * ---------"]
+    entries = "entry" if n_slots == 1 else "entries"
+    one = len(m["callees"]) == 1
+    if not n_slots and m["callees"]:
+        intro = ("The candidate is compiled with the compiler that produced the retail build's "
+                 "family, linked at the measured address with %s at %s retail address%s, and "
+                 "compared with the retail bytes of the disc:" % (
+                     "the callee" if one else "the callees", "its" if one else "their",
+                     "" if one else "es"))
+    elif not n_slots:
+        intro = ("The candidate is compiled with the compiler that produced the retail build's "
+                 "family, linked at the measured address, and compared with the retail bytes "
+                 "of the disc:")
+    elif m["callees"]:
+        intro = ("The candidate is compiled with the compiler that produced the retail build's "
+                 "family and linked at the measured address, with %s at %s retail address%s, "
+                 "its TOC %s at the slot and the TOC base at the disc's; the code is compared "
+                 "with the disc's bytes, and so %s:" % (
+                     "the callee" if one else "the callees", "its" if one else "their",
+                     "" if one else "es", entries,
+                     "is the entry" if n_slots == 1 else "are the entries"))
+    else:
+        intro = ("The candidate is compiled with the compiler that produced the retail build's "
+                 "family and linked at the measured address, with its TOC %s at the slot and "
+                 "the TOC base at the disc's; the code is compared with the disc's bytes, and "
+                 "so %s:" % (entries, "is the entry" if n_slots == 1 else "are the entries"))
+    lines.append(" * " + para(intro))
+    lines.append(" *")
+    lines += [" *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name,
+              " *     disc: match: %d bytes at 0x%X" % (size, a)
+              + (", and its TOC entries at 0x%X" % m["slots"][0] if n_slots else "")]
+    lines += [" *", " * What the code does", " * ------------------", " * " + para(does)]
+    # the extent
+    if info["calls"]:
+        ext = ("A frame and %s call%s.  The start is in the module descriptor; the extent ends "
+               "at the return, and every byte of it is compared.  %s placed at the address%s "
+               "the disc's own `bl` name%s, and the link step applies the SDK's call rule."
+               % (num(info["calls"]), "" if info["calls"] == 1 else "s",
+                  "The callee is" if one else "The callees are",
+                  "" if one else "es", "s" if one else ""))
+        for alias, addr in m["callees"]:
+            if addr in ctx.stubs:
+                ext += ("  `%s` is not a function of the game but %s: the call goes through it, "
+                        "and the link step writes the TOC restore after the call, as the disc has "
+                        "it (docs/ABI.md, the stub groups and the import stubs)."
+                        % (alias, "the import stub of a system library's function"
+                           if addr in ctx.imports else "a TOC-adjusting stub the linker put "
+                           "between the functions"))
+    else:
+        ext = ("A leaf: no frame and no call, so no call for the link step to rewrite.  The "
+               "start is in the module descriptor; the extent ends at the return, and every "
+               "byte of it is compared.")
+    lines += [" *", " * The extent", " * ----------", " * " + para(ext)]
+    if n_slots:
+        lines += [" *", " * The TOC", " * -------", " * " + para(toc_text(m, first_toc, ctx))]
+    # the hypotheses
+    hyp = []
+    if "-frename-registers" in m["flags"]:
+        if info["calls"]:
+            hyp.append("The flag.  `-frename-registers` is the file's: the prologue keeps the "
+                       "link register out of `r0`, as the renaming pass does, and the same "
+                       "source without the flag fails (docs/COMPILER.md, the link register).")
+        else:
+            hyp.append("The flag.  `-frename-registers` is the file's: the leaf's values sit in "
+                       "the registers the renaming pass gives them, and the same source without "
+                       "the flag fails (docs/COMPILER.md, the link register).")
+    hyp.append("The types.  The widths of the loads and stores are the code's; `char *` is "
+               "written for the pointers, and a pointer and a 32-bit integer often give the same "
+               "bytes.  The objects' layouts are unknown, so the fields are reached by their "
+               "offsets.")
+    if m["globals"]:
+        many = len(m["globals"]) > 1
+        hyp.append("The global%s.  %s type%s not known: %s reached as bytes, and no structure "
+                   "is invented for %s.  `g_` and the address on the disc make %s alias%s."
+                   % ("s" if many else "", "Their" if many else "Its",
+                      "s are" if many else " is", "each is" if many else "it is",
+                      "any" if many else "it", "their" if many else "its", "es" if many else ""))
+    if "KF" in m.get("kinds", []):
+        hyp.append("The constants.  `lfs` loads a single-precision float from the TOC; the "
+                   "literal is written as a `float`, and the gate compares the entry's bits.")
+    if info["stores"] >= 2:
+        hyp.append("The order of the stores.  The compiler's scheduler moves stores: the source "
+                   "writes them in an order that gives the retail one, which need not be the "
+                   "authors' order.")
+    if info["calls"]:
+        hyp.append("The callees' prototypes.  They are read from what the code hands over and "
+                   "uses: an argument a callee ignores, or a result nothing uses, does not show; "
+                   "`void` is written for a result the code drops.")
+    if info["rtype"] == "void" and info["calls"]:
+        hyp.append("The return.  `void` is written.  Handing on a 64-bit result gives the same "
+                   "bytes and is not ruled out; an `int` or pointer result would be extended, and "
+                   "the function would be longer.")
+    hyp.append("The name.  `%s` is an alias: it says the place on the disc, the target, where "
+               "it was found." % name if not name.startswith("sub_") or int(name[4:], 16) == a else
+               "The name.  `%s` is the alias the function was coined with, from its address in "
+               "the package (config/package-to-disc.tsv)." % name)
+    lines += [" *", " * What is still a hypothesis", " * --------------------------", bullets(hyp)]
+    lines += [" *", " * Reopening condition", " * -------------------",
+              " * The source is a match; it is promoted.  If the build's compiler or its",
+              " * flags ever change, the comparison has to be run again before the body",
+              " * is counted.", " */", ""]
+    return "\n".join(lines), title
+
+
+def body_file(name: str, m: dict, lifted: Lifted, first_toc: str | None,
+              ctx: Context) -> tuple[str, str]:
+    """(the file's text, its title); ValueError when a line is over 79."""
+    text, title = header(name, m, lifted, first_toc, ctx)
+    full = text + "\n" + style(m["code"])
+    long_lines = [line for line in full.splitlines() if len(line) > 79]
+    if long_lines:
+        raise ValueError("%s: a line over 79 columns: %r" % (name, long_lines[0]))
+    return full, title

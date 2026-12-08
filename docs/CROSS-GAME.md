@@ -90,7 +90,7 @@ builds.
 
 ## The same function, twice
 
-Twenty pairs were compared instruction by instruction. The two lots are
+Twenty pairs were compared instruction by instruction. The two groups are
 worth separating: in ten of them the code is **rigorously identical**, in
 the other ten it was **recompiled**.
 
@@ -119,12 +119,12 @@ the other ten it was **recompiled**.
 
 **2,302 instructions out of 3,118 are identical byte for byte (73.8 %).**
 
-The structure survives in both lots: the same frame, the same number of
+The structure survives in both groups: the same frame, the same number of
 calls, the same epilogue, the same sequence of operations. They are the
 same sources.
 
-The difference between the two lots is *which* build was recompiled. In
-the first lot the bytes did not move at all, and in the second lot the
+The difference between the two groups is *which* build was recompiled. In
+the first group the bytes did not move at all, and in the second the
 divergence comes early - the tenth instruction, usually - and takes the
 shape of a register redistribution: the link register moves from `r0` to
 `r4` or `r5`, the working registers are shuffled, and the delay slot of

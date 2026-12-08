@@ -286,9 +286,8 @@ restore in the delay slot of the second call is the *linker's* work.
 
 ### The second result: the frame's rule
 
-The second wave took every small wrapper whose whole body is one call -
-forty-six of them - and asked what the shape of the function says about
-the source.  Two rules came out, and both are measured, not guessed.
+Every small wrapper whose whole body is one call - forty-six of them -
+was read for what the shape of the function says about the source.  Two rules came out, and both are measured, not guessed.
 
 **The size of the frame is the number of the callee's arguments.**
 
@@ -344,7 +343,7 @@ the level.
 | `module_init` | the `mtlr` first | **the `mtlr` first** | the stack first |
 | the nine wrappers | the stack first | the `mtlr` first | **the stack first** |
 
-The second wave found **both** orders in the retail build, in the same
+The wrappers show **both** orders in the retail build, in the same
 shape of function: the wrappers at `0x770698` restore the link register
 before the stack pointer, and the wrappers at `0x7049B4` do the
 opposite.  So the level is recovered file by file, exactly as the

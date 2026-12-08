@@ -4,10 +4,11 @@
 > `BCUS98127` v02.00, and the package below is the second build.  The 34
 > bodies match in both builds.  See [TARGET.md](TARGET.md).
 >
-> **The fourth wave** (8 December 2026), the first on the disc, took the
-> leaf functions: **100 byte-exact bodies**, each matched in both builds.
+> **The leaves** (8 December 2026): the first bodies measured on the disc
+> are leaf functions: **100 byte-exact bodies**, each matched in both
+> builds.
 >
-> **The fifth wave** (8 December 2026) promoted the other 357 leaves:
+> **The other leaves** (8 December 2026): 357 more leaves are promoted:
 > 457 bodies on the disc then, 291 of them matched in the package too.
 >
 > **The gate is public** (8 December 2026): `tools/verify_bodies.py` runs
@@ -16,30 +17,32 @@
 > the body and the disc's stub count.  See [GATES.md](GATES.md) and
 > [TARGET.md](TARGET.md).
 >
-> **The sixth wave** (8 December 2026) took the first functions that read
-> the TOC (34) and the bodies of the sibling project that this target's
-> compiler turns into this target's bytes (97): 588 bodies on the disc
-> then, 291 of them matched in the package too.  The gate ran them all
+> **The first TOC reads, and the sibling's bodies** (8 December 2026):
+> the first functions that read the TOC (34) and the bodies of the
+> sibling project that this target's compiler turns into this target's
+> bytes (97) are promoted: 588 bodies on the disc then, 291 of them
+> matched in the package too.  The gate ran them all
 > again: 588/588 on the disc, 291/291 in the package.  See
 > [src/README.md](../src/README.md).
 >
-> **The seventh wave** (8 December 2026): the link register's other
+> **`-frename-registers`** (8 December 2026): the link register's other
 > registers come from a flag of the file, `-frename-registers`, with the
 > unpatched compiler; 108 wrappers are promoted with it: 696 bodies on
 > the disc then, 291 of them matched in the package too.  9,569 of the
 > disc's functions with a frame keep the link register out of `r0`: the
 > flag is what they need.  See [COMPILER.md](COMPILER.md#the-link-register).
 >
-> **The eighth wave** (8 December 2026) took 874 of the ready functions:
-> 291 from 21 source forms, 583 from a lifter that writes straight-line
-> code - leaves, and functions with calls - as C, in variants a batch
-> compile screens against the disc before the gate: 1,570 bodies on the
-> disc then, 693 of them matched in the package too.  See
+> **The lifter** (8 December 2026): 874 of the ready functions are
+> promoted: 291 from 21 source forms, 583 from a lifter that writes
+> straight-line code - leaves, and functions with calls - as C, in
+> variants a batch compile screens against the disc before the gate:
+> 1,570 bodies on the disc then, 693 of them matched in the package too.  See
 > [src/README.md](../src/README.md).
 >
-> **The ninth wave** (8 December 2026) took the 440 twins - functions
-> whose bytes are those of an accepted body, with no call - each with the
-> code of its twin, renamed: 433 empty functions and seven short leaves:
+> **The twins** (8 December 2026): the 440 twins - functions whose bytes
+> are those of an accepted body, with no call - are promoted, each with
+> the code of its twin, renamed: 433 empty functions and seven short
+> leaves:
 > 2,010 bodies on the disc then, 740 of them matched in the package too.
 > See [src/README.md](../src/README.md).
 >
@@ -61,11 +64,11 @@
 > of the 40,179 others has it.  See
 > [ABI.md](ABI.md#the-stub-groups-and-the-import-stubs).
 >
-> **The tenth wave** (8 December 2026) took 339 functions on the disc
-> only: 229 that read the TOC - 203 the address of a global of the
-> writable data segment, 26 a float constant - from the lifter, taught
-> the TOC, and 110 of the functions the stubs made ready, which call
-> through them.  The project has
+> **The lifter reads the TOC** (8 December 2026): 339 functions are
+> promoted on the disc only: 229 that read the TOC - 203 the address of a
+> global of the writable data segment, 26 a float constant - from the
+> lifter, which now reads the TOC, and 110 of the functions the stubs
+> made ready, which call through them.  The project has
 > **2,349 byte-exact bodies** on the disc, 740 of them matched in the
 > package too; the other 1,609 are claimed on the disc only.  See
 > [src/README.md](../src/README.md).
@@ -78,6 +81,12 @@
 > and checks that the documents state them.  `tools/rebuild_program.py`
 > composes the executable from the accepted bodies: a first step toward
 > the complete-program gate, which stays closed ([GATES.md](GATES.md)).
+> `tools/lift_bodies.py` is the lifter's chain: it lifts straight-line
+> functions to C, screens the variants against the retail bytes, writes
+> the drafts and their negative controls, and, after the gate, the files
+> of src/text.  Run again on the list the 339 bodies above came from, it
+> writes their 339 files again, byte for byte.  The decoded instructions
+> and the drafts stay in `work/lift/`.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
@@ -98,8 +107,8 @@
 | the compiler | **identified and built**: SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $), compiled from the published sources of the SDK 1.9.0 generation ([COMPILER.md](COMPILER.md)) |
 | the first byte-exact body | **done**: `module_init` at 0x10210, 44 bytes reproduced ([src/text/module_init.c](../src/text/module_init.c)) |
 | a second byte-exact body | **done**: `float_to_short` at 0x6F0250, 80 bytes reproduced ([src/text/float_to_short_6f0250.c](../src/text/float_to_short_6f0250.c)) |
-| a wave of bodies | **done**: nine more wrappers, 36 bytes each, all byte-exact ([src/README.md](../src/README.md)) |
-| a second wave of bodies | **done**: **twenty-three** more bodies, 36 bytes each, all byte-exact, and the two rules the first wave had guessed at are now measured ([src/README.md](../src/README.md)) |
+| nine wrappers | **done**: nine more wrappers, 36 bytes each, all byte-exact ([src/README.md](../src/README.md)) |
+| twenty-three more wrappers | **done**: **twenty-three** more bodies, 36 bytes each, all byte-exact, and the two rules the first nine had guessed at are now measured ([src/README.md](../src/README.md)) |
 | the link layout | **done**: `-falign-functions=4` is what puts a body at the retail's address ([COMPILER.md](COMPILER.md)) |
 | the same source in two games | **done**: the 80 bytes of `float_to_short` are identical in this game and in the next one ([CROSS-GAME.md](CROSS-GAME.md)) |
 | the link step | **done**: the SDK's TOC-adjusting call rule is found, measured and reproduced ([ABI.md](ABI.md)) |
@@ -130,11 +139,11 @@
 
 ## What the measurements gave
 
-### The wave: nine more bodies, and the link layout
+### Nine wrappers, and the link layout
 
-The first wave applied one recipe to every small wrapper the catalogue
-holds - the compiler of the right family, the optimisation level of the
-file, the link rule - and **nine of them came out byte for byte**.
+One recipe was applied to every small wrapper the catalogue holds - the
+compiler of the right family, the optimisation level of the file, the
+link rule - and **nine of them came out byte for byte**.
 
 | | |
 |---|---|
@@ -154,14 +163,13 @@ The level is still a property of the file: `module_init` is reproduced at
 
 **Twelve wrappers were parked.**  They have the same shape but a frame of
 `0x80` where the plain form has `0x70`: the caller reserves sixteen bytes
-more.  The second wave found the form that produces it, and it is the
-same rule the whole wave rests on.
+more.  The form that produces it is in the next section, and it is the
+same rule the nine rest on.
 
-### The second wave: what the frame says, and what the level says
+### What the frame says, and what the level says
 
-The first wave applied one recipe and nine of the wrappers came out.  The
-second wave asked **why** the recipe worked, and the answer is two rules
-that the first wave had only guessed at.
+One recipe gave nine of the wrappers.  **Why** the recipe works is two
+rules that the recipe had only guessed at.
 
 **The size of the frame is the number of the callee's arguments.**  A call
 to a routine of up to eight arguments leaves the caller a frame of `0x70`;
@@ -182,13 +190,13 @@ does the opposite.  The retail build has **both**, so the wrappers come
 from at least two files, and the level is recovered the same way as
 before - one file at a time.
 
-| | the first wave | the second wave |
+| | the recipe | the two rules |
 |---|---|---|
 | the byte-exact bodies | 11 | **34** |
 | of which the wrappers | 9 | **32** |
 | the optimisation levels in use | one | two |
 
-The third rule the wave found is about the `nop` in the delay slot: it is
+The third rule is about the `nop` in the delay slot: it is
 the compiler's patch point for the linker's TOC rule, and the compiler
 leaves **none** after a call to a routine of the same translation unit.
 Thirteen wrappers call a routine of their own file - a 160 to 188 byte
@@ -198,11 +206,11 @@ routine itself has to be reproduced first, because the compiler inlines a
 static function whose body is trivial, and the wrapper's own bytes only
 appear when the body is the authentic one.
 
-### The third wave: what is left, and why
+### What is left, and why
 
-The second wave took the wrappers whose whole body is one call.  The
-third wave looked at the shapes that are left, and they are three
-families of **thirty-nine, nineteen and eight** functions.
+The wrappers whose whole body is one call are taken.  The shapes that
+are left are three families of **thirty-nine, nineteen and eight**
+functions.
 
 **Thirty-nine functions compare an argument first.**  They compute a
 pointer into an object at an offset the code gives, and a comparison
@@ -225,8 +233,8 @@ file.**  The compiler leaves no patch point after such a call, and the
 patch point of the linker's TOC rule.  The routines are 140 to 188 bytes
 long - the same routine with different constants, a family of their own -
 and they have to be reproduced first, because the compiler inlines a
-static function whose body is trivial.  The thirteen wrappers of the
-second wave and the eight of this one are parked in
+static function whose body is trivial.  The thirteen wrappers above and
+the eight of these families are parked in
 [`nonmatching/text/sub_769954.c`](../nonmatching/text/sub_769954.c) and
 [`nonmatching/text/sub_75F800.c`](../nonmatching/text/sub_75F800.c).
 

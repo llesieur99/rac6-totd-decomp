@@ -9,7 +9,7 @@
  * Extent   : 0x0065E828 .. 0x0065E838 (16 bytes, 4 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x686F74 by its repeated bytes, in address
- *            order; the package is not run for this lot, and a match
+ *            order; the package is not run for this source, and a match
  *            there is not claimed
  * Source   : the sibling project's `store_two_const_530a88.c` (844f53d),
  *            renamed

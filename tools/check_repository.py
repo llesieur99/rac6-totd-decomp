@@ -49,6 +49,12 @@ PERSONAL_PATH = re.compile(
     r"|(?<![\w.])/(?:Users|home)/[\w.-]+"       # /Users/<name>, /home/<name>
 )
 
+# The public text describes the code, the measurements, the method and the
+# tools, never the history of the work (AGENTS.md): no batch of the work is
+# named or counted.  "a lot" and "lots of" are quantities, not batches.
+WORK_HISTORY = re.compile(r"\bwaves?\b|(?<![Aa] )\blots?\b(?! of\b)", re.IGNORECASE)
+HISTORY_EXEMPT = {"tools/check_repository.py", "tests/test_check_repository.py"}
+
 # Text files that may legitimately contain the words above (documentation).
 KEY_EXEMPT = {
     "docs/SELF-FORMAT.md",
@@ -137,6 +143,11 @@ def check() -> list[str]:
             if hit and rel != "tools/check_repository.py":
                 problems.append(f"personal path in {rel}:{number}: {line.strip()[:80]!r}")
                 break
+        if rel not in HISTORY_EXEMPT:
+            for number, line in enumerate(text.splitlines(), 1):
+                if WORK_HISTORY.search(line):
+                    problems.append(f"history of the work in {rel}:{number}: "
+                                    f"{line.strip()[:80]!r}")
         if rel in KEY_EXEMPT:
             continue
         for pattern in KEY_PATTERNS:

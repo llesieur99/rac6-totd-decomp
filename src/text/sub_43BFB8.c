@@ -9,8 +9,8 @@
  * Extent   : 0x0043BFB8 .. 0x0043BFE4 (44 bytes, 11 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x46EF28 by its repeated bytes, in address
- *            order, and the tenth wave is run on the disc only: a match
- *            in the package is not claimed
+ *            order; the package is not run for this source, and a match
+ *            there is not claimed
  * Callee   : `sub_252E88`, at 0x00252E88 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0

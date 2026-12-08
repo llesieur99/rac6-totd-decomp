@@ -79,6 +79,34 @@ gate (the twin of an accepted body, ready now, a TOC access, a jump
 table, a call to an unknown address, a parked attempt).  Neither of them
 is a gate.
 
+Drafts in number come from [`tools/lift_bodies.py`](../tools/lift_bodies.py),
+the lifter's chain:
+
+```sh
+python tools/todo.py --tsv work/todo-disc.tsv
+python tools/lift_bodies.py lift --cell <root> --docker <image> --class toc --class ready
+python tools/lift_bodies.py drafts
+python tools/verify_bodies.py --disc-only --src work/lift/drafts --tsv work/lift/gate.tsv
+python tools/lift_bodies.py controls
+python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other>
+python tools/lift_bodies.py write
+```
+
+`lift` decodes the functions with the toolchain's objdump
+([`ppu_disasm.py`](../tools/ppu_disasm.py)), lifts the straight-line ones
+to C in variants ([`ppu_lift.py`](../tools/ppu_lift.py)) and compiles the
+variants in batches against the retail bytes
+([`ppu_screen.py`](../tools/ppu_screen.py)), a screen that compares calls
+by their target and TOC accesses without their displacement.  `drafts`
+sets aside, with the reason, what the chain does not claim, and writes
+the others as drafts.  The gate decides: `controls` writes the negative
+controls it must refuse on every file, and `write` turns only the drafts
+it matched into files of src/text, with their header and explanations
+([`body_text.py`](../tools/body_text.py)), and the rows of the table of
+[src/README.md](../src/README.md).  The decoded instructions and the
+drafts are derived from the executable: they stay in `work/lift/`, which
+git ignores.
+
 The project holds two builds of the game - the disc, which is the target,
 and the package, the first target (see [TARGET.md](TARGET.md)).  An
 accepted body passes the body gate **in both**, at its address in each,
@@ -134,15 +162,13 @@ Its first run (8 December 2026), on the candidates of the 588 bodies:
 | the disc | 588 bodies, 5,876 bytes, and 34 TOC entries, 136 bytes | 10,917,388 bytes of 10,923,400 | **the retail executable**, SHA-256 `4e479829...3732c0`, the pinned one |
 | the package | 291 bodies, 3,436 bytes | 11,155,260 bytes of 11,158,696 | **the retail executable**, SHA-256 `f9575301...9df65f`, the pinned one |
 
-With the seventh wave the disc has 696 bodies, 9,764 bytes from the
-candidates, and the result is the same: the pinned retail executable.
-With the eighth wave the disc has 1,570 bodies, 40,376 bytes from the
-candidates, and the package 693 bodies, 14,196 bytes; both results are
-still the pinned retail executables.  With the ninth wave the disc has
-2,010 bodies, 42,188 bytes, and the package 740 bodies, 14,416 bytes:
-the pinned retail executables again.  With the tenth wave the disc has
-2,349 bodies, 54,992 bytes, and 263 TOC entries, 1,056 bytes; the
-package is unchanged, and both results are the pinned retail
+With 696 bodies on the disc, 9,764 bytes from the candidates, the
+result is the same: the pinned retail executable.  With 1,570 bodies on
+the disc, 40,376 bytes, and 693 in the package, 14,196 bytes, both
+results are still the pinned retail executables; with 2,010 on the disc,
+42,188 bytes, and 740 in the package, 14,416 bytes, again.  With 2,349
+bodies on the disc, 54,992 bytes, and 263 TOC entries, 1,056 bytes, and
+the package's 740 unchanged, both results are the pinned retail
 executables.
 
 No extent overlaps another, and no TOC entry has two values.  The control

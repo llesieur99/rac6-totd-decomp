@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Lift functions to C, screen them, and write the drafts, the negative
+controls and the files of src/text, for the functions whose code runs
+straight through.
+
+The steps, in the order they are run (every path below is the default):
+
+    python tools/todo.py --tsv work/todo-disc.tsv
+    python tools/lift_bodies.py lift --class toc --class ready
+    python tools/lift_bodies.py drafts
+    python tools/verify_bodies.py --disc-only --src work/lift/drafts \\
+        --tsv work/lift/gate.tsv
+    python tools/lift_bodies.py controls
+    python tools/verify_bodies.py --disc-only --src work/lift/controls/slot
+    python tools/verify_bodies.py --disc-only --src work/lift/controls/entries
+    python tools/verify_bodies.py --disc-only --src work/lift/controls/other
+    python tools/lift_bodies.py write
+
+* `lift` reads the functions of the chosen classes from the list
+  `tools/todo.py` writes, decodes them with the toolchain's objdump
+  (`ppu_disasm.py`), lifts each one to C variants (`ppu_lift.py`), and
+  screens the variants against the retail bytes (`ppu_screen.py`).  The
+  functions go in chunks; a chunk's result is kept, so a run that stops
+  starts again where it was.  The best match of each function - the
+  plainest flags, then the first variant - goes to `matches.json`.
+* `drafts` sets aside what this chain does not claim, and says why: a
+  match only at `-O1`; TOC entries that do not follow each other (the gate
+  lays a file's entries from one slot); a global outside the writable
+  data segment (a string literal or a function descriptor is left for
+  later); a function the package table places (its claim must name the
+  package, which this chain does not measure); a function src/text
+  already claims.  The others become drafts the gate reads.
+* the gate decides: only a draft it matches on the disc is written.
+* `controls` writes three folders the gate must refuse on every file: the
+  slot moved by one entry; every TOC entry's content changed - a global's
+  address by four bytes, a float by one unit in the last place; and, for
+  the functions without a TOC read, one callee or one field offset moved
+  by four bytes.
+* `write` writes the files of src/text, with their header and
+  explanations (`body_text.py`), and the rows of the table of
+  src/README.md in `rows.md`.  It does not overwrite a file it did not
+  write itself.
+
+Everything this tool writes but the files of src/text stays in the work
+directory: the decoded instructions and the drafts are derived from the
+game's executable, and `work/lift/` is ignored by git.
+
+The claims are on the disc only.  With `--pairs`, a TSV of the pairing of
+the two builds (columns: package, disc, evidence), the header says where
+the pairing places the function in the package, and why a match there is
+not claimed.
+
+Exit status: 0, 1 when a step finds nothing to do, 2 on a usage error.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import json
+import os
+import re
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import verify_bodies as vb  # noqa: E402
+import body_text  # noqa: E402
+import ppu_disasm  # noqa: E402
+import ppu_lift  # noqa: E402
+import ppu_screen  # noqa: E402
+import ppu_stubs  # noqa: E402
+from ppu_elf import PpuElf  # noqa: E402
+
+DEFAULT_WORK = os.path.join(vb.ROOT, "work", "lift")
+DEFAULT_TODO = os.path.join(vb.ROOT, "work", "todo-disc.tsv")
+PF_W = 2
+
+
+# ---------------------------------------------------------------- inputs
+def load_elf(path: str) -> PpuElf:
+    with open(path, "rb") as handle:
+        return PpuElf(handle.read(), path)
+
+
+def read_todo(path: str) -> list[dict]:
+    with open(path, encoding="utf-8") as handle:
+        return list(csv.DictReader(handle, delimiter="\t"))
+
+
+def read_table(path: str = vb.TABLE) -> dict[int, tuple[int, str]]:
+    """disc address -> (package address, alias) from the table of the two
+    builds, for the rows that place a function on the disc."""
+    out = {}
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            if line.startswith("0x"):
+                package, disc, alias, _role, _evidence = line.rstrip("\n").split("\t")
+                if disc != "-":
+                    out[int(disc, 16)] = (int(package, 16), alias)
+    return out
+
+
+def read_pairs(path: str | None) -> dict[int, tuple[int, str]]:
+    """disc address -> (package address, evidence) from a pairing TSV."""
+    out = {}
+    if path:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("0x"):
+                    f = line.rstrip("\n").split("\t")
+                    out[int(f[1], 16)] = (int(f[0], 16), f[2])
+    return out
+
+
+def claimed(src: str) -> set[int]:
+    """The disc addresses the files of `src` claim."""
+    out = set()
+    for name in os.listdir(src):
+        if name.endswith(".c"):
+            with open(os.path.join(src, name), encoding="utf-8") as handle:
+                try:
+                    out.add(vb.parse_claim(name, handle.read()).disc)
+                except vb.ClaimError:
+                    pass
+    return out
+
+
+def writable_data(elf: PpuElf, bases: set[int]) -> list[tuple[int, int]]:
+    """The writable segments that hold no TOC base: where the globals the
+    chain names may lie."""
+    out = []
+    for ph in elf.program_headers():
+        if ph.is_load and ph.flags & PF_W and ph.memsz:
+            if not any(ph.vaddr <= b < ph.vaddr + ph.memsz for b in bases):
+                out.append((ph.vaddr, ph.vaddr + ph.memsz))
+    return out
+
+
+def stub_sets(elf: PpuElf) -> tuple[set[int], set[int]]:
+    """The stubs the linker put between the functions, and the import
+    stubs; the table before the first function is not counted in."""
+    first = vb.first_catalogue_address(vb.CATALOGUES["disc"])
+    every = vb.stub_set(elf, first)
+    imports = {a for a in every if ppu_stubs.is_import_stub(
+        [int.from_bytes(elf.read_vaddr(a + 4 * k, 4), "big") for k in range(8)], 0)}
+    return {a for a in every if a >= first}, imports
+
+
+def first_toc_text(rows: list) -> str | None:
+    return next((t for _, t in rows if "(r2)" in t and not t.startswith(("ld r2", "std r2"))),
+                None)
+
+
+# ---------------------------------------------------------------- lift
+def cmd_lift(args: argparse.Namespace) -> int:
+    if not os.path.exists(args.todo):
+        print("error: no list at %s: run tools/todo.py --tsv %s first" % (args.todo, args.todo),
+              file=sys.stderr)
+        return 2
+    elf = load_elf(args.disc)
+    target = ppu_lift.Target(elf)
+    rows = read_todo(args.todo)
+    sizes = {int(r["address"], 16): int(r["size"]) for r in rows}
+    if args.address:
+        chosen = sorted(set(args.address))
+        unknown = [a for a in chosen if a not in sizes]
+        if unknown:
+            print("error: not in the list: %s" % ", ".join("0x%X" % a for a in unknown),
+                  file=sys.stderr)
+            return 2
+    else:
+        kinds = set(args.kind or ["toc", "ready"])
+        chosen = sorted(int(r["address"], 16) for r in rows if r["class"] in kinds)
+    if args.limit:
+        chosen = chosen[:args.limit]
+    if not chosen:
+        print("nothing to lift")
+        return 1
+    os.makedirs(args.work, exist_ok=True)
+    dis_path = os.path.join(args.work, "disasm.json")
+    dis = {}
+    if os.path.exists(dis_path):
+        with open(dis_path, encoding="utf-8") as handle:
+            dis = json.load(handle)
+    missing = [a for a in chosen if "%X" % a not in dis]
+    if missing:
+        decoded = ppu_disasm.decode(elf, [(a, sizes[a]) for a in missing], args.work,
+                                    args.cell, args.docker)
+        dis.update({"%X" % a: rows_ for a, rows_ in decoded.items()})
+        with open(dis_path, "w", encoding="utf-8") as handle:
+            json.dump(dis, handle)
+        print("%d functions decoded" % len(decoded), flush=True)
+    parts = os.path.join(args.work, "screen")
+    os.makedirs(parts, exist_ok=True)
+    matches, lifted_count = {}, 0
+    for start in range(0, len(chosen), args.chunk):
+        chunk = chosen[start:start + args.chunk]
+        path = os.path.join(parts, "%X-%d.json" % (chunk[0], len(chunk)))
+        if not os.path.exists(path):
+            part = screen_chunk(chunk, dis, target, elf, sizes, args)
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(part, handle, indent=1)
+        with open(path, encoding="utf-8") as handle:
+            part = json.load(handle)
+        lifted_count += part["lifted"]
+        matches.update(part["matches"])
+        print("0x%X: %d functions, %d lifted, %d variants, %d match" % (
+            chunk[0], len(chunk), part["lifted"], part["variants"], len(part["matches"])),
+            flush=True)
+    with open(os.path.join(args.work, "matches.json"), "w", encoding="utf-8") as handle:
+        json.dump(matches, handle, indent=1)
+    flags = collections.Counter(m["flags"] for m in matches.values())
+    print("%d functions, %d lifted, %d match: %s" % (len(chosen), lifted_count, len(matches),
+                                                     dict(flags)))
+    return 0
+
+
+def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuElf,
+                 sizes: dict[int, int], args: argparse.Namespace) -> dict:
+    cands, info, lifted_count = [], {}, 0
+    for a in chunk:
+        lifted, vs = ppu_lift.lift_variants(dis.get("%X" % a, []), a, target)
+        if lifted is None or not vs:
+            continue
+        lifted_count += 1
+        for i, (key, flags, code) in enumerate(vs):
+            k = "%03d|%s" % (i, key)
+            info[(a, k)] = (flags, code, lifted)
+            cands.append((a, k, flags, code))
+    result = ppu_screen.screen(cands, elf, sizes, args.work, args.cell, args.docker) if cands else {}
+
+    def rank(a, key):
+        return (ppu_lift.FLAG_SETS.index(info[(a, key)][0]), key)
+    best = {}
+    for (a, key), ok in result.items():
+        if ok is True and (a not in best or rank(a, key) < rank(a, best[a])):
+            best[a] = key
+    matches = {}
+    for a, key in best.items():
+        flags, code, lifted = info[(a, key)]
+        matches["%X" % a] = {"key": key, "flags": flags, "code": code,
+                             "toc": lifted.base, "slots": lifted.slots}
+    return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
+
+
+# ---------------------------------------------------------------- drafts
+def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[str, int]],
+               globs: list[int], code: str) -> str:
+    lines = ["/*", " * Address  : 0x%08X" % a,
+             " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)"
+             % (a, a + size, size, size // 4)]
+    if m["slots"]:
+        lines += [" * TOC      : 0x%08X (disc)" % m["toc"],
+                  " * Slot     : 0x%08X (disc)" % m["slots"][0]]
+    for alias, x in callee_names:
+        lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
+    for g in globs:
+        lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    lines += [" * Flags    : " + m["flags"], " */", ""]
+    return "\n".join(lines) + "\n" + code
+
+
+def clear(folder: str) -> None:
+    """Empty a folder of the drafts this tool wrote there before."""
+    os.makedirs(folder, exist_ok=True)
+    for name in os.listdir(folder):
+        if name.endswith(".c"):
+            os.remove(os.path.join(folder, name))
+
+
+def cmd_drafts(args: argparse.Namespace) -> int:
+    with open(os.path.join(args.work, "matches.json"), encoding="utf-8") as handle:
+        matches = json.load(handle)
+    with open(os.path.join(args.work, "disasm.json"), encoding="utf-8") as handle:
+        dis = json.load(handle)
+    elf = load_elf(args.disc)
+    target = ppu_lift.Target(elf)
+    sizes = {int(r["address"], 16): int(r["size"]) for r in read_todo(args.todo)}
+    writable = writable_data(elf, set(target.bases.values()))
+    table = read_table()
+    pairs = read_pairs(args.pairs)
+    taken = set() if args.include_claimed else claimed(args.src)
+
+    def alias(a):
+        t = table.get(a)
+        return t[1] if t and t[1] != "-" else "sub_%X" % a
+
+    keep, why = {}, collections.Counter()
+    for k, m in sorted(matches.items(), key=lambda kv: int(kv[0], 16)):
+        a = int(k, 16)
+        globs = {int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", m["code"])}
+        if m["flags"].startswith("-O1"):
+            why["a match at -O1 only"] += 1
+        elif any(b - s != 4 for s, b in zip(m["slots"], m["slots"][1:])):
+            why["TOC entries that do not follow each other"] += 1
+        elif a in taken:
+            why["already claimed"] += 1
+        elif any(not any(lo <= g < hi for lo, hi in writable) for g in globs):
+            why["an address outside the writable data segment"] += 1
+        elif a in table:
+            why["a function the package table places"] += 1
+        else:
+            keep[a] = m
+    out = os.path.join(args.work, "drafts")
+    clear(out)
+    meta = {}
+    for a, m in keep.items():
+        name = alias(a)
+        cs = ppu_lift.callees(m["code"])
+        code = m["code"].replace("{fn}", name)
+        code = re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: alias(int(x.group(1), 16)), code)
+        globs = sorted({int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", code)})
+        callee_names = [(alias(x), x) for x in cs]
+        with open(os.path.join(out, name + ".c"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(draft_text(name, a, sizes[a], m, callee_names, globs, code))
+        rows = dis["%X" % a]
+        kinds = sorted({"KF" if t.startswith("lfs") else "G" for _, t in rows
+                        if "(r2)" in t and t.startswith(("lfs", "lwz"))})
+        paired = pairs.get(a)
+        meta[name] = dict(disc=a, size=sizes[a], paired=paired[0] if paired else None,
+                          pair=paired[1] if paired else None, kinds=kinds,
+                          callees=callee_names, globals=globs, toc=m["toc"], slots=m["slots"],
+                          flags=m["flags"], key=m["key"], code=code)
+    with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
+        json.dump(meta, handle, indent=1)
+    print("%d drafts in %s; set aside: %s" % (len(meta), out, dict(why) or "none"))
+    print("next: python tools/verify_bodies.py --disc-only --src %s --tsv %s"
+          % (out, os.path.join(args.work, "gate.tsv")))
+    return 0 if meta else 1
+
+
+# ---------------------------------------------------------------- controls
+def ulp(match) -> str:
+    bits = struct.unpack(">I", struct.pack(">f", float(match.group(1))))[0] + 1
+    return "%.9gf" % struct.unpack(">f", struct.pack(">I", bits))[0]
+
+
+FLOAT_LITERAL = re.compile(r"(?<![\w.])(-?\d+(?:\.\d*(?:e[+-]?\d+)?|e[+-]?\d+))f\b")
+
+
+def controls_of(text: str) -> dict[str, str]:
+    """The negative controls of one draft, by folder."""
+    head, sep, code = text.partition("*/")
+    out = {}
+    if " * Slot     :" in head:
+        out["slot"] = re.sub(r"(\* Slot     : 0x)([0-9A-F]+)",
+                             lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head) \
+            + sep + code
+        b_head = re.sub(r"(\* Global   : `g_[0-9A-F]+`, at 0x)([0-9A-F]+)",
+                        lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head)
+        b_code = FLOAT_LITERAL.sub(ulp, code)
+        if b_head != head or b_code != code:
+            out["entries"] = b_head + sep + b_code
+    else:
+        c_head = re.sub(r"(\* Callee   : `\w+`, at 0x)([0-9A-F]+)",
+                        lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head, count=1)
+        c_code = code
+        if c_head == head:
+            c_code = re.sub(r"\+ 0x([0-9a-fA-F]+)\)",
+                            lambda m: "+ %#x)" % (int(m.group(1), 16) + 4), code, count=1)
+        if c_head != head or c_code != code:
+            out["other"] = c_head + sep + c_code
+    return out
+
+
+def cmd_controls(args: argparse.Namespace) -> int:
+    src = os.path.join(args.work, "drafts")
+    counts = {"slot": 0, "entries": 0, "other": 0}
+    for folder in counts:
+        clear(os.path.join(args.work, "controls", folder))
+    without = []
+    for name in sorted(os.listdir(src)):
+        if not name.endswith(".c"):
+            continue
+        with open(os.path.join(src, name), encoding="utf-8") as handle:
+            found = controls_of(handle.read())
+        if not found:
+            without.append(name)
+        for folder, text in found.items():
+            with open(os.path.join(args.work, "controls", folder, name), "w",
+                      encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+            counts[folder] += 1
+    print("controls: %s; without a control: %s" % (counts, without or "none"))
+    print("each must fail on every file: python tools/verify_bodies.py --disc-only --src %s"
+          % os.path.join(args.work, "controls", "<folder>"))
+    return 0
+
+
+# ---------------------------------------------------------------- write
+def cmd_write(args: argparse.Namespace) -> int:
+    with open(os.path.join(args.work, "drafts.json"), encoding="utf-8") as handle:
+        meta = json.load(handle)
+    with open(os.path.join(args.work, "disasm.json"), encoding="utf-8") as handle:
+        dis = json.load(handle)
+    gate_path = args.gate or os.path.join(args.work, "gate.tsv")
+    with open(gate_path, encoding="utf-8") as handle:
+        gate = {r["file"][:-2]: r for r in csv.DictReader(handle, delimiter="\t")}
+    elf = load_elf(args.disc)
+    target = ppu_lift.Target(elf)
+    stubs, imports = stub_sets(elf)
+    ctx = body_text.Context(stubs, imports, len(set(target.bases.values())))
+    mine_path = os.path.join(args.work, "written.json")
+    mine = set()
+    if os.path.exists(mine_path):
+        with open(mine_path, encoding="utf-8") as handle:
+            mine = set(json.load(handle))
+    files = []
+    for name in sorted(meta, key=lambda n: meta[n]["disc"]):
+        if not gate.get(name, {}).get("disc_result", "").startswith("match"):
+            continue
+        m = meta[name]
+        listing = dis["%X" % m["disc"]]
+        lifted = ppu_lift.lift(listing, m["disc"], target)
+        text, title = body_text.body_file(name, m, lifted, first_toc_text(listing), ctx)
+        files.append((name, m, text, title))
+    if not files:
+        print("the gate matched none of the drafts in %s" % gate_path)
+        return 1
+    if args.dry:
+        for _name, _m, text, _title in files[:3]:
+            print(text)
+        print("%d checked" % len(files))
+        return 0
+    taken = [n for n, *_ in files
+             if os.path.exists(os.path.join(args.src, n + ".c")) and n not in mine]
+    if taken:
+        print("error: %d files exist in %s, and this tool did not write them: %s"
+              % (len(taken), args.src, ", ".join(taken[:5])), file=sys.stderr)
+        return 2
+    rows = []
+    for name, m, text, title in files:
+        with open(os.path.join(args.src, name + ".c"), "w", encoding="utf-8",
+                  newline="\n") as handle:
+            handle.write(text)
+        rows.append("| [`text/%s.c`](text/%s.c) | %s | `0x%X` | - | %d | **byte-exact on the disc** |"
+                    % (name, name, body_text.kind_of(title), m["disc"], m["size"]))
+    with open(mine_path, "w", encoding="utf-8") as handle:
+        json.dump(sorted(mine | {n for n, *_ in files}), handle, indent=0)
+    with open(os.path.join(args.work, "rows.md"), "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(rows) + "\n")
+    print("%d written; the rows of src/README.md are in %s"
+          % (len(files), os.path.join(args.work, "rows.md")))
+    return 0
+
+
+# ---------------------------------------------------------------- main
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--work", default=DEFAULT_WORK, help="the work directory")
+    common.add_argument("--todo", default=DEFAULT_TODO, help="the list tools/todo.py writes")
+    common.add_argument("--disc", default=os.environ.get("RAC6_DISC_ELF", vb.DEFAULT_ELF["disc"]))
+    common.add_argument("--src", default=vb.SRC, help="the directory of the accepted sources")
+    steps = parser.add_subparsers(dest="step", required=True)
+    lift = steps.add_parser("lift", parents=[common], help="decode, lift and screen")
+    lift.add_argument("--class", dest="kind", action="append", choices=("toc", "ready"),
+                      help="a class of the list (default: toc and ready)")
+    lift.add_argument("--address", action="append", type=lambda s: int(s, 16),
+                      help="a function to lift, instead of the classes")
+    lift.add_argument("--limit", type=int, default=0, help="lift the first N only")
+    lift.add_argument("--chunk", type=int, default=300, help="functions screened at once")
+    lift.add_argument("--cell", default=os.environ.get("RAC6_CELL"))
+    lift.add_argument("--docker", default=os.environ.get("RAC6_DOCKER_IMAGE"))
+    drafts = steps.add_parser("drafts", parents=[common], help="filter the matches, write drafts")
+    drafts.add_argument("--pairs", help="the pairing of the two builds (package, disc, evidence)")
+    drafts.add_argument("--include-claimed", action="store_true",
+                        help="keep the functions src/text claims already (to write them again)")
+    steps.add_parser("controls", parents=[common], help="write the negative controls")
+    write = steps.add_parser("write", parents=[common], help="write the files of src/text")
+    write.add_argument("--gate", help="the gate's TSV for the drafts (default: WORK/gate.tsv)")
+    write.add_argument("--dry", action="store_true", help="print three files, write nothing")
+    args = parser.parse_args(argv)
+    if args.step == "lift" and not args.cell:
+        print("error: --cell (or RAC6_CELL) names the compiler's root", file=sys.stderr)
+        return 2
+    return {"lift": cmd_lift, "drafts": cmd_drafts, "controls": cmd_controls,
+            "write": cmd_write}[args.step](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

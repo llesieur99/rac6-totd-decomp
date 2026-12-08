@@ -103,9 +103,9 @@ series, and the first two are the reason this repository exists:
 
 | Document | What it gives you |
 | --- | --- |
-| [PROMPT.md](PROMPT.md) | the starter prompt - what an agent reads, and the prompt to launch a wave |
-| [AGENTS.md](AGENTS.md) | the ten working rules, and what must never be committed |
-| [docs/METHOD.md](docs/METHOD.md) | the wave protocol, from the foundation lot to the pull request |
+| [PROMPT.md](PROMPT.md) | the starter prompt - what an agent reads, and the prompt that starts the work |
+| [AGENTS.md](AGENTS.md) | the ten working rules, the rule of the public text, and what must never be committed |
+| [docs/METHOD.md](docs/METHOD.md) | the method, from the foundation to the pull request |
 | [docs/EVIDENCE.md](docs/EVIDENCE.md) | what counts as a proof, and what does not |
 | [docs/GATES.md](docs/GATES.md) | the gates: the body gate, the placement gate, the complete-program gate |
 | [docs/CATALOGUE.md](docs/CATALOGUE.md) | the function catalogue: how the boundaries are recovered, and on what evidence |
@@ -167,8 +167,11 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
 
 A draft is tried against one address with `tools/try_body.py`, which
 shows every word that differs; `tools/todo.py` sorts what no source
-claims yet; `tools/progress.py` writes the counts and checks the
-documents against them.  See [docs/GATES.md](docs/GATES.md).
+claims yet; `tools/lift_bodies.py` runs the lifter's chain - it lifts
+straight-line functions to C, screens the variants
+against the retail bytes, and writes the drafts, the negative controls
+and the files of src/text; `tools/progress.py` writes the counts and
+checks the documents against them.  See [docs/GATES.md](docs/GATES.md).
 
 ## Public boundary
 

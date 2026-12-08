@@ -1,0 +1,743 @@
+"""The lifter: straight-line PPU functions written as C, in variants.
+
+A function the lifter takes has no branch but its calls and its return:
+a leaf, or a function with a frame and calls.  It reads the decoded
+instructions (`ppu_disasm.py`), follows the values through the registers -
+the arguments, the loads and stores, the constants, the calls and their
+results - and writes C in several variants: the order of the stores, the
+number of arguments handed to each callee, the return, which loads get a
+local, and where the floating point arguments sit.  The variants are
+screened against the retail bytes (`ppu_screen.py`); the screen is not the
+gate, and a variant it keeps still goes through `verify_bodies.py`.
+
+The TOC is read too: a `lwz` from `r2` loads the address of a global, which
+the code names `g_XXXXXXXX` after its address, and an `lfs` from `r2` loads
+a float constant, which the code writes as a literal.  The base is the one
+the module descriptor gives the function, and the slots the code reads are
+recorded in the order it first reads them.
+
+What the lifter does not know - a branch, a local on the stack, vector
+code, a register read before it is written - makes it give up on the
+function: no variant is better than a wrong one.
+
+A variant's code names the function `{fn}` and a callee `{callee:XXXXXX}`
+(its address); the caller puts the names in.
+
+    python ppu_lift.py <eboot.elf> <disassembly.json> <address> [...]
+
+prints the first variants of each function: the JSON is the one
+`lift_bodies.py lift` writes in its work directory.
+"""
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import os
+import re
+import struct
+import sys
+from typing import NamedTuple
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from ppu_elf import PpuElf  # noqa: E402
+from ppu_modules import descriptor  # noqa: E402
+
+LOADS = {"lwz": "unsigned int", "lbz": "unsigned char", "lhz": "unsigned short",
+         "lha": "short", "ld": "unsigned long long", "lwa": "int",
+         "lfs": "float", "lfd": "double"}
+STORES = {"stw": "unsigned int", "stb": "unsigned char", "sth": "unsigned short",
+          "std": "unsigned long long", "stfs": "float", "stfd": "double"}
+# the flags of the build's family, in the order a match is preferred: the
+# plain ones, then with the register-renaming pass (docs/COMPILER.md)
+FLAGS = "-O2 -falign-functions=4"
+FLAG_SETS = [FLAGS, FLAGS + " -frename-registers", "-O1 -falign-functions=4"]
+MAX_VARIANTS = 400
+# the registers a call does not preserve
+VOLATILE = [("r", 0)] + [("r", i) for i in range(4, 13)] + [("f", i) for i in range(0, 14)]
+
+
+class Unknown(Exception):
+    """Something the lifter does not know: it gives up on the function."""
+
+
+class Target:
+    """What the lifter reads from the executable: the TOC base the module
+    descriptor gives each function, and the TOC's entries."""
+
+    def __init__(self, elf: PpuElf):
+        self.elf = elf
+        self.bases = dict(descriptor(elf))
+
+    def entry(self, slot: int) -> int:
+        return int.from_bytes(self.elf.read_vaddr(slot, 4), "big")
+
+
+class Node:
+    """A value: P argument, F float argument, K constant, L load, A pointer
+    plus offset, Z the low 32 bits (clrldi), OP operation, C call result,
+    G the address of a global (from the TOC), KF a float constant (from the
+    TOC)."""
+    __slots__ = ("kind", "args")
+
+    def __init__(self, kind, *args):
+        self.kind, self.args = kind, args
+
+    def __repr__(self):
+        return "%s%r" % (self.kind, self.args)
+
+
+class Lifted(NamedTuple):
+    address: int
+    events: list
+    regs: dict
+    written: set
+    calls: list
+    base: int | None
+    slots: list
+
+
+def float_literal(bits: int) -> str:
+    """The shortest C literal of a single-precision value, `f` included."""
+    value = struct.unpack(">f", bits.to_bytes(4, "big"))[0]
+    if value != value or value in (float("inf"), float("-inf")):
+        raise Unknown("float not finite")
+    if value == 0:
+        return "-0.0f" if bits & 0x80000000 else "0.0f"
+
+    def same(text):
+        return struct.unpack(">f", struct.pack(">f", float(text)))[0] == value
+    if 1e-4 <= abs(value) < 1e9:
+        for p in range(0, 12):
+            s = "%.*f" % (p, value)
+            if same(s):
+                return (s if "." in s else s + ".0") + "f"
+    for p in range(1, 12):
+        s = "%.*g" % (p, value)
+        if same(s):
+            break
+    if "." not in s and "e" not in s:
+        s += ".0"
+    return s + "f"
+
+
+def parse(text: str) -> tuple[str, list[str]]:
+    text = text.split("#")[0].strip()
+    parts = text.split(None, 1)
+    return parts[0], ([o.strip() for o in parts[1].split(",")] if len(parts) > 1 else [])
+
+
+def reg(s: str) -> tuple[str, int]:
+    if re.match(r"r\d+$", s):
+        return ("r", int(s[1:]))
+    if re.match(r"f\d+$", s):
+        return ("f", int(s[1:]))
+    raise Unknown("operand " + s)
+
+
+def mem(s: str) -> tuple[int, tuple[str, int]]:
+    m = re.match(r"(-?\d+)\((r\d+)\)$", s)
+    if not m:
+        raise Unknown(s)
+    return int(m.group(1)), reg(m.group(2))
+
+
+def branch_target(word: int, at: int) -> int:
+    d = word & 0x03FFFFFC
+    if d & 0x02000000:
+        d -= 0x04000000
+    return at + d
+
+
+def lift(rows: list, address: int, target: Target) -> Lifted:
+    """Follow the values of the function; `rows` are its (word, text)
+    pairs, in order.  Raises Unknown for what the lifter does not know."""
+    insns = [parse(t) for _, t in rows]
+    words = [w for w, _ in rows]
+    end = address + 4 * len(rows)
+    regs = {}
+    for i in range(8):
+        regs[("r", 3 + i)] = Node("P", i)
+        regs[("f", 1 + i)] = Node("F", i)
+    written, since = set(), set()
+    events, calls = [], []
+    saved = set()
+    slots = []
+    base = target.bases.get(address)
+
+    def get(r):
+        if r not in regs:
+            raise Unknown("dead register %s%d" % r)
+        return regs[r]
+
+    def call(callee, tail=False):
+        snap = {i: regs.get(("r", 3 + i)) for i in range(8)}
+        lo = max([r[1] - 3 + 1 for r in since if r[0] == "r" and 3 <= r[1] <= 10], default=0)
+        hi = lo
+        while hi < 8 and hi < lo + 2 and snap.get(hi) is not None and snap[hi].kind in ("P", "C"):
+            hi += 1
+        idx = len(calls)
+        calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "tail": tail})
+        events.append(("call", idx))
+        for r in VOLATILE:
+            regs.pop(r, None)
+        regs[("r", 3)] = Node("C", idx)
+        written.add(("r", 3))
+        since.clear()
+
+    for k, (mn, ops) in enumerate(insns):
+        last = k == len(insns) - 1
+        w = words[k]
+        if mn == "blr":
+            if not last:
+                raise Unknown("early blr")
+            break
+        if mn == "b" and last:
+            t = branch_target(w, address + 4 * k)
+            if address <= t < end:
+                raise Unknown("loop")
+            call(t, tail=True)
+            break
+        if last:
+            raise Unknown("no final blr")
+        # the frame
+        if mn == "stdu" and ops[1].endswith("(r1)") and ops[0] == "r1":
+            continue
+        if mn == "mflr":
+            r = reg(ops[0])
+            regs.pop(r, None)
+            saved.add(r)
+            continue
+        if mn in ("mtlr", "nop"):
+            continue
+        if mn == "addi" and ops[0] == "r1" and ops[1] == "r1":
+            continue
+        if mn in ("std", "stw", "stfd") and ops[1].endswith("(r1)"):
+            r = reg(ops[0])
+            if r == ("r", 0) or r[1] >= 14 or r in saved:
+                saved.add(r)
+                continue
+            raise Unknown("stack store")
+        if mn in ("ld", "lwz", "lfd") and ops[1].endswith("(r1)"):
+            r = reg(ops[0])
+            if r in (("r", 0), ("r", 2)) or r in saved:
+                continue
+            raise Unknown("stack load")
+        if mn == "bl":
+            call(branch_target(w, address + 4 * k))
+            continue
+        # the TOC: the address of a global, or a float constant
+        if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith("(r2)"):
+            if base is None:
+                raise Unknown("no TOC base")
+            d, _ = mem(ops[1])
+            slot = base + d
+            if slot not in slots:
+                slots.append(slot)
+            if mn == "lwz":
+                node = Node("G", target.entry(slot))
+            else:
+                node = Node("KF", target.entry(slot))
+                float_literal(node.args[0])
+            dst = reg(ops[0])
+            regs[dst] = node
+            written.add(dst)
+            since.add(dst)
+            continue
+        if any(o == "r1" or o.endswith("(r1)") or o == "r2" or o.endswith("(r2)") or o == "r13"
+               for o in ops):
+            raise Unknown("stack or toc")
+        if mn in LOADS:
+            d, b = mem(ops[1])
+            node = Node("L", LOADS[mn], get(b), d)
+            events.append(("load", node))
+            dst = reg(ops[0])
+        elif mn in STORES:
+            d, b = mem(ops[1])
+            events.append(("store", STORES[mn], get(b), d, get(reg(ops[0]))))
+            continue
+        elif mn == "li":
+            node, dst = Node("K", int(ops[1], 0)), reg(ops[0])
+        elif mn == "lis":
+            v = int(ops[1], 0) << 16
+            if v & 0x80000000:
+                v -= 1 << 32
+            node, dst = Node("K", v), reg(ops[0])
+        elif mn in ("mr", "fmr"):
+            node, dst = get(reg(ops[1])), reg(ops[0])
+        elif mn in ("addi", "ori", "oris", "xori", "andi.", "mulli"):
+            src = get(reg(ops[1]))
+            imm = int(ops[2], 0)
+            if mn == "oris":
+                imm <<= 16
+            if src.kind == "K":
+                v = src.args[0]
+                v = {"addi": v + imm, "ori": v | imm, "oris": v | imm, "xori": v ^ imm,
+                     "andi.": v & imm, "mulli": v * imm}[mn]
+                node = Node("K", v)
+            elif mn == "addi" and src.kind in ("P", "L", "C", "G"):
+                node = Node("A", src, imm)
+            else:
+                sym = {"addi": "+", "ori": "|", "oris": "|", "xori": "^", "andi.": "&",
+                       "mulli": "*"}[mn]
+                node = Node("OP", sym, src, Node("K", imm))
+            dst = reg(ops[0])
+        elif mn == "clrldi":
+            src, n = get(reg(ops[1])), int(ops[2])
+            if n == 32:
+                node = Node("Z", src)
+                if src.kind == "A":
+                    events.append(("mat", src))
+            elif n in (56, 48):
+                node = Node("OP", "zext", src, n)
+            else:
+                node = Node("OP", "&", src, Node("K", (1 << (64 - n)) - 1))
+            dst = reg(ops[0])
+        elif mn in ("extsw", "extsh", "extsb", "fneg", "fabs", "frsp"):
+            node, dst = Node("OP", mn, get(reg(ops[1]))), reg(ops[0])
+        elif mn in ("add", "subf", "and", "or", "xor", "mullw", "slw", "srw"):
+            a, b = get(reg(ops[1])), get(reg(ops[2]))
+            if mn == "subf":
+                a, b, sym = b, a, "-"
+            else:
+                sym = {"add": "+", "and": "&", "or": "|", "xor": "^", "mullw": "*",
+                       "slw": "<<", "srw": ">>"}[mn]
+            node, dst = Node("OP", sym, a, b), reg(ops[0])
+        elif mn in ("slwi", "srwi", "clrlwi", "srawi"):
+            src, n = get(reg(ops[1])), int(ops[2])
+            if mn == "clrlwi":
+                node = Node("OP", "&", src, Node("K", (1 << (32 - n)) - 1))
+            else:
+                node = Node("OP", {"slwi": "<<", "srwi": ">>", "srawi": ">>s"}[mn],
+                            src, Node("K", n))
+            dst = reg(ops[0])
+        elif mn in ("fadds", "fsubs", "fmuls", "fdivs", "fadd", "fsub", "fmul", "fdiv"):
+            a, b = get(reg(ops[1])), get(reg(ops[2]))
+            node = Node("OP", "f" + {"a": "+", "s": "-", "m": "*", "d": "/"}[mn[1]], a, b)
+            dst = reg(ops[0])
+        elif mn == "rlwinm":
+            src = get(reg(ops[1]))
+            sh, mb, me = int(ops[2]), int(ops[3]), int(ops[4])
+            if mb > me:
+                raise Unknown("rlwinm wrap")
+            mask = ((1 << (32 - mb)) - 1) & ~((1 << (31 - me)) - 1) & 0xFFFFFFFF
+            if sh == 0:
+                node = Node("OP", "&", src, Node("K", mask))
+            elif mask == (0xFFFFFFFF << sh) & 0xFFFFFFFF:
+                node = Node("OP", "<<", src, Node("K", sh))
+            elif mask == 0xFFFFFFFF >> (32 - sh):
+                node = Node("OP", ">>", src, Node("K", 32 - sh))
+            elif mask & ((1 << sh) - 1) == 0:
+                node = Node("OP", "&", Node("OP", "<<", src, Node("K", sh)), Node("K", mask))
+            elif mask < (1 << sh):
+                node = Node("OP", "&", Node("OP", ">>", src, Node("K", 32 - sh)), Node("K", mask))
+            else:
+                raise Unknown("rlwinm rotate")
+            dst = reg(ops[0])
+        else:
+            raise Unknown(mn)
+        regs[dst] = node
+        written.add(dst)
+        since.add(dst)
+    return Lifted(address, events, regs, written, calls, base, slots)
+
+
+# ---------------------------------------------------------------- types
+def ptr_name(t: str) -> str:
+    return t if t.endswith("*") else t + " "
+
+
+def analyse(events, calls, ret):
+    """Parameter roles, pointer loads, call result types."""
+    roles, ptrloads, ctype = {}, set(), {}
+
+    def walk(n, want):
+        k = n.kind
+        if k == "P":
+            i = n.args[0]
+            if want == "ptr" or roles.get(i) == "char *":
+                roles[i] = "char *"
+            elif i not in roles:
+                roles[i] = want
+        elif k == "F":
+            roles[("f", n.args[0])] = want
+        elif k == "L":
+            walk(n.args[1], "ptr")
+            if want == "ptr":
+                ptrloads.add(n)
+        elif k == "A":
+            walk(n.args[0], "ptr")
+        elif k == "Z":
+            walk(n.args[0], "ptr" if n.args[0].kind in ("A", "C") else want)
+        elif k in ("G", "KF"):
+            pass
+        elif k == "C":
+            i = n.args[0]
+            t = "char *" if want == "ptr" else want
+            if ctype.get(i) in (None, "int"):
+                ctype[i] = t
+        elif k == "OP":
+            op = n.args[0]
+            if op == "extsw":
+                walk(n.args[1], "int")
+            elif op == "zext":
+                walk(n.args[1], "unsigned char" if n.args[2] == 56 else "unsigned short")
+            else:
+                for a in n.args[1:]:
+                    if isinstance(a, Node):
+                        walk(a, "float" if op.startswith("f") else "int")
+    for e in events:
+        if e[0] == "load":
+            walk(e[1], "load")
+        elif e[0] == "store":
+            walk(e[2], "ptr")
+            walk(e[4], e[1])
+    for c in calls:
+        for j in range(c["n"]):
+            walk(c["snap"][j], "int")
+    if ret is not None:
+        walk(ret, "unsigned long long" if ret.kind == "C" else "unsigned int")
+    for i in range(len(calls)):
+        ctype.setdefault(i, "void")
+    return roles, ptrloads, ctype
+
+
+def arg_type(n, roles, ptrloads, ctype):
+    k = n.kind
+    if k == "P":
+        return roles.get(n.args[0], "int")
+    if k == "K" or k == "OP":
+        return "int"
+    if k == "L":
+        return "char *" if n in ptrloads else n.args[0]
+    if k == "C":
+        return ctype[n.args[0]]
+    if k in ("A", "Z", "G"):
+        return "char *"
+    if k == "KF":
+        return "float"
+    raise Unknown("arg " + k)
+
+
+# ---------------------------------------------------------------- C text
+class Ctx:
+    def __init__(self, ptrloads, ctype):
+        self.local = {}
+        self.ptrloads = ptrloads
+        self.ctype = ctype
+
+
+def const(v: int) -> str:
+    return str(v) if -10 < v < 10 else ("%#x" % v if v >= 0 else "-%#x" % -v)
+
+
+def c_expr(n, ctx):
+    k = n.kind
+    if n in ctx.local:
+        return ctx.local[n]
+    if k == "P":
+        return "p%d" % n.args[0]
+    if k == "F":
+        return "f%d" % n.args[0]
+    if k == "K":
+        return const(n.args[0])
+    if k == "G":
+        return "g_%08X" % n.args[0]
+    if k == "KF":
+        return float_literal(n.args[0])
+    if k == "L":
+        return load_expr(n, ctx)
+    if k == "A":
+        return "(%s + %#x)" % (c_expr(n.args[0], ctx), n.args[1])
+    if k == "Z":
+        return c_expr(n.args[0], ctx)
+    if k == "C":
+        return "r%d" % n.args[0]
+    op = n.args[0]
+    if op == "zext":
+        return "(%s)%s" % ("unsigned char" if n.args[2] == 56 else "unsigned short",
+                           c_expr(n.args[1], ctx))
+    if op in ("extsw", "extsh", "extsb"):
+        return "(%s)%s" % ({"extsw": "int", "extsh": "short", "extsb": "signed char"}[op],
+                           c_expr(n.args[1], ctx))
+    if op in ("fneg", "fabs", "frsp"):
+        return {"fneg": "-%s", "fabs": "__builtin_fabsf(%s)", "frsp": "(float)%s"}[op] % \
+            c_expr(n.args[1], ctx)
+    if op == ">>s":
+        return "((int)%s >> %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
+    sym = op[1:] if op.startswith("f") and len(op) == 2 else op
+    return "(%s %s %s)" % (c_expr(n.args[1], ctx), sym, c_expr(n.args[2], ctx))
+
+
+def c_expr_c(n, ctx):
+    if n.kind == "C":
+        return "r%d" % n.args[0]
+    return c_expr(n, ctx)
+
+
+def base_expr(b, ctx):
+    if b in ctx.local:
+        return ctx.local[b]
+    if b.kind == "Z":
+        return base_expr(b.args[0], ctx)
+    if b.kind == "L":
+        return "(%s)" % load_expr(b, ctx, as_ptr=True)
+    return c_expr(b, ctx)
+
+
+def load_expr(n, ctx, as_ptr=False):
+    t, b, d = n.args
+    if as_ptr or n in ctx.ptrloads:
+        t = "char *"
+    return "*(%sconst *)(%s + %#x)" % (ptr_name(t), base_expr(b, ctx), d)
+
+
+def globals_of(events, calls, ret) -> set[int]:
+    """The addresses of the globals the code names."""
+    found = set()
+
+    def walk(n):
+        if not isinstance(n, Node):
+            return
+        if n.kind == "G":
+            found.add(n.args[0])
+        for a in n.args:
+            walk(a)
+    for e in events:
+        for a in e[1:]:
+            walk(a)
+    for c in calls:
+        for j in range(c.get("n", 0)):
+            walk(c["snap"][j])
+    walk(ret)
+    return found
+
+
+def render(lifted: Lifted, plan) -> str | None:
+    """One C variant for plan = (order per segment, arities, ret_kind,
+    local_mode, layout); None when the plan does not make sense."""
+    events, regs, written, calls = lifted.events, lifted.regs, lifted.written, lifted.calls
+    orders, arities, ret_kind, local_mode, layout = plan
+    for c, n in zip(calls, arities):
+        c["n"] = n
+    ret = regs.get(("r", 3)) if ret_kind == "r3" else regs.get(("f", 1)) if ret_kind == "f1" \
+        else None
+    if ret_kind and ret is None:
+        return None
+    roles, ptrloads, ctype = analyse(events, calls, ret)
+    ctx = Ctx(ptrloads, ctype)
+    # the segments: the loads and stores before each call, then the call
+    segs, cur = [], {"loads": [], "mats": [], "stores": [], "call": None}
+    for e in events:
+        if e[0] == "load":
+            cur["loads"].append(e[1])
+        elif e[0] == "mat":
+            cur["mats"].append(e[1])
+        elif e[0] == "store":
+            cur["stores"].append(e)
+        else:
+            cur["call"] = e[1]
+            segs.append(cur)
+            cur = {"loads": [], "mats": [], "stores": [], "call": None}
+    segs.append(cur)
+    body, nv, nq = [], 0, 0
+    for s, seg in enumerate(segs):
+        for load in seg["loads"]:
+            if local_mode == "all" or (local_mode == "ptr" and load in ptrloads):
+                t = "char *" if load in ptrloads else load.args[0]
+                body.append("%sv%d = %s;" % (ptr_name(t), nv, load_expr(load, ctx)))
+                ctx.local[load] = "v%d" % nv
+                nv += 1
+        for a in seg["mats"]:
+            if a not in ctx.local:
+                body.append("char *q%d = %s + %#x;" % (nq, base_expr(a.args[0], ctx), a.args[1]))
+                ctx.local[a] = "q%d" % nq
+                nq += 1
+        for i in orders[s]:
+            _, t, b, d, val = seg["stores"][i]
+            body.append("*(%s*)(%s + %#x) = %s;" % (ptr_name(t), base_expr(b, ctx), d,
+                                                     c_expr(val, ctx)))
+        if seg["call"] is not None:
+            i = seg["call"]
+            c = calls[i]
+            args = ", ".join(c_expr(c["snap"][j], ctx) for j in range(c["n"]))
+            text = "{callee:%X}(%s)" % (c["target"], args)
+            if ctype[i] != "void":
+                body.append("%sr%d = %s;" % (ptr_name(ctype[i]), i, text))
+            else:
+                body.append(text + ";")
+    rtype = "void"
+    if ret is not None:
+        r = ret
+        if r.kind == "C":
+            rtype = ctype[r.args[0]]
+            expr = "r%d" % r.args[0]
+        elif ret_kind == "f1":
+            rtype = r.args[0] if r.kind == "L" else "float"
+            expr = c_expr(r, ctx)
+        elif r.kind == "OP" and r.args[0] == "extsw":
+            rtype, expr = "int", c_expr_c(r.args[1], ctx)
+        elif r.kind == "OP" and r.args[0] == "zext":
+            rtype = "unsigned char" if r.args[2] == 56 else "unsigned short"
+            expr = c_expr_c(r.args[1], ctx)
+        elif r.kind == "Z":
+            inner = r.args[0]
+            rtype = "char *" if inner.kind in ("A", "C") else "unsigned int"
+            expr = c_expr_c(inner, ctx)
+        elif r.kind == "L":
+            rtype = "char *" if r in ptrloads else r.args[0]
+            if rtype in ("float", "double"):
+                return None
+            expr = c_expr(r, ctx)
+        elif r.kind == "K":
+            rtype, expr = "int", c_expr(r, ctx)
+        elif r.kind == "G":
+            rtype, expr = "char *", c_expr(r, ctx)
+        elif r.kind == "P":
+            if ("r", 3) not in written:
+                return None
+            rtype = roles.get(r.args[0], "unsigned int")
+            rtype = "char *" if rtype == "ptr" else rtype
+            expr = c_expr(r, ctx)
+        elif r.kind == "OP":
+            rtype, expr = "unsigned long long", c_expr_c(r, ctx)
+        else:
+            return None
+        if rtype == "void":
+            return None
+        body.append("return %s;" % expr)
+    # the parameters
+    ints = {k: ("char *" if t in ("ptr", "load") else t) for k, t in roles.items()
+            if isinstance(k, int)}
+    flts = {k[1]: t for k, t in roles.items() if isinstance(k, tuple)}
+    slots = {i: ("p", i, t) for i, t in ints.items()}
+    nxt = 0 if layout == "pack" else max(ints, default=-1) + 1
+    for i in range(max(flts, default=-1) + 1):
+        while nxt in slots:
+            nxt += 1
+        t = flts.get(i, "float")
+        slots[nxt] = ("f", i, t if t in ("float", "double") else "float")
+        nxt += 1
+    params = []
+    for k in range(max(slots, default=-1) + 1):
+        kind, i, t = slots.get(k, ("p", k, "int"))
+        params.append("%s%s%d" % (ptr_name(t), kind, i))
+    # the prototypes of the callees
+    protos = {}
+    for i, c in enumerate(calls):
+        types = tuple(arg_type(c["snap"][j], roles, ptrloads, ctype) for j in range(c["n"]))
+        p = (ctype[i], types)
+        if protos.setdefault(c["target"], p) != p:
+            return None
+    head = ""
+    for g in sorted(globals_of(events, calls, ret)):
+        head += "extern char g_%08X[];\n" % g
+    for t, (rt, types) in sorted(protos.items()):
+        head += "extern %s{callee:%X}(%s);\n" % (ptr_name(rt), t,
+                                                 ", ".join(types) if types else "void")
+    if head:
+        head += "\n"
+    sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")
+    return head + sig + "\n{\n" + "".join("    %s\n" % s for s in body) + "}\n"
+
+
+def seg_orders(n: int) -> list[tuple[int, ...]]:
+    """The orders of n stores the variants try: all of them up to four."""
+    if n <= 4:
+        return list(itertools.permutations(range(n)))
+    base = list(range(n))
+    out = [tuple(base), tuple(reversed(base))]
+    for k in (1, 2, 3):
+        out.append(tuple(base[k:] + base[:k]))
+        out.append(tuple(base[-k:] + base[:-k]))
+    return out
+
+
+def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
+    """(key, flags, code) for each variant, every source with each set of
+    flags, the plain flags first; at most MAX_VARIANTS."""
+    events, written, calls = lifted.events, lifted.written, lifted.calls
+    counts, cur = [], 0
+    for e in events:
+        if e[0] == "store":
+            cur += 1
+        elif e[0] == "call":
+            counts.append(cur)
+            cur = 0
+    counts.append(cur)
+    order_sets = list(itertools.islice(itertools.product(*[seg_orders(n) for n in counts]), 60))
+    arity_sets = list(itertools.islice(itertools.product(
+        *[range(c["arity"][0], c["arity"][1] + 1) for c in calls]), 8))
+    rets = [None]
+    if ("r", 3) in written:
+        rets = [None, "r3"]
+    if ("f", 1) in written:
+        rets = [None, "f1"]
+    has_float = any(r[0] == "f" for r in written) or any(
+        e[0] == "store" and e[1] in ("float", "double") for e in events)
+    layouts = ("pack", "after") if has_float else ("pack",)
+    out, seen = [], set()
+    for ret in rets:
+        for arity in arity_sets:
+            for local_mode in ("ptr", "none", "all"):
+                for orders in order_sets:
+                    for layout in layouts:
+                        plan = (orders, arity, ret, local_mode, layout)
+                        try:
+                            code = render(lifted, plan)
+                        except (Unknown, KeyError, AttributeError):
+                            code = None
+                        if not code:
+                            continue
+                        for flags in FLAG_SETS:
+                            if (flags, code) in seen:
+                                continue
+                            seen.add((flags, code))
+                            key = "%s|%s|%s|%s|%s" % (
+                                ret, ",".join(map(str, arity)), local_mode,
+                                ";".join(",".join(map(str, o)) for o in orders), layout)
+                            out.append((key, flags, code))
+                            if len(out) >= MAX_VARIANTS:
+                                return out
+    return out
+
+
+def lift_variants(rows: list, address: int,
+                  target: Target) -> tuple[Lifted | None, list[tuple[str, str, str]]]:
+    """The lifted function and its variants; (None, []) when the lifter
+    gives up."""
+    try:
+        lifted = lift(rows, address, target)
+    except (Unknown, KeyError, ValueError, IndexError):
+        return None, []
+    return lifted, variants(lifted)
+
+
+def callees(code: str) -> list[int]:
+    """The callees a variant names, by address."""
+    return sorted({int(x, 16) for x in re.findall(r"\{callee:([0-9A-F]+)\}", code)})
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("elf")
+    parser.add_argument("disassembly")
+    parser.add_argument("addresses", nargs="+", type=lambda s: int(s, 16))
+    parser.add_argument("--show", type=int, default=4, help="variants shown per function")
+    args = parser.parse_args(argv)
+    with open(args.elf, "rb") as handle:
+        target = Target(PpuElf(handle.read(), args.elf))
+    with open(args.disassembly, encoding="utf-8") as handle:
+        rows = json.load(handle)
+    for a in args.addresses:
+        lifted, vs = lift_variants(rows.get("%X" % a, []), a, target)
+        print("// 0x%X: %d variants" % (a, len(vs)))
+        for key, flags, code in vs[:args.show]:
+            print("//", key, flags)
+            print(code)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -8,9 +8,8 @@
  * Address  : 0x00391A30
  * Extent   : 0x00391A30 .. 0x00391AB0 (128 bytes, 32 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            places it at 0x3BEF14 by its unique bytes, and the tenth
- *            wave is run on the disc only: a match in the package is not
- *            claimed
+ *            places it at 0x3BEF14 by its unique bytes; the package is
+ *            not run for this source, and a match there is not claimed
  * Callee   : `sub_24ECC8`, at 0x0024ECC8 (disc)
  * Callee   : `sub_24EDC8`, at 0x0024EDC8 (disc)
  * Callee   : `sub_250538`, at 0x00250538 (disc)

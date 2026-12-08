@@ -8,7 +8,9 @@ baserom/
 work/pkg/
 work/eboot/
 work/analysis/
-work/lots/
+work/drafts/
+work/lift/
+work/*.tsv
 work/*.pkg
 work/*.rap
 work/*.klic
@@ -25,7 +27,7 @@ work/*.at3
 work/*.m4a
 !work/README.md
 !work/templates/
-!work/lots/.gitkeep
+!work/drafts/.gitkeep
 !work/analysis/.gitkeep
 
 # Generic binary artefacts

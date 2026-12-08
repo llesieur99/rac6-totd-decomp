@@ -1,12 +1,12 @@
 # The method
 
-The project works in **waves**. Each wave takes a bounded slice of the
-executable, produces a measured result and a written source, and ends with
-a pull request that says exactly what was proven.
+Each contribution takes a bounded slice of the executable, produces a
+measured result and a written source, and ends with a pull request that
+says exactly what was proven.
 
-## The foundation lot
+## The foundation
 
-The foundation lot is the work that has to exist before any function can be
+The foundation is the work that has to exist before any function can be
 matched:
 
 1. **Pin the target.** Record the package, the executable and the rebuilt
@@ -18,9 +18,9 @@ matched:
 4. **Map.** The program headers, the sections and the module names are
    recorded. Nothing is named yet; the map is addresses and sizes.
 
-## The body waves
+## The steps of a body
 
-A body wave takes one function and goes through the same steps:
+Each function goes through the same steps:
 
 1. **Find the boundary.** The retail build has no symbols, so the
    boundaries come from the analysis: the prologue/epilogue pattern of the
@@ -51,5 +51,5 @@ match of the program: see [GATES.md](GATES.md) and
 ## The agent protocol
 
 `PROMPT.md` is the starter prompt: it tells an agent what to read, what to
-produce and what never to publish. Each agent works in its own lot
-directory under `work/`, and only the root integrates.
+produce and what never to publish. Each agent works in its own
+directory under `work/drafts/`, and only the root integrates.

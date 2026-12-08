@@ -9,7 +9,7 @@
  * Extent   : 0x007F83B8 .. 0x007F83DC (36 bytes, 9 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x8237F0 by its order; the package is not run
- *            for this lot, and a match there is not claimed
+ *            for this source, and a match there is not claimed
  * Callee   : `sub_7F6AE0`, at 0x007F6AE0 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0

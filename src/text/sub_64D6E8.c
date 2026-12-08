@@ -9,7 +9,7 @@
  * Extent   : 0x0064D6E8 .. 0x0064D6F0 (8 bytes, 2 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x6749D0 by its repeated bytes, in address
- *            order; the package is not run for this lot, and a match
+ *            order; the package is not run for this source, and a match
  *            there is not claimed
  * Source   : the sibling project's `load_u32_4c65bc.c` (844f53d), renamed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),

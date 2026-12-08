@@ -323,7 +323,7 @@ functions of the disc's catalogue were set aside for it.  The gate now
 takes every stub of the text segment, and one of the 646 is left - its
 call goes to a function the catalogue does not hold, at `0x839628`.
 
-## What this means for a wave
+## What this means for the matching
 
 1. Recover the *grouping* of the functions, not only the functions: the
    translation unit changes the bytes.

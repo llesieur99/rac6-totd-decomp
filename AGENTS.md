@@ -52,7 +52,18 @@ not a MIPS one, and the retail build is stripped.
    once, in which order they are produced. A construct whose only purpose is
    to move a value into a different register is not accepted.
 10. **One writer in the clone.** Only the root integrates. Agents write in
-    their own lot directory under `work/`.
+    their own directory under `work/drafts/`.
+
+## The public text: the result, not the history of the work
+
+Everything the repository publishes - the sources and their headers, the
+documents, the tools' help, the commit messages and the pull requests -
+describes the code, the measurements, the method and the tools.  It does
+not tell the history of the work: no batch of the work is named,
+numbered or counted, and no count is split by the batch that produced
+it.  A body is described by what it is and how it is proven; a result is
+dated where the date matters.  `tools/check_repository.py` refuses, in
+the tracked text, the words that name such batches.
 
 ## The PS3 specifics that replace the PS2 ones
 

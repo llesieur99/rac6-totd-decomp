@@ -9,7 +9,7 @@
  * Extent   : 0x002776D8 .. 0x002776FC (36 bytes, 9 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            places it at 0x29251C by its repeated bytes, in address
- *            order; the package is not run for this lot, and a match
+ *            order; the package is not run for this source, and a match
  *            there is not claimed
  * Callee   : `sub_2D1168`, at 0x002D1168 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),

@@ -8,9 +8,8 @@
  * Address  : 0x005A7B28
  * Extent   : 0x005A7B28 .. 0x005A7B54 (44 bytes, 11 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            places it at 0x5D1244 by its unique bytes, and the tenth
- *            wave is run on the disc only: a match in the package is not
- *            claimed
+ *            places it at 0x5D1244 by its unique bytes; the package is
+ *            not run for this source, and a match there is not claimed
  * Callee   : `sub_60C778`, at 0x0060C778 (disc)
  * Callee   : `sub_8399AC`, at 0x008399AC (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
