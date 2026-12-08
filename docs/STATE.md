@@ -33,10 +33,16 @@
 > **The eighth wave** (8 December 2026) took 874 of the ready functions:
 > 291 from 21 source forms, 583 from a lifter that writes straight-line
 > code - leaves, and functions with calls - as C, in variants a batch
-> compile screens against the disc before the gate.  The project has
-> **1,570 byte-exact bodies** on the disc, 693 of them matched in the
-> package too; the other 877 are claimed on the disc only.  See
+> compile screens against the disc before the gate: 1,570 bodies on the
+> disc then, 693 of them matched in the package too.  See
 > [src/README.md](../src/README.md).
+>
+> **The ninth wave** (8 December 2026) took the 440 twins - functions
+> whose bytes are those of an accepted body, with no call - each with the
+> code of its twin, renamed: 433 empty functions and seven short leaves.
+> The project has **2,010 byte-exact bodies** on the disc, 740 of them
+> matched in the package too; the other 1,270 are claimed on the disc
+> only.  See [src/README.md](../src/README.md).
 >
 > **The tools** (8 December 2026): the compiler's recipe is in the
 > repository and rebuilds a compiler that passes the gate
