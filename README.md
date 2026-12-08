@@ -36,6 +36,7 @@ The target, the USA retail disc, has been read and measured:
 | Text segment | `0x10000`, 8,570,696 bytes |
 | Symbol table | **none** - the retail executable is stripped |
 | Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
+| Byte-exact bodies | **100**, each matched in both builds ([src/](src/README.md)) |
 
 The second build, the USA package, is kept with its own measurements:
 

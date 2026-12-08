@@ -104,7 +104,8 @@ displacements.  The pairing is very uneven:
 | below `0x700000` | 18,131 | 1,836 | 1,008 |
 | from `0x700000` | 3,597 | 3,407 | 1,590 |
 
-The upper part, where 33 of the 34 accepted bodies live, carries over
+The upper part, where 33 of the 34 bodies accepted at the change of
+target live, carries over
 almost entirely.  The lower part differs between the two releases beyond
 addresses and constants, and most of it has no identified counterpart yet.
 The pairing is a private analysis; what it gives the repository is the
@@ -145,7 +146,7 @@ disc address of every function the repository's sources name or list:
 
 | evidence | meaning | rows |
 |---|---|---|
-| `body-gate` | the accepted source matches at both addresses | 34 |
+| `body-gate` | the accepted source matches at both addresses | 100 (34 at the change of target, 66 from the fourth wave) |
 | `call-site` | the callee of a body that matches in both builds, read at the same instruction | 22 |
 | `masked-identical` | the same instructions apart from the call displacements, paired uniquely or in order | 22 |
 | `shape` | the same instructions apart from the immediates, unique in each build | 1 |
