@@ -20,6 +20,46 @@ function, at this address?
 
 A body that passes the body gate is a **candidate**. It is not yet counted.
 
+### Running it again
+
+Every accepted source states its claim in its header - the address on
+the disc, the extent, the flags, the package's address when the package
+is claimed, and the address of each callee in each build - and
+[`tools/verify_bodies.py`](../tools/verify_bodies.py) runs the gate on
+all of them, as written:
+
+```sh
+python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
+    [--disc work/disc/EBOOT.elf] [--package work/eboot/EBOOT.elf] \
+    [--keep work/gate] [--jobs 4] [file.c ...]
+```
+
+* the file is compiled once, with the flags of its header, and linked
+  once per build it claims, with each callee at its address in that
+  build;
+* the link step uses the build's own stub table: the stubs at the start
+  of the text segment, before the first function of the build's
+  catalogue ([`config/functions.tsv`](../config/functions.tsv) for the
+  disc, [`config/functions-npua80965.tsv`](../config/functions-npua80965.tsv)
+  for the package);
+* every byte of the extent is compared, and a body of another size
+  fails;
+* the claims are checked against
+  [`config/package-to-disc.tsv`](../config/package-to-disc.tsv): a body
+  claimed in both builds has its `body-gate` row with the same two
+  addresses, each callee is placed where the header says, and a body
+  claimed on the disc only is not one the table places in the package.
+
+The executables and the compiler are not in the repository, and no path
+to them is written in it: they are given on the command line, or by the
+environment (`RAC6_CELL`, `RAC6_DOCKER_IMAGE`, `RAC6_DISC_ELF`,
+`RAC6_PACKAGE_ELF`).  `--cell` is the directory that holds
+`host-linux/ppu/bin/ppu-lv2-gcc`; the compiler is a Linux program, and
+`--docker` names an image that runs it, with that directory mounted at
+`/usr/local/cell`.  With `--keep`, the linked candidates are kept under
+the names the proof commands of the headers compare
+(`<file>.disc.elf`, and `<file>.elf` for the package).
+
 The project holds two builds of the game - the disc, which is the target,
 and the package, the first target (see [TARGET.md](TARGET.md)).  An
 accepted body passes the body gate **in both**, at its address in each,

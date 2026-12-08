@@ -24,7 +24,7 @@ the package under `package`.
 | the module descriptor | 23,908 functions, 1,758 link units | 24,069 functions, 1,748 link units |
 | the TOC bases | `0x88FF38`, `0x89FF20`, `0x8AFE5C` | `0x8AB078`, `0x8BB068`, `0x8CB064` |
 | the official procedure descriptor | 8,182 procedures | 8,153 procedures |
-| the TOC-adjusting stubs | 1,037, from `0x10200` | 1,037, from `0x10200` |
+| the TOC-adjusting stubs | 1,039, from `0x10200` to `0x14350` | 1,037, from `0x10200` to `0x14330` |
 | the globals at the first TOC base | 120 slots, 15,870 sites, 9,034 functions | 121 slots, 17,789 sites, 8,732 functions |
 | the compiler stamps | 24 x `$Rev: 1826 $`, 8 x `$Rev: 1830 $` | the same |
 | the published catalogue | 22,134 addresses | 22,212 addresses |
@@ -192,6 +192,28 @@ that already has an alias keeps it, so that no function carries two names.
   for the compiler revision the retail used; on the disc the source itself
   looks different, and it has to be read again there.  This is an
   observation, not yet a reading.
+
+## What the public gate found
+
+`tools/verify_bodies.py` (2026-12-08) runs the body gate of every
+accepted source from the repository, and compares the **whole** extent
+each header claims; the private gate it replaces compared as many bytes
+as the compiler produced.  On its first run it found:
+
+* **two extents claimed past the body.**  `sub_7049FC` was written as 44
+  bytes and `sub_813788` as 40, up to the next function of the catalogue;
+  the body of each is 36 bytes, up to its return, and only those were
+  compared.  The words after the return - two branches, a `nop` of
+  padding - are not produced by the source.  The headers now claim the
+  36 bytes; the count of bodies does not change.
+* **one header with an inclusive end.**  `float_to_short_6f0250.c` gave
+  its extent as `0x6CB290 .. 0x6CB2DF`; every other header ends the
+  extent at the first byte after it.  It now reads `0x6CB290 .. 0x6CB2E0`.
+* **two more stubs on the disc.**  The disc's stub table runs to
+  `0x14350` - 1,039 stubs, two more than the package's, called 45 times
+  with the TOC restore - and the count above was read with the package's
+  bounds.  The gate takes each build's table up to the first function of
+  its own catalogue.
 
 ## What is still the package's
 

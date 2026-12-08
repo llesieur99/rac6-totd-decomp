@@ -6,15 +6,15 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Address  : 0x007E8350
- * Extent   : 0x007E8350 .. 0x007E8378 (40 bytes, 10 instructions)
- * Package  : NPUA80965 v01.00, at 0x00813788 .. 0x008137B0
+ * Extent   : 0x007E8350 .. 0x007E8374 (36 bytes, 9 instructions)
+ * Package  : NPUA80965 v01.00, at 0x00813788 .. 0x008137AC
  *            (the first target; the same source matches there too)
  * Callee   : `sub_812298`, at 0x007E6E60 (disc) and 0x00812298 (package)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4
- * Result   : **byte-exact on both builds**.  The 40 bytes at 0x007E8350 on
+ * Result   : **byte-exact on both builds**.  The 36 bytes at 0x007E8350 on
  *            the disc and at 0x00813788 in the package are reproduced.
  *
  * The proof
@@ -25,11 +25,21 @@
  *
  *     python tools/compare_body.py --elf work/disc/EBOOT.elf \
  *         --object work/gate/sub_813788.disc.elf --address 0x007E8350
- *     match: 40 bytes at 0x007E8350
+ *     match: 36 bytes at 0x007E8350
  *
  *     python tools/compare_body.py --elf work/eboot/EBOOT.elf \
  *         --object work/gate/sub_813788.elf --address 0x00813788
- *     match: 40 bytes at 0x00813788
+ *     match: 36 bytes at 0x00813788
+ *
+ * The extent
+ * ----------
+ * The body ends at its return: 36 bytes.  Until 2026-12-08 the header
+ * claimed 40, up to the next function of the catalogue (0x007E8378 on the
+ * disc, 0x008137B0 in the package), but the comparison only ever covered
+ * the 36 bytes the compiler produces.  The word after the return is a
+ * `nop`, padding before the next function: the source does not produce
+ * it, and the claim does not cover it.  tools/verify_bodies.py, which
+ * compares the whole extent, found it.
  *
  * What the code does
  * ------------------

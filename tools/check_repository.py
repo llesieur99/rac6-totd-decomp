@@ -2,7 +2,8 @@
 
 The check is structural, not a substitute for reading a diff, but it catches
 the mistakes that happen most often: a committed package, an extracted
-executable, a licence file, a disassembly listing or a build artefact.
+executable, a licence file, a disassembly listing, a build artefact or a
+path of one machine.
 """
 
 from __future__ import annotations
@@ -37,6 +38,15 @@ KEY_PATTERNS = (
     re.compile(r"SDAT_KEY\s*="),
     re.compile(r"EDAT_KEY"),
     re.compile(r"[0-9A-Fa-f]{64}\s*,\s*\"[0-9A-Fa-f]{64}\""),
+)
+
+# A path of one machine - a drive letter, a home directory - says whose
+# machine the work was done on, and works on no other.  The repository's
+# paths are relative to it; the private files are given on the command
+# line or by the environment.
+PERSONAL_PATH = re.compile(
+    r"(?<![\w%$])[A-Za-z]:[\\/][\w.$-]"         # C:\... or C:/...
+    r"|(?<![\w.])/(?:Users|home)/[\w.-]+"       # /Users/<name>, /home/<name>
 )
 
 # Text files that may legitimately contain the words above (documentation).
@@ -117,12 +127,17 @@ def check() -> list[str]:
             problems.append(f"forbidden file type: {rel}")
         if not rel.endswith(TEXT_SUFFIXES):
             continue
-        if rel in KEY_EXEMPT:
-            continue
         try:
             with open(os.path.join(ROOT, rel), "r", encoding="utf-8", errors="replace") as handle:
                 text = handle.read()
         except OSError:
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            hit = PERSONAL_PATH.search(line)
+            if hit and rel != "tools/check_repository.py":
+                problems.append(f"personal path in {rel}:{number}: {line.strip()[:80]!r}")
+                break
+        if rel in KEY_EXEMPT:
             continue
         for pattern in KEY_PATTERNS:
             if pattern.search(text):

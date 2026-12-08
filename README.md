@@ -144,6 +144,18 @@ python tools/ppu_elf.py sections work/disc/EBOOT.elf
 python tools/ppu_elf.py symbols  work/disc/EBOOT.elf
 ```
 
+The body gate of every accepted source runs again with one command.  It
+needs the two rebuilt executables and the build of the SDK's compiler
+(a Linux program; elsewhere, an image that runs it); their places are
+given on the command line, never written in the repository:
+
+```sh
+python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
+    --disc work/disc/EBOOT.elf --package work/eboot/EBOOT.elf
+```
+
+See [docs/GATES.md](docs/GATES.md).
+
 ## Public boundary
 
 This repository publishes **written** source, reusable tools, research

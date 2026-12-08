@@ -6,6 +6,8 @@ A function reaches this directory after the body gate and the placement
 gate pass, and it carries the proof of its own claim: the target, the
 address, the extent, the compiler, the flags, the exact commands that
 reproduce the comparison, and what is still a hypothesis.
+[`tools/verify_bodies.py`](../tools/verify_bodies.py) runs every claim
+again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 
 | File | Function | Disc (the target) | Package | Bytes | Result |
 |---|---|---|---|---|---|
@@ -13,7 +15,7 @@ reproduce the comparison, and what is still a hypothesis.
 | [`text/float_to_short_6f0250.c`](text/float_to_short_6f0250.c) | a floating point conversion | `0x6CB290` | `0x6F0250` | 80 | **byte-exact on both** |
 | [`text/sub_7049B4.c`](text/sub_7049B4.c) | a wrapper | `0x6D9344` | `0x7049B4` | 36 | **byte-exact on both** |
 | [`text/sub_7049D8.c`](text/sub_7049D8.c) | a wrapper | `0x6D9368` | `0x7049D8` | 36 | **byte-exact on both** |
-| [`text/sub_7049FC.c`](text/sub_7049FC.c) | a wrapper | `0x6D938C` | `0x7049FC` | 44 | **byte-exact on both** |
+| [`text/sub_7049FC.c`](text/sub_7049FC.c) | a wrapper | `0x6D938C` | `0x7049FC` | 36 | **byte-exact on both** |
 | [`text/sub_709AB8.c`](text/sub_709AB8.c) | a wrapper | `0x6DE448` | `0x709AB8` | 36 | **byte-exact on both** |
 | [`text/sub_70BAD4.c`](text/sub_70BAD4.c) | a wrapper | `0x6E0464` | `0x70BAD4` | 36 | **byte-exact on both** |
 | [`text/sub_70BAF8.c`](text/sub_70BAF8.c) | a wrapper | `0x6E0488` | `0x70BAF8` | 36 | **byte-exact on both** |
@@ -42,7 +44,7 @@ reproduce the comparison, and what is still a hypothesis.
 | [`text/sub_79F6C0.c`](text/sub_79F6C0.c) | a wrapper | `0x774284` | `0x79F6C0` | 36 | **byte-exact on both** |
 | [`text/sub_7C581C.c`](text/sub_7C581C.c) | a wrapper | `0x79A3E0` | `0x7C581C` | 36 | **byte-exact on both** |
 | [`text/sub_7D1A7C.c`](text/sub_7D1A7C.c) | a wrapper | `0x7A6640` | `0x7D1A7C` | 36 | **byte-exact on both** |
-| [`text/sub_813788.c`](text/sub_813788.c) | a wrapper | `0x7E8350` | `0x813788` | 40 | **byte-exact on both** |
+| [`text/sub_813788.c`](text/sub_813788.c) | a wrapper | `0x7E8350` | `0x813788` | 36 | **byte-exact on both** |
 | [`text/sub_24B88.c`](text/sub_24B88.c) | returns a constant | `0x24B88` | `0x25FD0` | 8 | **byte-exact on both** |
 | [`text/sub_F6498.c`](text/sub_F6498.c) | an accessor: a 32-bit field | `0xF6498` | `0xFF3C0` | 8 | **byte-exact on both** |
 | [`text/sub_16F368.c`](text/sub_16F368.c) | a setter: a 32-bit field | `0x16F368` | `0x17D918` | 8 | **byte-exact on both** |

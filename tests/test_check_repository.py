@@ -50,5 +50,33 @@ class ListingTest(unittest.TestCase):
         self.assertTrue(check_repository.LISTING.match("  0x00010204  addis  r2, r2, 2"))
 
 
+class PersonalPathTest(unittest.TestCase):
+    # The examples are put together at run time, so that this file holds
+    # no path of its own for the guard to find.
+    DRIVE = "X" + ":"
+    SEP = chr(92)
+
+    def test_a_drive_path_is_personal(self):
+        for line in ("python try.py " + self.SEP.join([self.DRIVE, "games", "disc", "EBOOT.elf"]),
+                     'ELF = r"' + self.SEP.join([self.DRIVE, "Users", "someone", "EBOOT.elf"]) + '"',
+                     "--cell " + self.DRIVE + "/toolchain/out",
+                     "(see " + self.DRIVE + "/dumps/game)"):
+            self.assertTrue(check_repository.PERSONAL_PATH.search(line), line)
+
+    def test_a_home_directory_is_personal(self):
+        for home in ("Users", "home"):
+            line = "cd /" + home + "/someone/projects"
+            self.assertTrue(check_repository.PERSONAL_PATH.search(line), line)
+
+    def test_relative_paths_and_addresses_are_not(self):
+        for line in ("python tools/compare_body.py --elf work/disc/EBOOT.elf",
+                     "see https://github.com/ps3dev/ps3toolchain",
+                     '"-v", "%s:/src:ro" % os.path.abspath(path)',
+                     "the stub at 0x10200: four instructions",
+                     "a ratio of 3:2, and a time of 12:30",
+                     "mounted in the image at /usr/local/cell"):
+            self.assertIsNone(check_repository.PERSONAL_PATH.search(line), line)
+
+
 if __name__ == "__main__":
     unittest.main()

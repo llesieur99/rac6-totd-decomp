@@ -6,8 +6,8 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Address  : 0x6CB290
- * Extent   : 0x6CB290 .. 0x6CB2DF (80 bytes, 20 instructions)
- * Package  : NPUA80965 v01.00, at 0x6F0250 .. 0x6F029F
+ * Extent   : 0x6CB290 .. 0x6CB2E0 (80 bytes, 20 instructions)
+ * Package  : NPUA80965 v01.00, at 0x6F0250 .. 0x6F02A0
  *            (the first target; the same source matches there too)
  * Callee   : `sub_84B3E8`, at 0x81FE78 (disc) and 0x84B3E8 (package)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),

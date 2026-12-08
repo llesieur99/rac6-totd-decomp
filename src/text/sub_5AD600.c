@@ -24,7 +24,8 @@
  * build's family, linked at the measured address, and compared with the
  * disc's bytes:
  *
- *     python tools/compare_body.py --elf work/disc/EBOOT.elf  *         --object work/gate/sub_5AD600.disc.elf --address 0x005AD600
+ *     python tools/compare_body.py --elf work/disc/EBOOT.elf \
+ *         --object work/gate/sub_5AD600.disc.elf --address 0x005AD600
  *     match: 8 bytes at 0x005AD600
  *
  * The extent

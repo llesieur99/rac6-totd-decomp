@@ -1,0 +1,494 @@
+"""Run the body gate of the accepted sources, on every build they claim.
+
+Each file of src/text states its claim in its header: the address on the
+disc - the target - and the extent, the flags, the package's address when
+the package is claimed too, and the address of every callee in each build.
+The tool takes the claim as written.  It compiles the file with the SDK's
+compiler, links it at the claimed address with the callees placed at
+theirs, applies the link step - the SDK's TOC-adjusting call rule, with
+the build's own stub table - and compares every byte of the extent with
+the build's executable.  It also checks the claims against
+config/package-to-disc.tsv.
+
+Nothing of the game is in the repository, and no path is written in this
+tool: the two rebuilt executables and the compiler are given on the
+command line, or by the environment.
+
+    python tools/verify_bodies.py --cell <the compiler's root> \\
+        [--disc work/disc/EBOOT.elf] [--package work/eboot/EBOOT.elf] \\
+        [--docker <image>] [--jobs 4] [--keep work/gate] [--tsv <file>] \\
+        [sub_7049B4.c ...]
+
+`--cell` is the directory that holds host-linux/ppu/bin/ppu-lv2-gcc, the
+build of the SDK's compiler (see docs/COMPILER.md).  The compiler is a
+Linux program: elsewhere, `--docker` names an image that can run it, and
+the directory is mounted in it at /usr/local/cell.  The environment
+variables RAC6_CELL, RAC6_DOCKER_IMAGE, RAC6_DISC_ELF and RAC6_PACKAGE_ELF
+stand for the options; the executables default to the places the proof
+commands of the headers name, under the repository's work/.
+
+With `--keep DIR`, the linked candidates are kept as DIR/<file>.disc.elf
+and DIR/<file>.elf (the package's): the objects those proof commands
+compare.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass, field
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from ppu_elf import PpuElf, ElfError  # noqa: E402
+from ppu_stubs import stub_table  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "src", "text")
+TABLE = os.path.join(ROOT, "config", "package-to-disc.tsv")
+CATALOGUES = {
+    "disc": os.path.join(ROOT, "config", "functions.tsv"),
+    "package": os.path.join(ROOT, "config", "functions-npua80965.tsv"),
+}
+DEFAULT_ELF = {
+    "disc": os.path.join("work", "disc", "EBOOT.elf"),
+    "package": os.path.join("work", "eboot", "EBOOT.elf"),
+}
+BUILDS = ("disc", "package")
+
+# where the compiler's root is mounted in the container
+CELL_IN_IMAGE = "/usr/local/cell"
+BIN = "host-linux/ppu/bin"
+
+NOP = 0x60000000
+TOC_RESTORE = 0xE8410028        # ld r2, 0x28(r1)
+
+
+class ClaimError(ValueError):
+    """A header that does not state a complete claim."""
+
+
+# ---------------------------------------------------------------- claims
+@dataclass
+class Claim:
+    """What a file of src/text says it reproduces."""
+
+    file: str
+    disc: int
+    size: int
+    flags: list[str]
+    package: int | None = None
+    # alias -> (disc address, package address or None)
+    callees: dict[str, tuple[int, int | None]] = field(default_factory=dict)
+
+    def address(self, build: str) -> int | None:
+        return self.disc if build == "disc" else self.package
+
+    def symbols(self, build: str) -> dict[str, int]:
+        out = {}
+        for alias, (disc, package) in self.callees.items():
+            value = disc if build == "disc" else package
+            if value is not None:
+                out[alias] = value
+        return out
+
+
+HEX = r"0x[0-9A-Fa-f]+"
+ADDRESS = re.compile(r"^\s*\*\s*Address\s*:\s*(" + HEX + r")", re.M)
+EXTENT = re.compile(r"^\s*\*\s*Extent\s*:\s*(" + HEX + r")\s*\.\.\s*(" + HEX + r")\s*\((\d+) bytes", re.M)
+PACKAGE = re.compile(r"^\s*\*\s*Package\s*:\s*[A-Z]{4}\d{5} v\d\d\.\d\d, at (" + HEX + r")\s*\.\.\s*(" + HEX + r")", re.M)
+CALLEE = re.compile(r"^\s*\*\s*Callee\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+FLAGS = re.compile(r"^\s*\*\s*Flags\s*:\s*(.+?)\s*$", re.M)
+DEFINITION = re.compile(r"^[A-Za-z_][\w \*]*?\b(\w+)\s*\([^;{}]*?\)\s*\{", re.M)
+CALL = re.compile(r"\b(sub_[0-9A-Fa-f]+)\s*\(")
+
+
+def parse_claim(name: str, text: str) -> Claim:
+    """Read the claim of one file from its header comment."""
+    head, sep, code = text.partition("*/")
+    if not sep:
+        raise ClaimError("no header comment")
+    address = ADDRESS.search(head)
+    extent = EXTENT.search(head)
+    flags = FLAGS.search(head)
+    if not (address and extent and flags):
+        raise ClaimError("the header lacks its Address, Extent or Flags")
+    disc = int(address.group(1), 16)
+    start, end, size = int(extent.group(1), 16), int(extent.group(2), 16), int(extent.group(3))
+    if start != disc or end - start != size:
+        raise ClaimError("the extent does not agree with the address and the size")
+    claim = Claim(name, disc, size, flags.group(1).split())
+    package = PACKAGE.search(head)
+    if package:
+        p_start, p_end = int(package.group(1), 16), int(package.group(2), 16)
+        if p_end - p_start != size:
+            raise ClaimError("the package's extent does not have the claimed size")
+        claim.package = p_start
+    for alias, disc_addr, package_addr in CALLEE.findall(head):
+        claim.callees[alias] = (int(disc_addr, 16), int(package_addr, 16) if package_addr else None)
+    defined = set(DEFINITION.findall(code))
+    called = set(CALL.findall(code)) - defined
+    missing = sorted(called - set(claim.callees))
+    if missing:
+        raise ClaimError("the code calls %s, which the header does not place" % ", ".join(missing))
+    if claim.package is not None:
+        unplaced = sorted(a for a in called if claim.callees[a][1] is None)
+        if unplaced:
+            raise ClaimError("the package is claimed, but %s has no package address" % ", ".join(unplaced))
+    return claim
+
+
+# ---------------------------------------------------------------- the link step
+def linker_script(address: int, symbols: dict[str, int]) -> str:
+    """A minimal script: the body at its address, the callees at theirs.
+
+    GCC 4.1 calls an undefined function through a dot-alias, so each callee
+    is placed under both names."""
+    lines = ["SECTIONS", "{"]
+    for name in sorted(symbols):
+        lines.append("  .%s = 0x%X;" % (name, symbols[name]))
+        lines.append("  %s = 0x%X;" % (name, symbols[name]))
+    lines.append("  .text 0x%X : { *(.text) }" % address)
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def apply_link_rule(words: list[int], base: int, stubs: frozenset[int] | set[int]) -> int:
+    """The SDK's TOC-adjusting call rule: the `nop` the compiler leaves after
+    a call becomes the TOC restore when the call goes through a stub.
+    Returns the number of delay slots rewritten."""
+    patched = 0
+    for index in range(len(words) - 1):
+        word = words[index]
+        if (word & 0xFC000003) != 0x48000001:     # bl, relative, with link
+            continue
+        displacement = word & 0x03FFFFFC
+        if displacement & 0x02000000:
+            displacement -= 0x04000000
+        target = (base + 4 * index + displacement) & 0xFFFFFFFF
+        if target in stubs and words[index + 1] == NOP:
+            words[index + 1] = TOC_RESTORE
+            patched += 1
+    return patched
+
+
+def text_section(data: bytes) -> tuple[int, int, int]:
+    """The (file offset, address, size) of the .text section of a
+    big-endian ELF."""
+    if data[:4] != b"\x7fELF" or data[5] != 2:
+        raise ElfError("not a big-endian ELF")
+    is64 = data[4] == 2
+    if is64:
+        shoff = struct.unpack_from(">Q", data, 0x28)[0]
+        shentsize, shnum, shstrndx = struct.unpack_from(">3H", data, 0x3A)
+    else:
+        shoff = struct.unpack_from(">I", data, 0x20)[0]
+        shentsize, shnum, shstrndx = struct.unpack_from(">3H", data, 0x2E)
+    raw = []
+    for index in range(shnum):
+        offset = shoff + index * shentsize
+        name_off = struct.unpack_from(">I", data, offset)[0]
+        if is64:
+            addr, sh_offset, size = struct.unpack_from(">3Q", data, offset + 16)
+        else:
+            addr, sh_offset, size = struct.unpack_from(">3I", data, offset + 12)
+        raw.append((name_off, addr, sh_offset, size))
+    strtab = raw[shstrndx][2]
+    for name_off, addr, sh_offset, size in raw:
+        end = data.index(b"\x00", strtab + name_off)
+        if data[strtab + name_off:end] == b".text":
+            return sh_offset, addr, size
+    raise ElfError("no .text section")
+
+
+def link_step(path: str, stubs: frozenset[int]) -> bytes:
+    """Apply the call rule to a linked candidate, in place; return its code."""
+    with open(path, "rb") as handle:
+        data = bytearray(handle.read())
+    offset, base, size = text_section(bytes(data))
+    words = list(struct.unpack_from(">%dI" % (size // 4), data, offset))
+    if apply_link_rule(words, base, stubs):
+        struct.pack_into(">%dI" % len(words), data, offset, *words)
+        with open(path, "wb") as handle:
+            handle.write(bytes(data))
+    return bytes(data[offset:offset + size])
+
+
+def stub_set(elf: PpuElf, first_function: int) -> frozenset[int]:
+    """The stub table at the start of the text segment: every stub before
+    the first function of the build's published catalogue."""
+    segment = elf.segment_for(first_function)
+    if segment is None:
+        raise ElfError("the catalogue's first address is not in a segment")
+    return frozenset(stub_table(elf, segment.vaddr, first_function))
+
+
+def first_catalogue_address(path: str) -> int:
+    with open(path, encoding="utf-8") as handle:
+        return min(int(line.split("\t", 1)[0], 16) for line in handle if line.startswith("0x"))
+
+
+# ---------------------------------------------------------------- the compiler
+def compile_commands(source: str, out_dir: str, flags: list[str], links: dict[str, str],
+                     cell: str, image: str | None) -> list[list[str]]:
+    """The commands that compile the file once and link it once per build.
+
+    `links` maps an output name to its linker script, both in `out_dir`."""
+    compile_flags = ["-c", "-nostdinc", "-fno-builtin"] + flags
+    if image:
+        steps = ["%s/%s/ppu-lv2-gcc %s -o /out/candidate.o /src/%s"
+                 % (CELL_IN_IMAGE, BIN, " ".join(shlex.quote(f) for f in compile_flags),
+                    shlex.quote(os.path.basename(source)))]
+        for output, script in links.items():
+            steps.append("%s/%s/ppu-lv2-ld -T /out/%s -o /out/%s /out/candidate.o"
+                         % (CELL_IN_IMAGE, BIN, shlex.quote(script), shlex.quote(output)))
+        return [["docker", "run", "--rm",
+                 "-v", "%s:/src:ro" % os.path.abspath(os.path.dirname(source)),
+                 "-v", "%s:/out" % os.path.abspath(out_dir),
+                 "-v", "%s:%s:ro" % (os.path.abspath(cell), CELL_IN_IMAGE),
+                 image, "sh", "-c", " && ".join(steps)]]
+    bindir = os.path.join(cell, *BIN.split("/"))
+    obj = os.path.join(out_dir, "candidate.o")
+    commands = [[os.path.join(bindir, "ppu-lv2-gcc")] + compile_flags + ["-o", obj, source]]
+    for output, script in links.items():
+        commands.append([os.path.join(bindir, "ppu-lv2-ld"), "-T", os.path.join(out_dir, script),
+                         "-o", os.path.join(out_dir, output), obj])
+    return commands
+
+
+# ---------------------------------------------------------------- the gate
+def compare_code(retail: bytes, code: bytes, address: int, size: int) -> str:
+    """'match: ...' or the first difference, in the words of compare_body."""
+    if len(code) != size:
+        return "size: the linked body is %d bytes, the claim says %d" % (len(code), size)
+    for index in range(size):
+        if retail[index] != code[index]:
+            return "difference at 0x%X (+%d bytes in)" % (address + index, index)
+    return "match: %d bytes at 0x%X" % (size, address)
+
+
+_WORKER: dict = {}
+
+
+def _init(options: dict, stubs: dict) -> None:
+    _WORKER["options"] = options
+    _WORKER["stubs"] = stubs
+    _WORKER["elf"] = {}
+    for build, path in options["elf"].items():
+        with open(path, "rb") as handle:
+            _WORKER["elf"][build] = PpuElf(handle.read(), path)
+
+
+def gate(claim: Claim) -> dict:
+    """Compile, link and compare one claim on each build it names."""
+    options = _WORKER["options"]
+    builds = [b for b in BUILDS if claim.address(b) is not None and b in _WORKER["elf"]]
+    result = {"file": claim.file, "disc": claim.disc, "package": claim.package}
+    for build in BUILDS:
+        if claim.address(build) is None:
+            result[build + "_result"] = "not claimed"
+        elif build not in _WORKER["elf"]:
+            result[build + "_result"] = "not run: no executable"
+    out_dir = tempfile.mkdtemp(prefix="verify-bodies-")
+    try:
+        links = {}
+        for build in builds:
+            script = "%s.lds" % build
+            with open(os.path.join(out_dir, script), "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(linker_script(claim.address(build), claim.symbols(build)))
+            links["%s.elf" % build] = script
+        source = os.path.join(options["src"], claim.file)
+        log = ""
+        for command in compile_commands(source, out_dir, claim.flags, links,
+                                        options["cell"], options["image"]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            log += done.stdout + done.stderr
+            if done.returncode != 0:
+                break
+        for build in builds:
+            linked = os.path.join(out_dir, "%s.elf" % build)
+            if not os.path.exists(linked):
+                result[build + "_result"] = "compile/link failed: " + " ".join(log.split())[-200:]
+                continue
+            code = link_step(linked, _WORKER["stubs"][build])
+            address = claim.address(build)
+            retail = _WORKER["elf"][build].read_vaddr(address, claim.size)
+            result[build + "_result"] = compare_code(retail, code, address, claim.size)
+            if options["keep"]:
+                stem = os.path.splitext(claim.file)[0]
+                suffix = ".disc.elf" if build == "disc" else ".elf"
+                shutil.copyfile(linked, os.path.join(options["keep"], stem + suffix))
+    finally:
+        shutil.rmtree(out_dir, ignore_errors=True)
+    return result
+
+
+def status(value: str) -> str:
+    """One word for a result: match, not claimed, not run or FAIL."""
+    if value.startswith("match:"):
+        return "match"
+    if value == "not claimed":
+        return value
+    if value.startswith("not run"):
+        return "not run"
+    return "FAIL"
+
+
+# ---------------------------------------------------------------- the table
+def read_table(path: str) -> dict[int, tuple[int | None, str, str, str]]:
+    """package address -> (disc address or None, alias, role, evidence)"""
+    rows = {}
+    with open(path, encoding="utf-8") as handle:
+        for line in handle:
+            if not line.startswith("0x"):
+                continue
+            package, disc, alias, role, evidence = line.rstrip("\n").split("\t")
+            rows[int(package, 16)] = (None if disc == "-" else int(disc, 16), alias, role, evidence)
+    return rows
+
+
+def check_table(claims: list[Claim], rows: dict, complete: bool) -> list[str]:
+    """The claims against config/package-to-disc.tsv."""
+    problems = []
+    placed = {disc: package for package, (disc, *_rest) in rows.items() if disc is not None}
+    for claim in claims:
+        if claim.package is None:
+            if claim.disc in placed:
+                problems.append("%s: the table places 0x%X in the package at 0x%X, the header claims the disc only"
+                                % (claim.file, claim.disc, placed[claim.disc]))
+            continue
+        row = rows.get(claim.package)
+        if row is None:
+            problems.append("%s: no row for the package address 0x%X" % (claim.file, claim.package))
+        elif row[0] != claim.disc or row[3] != "body-gate":
+            problems.append("%s: the row of 0x%X says %s (%s), the header 0x%X"
+                            % (claim.file, claim.package, "-" if row[0] is None else "0x%X" % row[0],
+                               row[3], claim.disc))
+        for alias, (disc, package) in sorted(claim.callees.items()):
+            if package is None:
+                continue
+            callee = rows.get(package)
+            if callee is None or callee[0] != disc:
+                problems.append("%s: the callee %s at 0x%X is not placed at 0x%X by the table"
+                                % (claim.file, alias, package, disc))
+    if complete:
+        claimed = {c.package for c in claims if c.package is not None}
+        for package, (_disc, alias, _role, evidence) in sorted(rows.items()):
+            if evidence == "body-gate" and package not in claimed:
+                problems.append("the table's body-gate row 0x%X (%s) is claimed by no file" % (package, alias))
+    return problems
+
+
+# ---------------------------------------------------------------- main
+def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):  # pragma: no cover
+            pass
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("files", nargs="*", help="files of src/text to run (default: all)")
+    parser.add_argument("--cell", default=os.environ.get("RAC6_CELL"),
+                        help="the compiler's root, holding %s (or RAC6_CELL)" % BIN)
+    parser.add_argument("--docker", default=os.environ.get("RAC6_DOCKER_IMAGE"),
+                        help="an image that runs the compiler (or RAC6_DOCKER_IMAGE)")
+    parser.add_argument("--disc", default=os.environ.get("RAC6_DISC_ELF", DEFAULT_ELF["disc"]),
+                        help="the disc's rebuilt PPU ELF (or RAC6_DISC_ELF)")
+    parser.add_argument("--package", default=os.environ.get("RAC6_PACKAGE_ELF", DEFAULT_ELF["package"]),
+                        help="the package's rebuilt PPU ELF (or RAC6_PACKAGE_ELF)")
+    parser.add_argument("--disc-only", action="store_true",
+                        help="run the disc alone, without the package's executable")
+    parser.add_argument("--jobs", type=int, default=4, help="files run at once")
+    parser.add_argument("--src", default=SRC, help="the directory of the sources (default: src/text)")
+    parser.add_argument("--keep", help="keep the linked candidates in this directory")
+    parser.add_argument("--tsv", help="write the results to this file")
+    args = parser.parse_args(argv)
+
+    if not args.cell:
+        print("error: give the compiler's root with --cell or RAC6_CELL", file=sys.stderr)
+        return 2
+    if not args.docker and not os.path.isfile(os.path.join(args.cell, *BIN.split("/"), "ppu-lv2-gcc")):
+        print("error: no %s/ppu-lv2-gcc under --cell (with --docker the compiler runs in the image)"
+              % BIN, file=sys.stderr)
+        return 2
+    elf_paths = {"disc": args.disc} if args.disc_only else {"disc": args.disc, "package": args.package}
+    for build, path in elf_paths.items():
+        if not os.path.isfile(path):
+            print("error: the %s's executable is not at %s" % (build, path), file=sys.stderr)
+            return 2
+    if args.keep:
+        os.makedirs(args.keep, exist_ok=True)
+
+    names = sorted(n for n in os.listdir(args.src) if n.endswith(".c"))
+    if args.files:
+        wanted = {os.path.basename(f) for f in args.files}
+        unknown = sorted(wanted - set(names))
+        if unknown:
+            print("error: not in %s: %s" % (args.src, ", ".join(unknown)), file=sys.stderr)
+            return 2
+        names = [n for n in names if n in wanted]
+
+    claims, problems = [], []
+    for name in names:
+        with open(os.path.join(args.src, name), encoding="utf-8") as handle:
+            try:
+                claims.append(parse_claim(name, handle.read()))
+            except ClaimError as exc:
+                problems.append("%s: %s" % (name, exc))
+    whole = not args.files and os.path.abspath(args.src) == os.path.abspath(SRC)
+    problems += check_table(claims, read_table(TABLE), complete=whole)
+
+    try:
+        stubs = {}
+        for build, path in elf_paths.items():
+            with open(path, "rb") as handle:
+                elf = PpuElf(handle.read(), path)
+            stubs[build] = stub_set(elf, first_catalogue_address(CATALOGUES[build]))
+    except (OSError, ElfError) as exc:
+        print("error: %s" % exc, file=sys.stderr)
+        return 2
+
+    options = {"cell": args.cell, "image": args.docker, "keep": args.keep, "elf": elf_paths,
+               "src": args.src}
+    results = []
+    with ProcessPoolExecutor(max_workers=max(1, args.jobs), initializer=_init,
+                             initargs=(options, stubs)) as pool:
+        for row in pool.map(gate, claims):
+            results.append(row)
+            print("%-24s disc 0x%06X %-6s package %-9s %s" % (
+                row["file"], row["disc"], status(row["disc_result"]),
+                "0x%06X" % row["package"] if row["package"] is not None else "-",
+                status(row["package_result"])), flush=True)
+            for build in BUILDS:
+                if status(row[build + "_result"]) == "FAIL":
+                    print("    %s: %s" % (build, row[build + "_result"]), flush=True)
+
+    if args.tsv:
+        with open(args.tsv, "w", encoding="utf-8", newline="\n") as out:
+            out.write("file\tdisc\tdisc_result\tpackage\tpackage_result\n")
+            for row in results:
+                out.write("%s\t0x%X\t%s\t%s\t%s\n" % (
+                    row["file"], row["disc"], row["disc_result"],
+                    "-" if row["package"] is None else "0x%X" % row["package"], row["package_result"]))
+
+    disc_ok = sum(1 for r in results if r["disc_result"].startswith("match:"))
+    package_claims = [r for r in results if r["package"] is not None and "package" in elf_paths]
+    package_ok = sum(1 for r in package_claims if r["package_result"].startswith("match:"))
+    for problem in problems:
+        print("claim: %s" % problem)
+    print("\ndisc: %d/%d match   package: %d/%d claimed match   claims: %d problem(s)"
+          % (disc_ok, len(results), package_ok, len(package_claims), len(problems)))
+    ok = disc_ok == len(results) and package_ok == len(package_claims) and not problems
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

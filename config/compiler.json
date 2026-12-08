@@ -77,7 +77,7 @@
       "addresses": ["0x7049FC", "0x787570", "0x787594", "0x7875B8", "0x7875DC", "0x787600", "0x787624", "0x787648", "0x79F654", "0x79F678", "0x79F69C", "0x79F6C0", "0x7C581C", "0x813788"],
       "bytes": 36,
       "flags": ["-O2", "-falign-functions=4"],
-      "result": "36 of 36 bytes each, 40 for 0x813788 and 44 for 0x7049FC"
+      "result": "36 of 36 bytes each (0x813788 and 0x7049FC were first written as 40 and 44 bytes, past the return; corrected 2026-12-08)"
     },
     {
       "function": "the second wave, the wrappers of a file compiled at -O1",

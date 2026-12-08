@@ -213,7 +213,7 @@ The rebuilt compiler is not a claim: it reproduces the retail bytes of
 | `float_to_short` | `0x6F0250` | 80 | `-O2` | **match** |
 | `sub_7049B4` | `0x7049B4` | 36 | `-O2 -falign-functions=4` | **match** |
 | `sub_7049D8` | `0x7049D8` | 36 | `-O2 -falign-functions=4` | **match** |
-| `sub_7049FC` | `0x7049FC` | 44 | `-O2 -falign-functions=4` | **match** |
+| `sub_7049FC` | `0x7049FC` | 36 | `-O2 -falign-functions=4` | **match** |
 | `sub_709AB8` | `0x709AB8` | 36 | `-O2 -falign-functions=4` | **match** |
 | `sub_70BAD4` | `0x70BAD4` | 36 | `-O2 -falign-functions=4` | **match** |
 | `sub_70BAF8` | `0x70BAF8` | 36 | `-O2 -falign-functions=4` | **match** |
@@ -242,7 +242,14 @@ The rebuilt compiler is not a claim: it reproduces the retail bytes of
 | `sub_79F6C0` | `0x79F6C0` | 36 | `-O2 -falign-functions=4` | **match** |
 | `sub_7C581C` | `0x7C581C` | 36 | `-O2 -falign-functions=4` | **match** |
 | `sub_7D1A7C` | `0x7D1A7C` | 36 | `-O1 -falign-functions=4` | **match** |
-| `sub_813788` | `0x813788` | 40 | `-O2 -falign-functions=4` | **match** |
+| `sub_813788` | `0x813788` | 36 | `-O2 -falign-functions=4` | **match** |
+
+The sizes of `sub_7049FC` and `sub_813788` were first written as 44 and
+40 bytes, up to the next function of the catalogue; the body of each is
+36 bytes, up to its return, and only those were ever compared.  The
+words after the return - two branches, a `nop` of padding - are not
+produced by the source.  Corrected on 2026-12-08, when
+`tools/verify_bodies.py` began comparing the whole extent.
 
 The first of them is two calls and nothing else:
 

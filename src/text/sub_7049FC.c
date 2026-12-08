@@ -6,15 +6,15 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Address  : 0x006D938C
- * Extent   : 0x006D938C .. 0x006D93B8 (44 bytes, 11 instructions)
- * Package  : NPUA80965 v01.00, at 0x007049FC .. 0x00704A28
+ * Extent   : 0x006D938C .. 0x006D93B0 (36 bytes, 9 instructions)
+ * Package  : NPUA80965 v01.00, at 0x007049FC .. 0x00704A20
  *            (the first target; the same source matches there too)
  * Callee   : `sub_70F744`, at 0x006E40D4 (disc) and 0x0070F744 (package)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4
- * Result   : **byte-exact on both builds**.  The 44 bytes at 0x006D938C on
+ * Result   : **byte-exact on both builds**.  The 36 bytes at 0x006D938C on
  *            the disc and at 0x007049FC in the package are reproduced.
  *
  * The proof
@@ -25,11 +25,22 @@
  *
  *     python tools/compare_body.py --elf work/disc/EBOOT.elf \
  *         --object work/gate/sub_7049FC.disc.elf --address 0x006D938C
- *     match: 44 bytes at 0x006D938C
+ *     match: 36 bytes at 0x006D938C
  *
  *     python tools/compare_body.py --elf work/eboot/EBOOT.elf \
  *         --object work/gate/sub_7049FC.elf --address 0x007049FC
- *     match: 44 bytes at 0x007049FC
+ *     match: 36 bytes at 0x007049FC
+ *
+ * The extent
+ * ----------
+ * The body ends at its return: 36 bytes.  Until 2026-12-08 the header
+ * claimed 44, up to the next function of the catalogue (0x006D93B8 on the
+ * disc, 0x00704A28 in the package), but the comparison only ever covered
+ * the 36 bytes the compiler produces.  The 8 bytes after the return are
+ * two unconditional branches, one to `sub_7049B4` and one to this
+ * function: code this source does not produce, and that the claim does
+ * not cover.  tools/verify_bodies.py, which compares the whole extent,
+ * found it.
  *
  * What the code does
  * ------------------

@@ -107,5 +107,9 @@ python3 -m unittest discover -s tests -v
 ```
 
 The first needs nothing but the repository; the second needs only the
-standard library. The gates that measure a body again need the private
-workspace and are described in `docs/GATES.md`.
+standard library. The first also refuses a path of one machine (a drive
+letter, a home directory): paths in the repository are relative to it.
+The body gate of the accepted sources runs again with
+`tools/verify_bodies.py`; it needs the retail executables and the
+compiler, which stay out of the repository and are given on its command
+line (see `docs/GATES.md`).

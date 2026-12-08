@@ -64,3 +64,15 @@ A lot directory is temporary; what matters is what the pull request says.
    The gate compiles the candidate, links it at the measured address,
    applies the SDK's TOC-adjusting call rule and compares every byte with
    the retail ones.
+
+6. **Run every accepted body again** (the published tool; the paths are
+   given on the command line, relative to this workspace):
+
+   ```sh
+   python master/tools/verify_bodies.py --cell ps3gcc-190/out --docker <image> \
+       --disc disc/EBOOT.elf --package extracted/USRDIR/EBOOT.elf --keep gate
+   ```
+
+   Each source is compiled once and linked at its address in every build
+   its header claims; the whole extent is compared, and the claims are
+   checked against `config/package-to-disc.tsv` (see `docs/GATES.md`).

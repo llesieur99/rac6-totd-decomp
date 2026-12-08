@@ -12,6 +12,12 @@
 > package too; the other 166 are claimed on the disc only.  See
 > [src/README.md](../src/README.md).
 >
+> **The gate is public** (8 December 2026): `tools/verify_bodies.py` runs
+> every claim again from the repository - 457/457 on the disc, 291/291 in
+> the package.  Its first run corrected two extents claimed past the body
+> and the disc's stub count.  See [GATES.md](GATES.md) and
+> [TARGET.md](TARGET.md).
+>
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
 > The measurements below are the package's.
