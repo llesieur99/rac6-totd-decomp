@@ -1,0 +1,105 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A routine of two calls.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x003CF1B8
+ * Extent   : 0x003CF1B8 .. 0x003CF200 (72 bytes, 18 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            places it at 0x4015F8 by its shape, the immediates masked,
+ *            and the package's TOC base and slot are not measured: a
+ *            match in the package is not claimed
+ * Callee   : `sub_252428`, at 0x00252428 (disc)
+ * Callee   : `sub_2D16A0`, at 0x002D16A0 (disc)
+ * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ *            gives the function
+ * Slot     : 0x008A3BAC (disc), the TOC entry it reads
+ * Global   : `g_101EFB20`, at 0x101EFB20 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on the disc**, the target.  The 72 bytes at
+ *            0x003CF1B8 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008A3BAC.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family and linked at the measured address, with the callees at
+ * their retail addresses, its TOC entry at the slot and the TOC base at
+ * the disc's; the code is compared with the disc's bytes, and so is the
+ * entry:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_3CF1B8.c
+ *     disc: match: 72 bytes at 0x3CF1B8, and its TOC entries at 0x8A3BAC
+ *
+ * What the code does
+ * ------------------
+ * It calls `sub_252428` and passes it three arguments: the address of the
+ * global `g_101EFB20`; the 32-bit field at 0x80 of its first argument;
+ * and 0x906F0. It then calls `sub_2D16A0` and passes it three arguments:
+ * 18; 1; and 1.
+ *
+ * The extent
+ * ----------
+ * A frame and two calls.  The start is in the module descriptor; the
+ * extent ends at the return, and every byte of it is compared.  The
+ * callees are placed at the addresses the disc's own `bl` name, and the
+ * link step applies the SDK's call rule.  `sub_252428` is not a function
+ * of the game but a TOC-adjusting stub the linker put between the
+ * functions: the call goes through it, and the link step writes the TOC
+ * restore after the call, as the disc has it (docs/ABI.md, the stub
+ * groups and the import stubs).
+ *
+ * The TOC
+ * -------
+ * The function reads one entry of the TOC, the first time with
+ * `lwz r3,0x3C8C(r2)`.  The base is the module descriptor's for this
+ * function - one of the disc's three - and the gate checks it; the slot
+ * is the base plus the displacement.  The compiler writes one four-byte
+ * entry (`.tc32`) for the file, the link lays it from the slot, and the
+ * SDK's linker computes the displacements from the base, which it takes
+ * 0x8000 past the start of the output's `.got`.  The bytes of the entry
+ * are compared too: an entry that holds the address of a global is
+ * relocated to the global, which the link places at its disc address.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the prologue keeps the
+ *   link register out of `r0`, as the renaming pass does, and the same
+ *   source without the flag fails (docs/COMPILER.md, the link register).
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
+ * * The global.  Its type is not known: it is reached as bytes, and no
+ *   structure is invented for it.  `g_` and the address on the disc make
+ *   its alias.
+ * * The callees' prototypes.  They are read from what the code hands over
+ *   and uses: an argument a callee ignores, or a result nothing uses,
+ *   does not show; `void` is written for a result the code drops.
+ * * The return.  `void` is written.  Handing on a 64-bit result gives the
+ *   same bytes and is not ruled out; an `int` or pointer result would be
+ *   extended, and the function would be longer.
+ * * The name.  `sub_3CF1B8` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+extern char g_101EFB20[];
+extern void sub_252428(char *, unsigned int, int);
+extern void sub_2D16A0(int, int, int);
+
+void sub_3CF1B8(char *p0)
+{
+    sub_252428(g_101EFB20, *(const unsigned int *)(p0 + 0x80), 0x906F0);
+    sub_2D16A0(0x12, 1, 1);
+}

@@ -39,10 +39,9 @@
 >
 > **The ninth wave** (8 December 2026) took the 440 twins - functions
 > whose bytes are those of an accepted body, with no call - each with the
-> code of its twin, renamed: 433 empty functions and seven short leaves.
-> The project has **2,010 byte-exact bodies** on the disc, 740 of them
-> matched in the package too; the other 1,270 are claimed on the disc
-> only.  See [src/README.md](../src/README.md).
+> code of its twin, renamed: 433 empty functions and seven short leaves:
+> 2,010 bodies on the disc then, 740 of them matched in the package too.
+> See [src/README.md](../src/README.md).
 >
 > **On ByteMatch** (8 December 2026): the checks of every push upload the
 > disc's report in objdiff's format, and
@@ -61,6 +60,15 @@
 > is exact: 51,557 calls go to a stub, all with the TOC restore, and none
 > of the 40,179 others has it.  See
 > [ABI.md](ABI.md#the-stub-groups-and-the-import-stubs).
+>
+> **The tenth wave** (8 December 2026) took 339 functions on the disc
+> only: 229 that read the TOC - 203 the address of a global of the
+> writable data segment, 26 a float constant - from the lifter, taught
+> the TOC, and 110 of the functions the stubs made ready, which call
+> through them.  The project has
+> **2,349 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 1,609 are claimed on the disc only.  See
+> [src/README.md](../src/README.md).
 >
 > **The tools** (8 December 2026): the compiler's recipe is in the
 > repository and rebuilds a compiler that passes the gate

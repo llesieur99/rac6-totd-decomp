@@ -140,7 +140,10 @@ With the eighth wave the disc has 1,570 bodies, 40,376 bytes from the
 candidates, and the package 693 bodies, 14,196 bytes; both results are
 still the pinned retail executables.  With the ninth wave the disc has
 2,010 bodies, 42,188 bytes, and the package 740 bodies, 14,416 bytes:
-the pinned retail executables again.
+the pinned retail executables again.  With the tenth wave the disc has
+2,349 bodies, 54,992 bytes, and 263 TOC entries, 1,056 bytes; the
+package is unchanged, and both results are the pinned retail
+executables.
 
 No extent overlaps another, and no TOC entry has two values.  The control
 fails as it should: the same run with one byte of one body's code and
