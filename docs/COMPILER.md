@@ -366,75 +366,121 @@ Which objects belong to which revision is a question the module
 descriptor can answer - the 1,748 link units it holds are the objects
 that were linked together - and it is the next step on the list.
 
-## The link register patch
+## The link register
 
-**A measurement, not a route.**  The patch builds another compiler, and
-no accepted body is proved with it.
+**A flag of the file: `-frename-registers`.**  It is the cause of the
+registers below, the unpatched compiler reproduces them with it, and it
+is recovered file by file, like the optimisation level.
 
-### The cause
+### What differs
 
 The disc holds **109** functions that are an accepted body but for one
 register: the one the prologue copies the link register into.  The
-compiler rebuilt from the published sources always writes `mflr r0`,
-`std r0` in the prologue and `ld r0`, `mtlr r0` in the epilogue.  These
-109 save it through `r3` (15 of them), `r4` (83), `r5` (8), `r7` (2) or
-`r0` (1), and all of them restore it through `r0`.  Apart from the
-`mflr`, the `std` and the `bl` displacement, each one is the word of an
-accepted wrapper: 108 are the shape of `sub_7049B4`, one that of
-`sub_787570`.
+compiler rebuilt from the published sources writes `mflr r0`, `std r0`
+in the prologue and `ld r0`, `mtlr r0` in the epilogue.  These 109 save
+it through `r3` (15 of them), `r4` (83), `r5` (8), `r7` (2) or `r0` (1),
+and all of them restore it through `r0`.  Apart from the `mflr`, the
+`std` and the `bl` displacement, each one is the word of an accepted
+wrapper: 108 are the shape of `sub_7049B4`, one that of `sub_787570`.
 
-The unpatched compiler gives **0 of the 109**, each with its source
-written in the form of its accepted twin: the 108 differ at the second
-word, the `mflr`, and the one through `r0` differs at its first word, the
-size of its frame - it is a different case, and it is left out below.
+Written in the form of their accepted twin, the compiler gives **0 of
+the 109**: the 108 differ at the second word, the `mflr`, and the one
+through `r0` at its first word, the size of its frame - a different
+case, left out below.
 
-### The provenance
+The question is not a small one.  Of the 16,895 functions with a frame
+that the module descriptor starts, **9,569** keep the link register in
+another register than `r0`.
 
-The patch is the sibling project's
-([`rac8-act-decomp`](https://github.com/llesieur99/rac8-act-decomp)),
-which met the same registers on its own target:
+### The cause
+
+GCC's register-renaming pass, `-frename-registers`, which `-O2` does not
+turn on, moves the prologue's copy of the link register out of `r0`, to
+the lowest register nothing else holds at that point.  The arguments
+hold theirs, so the register says how many arguments the function hands
+on:
+
+| Wrapper | Without the flag | With `-frename-registers` |
+|---|---|---|
+| `void w(void)` | `mflr r0` | `mflr r3` |
+| `void w(int a)` | `mflr r0` | `mflr r4` |
+| `void w(int a, int b)` | `mflr r0` | `mflr r5` |
+| `void w(int a, int b, int c, int d)` | `mflr r0` | `mflr r7` |
+
+The restore stays in `r0`, as in the retail.  So the 108 are written as
+what they are - a wrapper that hands its arguments on to the routine it
+calls - with the number of arguments the register says, and with the
+flag:
+
+| Run, with the unpatched compiler | Result |
+|---|---|
+| the 108, their arguments handed on, `-frename-registers` | **108/108** |
+| the same sources, without the flag | 0/108 |
+| one argument more, with the flag | 0/108 |
+
+The other forms were tried on one of them: a pointer for the `int`
+gives the same bytes, and so does a floating point argument after the
+others, which no integer register carries; handing on the callee's
+`int` or pointer result makes the function four bytes longer, since the
+compiler extends it, and a 64-bit result gives the same bytes.  The
+headers say so.
+
+### A property of the file
+
+A flag is given to a file, not to a function, so the claim has to hold
+file by file.  Two things make it measurable.
+
+* The renaming does not always fire: probes with the flag keep `r0` in
+  functions that branch - a test, a loop, a switch - and rename it in
+  straight-line ones.  So only the
+  straight-line functions with a frame say whether their file had the
+  flag.
+* A call to a function of the same file is followed by no `nop`, a call
+  to another file by one ([ABI.md](ABI.md)).  The calls without a `nop`
+  join functions into groups that each lie in one file.
+
+152 of those groups hold two straight-line functions with a frame or
+more.  **139 are of one kind**: 46 keep `r0` in all of them, 93 rename
+in all of them.  The other 13 mix, each with one exception.  The same
+functions shuffled across the same groups mix far more: 75 to 111 mixed
+groups in 2,000 shuffles, never 13.  So the flag is a property of the
+file, as the level is, and it is recovered file by file.  The 13
+exceptions are not explained yet.
+
+### The link register patch
+
+The sibling project
+([`rac8-act-decomp`](https://github.com/llesieur99/rac8-act-decomp)) met
+the same registers on its own target and patched the compiler:
 [`tools/compiler/patches/ps3-lr-reg-1.9.0.diff`](../tools/compiler/patches/README.md),
-copied unchanged from its commit `8d50063`, written for this generation's
-sources.  It adds two options to the PowerPC back end,
-`-mps3-lr-reg=N` and `-mps3-lr-restore-reg=N`, the register the prologue
-saves the link register through and the one the epilogue reloads it
-into; both default to `r0`.  The recipe applies it to its own copy of
-the sources - the four hunks of `rs6000.c` at an offset of 33 lines,
-`rs6000.opt` as it is - and installs the result in another directory:
+copied unchanged from its commit `8d50063`, adds `-mps3-lr-reg=N` and
+`-mps3-lr-restore-reg=N` to the PowerPC back end, the register the
+prologue saves the link register through and the one the epilogue
+reloads it into.  The recipe applies it to its own copy of the sources -
+the four hunks of `rs6000.c` at an offset of 33 lines, `rs6000.opt` as
+it is - and installs the result in another directory, with the same
+stamp:
 
 ```sh
 python tools/compiler/build.py --patch tools/compiler/patches/ps3-lr-reg-1.9.0.diff \
     --out work/compiler/cell-lr
 ```
 
-The patched compiler stamps itself exactly as the unpatched one does.
-
-### The controls, and the result
+It was measured before the cause was found:
 
 | Run | Compiler | Option | Result |
 |---|---|---|---|
-| the 108, in the form of their twin | unpatched | none | **0/108** |
-| the 108 | patched | `-mps3-lr-reg=N`, `N` the register of the retail | **108/108** |
+| the 108, in the form of their twin | unpatched | none | 0/108 |
+| the 108 | patched | `-mps3-lr-reg=N`, `N` the register of the retail | 108/108 |
 | three of them | patched | `-mps3-lr-reg=N`, `N` another register | 0/3 |
-| every accepted body | patched | none | **588/588** on the disc, **291/291** in the package: without the option, the patched compiler is the unpatched one |
+| every accepted body | patched | none | 588/588 on the disc, 291/291 in the package |
 
 An option outside the registers (`-mps3-lr-reg=99`) is not refused: the
 compiler stops with an internal error.
 
-### What it means, and what it does not
-
-The patch shows *what* differs: the register, and nothing else, in all
-108.  It does not show *why*.  An option chosen function by function, so
-that a register comes out where the retail has it, is a steer, not a
-form of the source, and rule 3 of [AGENTS.md](../AGENTS.md) asks for a
-measured cause before a compiler route is taken.  So the 108 are **not**
-promoted, and the patch stays out of the gate.
-
-What chooses the register is not known.  The 108 have the same source
-form, and the register still varies, so it is not the body of the
-function that chooses it.  The retail objects were compiled with
-revisions `1826` and `1830`, and the sources carry `1835`: an earlier
-revision of the back end is the first suspect, and the module descriptor
-says which objects belong to which.  A rule that predicts the register
-from the code, measured on these 108 and checked on functions it was not
-fitted on, is the reopening condition.
+The patch reproduces the bytes by naming the register function by
+function, from the retail: a steer, which rule 3 of
+[AGENTS.md](../AGENTS.md) does not accept without a cause.  The flag
+reproduces them from the form of the source, with the published
+compiler.  The patch is not used, and no accepted body depends on it; it
+stays in the repository as the record of that measurement.

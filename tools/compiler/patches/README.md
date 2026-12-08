@@ -1,7 +1,9 @@
 # Patches to the compiler
 
 A patch here is **not** part of the compiler the accepted bodies are
-proved with. That compiler is the published sources, unpatched
+proved with, and none is used today: the registers the link register
+patch reproduces come from a flag of the file, `-frename-registers`,
+with the unpatched compiler (see the last column). That compiler is the published sources, unpatched
 ([../README.md](../README.md)). A patch builds *another* compiler, in
 another directory, and it is used only where a measurement shows what it
 changes:

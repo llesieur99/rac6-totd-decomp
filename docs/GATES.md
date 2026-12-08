@@ -130,6 +130,9 @@ Its first run (8 December 2026), on the candidates of the 588 bodies:
 | the disc | 588 bodies, 5,876 bytes, and 34 TOC entries, 136 bytes | 10,917,388 bytes of 10,923,400 | **the retail executable**, SHA-256 `4e479829...3732c0`, the pinned one |
 | the package | 291 bodies, 3,436 bytes | 11,155,260 bytes of 11,158,696 | **the retail executable**, SHA-256 `f9575301...9df65f`, the pinned one |
 
+With the seventh wave the disc has 696 bodies, 9,764 bytes from the
+candidates, and the result is the same: the pinned retail executable.
+
 No extent overlaps another, and no TOC entry has two values.  The control
 fails as it should: the same run with one byte of one body's code and
 one byte of another's TOC entry changed gives an executable two bytes
