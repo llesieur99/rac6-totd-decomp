@@ -11,8 +11,8 @@ import progress  # noqa: E402
 import verify_bodies as vb  # noqa: E402
 
 
-def claim(name, size, package=None, callees=None, toc=None):
-    c = vb.Claim(name, 0x1000, size, ["-O2"], package)
+def claim(name, size, package=None, callees=None, toc=None, disc=0x1000):
+    c = vb.Claim(name, disc, size, ["-O2"], package)
     c.callees = callees or {}
     if toc:
         c.toc, c.slot = {"disc": toc}, {"disc": toc - 0x100}
@@ -25,19 +25,33 @@ class CountTest(unittest.TestCase):
         self.assertEqual(numbers, {"disc_bodies": 2, "disc_bytes": 20,
                                    "package_bodies": 1, "package_bytes": 8})
 
-    def test_the_report_has_no_percentage(self):
-        items = [claim("a.c", 8, package=0x2000), claim("b.c", 12, toc=0x88FF38)]
-        kinds = {"a.c": {"leaf"}, "b.c": {"leaf", "toc"}}
-        report = progress.report(items, kinds)
+    def test_the_report_covers_the_catalogue(self):
+        # the catalogue starts at 0x1000, 0x1010 and 0x1030; the text ends at
+        # 0x1040.  a.c is accepted at 0x1010 (8 bytes, then padding), b.c at
+        # 0x1034, inside the span of 0x1030, which the catalogue misses.
+        items = [claim("a.c", 8, package=0x2000, disc=0x1010), claim("b.c", 4, disc=0x1034)]
+        report = progress.report(items, [0x1000, 0x1010, 0x1030], 0x1040, {0x1000: "sub_F00"})
         self.assertEqual(report["version"], 2)
-        text = repr(report)
-        self.assertNotIn("percent", text)
-        self.assertEqual(report["measures"]["matched_functions"], 2)
-        self.assertEqual(report["measures"]["matched_code"], "20")
-        toc = next(c for c in report["categories"] if c["id"] == "toc")
-        self.assertEqual(toc["measures"], {"matched_functions": 1, "matched_code": "12"})
-        package = next(c for c in report["categories"] if c["id"] == "package")
-        self.assertEqual(package["measures"]["matched_functions"], 1)
+        m = report["measures"]
+        self.assertEqual(len(m), 16)
+        self.assertEqual((m["total_code"], m["matched_code"]), ("32", "12"))
+        self.assertEqual((m["total_functions"], m["matched_functions"]), (4, 2))
+        self.assertEqual(m["matched_code_percent"], 37.5)
+        self.assertEqual(m["matched_functions_percent"], 50.0)
+        self.assertEqual((m["complete_units"], m["complete_code"]), (0, "0"))
+        names = [u["name"] for u in report["units"]]
+        self.assertEqual(names, ["text/0000xxxx/a", "text/0000xxxx/b", "text/0000xxxx/unclaimed"])
+        unclaimed = report["units"][2]["functions"]
+        self.assertEqual([(f["name"], f["size"]) for f in unclaimed], [("sub_F00", "16"), ("sub_1030", "4")])
+        self.assertEqual(report["units"][0]["metadata"]["source_path"], "src/text/a.c")
+        self.assertFalse(any(u["metadata"]["complete"] for u in report["units"]))
+
+    def test_the_tree_report_holds_every_accepted_body(self):
+        items, _kinds, _problems = progress.claims()
+        report = progress.report(items, progress.catalogue("disc"), progress.text_end(),
+                                 progress.disc_aliases())
+        self.assertEqual(report["measures"]["matched_functions"], len(items))
+        self.assertEqual(int(report["measures"]["matched_code"]), sum(c.size for c in items))
 
 
 class CheckTest(unittest.TestCase):

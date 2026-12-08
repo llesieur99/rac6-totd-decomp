@@ -40,7 +40,16 @@ Every claim in a pull request says:
 
 ## Numbers
 
-No percentage is published until the complete-program gate passes. Counts
-are published only for what the gates accept, and a count never mixes
-different scopes: a body count, a placement count and a byte count are
-three different numbers and are never added together.
+Counts are published only for what the gates accept, and a count never
+mixes different scopes: a body count, a placement count and a byte count
+are three different numbers and are never added together.
+
+A percentage is published only as what it is: a share of the catalogue.
+`tools/progress.py` writes the disc's report in objdiff's format, and
+ByteMatch ([bytematch.dev](https://bytematch.dev)) shows from it the
+share of the catalogue's functions, and of their code bytes, that the
+accepted bodies cover.  That share is not a match of the program: no
+program is built from the sources yet, and only the complete-program
+gate can say that the program matches.  It is closed, so the report
+marks no unit complete, and its complete measures are 0.  (Until 8
+December 2026 no percentage was published at all.)

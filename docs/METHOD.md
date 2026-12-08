@@ -44,8 +44,9 @@ A body wave takes one function and goes through the same steps:
 
 The end state is a build that reproduces the **whole** retail program, byte
 for byte, with the retail hash. Until the toolchain and its options are
-qualified, this gate stays closed and no percentage is published: see
-[GATES.md](GATES.md).
+qualified, this gate stays closed, and no percentage is published as a
+match of the program: see [GATES.md](GATES.md) and
+[EVIDENCE.md](EVIDENCE.md).
 
 ## The agent protocol
 

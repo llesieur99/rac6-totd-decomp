@@ -44,12 +44,19 @@
 > matched in the package too; the other 1,270 are claimed on the disc
 > only.  See [src/README.md](../src/README.md).
 >
+> **On ByteMatch** (8 December 2026): the checks of every push upload the
+> disc's report in objdiff's format, and
+> [bytematch.dev](https://bytematch.dev/llesieur99/rac6-totd-decomp)
+> shows from it the share of the catalogue the accepted bodies cover - a
+> share of the catalogue, not a match of the program
+> ([EVIDENCE.md](EVIDENCE.md)).
+>
 > **The tools** (8 December 2026): the compiler's recipe is in the
 > repository and rebuilds a compiler that passes the gate
 > ([COMPILER.md](COMPILER.md)); `tools/try_body.py` tries one source
 > against one address, `tools/todo.py` sorts what is left, and
-> `tools/progress.py` writes the counts - counts, not a percentage - and
-> checks that the documents state them.  `tools/rebuild_program.py`
+> `tools/progress.py` writes the counts - and the report ByteMatch reads -
+> and checks that the documents state them.  `tools/rebuild_program.py`
 > composes the executable from the accepted bodies: a first step toward
 > the complete-program gate, which stays closed ([GATES.md](GATES.md)).
 >

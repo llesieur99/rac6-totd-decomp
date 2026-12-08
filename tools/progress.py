@@ -9,12 +9,18 @@ compiler, and runs in CI.  It writes a report in objdiff's report format
     python tools/progress.py [--report build/progress/report.json]
     python tools/progress.py --check
 
-The project publishes **counts, not percentages**: no percentage is
-published until the complete-program gate passes (docs/EVIDENCE.md).  The
-report therefore carries the counts of objdiff's measures - functions and
-bytes, matched and in total - and leaves its percentage fields out.  A
-count never mixes scopes: the disc's bodies, the package's bodies and
-their bytes are separate numbers.
+The report is the disc's, the target's, and covers its whole catalogue:
+each accepted body is a unit of its own, named after its file, and the
+functions no source claims are grouped in one unit per 64 KB of the text
+segment, `text/<block>/unclaimed`, each sized from its start to the next
+start.  objdiff's sixteen measures are written in full, the percentages
+included; CI uploads the report as the artifact `BCUS98127_report`, which
+ByteMatch (bytematch.dev) reads.  A percentage there is a share of the
+catalogue that the accepted bodies cover, not a match of the program:
+only the complete-program gate can say that, and it is closed
+(docs/EVIDENCE.md).  So no unit is `complete`, and the complete measures
+are 0.  A count never mixes scopes: the disc's bodies, the package's
+bodies and their bytes are separate numbers.
 
 With --check, the tool checks the places that state the counts against the
 tree: the headline of README.md, the summary of docs/STATE.md and of
@@ -72,22 +78,29 @@ def claims(src: str = vb.SRC) -> tuple[list[vb.Claim], dict[str, set[str]], list
     return out, kinds, problems
 
 
-def catalogue_size(build: str) -> int:
+BLOCK = 0x10000  # the unclaimed functions are grouped by 64 KB of the text segment
+
+
+def catalogue(build: str = "disc") -> list[int]:
+    """The starts of the build's catalogue, in address order."""
     with open(vb.CATALOGUES[build], encoding="utf-8") as handle:
-        return sum(1 for line in handle if line.startswith("0x"))
+        return sorted(int(line.split("	", 1)[0], 16) for line in handle if line.startswith("0x"))
 
 
-def text_bytes() -> int | None:
-    """The disc's text segment, from config/target.json."""
-    try:
-        with open(TARGET, encoding="utf-8") as handle:
-            target = json.load(handle)
-    except (OSError, ValueError):
-        return None
+def text_end() -> int:
+    """The end of the disc's text segment, from config/target.json."""
+    with open(TARGET, encoding="utf-8") as handle:
+        target = json.load(handle)
     for segment in target.get("segments", []):
         if segment.get("role") == "text":
-            return int(segment["filesz"], 16)
-    return None
+            return int(segment["vaddr"], 16) + int(segment["filesz"], 16)
+    raise ValueError("config/target.json: no text segment")
+
+
+def disc_aliases() -> dict[int, str]:
+    """The aliases config/package-to-disc.tsv gives disc addresses."""
+    return {disc: alias for disc, alias, _role, _evidence in vb.read_table(vb.TABLE).values()
+            if disc is not None and alias != "-"}
 
 
 def counts(items: list[vb.Claim]) -> dict:
@@ -99,40 +112,67 @@ def counts(items: list[vb.Claim]) -> dict:
     }
 
 
-def measures(items: list[vb.Claim], total_functions: int | None = None,
-             total_code: int | None = None) -> dict:
-    """objdiff's measures, counts only.  64-bit counts are strings in the
-    format's JSON."""
-    out = {"matched_functions": len(items), "matched_code": str(sum(c.size for c in items))}
-    if total_functions is not None:
-        out["total_functions"] = total_functions
-    if total_code is not None:
-        out["total_code"] = str(total_code)
-    return out
+def _percent(part: int, whole: int) -> float:
+    return round(100.0 * part / whole, 6) if whole else 0.0
 
 
-def report(items: list[vb.Claim], kinds: dict[str, set[str]]) -> dict:
-    total_functions, total_code = catalogue_size("disc"), text_bytes()
-    units = []
+def measures(functions: list[dict], units: int = 1) -> dict:
+    """objdiff's sixteen measures over a list of report functions.  A
+    function is matched or not (100 or 0), so the fuzzy match is the matched
+    code's share; nothing is linked from source, so nothing is complete; the
+    data is not measured.  64-bit counts are strings in the format's JSON."""
+    total_code = sum(int(f["size"]) for f in functions)
+    matched = [f for f in functions if f["fuzzy_match_percent"] == 100.0]
+    matched_code = sum(int(f["size"]) for f in matched)
+    return {
+        "fuzzy_match_percent": _percent(matched_code, total_code),
+        "total_code": str(total_code), "matched_code": str(matched_code),
+        "matched_code_percent": _percent(matched_code, total_code),
+        "total_data": "0", "matched_data": "0", "matched_data_percent": 0.0,
+        "total_functions": len(functions), "matched_functions": len(matched),
+        "matched_functions_percent": _percent(len(matched), len(functions)),
+        "complete_code": "0", "complete_code_percent": 0.0,
+        "complete_data": "0", "complete_data_percent": 0.0,
+        "total_units": units, "complete_units": 0,
+    }
+
+
+def _function(name: str, size: int, address: int, matched: bool) -> dict:
+    return {"name": name, "size": str(size), "fuzzy_match_percent": 100.0 if matched else 0.0,
+            "metadata": {"virtual_address": str(address)}}
+
+
+def report(items: list[vb.Claim], starts: list[int], end: int,
+           aliases: dict[int, str] | None = None) -> dict:
+    """The disc's report: every accepted body, and every other start of the
+    catalogue sized up to the next start (or to the end of the text)."""
+    aliases = aliases or {}
+    accepted = {c.disc: c for c in items}
+    every = sorted(set(starts) | set(accepted))
+    units, blocks = [], {}
     for claim in sorted(items, key=lambda c: c.disc):
         stem = os.path.splitext(claim.file)[0]
-        units.append({
-            "name": stem,
-            "measures": measures([claim]),
-            "functions": [{"name": stem, "size": str(claim.size),
-                           "metadata": {"virtual_address": str(claim.disc)}}],
-            "metadata": {"progress_categories": sorted(kinds[claim.file] | {"disc"}
-                                                       | ({"package"} if claim.package is not None else set()))},
-        })
-    categories = []
-    for cid, name in (("disc", "The disc (the target)"), ("package", "Also matched in the package"),
-                      ("leaf", "Leaves"), ("calls", "With calls"), ("toc", "Reading the TOC"),
-                      ("sibling", "From the sibling project's sources")):
-        members = [c for c in items if cid == "disc" or (cid == "package" and c.package is not None)
-                   or cid in kinds[c.file]]
-        categories.append({"id": cid, "name": name, "measures": measures(members)})
-    return {"version": 2, "measures": measures(items, total_functions, total_code),
-            "units": units, "categories": categories}
+        functions = [_function(stem, claim.size, claim.disc, True)]
+        units.append({"name": "text/%04Xxxxx/%s" % (claim.disc // BLOCK, stem),
+                      "measures": measures(functions), "functions": functions,
+                      "metadata": {"source_path": "src/text/" + claim.file, "complete": False}})
+    for index, address in enumerate(every):
+        if address in accepted:
+            continue
+        span = (every[index + 1] if index + 1 < len(every) else end) - address
+        if span <= 0:
+            continue
+        name = aliases.get(address, "sub_%X" % address)
+        blocks.setdefault(address // BLOCK, []).append(_function(name, span, address, False))
+    for block in sorted(blocks):
+        functions = blocks[block]
+        units.append({"name": "text/%04Xxxxx/unclaimed" % block,
+                      "measures": measures(functions), "functions": functions,
+                      "metadata": {"complete": False}})
+    units.sort(key=lambda u: u["name"])
+    every_function = [f for u in units for f in u["functions"]]
+    return {"version": 2, "measures": measures(every_function, len(units)),
+            "units": units, "categories": []}
 
 
 def check(numbers: dict, files: list[str], root: str = ROOT) -> list[str]:
@@ -187,7 +227,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if stale or problems else 0
     os.makedirs(os.path.dirname(os.path.abspath(args.report)), exist_ok=True)
     with open(args.report, "w", encoding="utf-8", newline="\n") as handle:
-        json.dump(report(items, kinds), handle, indent=1)
+        json.dump(report(items, catalogue("disc"), text_end(), disc_aliases()), handle,
+                  separators=(",", ":"))
         handle.write("\n")
     print("wrote %s" % os.path.relpath(args.report, ROOT).replace(os.sep, "/"))
     return 1 if problems else 0

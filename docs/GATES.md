@@ -102,7 +102,8 @@ the project's count.
 
 Until a PPU compiler and its options are qualified, this gate is **closed**.
 That is a fact about the project, not a failure of a particular attempt, and
-it is why no percentage is published: see `docs/STATE.md`.
+it is why no percentage is published as a match of the program: the
+share of the catalogue ByteMatch shows is not one ([EVIDENCE.md](EVIDENCE.md)).
 
 ### The first step: the composition
 
@@ -157,9 +158,16 @@ whole program, and it stays **closed**.
 [`tools/progress.py`](../tools/progress.py) counts what the gates accept,
 in the format of [objdiff](https://github.com/encounter/objdiff)'s
 progress report (`build/progress/report.json`, not committed): the bodies
-and their bytes, per build and per kind.  It writes counts and no
-percentage, and with `--check` it fails when a document states other
-counts than the tree's, or when a file of `src/text` has no row in
+and their bytes, per build and per kind.  The report is the disc's and
+covers its whole catalogue - each accepted body a unit of its own, the
+functions no source claims grouped by 64 KB of the text segment, each
+sized up to the next start - with objdiff's sixteen measures in full.
+The checks of every push upload it as the artifact `BCUS98127_report`,
+which [ByteMatch](https://bytematch.dev/llesieur99/rac6-totd-decomp)
+reads from the pushes to `master`; the share it shows is a share of the
+catalogue, not a match of the program ([EVIDENCE.md](EVIDENCE.md)).
+With `--check` the tool fails when a document states other counts than
+the tree's, or when a file of `src/text` has no row in
 [src/README.md](../src/README.md); the checks of every push and every
 pull request run it.
 

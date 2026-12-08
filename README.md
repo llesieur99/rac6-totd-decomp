@@ -1,5 +1,8 @@
 # Ratchet &amp; Clank Future: Tools of Destruction - matching decompilation
 
+[![Code](https://bytematch.dev/llesieur99/rac6-totd-decomp.svg?label=Code&measure=matched_code_percent)](https://bytematch.dev/llesieur99/rac6-totd-decomp)
+[![Functions](https://bytematch.dev/llesieur99/rac6-totd-decomp.svg?label=Functions&measure=matched_functions)](https://bytematch.dev/llesieur99/rac6-totd-decomp)
+
 An early matching-decompilation workspace for **Ratchet &amp; Clank Future:
 Tools of Destruction** on the PlayStation 3. The target is the USA retail
 **disc**, `BCUS98127` version 02.00 (Greatest Hits). The USA digital package,
@@ -37,6 +40,7 @@ The target, the USA retail disc, has been read and measured:
 | Symbol table | **none** - the retail executable is stripped |
 | Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
 | Byte-exact bodies | **2,010** on the disc; 740 of them matched in the package too ([src/](src/README.md)) |
+| On ByteMatch | [the share of the catalogue the bodies cover](https://bytematch.dev/llesieur99/rac6-totd-decomp) - not a match of the program ([docs/EVIDENCE.md](docs/EVIDENCE.md)) |
 
 The second build, the USA package, is kept with its own measurements:
 

@@ -20,9 +20,11 @@ jobs:
         run: python tools/check_repository.py
       - name: The counts the documents state agree with src/text
         run: python tools/progress.py --check
-      - name: The progress report, in objdiff's format (counts only)
+      - name: The progress report, in objdiff's format
         run: python tools/progress.py
+      # ByteMatch (bytematch.dev) reads this artifact from the pushes to the
+      # default branch: <version>_report, the version being the disc's.
       - uses: actions/upload-artifact@v4
         with:
-          name: progress-report
+          name: BCUS98127_report
           path: build/progress/report.json

@@ -56,7 +56,9 @@ kind of executable.
 * The body gate is open for the functions listed in `src/`.
 * The placement gate and the complete-program gate stay closed until the
   link layout is qualified.
-* Only then publish counts, and only then a percentage.
+* Counts are published for what the body gate accepts; the share of the
+  catalogue they cover is shown on ByteMatch, and only the complete-program
+  gate can be published as a match of the program.
 * Needs: step 5.
 
 ## 7. The native port
