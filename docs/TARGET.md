@@ -213,7 +213,8 @@ as the compiler produced.  On its first run it found:
   `0x14350` - 1,039 stubs, two more than the package's, called 45 times
   with the TOC restore - and the count above was read with the package's
   bounds.  The gate takes each build's table up to the first function of
-  its own catalogue.
+  its own catalogue, and since 8 December 2026 the stubs after it too
+  ([ABI.md](ABI.md#the-stub-groups-and-the-import-stubs)).
 
 ## What is still the package's
 

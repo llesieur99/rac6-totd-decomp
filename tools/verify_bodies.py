@@ -6,7 +6,7 @@ the package is claimed too, and the address of every callee in each build.
 The tool takes the claim as written.  It compiles the file with the SDK's
 compiler, links it at the claimed address with the callees placed at
 theirs, applies the link step - the SDK's TOC-adjusting call rule, with
-the build's own stub table - and compares every byte of the extent with
+the build's own stubs - and compares every byte of the extent with
 the build's executable.  It also checks the claims against
 config/package-to-disc.tsv.
 
@@ -279,12 +279,15 @@ def link_step(path: str, stubs: frozenset[int]) -> bytes:
 
 
 def stub_set(elf: PpuElf, first_function: int) -> frozenset[int]:
-    """The stub table at the start of the text segment: every stub before
-    the first function of the build's published catalogue."""
+    """The stubs of the text segment that holds the first function of the
+    build's published catalogue, the calls through which restore the TOC:
+    the TOC-adjusting stubs - the table before that function, and the
+    groups the linker put between the functions - and the import stubs of
+    the system libraries."""
     segment = elf.segment_for(first_function)
     if segment is None:
         raise ElfError("the catalogue's first address is not in a segment")
-    return frozenset(stub_table(elf, segment.vaddr, first_function))
+    return frozenset(stub_table(elf, segment.vaddr, segment.vaddr + segment.filesz, imports=True))
 
 
 def first_catalogue_address(path: str) -> int:

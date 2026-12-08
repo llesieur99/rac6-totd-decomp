@@ -37,11 +37,14 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
 * the file is compiled once, with the flags of its header, and linked
   once per build it claims, with each callee at its address in that
   build;
-* the link step uses the build's own stub table: the stubs at the start
-  of the text segment, before the first function of the build's
-  catalogue ([`config/functions.tsv`](../config/functions.tsv) for the
-  disc, [`config/functions-npua80965.tsv`](../config/functions-npua80965.tsv)
-  for the package);
+* the link step uses the build's own stubs: every stub of the text
+  segment that holds the first function of the build's catalogue
+  ([`config/functions.tsv`](../config/functions.tsv) for the disc,
+  [`config/functions-npua80965.tsv`](../config/functions-npua80965.tsv)
+  for the package) - the table before that function, the groups between
+  the functions and the import stubs of the system libraries
+  ([ABI.md](ABI.md#the-stub-groups-and-the-import-stubs)); until 8
+  December 2026 it used the table alone;
 * a function that reads the TOC is linked with its TOC entries at the
   slot its code reads (the header's `Slot` line) and with the TOC base
   (`TOC`) the SDK's linker would give it, the start of the output `.got`

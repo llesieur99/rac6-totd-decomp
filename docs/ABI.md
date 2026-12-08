@@ -287,6 +287,42 @@ The stubs are 16,576 bytes of table, and they are the first thing a
 candidate has to reproduce: they are the *calling convention* of this
 build, written down.
 
+### The stub groups and the import stubs
+
+The table is not the only place the stubs are.  The linker also put
+them **between the functions**, in groups, and the system libraries'
+functions are called through **import stubs** of another shape, eight
+instructions that load the function's descriptor and jump through it
+with the library's TOC:
+
+```
+li    r12, 0
+oris  r12, r12, <high>
+lwz   r12, <low>(r12)
+std   r2, 0x28(r1)
+lwz   r0, 0(r12)
+lwz   r2, 4(r12)
+mtctr r0
+bctr
+```
+
+| | the disc | the package |
+|---|---|---|
+| the table, before the first function | 1,039 | 1,037 |
+| the groups between the functions | 1,295, in 5 groups | 1,351, in 5 groups |
+| the largest group | 1,109 at `0x24EC08` | 1,182 at `0x2670A0` |
+| the import stubs, 32 bytes apart | 118, from `0x83964C` | 121, from `0x864624` |
+| the calls to a stub, all with the TOC restore | 51,557 | 51,397 |
+| the other calls, none with it | 40,179 | 40,125 |
+
+The rule holds for every stub, wherever it is: a call to one restores the
+TOC in its delay slot, and no other call does.  The gate used the table
+alone until 8 December 2026, so a function that called a stub of a group
+or a library looked like a call into the middle of a function: 646
+functions of the disc's catalogue were set aside for it.  The gate now
+takes every stub of the text segment, and one of the 646 is left - its
+call goes to a function the catalogue does not hold, at `0x839628`.
+
 ## What this means for a wave
 
 1. Recover the *grouping* of the functions, not only the functions: the

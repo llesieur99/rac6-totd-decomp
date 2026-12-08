@@ -51,6 +51,17 @@
 > share of the catalogue, not a match of the program
 > ([EVIDENCE.md](EVIDENCE.md)).
 >
+> **The stubs** (8 December 2026): the linker put TOC-adjusting stubs
+> between the functions too, in five groups, and the system libraries
+> are called through import stubs of another shape; the tools took only
+> the table before the first function, so 646 functions of the disc's
+> catalogue seemed to call into the middle of a function.  The gate,
+> `tools/todo.py` and `tools/try_body.py` now take every stub of the text
+> segment - 2,452 on the disc - and 645 of the 646 are ready.  The rule
+> is exact: 51,557 calls go to a stub, all with the TOC restore, and none
+> of the 40,179 others has it.  See
+> [ABI.md](ABI.md#the-stub-groups-and-the-import-stubs).
+>
 > **The tools** (8 December 2026): the compiler's recipe is in the
 > repository and rebuilds a compiler that passes the gate
 > ([COMPILER.md](COMPILER.md)); `tools/try_body.py` tries one source

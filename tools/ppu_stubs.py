@@ -7,7 +7,9 @@ The SDK's own header says it:
 
 The retail build proves it: every call whose target is one of the
 TOC-adjusting stubs carries `ld r2, 0x28(r1)` in its delay slot, and no
-other call does.
+other call does.  The stubs are a table at the start of the text and
+groups the linker put between the functions; the import stubs of the
+system libraries are called the same way.
 
     python ppu_stubs.py <eboot.elf> [--list]
 """
@@ -45,8 +47,29 @@ def is_stub(words: list[int], index: int) -> bool:
     return True
 
 
-def stub_table(elf: PpuElf, start: int, end: int) -> list[int]:
-    """The addresses of the TOC-adjusting stubs in the given range."""
+# The import stub of a system library's function: it loads the function's
+# descriptor from the import table and jumps through it with the library's
+# TOC, so the caller restores r2 after the call, as after a TOC-adjusting
+# stub.
+#   li r12,0 / oris r12,r12,N / lwz r12,N(r12) / std r2,0x28(r1) /
+#   lwz r0,0(r12) / lwz r2,4(r12) / mtctr r0 / bctr
+IMPORT_FIXED = {0: 0x39800000, 3: 0xF8410028, 4: 0x800C0000, 5: 0x804C0004,
+                6: 0x7C0903A6, 7: 0x4E800420}
+IMPORT_HIGH = {1: 0x658C0000, 2: 0x818C0000}
+
+
+def is_import_stub(words: list[int], index: int) -> bool:
+    """True when the eight words at `index` are a library import stub."""
+    if index + 7 >= len(words):
+        return False
+    if any(words[index + k] != value for k, value in IMPORT_FIXED.items()):
+        return False
+    return all(words[index + k] & 0xFFFF0000 == value for k, value in IMPORT_HIGH.items())
+
+
+def stub_table(elf: PpuElf, start: int, end: int, imports: bool = False) -> list[int]:
+    """The addresses of the TOC-adjusting stubs in the given range, and of
+    the library import stubs too when `imports` is set."""
     data = elf.read_vaddr(start, end - start)
     words = list(struct.unpack(f">{len(data) // 4}I", data))
     stubs = []
@@ -55,6 +78,9 @@ def stub_table(elf: PpuElf, start: int, end: int) -> list[int]:
         if is_stub(words, index):
             stubs.append(start + index * 4)
             index += 4
+        elif imports and is_import_stub(words, index):
+            stubs.append(start + index * 4)
+            index += 8
         else:
             index += 1
     return stubs

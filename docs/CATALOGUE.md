@@ -185,3 +185,15 @@ The flow method misses the functions that follow a call that never
 returns, and the cases of jump tables that are written in memory rather
 than inline. Both are known, bounded and measured in the sibling project
 on the same kind of executable, and both are open here too.
+
+A call into the span of a function is not always a missing function:
+the linker put groups of TOC-adjusting stubs between the functions, and
+the system libraries are called through import stubs.  On the disc 2,454
+call targets are outside the catalogue, and 2,452 of them are the stubs -
+every stub of the text is called
+([ABI.md](ABI.md#the-stub-groups-and-the-import-stubs)).  The two left
+are `0x10210` (`module_init`, between the first stub and the rest of the
+stub table) and `0x839628`: the official procedure descriptor lists both
+and the module descriptor does not.  The package has the same picture:
+2,511 call targets outside its catalogue, 2,509 stubs, and the same two
+functions (`0x10210` and `0x864600`).

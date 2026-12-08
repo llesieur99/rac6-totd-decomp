@@ -13,7 +13,7 @@ gate as it is today:
 | ``ready`` | its calls go to functions of the catalogue, and it reads no global: the gate can take it now |
 | ``toc`` | it reads or writes through the TOC (r2): it needs the TOC in the link step |
 | ``table`` | it jumps through a table (``bctr``): it needs the table's data in the link step |
-| ``unbounded`` | it calls an address that neither the catalogue nor the stub table starts |
+| ``unbounded`` | it calls an address that neither the catalogue nor a stub starts |
 | ``parked`` | an attempt at it is parked in nonmatching/ (role ``parked`` in config/package-to-disc.tsv) |
 
 Within a class, the smallest come first.  The list is generated, so it is

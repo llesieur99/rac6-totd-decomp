@@ -35,6 +35,25 @@ class PpuStubsTest(unittest.TestCase):
         stub = [0xF8410028, 0x3C420002, 0x3842FFEC, 0x40820010]
         self.assertFalse(ppu_stubs.is_stub(stub, 0))
 
+    IMPORT = [0x39800000, 0x658C0085, 0x818C6C70, 0xF8410028,
+              0x800C0000, 0x804C0004, 0x7C0903A6, 0x4E800420]
+
+    def test_is_import_stub(self):
+        # li r12,0 / oris r12,r12,0x85 / lwz r12,0x6C70(r12) / std r2,0x28(r1) /
+        # lwz r0,0(r12) / lwz r2,4(r12) / mtctr r0 / bctr
+        self.assertTrue(ppu_stubs.is_import_stub(self.IMPORT, 0))
+        self.assertFalse(ppu_stubs.is_stub(self.IMPORT, 0))
+
+    def test_is_not_import_stub(self):
+        # a jump through another register
+        other = self.IMPORT[:6] + [0x7D8903A6, 0x4E800420]
+        self.assertFalse(ppu_stubs.is_import_stub(other, 0))
+        # another base register in the load
+        other = self.IMPORT[:2] + [0x816C6C70] + self.IMPORT[3:]
+        self.assertFalse(ppu_stubs.is_import_stub(other, 0))
+        # too short
+        self.assertFalse(ppu_stubs.is_import_stub(self.IMPORT[:7], 0))
+
 
 if __name__ == "__main__":
     unittest.main()

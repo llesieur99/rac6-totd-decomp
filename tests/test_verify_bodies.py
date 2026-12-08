@@ -190,6 +190,45 @@ class LinkStepTest(unittest.TestCase):
             self.assertEqual(vb.link_step(path, frozenset({stub})), out)
 
 
+def segment_elf(code: bytes, vaddr: int = 0x10000) -> bytes:
+    """A minimal big-endian ELF64 with one loadable segment holding `code`."""
+    off = 0x200
+    out = bytearray(max(0x400, off + len(code)))
+    out[0:16] = b"\x7fELF\x02\x02\x01\x66" + b"\x00" * 8
+    struct.pack_into(">HH", out, 0x10, 2, 0x15)
+    struct.pack_into(">Q", out, 0x18, vaddr)
+    struct.pack_into(">Q", out, 0x20, 0x40)
+    struct.pack_into(">Q", out, 0x28, 0x100)
+    struct.pack_into(">HHH", out, 0x34, 64, 56, 1)
+    struct.pack_into(">HHH", out, 0x3A, 64, 1, 0)
+    out[0x40:0x40 + 56] = (struct.pack(">II", 1, 0x5)
+                           + struct.pack(">6Q", off, vaddr, vaddr, len(code), len(code), vaddr))
+    out[off:off + len(code)] = code
+    return bytes(out)
+
+
+class StubSetTest(unittest.TestCase):
+    # std r2,0x28(r1) / addis r2,r2,1 / addi r2,r2,-0xC4 / b <target>
+    STUB = [0xF8410028, 0x3C420001, 0x3842FF3C, 0x48000100]
+    FUNCTION = [0x38600000, 0x4E800020]      # li r3,0 / blr
+
+    IMPORT = [0x39800000, 0x658C0085, 0x818C6C70, 0xF8410028,
+              0x800C0000, 0x804C0004, 0x7C0903A6, 0x4E800420]
+
+    def test_the_stubs_before_and_between_the_functions(self):
+        words = self.STUB + self.FUNCTION + self.STUB + self.STUB + self.FUNCTION + self.IMPORT
+        elf = vb.PpuElf(segment_elf(struct.pack(">%dI" % len(words), *words)), "synthetic")
+        # the table before the first function, then a group the linker put
+        # between two functions, then a library import stub
+        self.assertEqual(vb.stub_set(elf, 0x10010),
+                         frozenset({0x10000, 0x10018, 0x10028, 0x10040}))
+
+    def test_a_first_function_outside_every_segment(self):
+        elf = vb.PpuElf(segment_elf(struct.pack(">4I", *self.STUB)), "synthetic")
+        with self.assertRaises(vb.ElfError):
+            vb.stub_set(elf, 0x90000)
+
+
 def linked_elf(code: bytes, address: int, name: bytes = b".text") -> bytes:
     """A minimal big-endian ELF64 with one section, .text by default, at
     `address`."""
