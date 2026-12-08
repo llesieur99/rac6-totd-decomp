@@ -1,0 +1,72 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A wrapper: it calls `sub_35568`.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x00036D38
+ * Extent   : 0x00036D38 .. 0x00036D6C (52 bytes, 13 instructions)
+ * Package  : NPUA80965 v01.00, at 0x00036754 .. 0x00036788
+ *            (the second build; the same source matches there too)
+ * Callee   : `sub_35568`, at 0x00035568 (disc) and 0x00034F5C (package)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on both builds**.  The 52 bytes at 0x00036D38
+ *            on the disc and at 0x00036754 in the package are reproduced.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family, linked at the measured address with the callee at its
+ * retail address, and compared with the retail bytes of each build:
+ *
+ *     python tools/verify_bodies.py --tsv gate.tsv sub_36D38.c
+ *     disc: match: 52 bytes at 0x36D38
+ *     package: match: 52 bytes at 0x36754
+ *
+ * What the code does
+ * ------------------
+ * It calls `sub_35568` and passes it four arguments: 3; its first
+ * argument; 4; and 0.
+ *
+ * The extent
+ * ----------
+ * A frame and one call.  The start is in the module descriptor; the
+ * extent ends at the return, and every byte of it is compared.  The
+ * callee is placed at the address the disc's own `bl` names, and the link
+ * step applies the SDK's call rule.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the prologue keeps the
+ *   link register out of `r0`, as the renaming pass does, and the same
+ *   source without the flag fails (docs/COMPILER.md, the link register).
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
+ * * The callees' prototypes.  They are read from what the code hands over
+ *   and uses: an argument a callee ignores, or a result nothing uses,
+ *   does not show; `void` is written for a result the code drops.
+ * * The return.  `void` is written.  Handing on a 64-bit result gives the
+ *   same bytes and is not ruled out; an `int` or pointer result would be
+ *   extended, and the function would be longer.
+ * * The name.  `sub_36D38` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+extern void sub_35568(int, int, int, int);
+
+void sub_36D38(int p0)
+{
+    sub_35568(3, p0, 4, 0);
+}

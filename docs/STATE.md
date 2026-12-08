@@ -25,11 +25,18 @@
 >
 > **The seventh wave** (8 December 2026): the link register's other
 > registers come from a flag of the file, `-frename-registers`, with the
-> unpatched compiler; 108 wrappers are promoted with it.  The project has
-> **696 byte-exact bodies** on the disc, 291 of them matched in the
-> package too; the other 405 are claimed on the disc only.  9,569 of the
+> unpatched compiler; 108 wrappers are promoted with it: 696 bodies on
+> the disc then, 291 of them matched in the package too.  9,569 of the
 > disc's functions with a frame keep the link register out of `r0`: the
 > flag is what they need.  See [COMPILER.md](COMPILER.md#the-link-register).
+>
+> **The eighth wave** (8 December 2026) took 874 of the ready functions:
+> 291 from 21 source forms, 583 from a lifter that writes straight-line
+> code - leaves, and functions with calls - as C, in variants a batch
+> compile screens against the disc before the gate.  The project has
+> **1,570 byte-exact bodies** on the disc, 693 of them matched in the
+> package too; the other 877 are claimed on the disc only.  See
+> [src/README.md](../src/README.md).
 >
 > **The tools** (8 December 2026): the compiler's recipe is in the
 > repository and rebuilds a compiler that passes the gate

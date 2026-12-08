@@ -132,6 +132,9 @@ Its first run (8 December 2026), on the candidates of the 588 bodies:
 
 With the seventh wave the disc has 696 bodies, 9,764 bytes from the
 candidates, and the result is the same: the pinned retail executable.
+With the eighth wave the disc has 1,570 bodies, 40,376 bytes from the
+candidates, and the package 693 bodies, 14,196 bytes; both results are
+still the pinned retail executables.
 
 No extent overlaps another, and no TOC entry has two values.  The control
 fails as it should: the same run with one byte of one body's code and

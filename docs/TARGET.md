@@ -146,8 +146,8 @@ disc address of every function the repository's sources name or list:
 
 | evidence | meaning | rows |
 |---|---|---|
-| `body-gate` | the accepted source matches at both addresses | 291 (34 at the change of target, 66 from the fourth wave, 191 from the fifth) |
-| `call-site` | the callee of a body that matches in both builds, read at the same instruction | 22 |
+| `body-gate` | the accepted source matches at both addresses | 693 (34 at the change of target, 66 from the fourth wave, 191 from the fifth, 402 from the eighth) |
+| `call-site` | the callee of a body that matches in both builds, read at the same instruction | 101 (22 before the eighth wave, three of them now its bodies, and 82 from it) |
 | `masked-identical` | the same instructions apart from the call displacements, paired uniquely or in order | 22 |
 | `shape` | the same instructions apart from the immediates, unique in each build | 1 |
 | `order` | paired by position between two pairs; the bodies differ | 14 |

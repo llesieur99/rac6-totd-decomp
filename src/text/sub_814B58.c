@@ -1,0 +1,73 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A routine of two calls.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x00814B58
+ * Extent   : 0x00814B58 .. 0x00814BB8 (96 bytes, 24 instructions)
+ * Package  : NPUA80965 v01.00, at 0x00840280 .. 0x008402E0
+ *            (the second build; the same source matches there too)
+ * Callee   : `sub_825D08`, at 0x00825D08 (disc) and 0x00851278 (package)
+ * Callee   : `sub_825DC0`, at 0x00825DC0 (disc) and 0x00851330 (package)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4
+ * Result   : **byte-exact on both builds**.  The 96 bytes at 0x00814B58
+ *            on the disc and at 0x00840280 in the package are reproduced.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family, linked at the measured address with the callees at
+ * their retail addresses, and compared with the retail bytes of each
+ * build:
+ *
+ *     python tools/verify_bodies.py --tsv gate.tsv sub_814B58.c
+ *     disc: match: 96 bytes at 0x814B58
+ *     package: match: 96 bytes at 0x840280
+ *
+ * What the code does
+ * ------------------
+ * It calls `sub_825DC0` and passes it its first argument. It then calls
+ * `sub_825D08` and passes it its first argument. It returns a value
+ * computed from the 16-bit field at 0x0 of its first argument.
+ *
+ * The extent
+ * ----------
+ * A frame and two calls.  The start is in the module descriptor; the
+ * extent ends at the return, and every byte of it is compared.  The
+ * callees are placed at the addresses the disc's own `bl` name, and the
+ * link step applies the SDK's call rule.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
+ * * The callees' prototypes.  They are read from what the code hands over
+ *   and uses: an argument a callee ignores, or a result nothing uses,
+ *   does not show; `void` is written for a result the code drops.
+ * * The name.  `sub_814B58` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+extern void sub_825D08(char *);
+extern void sub_825DC0(char *);
+
+int sub_814B58(char *p0)
+{
+    sub_825DC0(p0);
+    unsigned short v0 = *(const unsigned short *)p0;
+    sub_825D08(p0);
+    return (v0 & 0x100);
+}
