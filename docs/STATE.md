@@ -5,8 +5,12 @@
 > bodies match in both builds.  See [TARGET.md](TARGET.md).
 >
 > **The fourth wave** (8 December 2026), the first on the disc, took the
-> leaf functions: **100 byte-exact bodies** now, each matched in both
-> builds.  See [src/README.md](../src/README.md).
+> leaf functions: **100 byte-exact bodies**, each matched in both builds.
+>
+> **The fifth wave** (8 December 2026) promoted the other 357 leaves:
+> **457 byte-exact bodies** on the disc, 291 of them matched in the
+> package too; the other 166 are claimed on the disc only.  See
+> [src/README.md](../src/README.md).
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

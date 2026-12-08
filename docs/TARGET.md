@@ -146,12 +146,16 @@ disc address of every function the repository's sources name or list:
 
 | evidence | meaning | rows |
 |---|---|---|
-| `body-gate` | the accepted source matches at both addresses | 100 (34 at the change of target, 66 from the fourth wave) |
+| `body-gate` | the accepted source matches at both addresses | 291 (34 at the change of target, 66 from the fourth wave, 191 from the fifth) |
 | `call-site` | the callee of a body that matches in both builds, read at the same instruction | 22 |
 | `masked-identical` | the same instructions apart from the call displacements, paired uniquely or in order | 22 |
 | `shape` | the same instructions apart from the immediates, unique in each build | 1 |
 | `order` | paired by position between two pairs; the bodies differ | 14 |
 | `none` | no counterpart identified | 50 |
+
+The 166 bodies of the fifth wave claimed on the disc only have no
+package address, and no row: their headers say why the pairing does not
+place them.
 
 The `order` pairs of the parked routines are confirmed by their callers:
 every wrapper whose body carries over calls, on the disc, the routine the
