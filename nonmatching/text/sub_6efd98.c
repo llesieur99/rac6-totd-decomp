@@ -3,7 +3,13 @@
  *
  * A parked attempt: the source form is right, the build is not.
  *
- * Target   : USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Measured : on the package's build, NPUA80965 v01.00 (the first
+ *            target) - USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Disc     : at 0x6CADD8 on the disc's build (the target since
+ *            2026-12-08); the instructions are the package's, apart
+ *            from the call's displacement and the TOC displacement
+ *            of the float constant, so the first difference is
+ *            expected at 0x6CAE0C there.  Not run again on the disc.
  * Address  : 0x6EFD98
  * Extent   : 0x6EFD98 .. 0x6EFE1C (132 bytes, 33 instructions)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),

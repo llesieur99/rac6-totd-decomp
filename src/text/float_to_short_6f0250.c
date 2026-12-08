@@ -1,19 +1,28 @@
 /*
- * Ratchet & Clank Future: Tools of Destruction (PS3, USA NPUA80965)
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
  * A floating point conversion.
  *
- * Target   : USRDIR/EBOOT.BIN, rebuilt PPU ELF
- * Address  : 0x6F0250
- * Extent   : 0x6F0250 .. 0x6F029F (80 bytes, 20 instructions)
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x6CB290
+ * Extent   : 0x6CB290 .. 0x6CB2DF (80 bytes, 20 instructions)
+ * Package  : NPUA80965 v01.00, at 0x6F0250 .. 0x6F029F
+ *            (the first target; the same source matches there too)
+ * Callee   : `sub_84B3E8`, at 0x81FE78 (disc) and 0x84B3E8 (package)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2
- * Result   : **byte-exact**.  The 80 bytes at 0x6F0250 are reproduced.
+ * Result   : **byte-exact on both builds**.  The 80 bytes at 0x6CB290 on
+ *            the disc and at 0x6F0250 in the package are reproduced.
  *
  * The proof
  * ---------
+ *     python tools/compare_body.py --elf work/disc/EBOOT.elf \
+ *         --object work/gate/float_to_short_6f0250.disc.elf --address 0x6CB290
+ *     match: 80 bytes at 0x6CB290
+ *
  *     python tools/compare_body.py --elf work/eboot/EBOOT.elf \
  *         --object work/gate/float_to_short_6f0250.elf --address 0x6F0250
  *     match: 80 bytes at 0x6F0250

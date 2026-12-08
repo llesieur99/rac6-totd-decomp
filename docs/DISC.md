@@ -79,7 +79,7 @@ The target's disc:
 | region 0 | sectors 0 to 4031 - the container, in the clear |
 | region 1 | sectors 4032 to 11667391 - the game data |
 | region 2 | sectors 11667392 to 11798495 - the update, in the clear |
-| `PS3_GAME/USRDIR/EBOOT.BIN` | **LBA 4032**, 11,161,440 bytes |
+| `PS3_GAME/USRDIR/EBOOT.BIN` | **LBA 4032**, 10,925,832 bytes (corrected on 2026-12-08, see below) |
 
 The executable is therefore in the *second* region, at its very first
 sector, and the file tree that names it is in the clear: the platform's
@@ -94,11 +94,21 @@ package carries.**
 
 | | the disc (`BCUS98127` v02.00) | the package (`NPUA80965` v01.00) |
 |---|---|---|
-| the executable | 11,161,440 bytes | 11,161,440 bytes |
+| the executable | 10,925,832 bytes | 11,161,440 bytes |
 | the SELF's key revision | `0x0001` (a retail disc) | `0x001C` (NPDRM) |
 | the rebuilt ELF | 10,923,400 bytes | 11,158,696 bytes |
 | the text segment | 8,570,696 bytes | 8,746,720 bytes |
 | the entry point | `0x859418` | `0x874050` |
+
+**A correction (2026-12-08).**  The disc's executable was first taken with
+the package executable's size, 11,161,440 bytes, from LBA 4032.  The disc's
+own file tree gives **10,925,832 bytes** - the ISO 9660 directory record of
+`EBOOT.BIN`, read again from the image - and the SELF header agrees: 2,432
+bytes of header and 10,923,400 bytes of data.  The first extraction carried
+235,608 bytes of whatever follows the file on the disc, and the hash first
+pinned for it covered them.  The pinned size and hash are now the file's
+([config/target.json](../config/target.json)).  The rebuilt ELF is not
+affected: its 10,923,400 bytes are the data the SELF declares.
 
 The two builds share their layout closely: the engine's initialisation
 function is at **`0x10210` in both**, and **43 of its 44 bytes are

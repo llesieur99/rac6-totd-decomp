@@ -8,6 +8,7 @@ published.
 | `pkg/` | the package and the files extracted from it |
 | `extracted/` | the decrypted executable and the rebuilt ELF |
 | `iso/` | the retail disc image |
+| `disc/` | the disc's executable and its rebuilt ELF - the target's program |
 | `analysis/` | the function catalogue, the prologue and call scans, the cross-game study |
 | `bounds/` | the catalogue's measurements, the truth list, the evaluation |
 | `gate/` | the body's scratch output and its receipts |

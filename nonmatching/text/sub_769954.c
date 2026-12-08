@@ -3,7 +3,13 @@
  *
  * A parked attempt: the shape is right, the call carries no patch point.
  *
- * Target   : USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Measured : on the package's build, NPUA80965 v01.00 (the first
+ *            target) - USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Disc     : the thirteen wrappers are on the disc's build (the target
+ *            since 2026-12-08) with the package's instructions apart
+ *            from the call displacements, 0x769954 at 0x73E518; their
+ *            routines are paired by position
+ *            (config/package-to-disc.tsv).  Not run again on the disc.
  * Addresses: thirteen small wrappers of the shape the second wave
  *            matched, that call a routine of their **own** file
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $)

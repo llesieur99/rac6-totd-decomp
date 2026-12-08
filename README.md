@@ -1,8 +1,11 @@
 # Ratchet &amp; Clank Future: Tools of Destruction - matching decompilation
 
 An early matching-decompilation workspace for **Ratchet &amp; Clank Future:
-Tools of Destruction** on the PlayStation 3 (USA release, `NPUA80965`,
-content id `UP9000-NPUA80965_00-TOOLSOFDESTRUCT1`).
+Tools of Destruction** on the PlayStation 3. The target is the USA retail
+**disc**, `BCUS98127` version 02.00 (Greatest Hits). The USA digital package,
+`NPUA80965` version 01.00 (content id `UP9000-NPUA80965_00-TOOLSOFDESTRUCT1`),
+was the first target; it is kept as the **second build**, and every accepted
+body is verified in both. See [docs/TARGET.md](docs/TARGET.md).
 
 The goal is to rebuild the retail program in **C/C++ compiled**, with a proof:
 the bytes the qualified toolchain produces must be **identical** to the retail
@@ -20,7 +23,21 @@ different, *older* target.
 
 ## What is established
 
-The pinned USA package has been read and measured:
+The target, the USA retail disc, has been read and measured:
+
+| Fact | Value |
+|---|---|
+| Title id | `BCUS98127`, version 02.00, Greatest Hits |
+| Disc image | 24,163,319,808 bytes, ISO 9660 + UDF 2.01, volume `RATCHET5` |
+| Main executable | `PS3_GAME/USRDIR/EBOOT.BIN`, LBA 4032, 10,925,832 bytes |
+| Executable kind | retail disc SELF (key revision `0x0001`, program type 4) |
+| PPU ELF | ELF64, big-endian, 10,923,400 bytes, 8 program headers, 34 section headers |
+| Entry point | `0x859418` (the module descriptor) |
+| Text segment | `0x10000`, 8,570,696 bytes |
+| Symbol table | **none** - the retail executable is stripped |
+| Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
+
+The second build, the USA package, is kept with its own measurements:
 
 | Fact | Value |
 |---|---|
@@ -32,7 +49,7 @@ The pinned USA package has been read and measured:
 | PPU ELF | ELF64, big-endian, 8 program headers, 34 section headers |
 | Entry point | `0x874050` (the module descriptor) |
 | Text segment | `0x10000`, 8,746,720 bytes |
-| Symbol table | **none** - the retail executable is stripped |
+| Function catalogue | 22,212 addresses ([config/functions-npua80965.tsv](config/functions-npua80965.tsv)) |
 
 The container, the SELF header and the PPU ELF are all described in
 [docs/](docs/): [PKG-FORMAT.md](docs/PKG-FORMAT.md),
@@ -44,11 +61,13 @@ Two facts shape the whole project:
    names, and the dynamic section is obfuscated. Function boundaries and names
    have to be recovered by analysis, and every name in this project is a
    hypothesis until the code proves it.
-2. **The executable is NPDRM-encrypted.** The package reader
-   ([tools/pkg.py](tools/pkg.py)) is published; the SELF decryption needs the
-   console key material, so it stays in the contributor's local workspace.
-   [docs/SELF-FORMAT.md](docs/SELF-FORMAT.md) documents the scheme and points
-   at RPCS3, which does the same thing.
+2. **The executables are encrypted SELFs.** The disc's is opened by the SELF
+   key of its program type; the package's is NPDRM and needs the console key
+   material. The package reader ([tools/pkg.py](tools/pkg.py)) and the disc
+   reader ([tools/ps3disc.py](tools/ps3disc.py)) are published; the SELF
+   decryption stays in the contributor's local workspace.
+   [docs/SELF-FORMAT.md](docs/SELF-FORMAT.md) and [docs/DISC.md](docs/DISC.md)
+   document the schemes and point at RPCS3, which does the same thing.
 
 ## Why this game, and why now
 
@@ -89,6 +108,7 @@ series, and the first two are the reason this repository exists:
 | [docs/ABI.md](docs/ABI.md) | the Cell OS Lv-2 ABI as the code shows it: frames, the TOC, the nop after a call |
 | [docs/CROSS-GAME.md](docs/CROSS-GAME.md) | the same engine in *A Crack in Time*, and what the two builds teach |
 | [docs/DISC.md](docs/DISC.md) | the retail disc: its layout, its encryption, and the key it waits for |
+| [docs/TARGET.md](docs/TARGET.md) | the target: why it is the disc, and how the package's work carries over |
 | [docs/STATE.md](docs/STATE.md) | the anchor: where the project stands, and what to do next |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | the ordered work, and what each step needs |
 
@@ -102,7 +122,7 @@ series, and the first two are the reason this repository exists:
 | `tests/` | the unit tests of the tools, on synthetic data only |
 | `config/` | pinned metadata: target identity, measured tables |
 | `docs/` | the method, the evidence standard, the anchor |
-| `work/` | the private workspace: package, extracted files, analysis projects (git-ignored) |
+| `work/` | the private workspace: disc and package programs, extracted files, analysis projects (git-ignored) |
 
 ## Using the tools
 
@@ -118,9 +138,9 @@ python tools/pkg.py verify   "path/to/package.pkg" --entries
 The PPU ELF reader works on a decrypted executable:
 
 ```sh
-python tools/ppu_elf.py info     work/eboot/EBOOT.elf
-python tools/ppu_elf.py sections work/eboot/EBOOT.elf
-python tools/ppu_elf.py symbols  work/eboot/EBOOT.elf
+python tools/ppu_elf.py info     work/disc/EBOOT.elf
+python tools/ppu_elf.py sections work/disc/EBOOT.elf
+python tools/ppu_elf.py symbols  work/disc/EBOOT.elf
 ```
 
 ## Public boundary

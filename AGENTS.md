@@ -63,7 +63,12 @@ not a MIPS one, and the retail build is stripped.
   of the **SDK 1.9.0 generation** (`CELL 4.1.2.7, RTTI`), and it is
   **buildable from published sources** - the project's first byte-exact
   body was produced with it.
-* The retail executable is **NPDRM-encrypted** and its decryption needs
+* The target is the retail **disc** (`BCUS98127` v02.00); the package
+  (`NPUA80965` v01.00) is the second build, and an accepted body is
+  verified in both (see `docs/TARGET.md`).  An alias keeps the address it
+  was coined on; a new alias takes the disc address, after a look in
+  `config/package-to-disc.tsv`.
+* The package's executable is **NPDRM-encrypted** and its decryption needs
   console key material. The decryption helper is private; the repository
   documents the scheme and points at RPCS3.
 * The `nop` in the delay slot of a call is a **patch point for the

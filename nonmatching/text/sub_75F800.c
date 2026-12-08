@@ -3,7 +3,13 @@
  *
  * A parked attempt: the form is right, the call carries no patch point.
  *
- * Target   : USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Measured : on the package's build, NPUA80965 v01.00 (the first
+ *            target) - USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Disc     : the eight wrappers are at 0x7343C4 .. 0x7344DC on the
+ *            disc's build (the target since 2026-12-08) and their
+ *            routine at 0x734338, with the package's instructions
+ *            apart from the call displacements
+ *            (config/package-to-disc.tsv).  Not run again on the disc.
  * Addresses: eight wrappers of the target that call the same routine
  *            with a constant in the second place
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $)

@@ -1,7 +1,12 @@
 # Where the project stands
 
+> **The target changed on 8 December 2026**: it is now the retail disc,
+> `BCUS98127` v02.00, and the package below is the second build.  The 34
+> bodies match in both builds.  See [TARGET.md](TARGET.md).
+>
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
+> The measurements below are the package's.
 
 **Date:** 2026-10-21
 

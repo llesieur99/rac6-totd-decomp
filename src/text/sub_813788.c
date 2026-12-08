@@ -1,23 +1,31 @@
 /*
- * Ratchet & Clank Future: Tools of Destruction (PS3, USA NPUA80965)
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
  * A small wrapper of the target.
  *
- * Target   : USRDIR/EBOOT.BIN, rebuilt PPU ELF
- * Address  : 0x00813788
- * Extent   : 0x00813788 .. 0x008137B0 (40 bytes, 10 instructions)
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x007E8350
+ * Extent   : 0x007E8350 .. 0x007E8378 (40 bytes, 10 instructions)
+ * Package  : NPUA80965 v01.00, at 0x00813788 .. 0x008137B0
+ *            (the first target; the same source matches there too)
+ * Callee   : `sub_812298`, at 0x007E6E60 (disc) and 0x00812298 (package)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4
- * Result   : **byte-exact**.  The 40 bytes at 0x00813788 are
- *            reproduced.
+ * Result   : **byte-exact on both builds**.  The 40 bytes at 0x007E8350 on
+ *            the disc and at 0x00813788 in the package are reproduced.
  *
  * The proof
  * ---------
  * The candidate is compiled with the compiler that produced the retail
  * build's family, linked at the measured address with the callee at its
- * retail address, and compared with the retail bytes:
+ * retail address, and compared with the retail bytes of each build:
+ *
+ *     python tools/compare_body.py --elf work/disc/EBOOT.elf \
+ *         --object work/gate/sub_813788.disc.elf --address 0x007E8350
+ *     match: 40 bytes at 0x007E8350
  *
  *     python tools/compare_body.py --elf work/eboot/EBOOT.elf \
  *         --object work/gate/sub_813788.elf --address 0x00813788
@@ -48,6 +56,9 @@
  * `sub_813788` is an alias, not a claim: the function calls one routine
  * and returns nothing, and the routine it calls has not been read yet.
  * The name says the place, and the place is what the evidence supports.
+ * The place it names is the package's, where the alias was coined;
+ * on the disc the function is at 0x007E8350, and the alias is kept so that
+ * the reference symbol stays stable (config/package-to-disc.tsv).
  *
  * The flags
  * ---------

@@ -20,6 +20,11 @@ function, at this address?
 
 A body that passes the body gate is a **candidate**. It is not yet counted.
 
+The project holds two builds of the game - the disc, which is the target,
+and the package, the first target (see [TARGET.md](TARGET.md)).  An
+accepted body passes the body gate **in both**, at its address in each,
+with the same source and the same flags.
+
 ## 2. The placement gate
 
 **Question:** does the body hold at every place the game puts it?

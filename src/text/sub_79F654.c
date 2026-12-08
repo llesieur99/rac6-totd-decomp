@@ -1,23 +1,31 @@
 /*
- * Ratchet & Clank Future: Tools of Destruction (PS3, USA NPUA80965)
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
  * A small wrapper of the target.
  *
- * Target   : USRDIR/EBOOT.BIN, rebuilt PPU ELF
- * Address  : 0x0079F654
- * Extent   : 0x0079F654 .. 0x0079F678 (36 bytes, 9 instructions)
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x00774218
+ * Extent   : 0x00774218 .. 0x0077423C (36 bytes, 9 instructions)
+ * Package  : NPUA80965 v01.00, at 0x0079F654 .. 0x0079F678
+ *            (the first target; the same source matches there too)
+ * Callee   : `sub_78AD5C`, at 0x0075F920 (disc) and 0x0078AD5C (package)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4
- * Result   : **byte-exact**.  The 36 bytes at 0x0079F654 are
- *            reproduced.
+ * Result   : **byte-exact on both builds**.  The 36 bytes at 0x00774218 on
+ *            the disc and at 0x0079F654 in the package are reproduced.
  *
  * The proof
  * ---------
  * The candidate is compiled with the compiler that produced the retail
  * build's family, linked at the measured address with the callee at its
- * retail address, and compared with the retail bytes:
+ * retail address, and compared with the retail bytes of each build:
+ *
+ *     python tools/compare_body.py --elf work/disc/EBOOT.elf \
+ *         --object work/gate/sub_79F654.disc.elf --address 0x00774218
+ *     match: 36 bytes at 0x00774218
  *
  *     python tools/compare_body.py --elf work/eboot/EBOOT.elf \
  *         --object work/gate/sub_79F654.elf --address 0x0079F654
@@ -51,6 +59,9 @@
  * `sub_79F654` is an alias, not a claim: the function calls one routine
  * and returns nothing, and the routine it calls has not been read yet.
  * The name says the place, and the place is what the evidence supports.
+ * The place it names is the package's, where the alias was coined;
+ * on the disc the function is at 0x00774218, and the alias is kept so that
+ * the reference symbol stays stable (config/package-to-disc.tsv).
  *
  * The flags
  * ---------

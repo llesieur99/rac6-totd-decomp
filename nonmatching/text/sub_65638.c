@@ -3,7 +3,13 @@
  *
  * A parked attempt: the form is right, the compiler's narrowing is not.
  *
- * Target   : USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Measured : on the package's build, NPUA80965 v01.00 (the first
+ *            target) - USRDIR/EBOOT.BIN, rebuilt PPU ELF
+ * Disc     : **not found in this form** on the disc's build (the
+ *            target since 2026-12-08): no function of the disc opens
+ *            with this shape, and the comparisons with these values
+ *            appear together in one function at 0x448FF8.  The
+ *            family has to be read again on the disc (docs/TARGET.md).
  * Addresses: thirty-nine functions of the target that compare one of
  *            their arguments before doing anything else
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $)
