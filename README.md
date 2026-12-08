@@ -36,7 +36,7 @@ The target, the USA retail disc, has been read and measured:
 | Text segment | `0x10000`, 8,570,696 bytes |
 | Symbol table | **none** - the retail executable is stripped |
 | Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
-| Byte-exact bodies | **457** on the disc; 291 of them matched in the package too ([src/](src/README.md)) |
+| Byte-exact bodies | **588** on the disc; 291 of them matched in the package too ([src/](src/README.md)) |
 
 The second build, the USA package, is kept with its own measurements:
 
@@ -144,6 +144,13 @@ python tools/ppu_elf.py sections work/disc/EBOOT.elf
 python tools/ppu_elf.py symbols  work/disc/EBOOT.elf
 ```
 
+The compiler is rebuilt from its published sources, with the recipe of
+[tools/compiler/](tools/compiler/README.md) (Docker and `git`):
+
+```sh
+python tools/compiler/build.py
+```
+
 The body gate of every accepted source runs again with one command.  It
 needs the two rebuilt executables and the build of the SDK's compiler
 (a Linux program; elsewhere, an image that runs it); their places are
@@ -154,7 +161,10 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
     --disc work/disc/EBOOT.elf --package work/eboot/EBOOT.elf
 ```
 
-See [docs/GATES.md](docs/GATES.md).
+A draft is tried against one address with `tools/try_body.py`, which
+shows every word that differs; `tools/todo.py` sorts what no source
+claims yet; `tools/progress.py` writes the counts and checks the
+documents against them.  See [docs/GATES.md](docs/GATES.md).
 
 ## Public boundary
 

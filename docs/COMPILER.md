@@ -179,19 +179,25 @@ GCC 9 or 13 lays out the code differently from GCC 4.1.1, so:
 ## Building the toolchain here
 
 ```sh
-git clone --branch toolchain-src-1.9.0-GCC411 --single-branch \
-    https://github.com/sagemono/ps3gcc.git src
-cd src
-./build-ppu-lv2.sh          # needs a Cell SDK tree, or the recipe below
+python tools/compiler/build.py
+python tools/verify_bodies.py --cell work/compiler/cell --docker rac6-ppu-toolchain
 ```
 
-The SDK's own script is a `csh` script that wants a period-appropriate
-host. The contributor's workspace builds it in a Debian jessie container
-with the same recipe the sibling project uses for the other generations:
-build binutils, build the compiler with `all-gcc` (the target's library
-support needs the SDK's C library headers, which the toolchain sources do
-not carry), then install the compiler by hand in the layout the driver
-expects.
+The recipe is in the repository, in [`tools/compiler/`](../tools/compiler/README.md),
+and nothing it builds is committed.  It fetches one commit of the
+published sources, `7af61e97` of `sagemono/ps3gcc` on the branch
+`toolchain-src-1.9.0-GCC411`, checks the SHA-256 of the six files that
+decide the code, and builds in a Debian jessie container whose packages
+come from the Debian snapshot archive: binutils, then the compiler with
+`all-gcc` (the target's library support needs the SDK's C library
+headers, which the toolchain sources do not carry), installed by hand in
+the layout the driver expects.  The SDK's own script, `build-ppu-lv2.sh`,
+is a `csh` script that wants a period-appropriate host; the recipe is the
+one the sibling project uses for the other generations.
+
+The recipe was checked the only way that counts: a compiler built from
+it, in a fresh directory, passes the body gate on every body accepted
+that day - 457/457 on the disc and 291/291 in the package.
 
 The result is a compiler that reports itself as:
 
@@ -359,3 +365,76 @@ that was matched is the same in all three.
 Which objects belong to which revision is a question the module
 descriptor can answer - the 1,748 link units it holds are the objects
 that were linked together - and it is the next step on the list.
+
+## The link register patch
+
+**A measurement, not a route.**  The patch builds another compiler, and
+no accepted body is proved with it.
+
+### The cause
+
+The disc holds **109** functions that are an accepted body but for one
+register: the one the prologue copies the link register into.  The
+compiler rebuilt from the published sources always writes `mflr r0`,
+`std r0` in the prologue and `ld r0`, `mtlr r0` in the epilogue.  These
+109 save it through `r3` (15 of them), `r4` (83), `r5` (8), `r7` (2) or
+`r0` (1), and all of them restore it through `r0`.  Apart from the
+`mflr`, the `std` and the `bl` displacement, each one is the word of an
+accepted wrapper: 108 are the shape of `sub_7049B4`, one that of
+`sub_787570`.
+
+The unpatched compiler gives **0 of the 109**, each with its source
+written in the form of its accepted twin: the 108 differ at the second
+word, the `mflr`, and the one through `r0` differs at its first word, the
+size of its frame - it is a different case, and it is left out below.
+
+### The provenance
+
+The patch is the sibling project's
+([`rac8-act-decomp`](https://github.com/llesieur99/rac8-act-decomp)),
+which met the same registers on its own target:
+[`tools/compiler/patches/ps3-lr-reg-1.9.0.diff`](../tools/compiler/patches/README.md),
+copied unchanged from its commit `8d50063`, written for this generation's
+sources.  It adds two options to the PowerPC back end,
+`-mps3-lr-reg=N` and `-mps3-lr-restore-reg=N`, the register the prologue
+saves the link register through and the one the epilogue reloads it
+into; both default to `r0`.  The recipe applies it to its own copy of
+the sources - the four hunks of `rs6000.c` at an offset of 33 lines,
+`rs6000.opt` as it is - and installs the result in another directory:
+
+```sh
+python tools/compiler/build.py --patch tools/compiler/patches/ps3-lr-reg-1.9.0.diff \
+    --out work/compiler/cell-lr
+```
+
+The patched compiler stamps itself exactly as the unpatched one does.
+
+### The controls, and the result
+
+| Run | Compiler | Option | Result |
+|---|---|---|---|
+| the 108, in the form of their twin | unpatched | none | **0/108** |
+| the 108 | patched | `-mps3-lr-reg=N`, `N` the register of the retail | **108/108** |
+| three of them | patched | `-mps3-lr-reg=N`, `N` another register | 0/3 |
+| every accepted body | patched | none | **588/588** on the disc, **291/291** in the package: without the option, the patched compiler is the unpatched one |
+
+An option outside the registers (`-mps3-lr-reg=99`) is not refused: the
+compiler stops with an internal error.
+
+### What it means, and what it does not
+
+The patch shows *what* differs: the register, and nothing else, in all
+108.  It does not show *why*.  An option chosen function by function, so
+that a register comes out where the retail has it, is a steer, not a
+form of the source, and rule 3 of [AGENTS.md](../AGENTS.md) asks for a
+measured cause before a compiler route is taken.  So the 108 are **not**
+promoted, and the patch stays out of the gate.
+
+What chooses the register is not known.  The 108 have the same source
+form, and the register still varies, so it is not the body of the
+function that chooses it.  The retail objects were compiled with
+revisions `1826` and `1830`, and the sources carry `1835`: an earlier
+revision of the back end is the first suspect, and the module descriptor
+says which objects belong to which.  A rule that predicts the register
+from the code, measured on these 108 and checked on functions it was not
+fitted on, is the reopening condition.

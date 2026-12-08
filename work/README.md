@@ -14,6 +14,9 @@ published.
 | `gate/` | the body's scratch output and its receipts |
 | `toolchain-src/` | the published toolchain sources of the SDK 1.9.0 generation |
 | `ps3gcc-190/` | the build of that toolchain, and its log |
+| `compiler/` | what `tools/compiler/build.py` fetches and builds: `src/`, `cell/`, and a patched compiler in its own directory |
+| `lots/` | one directory per lot of bodies: its scripts, its candidates, its gate output |
+| `rebuild/` | the linked candidates kept by the gate, and the executable composed from them |
 | `tools/` | the private helpers: the SELF decryption and the key extraction |
 | `tools_pub/` | a copy of the published tools, for the measurements |
 
@@ -47,23 +50,27 @@ A lot directory is temporary; what matters is what the pull request says.
    python master/tools/ppu_stubs.py extracted/USRDIR/EBOOT.elf
    ```
 
-4. **Build the compiler** (the published sources of the SDK 1.9.0
-   generation, in a Debian jessie container):
+4. **Build the compiler** (the published recipe: the sources of the SDK
+   1.9.0 generation, in a Debian jessie container; see
+   `tools/compiler/README.md`):
 
    ```sh
-   python ps3gcc-190/build-toolchain.ps1
+   python master/tools/compiler/build.py --source compiler/src --out compiler/cell
    ```
 
-5. **Try a body** (the compiler, in the container that built it):
+5. **Try a body** (the published tool; the claim is read from the
+   draft's header, or given on the command line):
 
    ```sh
-   python gate/try_body.py gate/candidates/module_init_v1.c 0x10210 \
-       --symbol sub_146AC=0x146AC --symbol sub_10200=0x10200
+   python master/tools/try_body.py lots/<lot>/sub_XXXXXX.c --cell compiler/cell \
+       --docker rac6-ppu-toolchain --disc disc/EBOOT.elf
+   python master/tools/todo.py --class ready --limit 20 --disc disc/EBOOT.elf
    ```
 
-   The gate compiles the candidate, links it at the measured address,
-   applies the SDK's TOC-adjusting call rule and compares every byte with
-   the retail ones.
+   The tool compiles the draft, links it at the measured address,
+   applies the SDK's TOC-adjusting call rule and compares every word with
+   the retail ones; the differing words are shown and classed.
+   `todo.py` sorts the functions no source claims yet.
 
 6. **Run every accepted body again** (the published tool; the paths are
    given on the command line, relative to this workspace):
@@ -76,3 +83,11 @@ A lot directory is temporary; what matters is what the pull request says.
    Each source is compiled once and linked at its address in every build
    its header claims; the whole extent is compared, and the claims are
    checked against `config/package-to-disc.tsv` (see `docs/GATES.md`).
+
+7. **Compose the executable** from the kept candidates, and count:
+
+   ```sh
+   python master/tools/rebuild_program.py --gate gate --disc disc/EBOOT.elf \
+       --package extracted/USRDIR/EBOOT.elf
+   python master/tools/progress.py --check
+   ```

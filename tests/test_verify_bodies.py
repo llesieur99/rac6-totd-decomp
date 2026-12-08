@@ -83,6 +83,70 @@ class ParseClaimTest(unittest.TestCase):
         self.assertEqual(claim.symbols("disc"), {"sub_70F6EC": 0x6E407C})
 
 
+def toc_source(base=" * TOC      : 0x0088FF38 (disc), the module descriptor's",
+               slot=" * Slot     : 0x0088AA84 (disc)", package=False, glob=None):
+    lines = ["/*", " * Address  : 0x00069888",
+             " * Extent   : 0x00069888 .. 0x00069890 (8 bytes, 2 instructions)"]
+    if package:
+        lines.append(" * Package  : NPUA80965 v01.00, at 0x00070000 .. 0x00070008")
+    lines += [line for line in (base, slot, glob) if line]
+    lines += [" * Flags    : -O2 -falign-functions=4", " */"]
+    return "\n".join(lines) + "\nfloat sub_69888(void)\n{\n    return 75.5f;\n}\n"
+
+
+class TocClaimTest(unittest.TestCase):
+    def test_a_base_and_its_slot(self):
+        claim = vb.parse_claim("sub_69888.c", toc_source())
+        self.assertEqual(claim.toc, {"disc": 0x88FF38})
+        self.assertEqual(claim.slot, {"disc": 0x88AA84})
+
+    def test_a_base_without_a_slot_is_refused(self):
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(slot=None))
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(base=None))
+
+    def test_a_slot_out_of_reach_is_refused(self):
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(slot=" * Slot     : 0x00887F37 (disc)"))
+        claim = vb.parse_claim("x.c", toc_source(slot=" * Slot     : 0x00887F38 (disc)"))
+        self.assertEqual(claim.slot["disc"] - claim.toc["disc"], -0x8000)
+
+    def test_a_package_claim_needs_the_package_base(self):
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(package=True))
+        claim = vb.parse_claim("x.c", toc_source(
+            package=True, base=" * TOC      : 0x0088FF38 (disc) and 0x008AB078 (package)",
+            slot=" * Slot     : 0x0088AA84 (disc) and 0x008A5BC4 (package)"))
+        self.assertEqual(claim.toc, {"disc": 0x88FF38, "package": 0x8AB078})
+
+    def test_a_global_is_placed_like_a_callee(self):
+        claim = vb.parse_claim("x.c", toc_source(glob=" * Global   : `g_100E6CE0`, at 0x100E6CE0 (disc)"))
+        self.assertEqual(claim.symbols("disc"), {"g_100E6CE0": 0x100E6CE0})
+
+    def test_the_script_puts_the_base_and_the_entries(self):
+        script = vb.linker_script(0x69888, {}, 0x88FF38, 0x88AA84)
+        self.assertIn("  .got 0x887F38 : { __toc_window = .; }\n", script)
+        self.assertIn("  .toc 0x88AA84 : { *(.toc) }\n", script)
+        self.assertNotIn(".got", vb.linker_script(0x69888, {}))
+
+    def test_the_entries_are_compared(self):
+        self.assertEqual(vb.compare_toc(bytes.fromhex("42970000"), bytes.fromhex("42970000"), 0x88AA84), "")
+        self.assertEqual(vb.compare_toc(bytes.fromhex("4297000042970000"), bytes.fromhex("4297000042980000"),
+                                        0x88AA84),
+                         "TOC entry at 0x88AA88: the retail holds 42970000, the candidate 42980000")
+
+    def test_the_entries_of_a_linked_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "candidate.elf")
+            with open(path, "wb") as handle:
+                handle.write(linked_elf(bytes.fromhex("4E800020"), 0x1000, b".toc"))
+            self.assertEqual(vb.toc_entries(path), (0x1000, bytes.fromhex("4E800020")))
+            with open(path, "wb") as handle:
+                handle.write(linked_elf(bytes.fromhex("4E800020"), 0x1000))
+            self.assertIsNone(vb.toc_entries(path))
+
+
 class LinkStepTest(unittest.TestCase):
     BASE = 0x2000
 
@@ -126,9 +190,10 @@ class LinkStepTest(unittest.TestCase):
             self.assertEqual(vb.link_step(path, frozenset({stub})), out)
 
 
-def linked_elf(code: bytes, address: int) -> bytes:
-    """A minimal big-endian ELF64 with a .text section at `address`."""
-    shstrtab = b"\x00.text\x00.shstrtab\x00"
+def linked_elf(code: bytes, address: int, name: bytes = b".text") -> bytes:
+    """A minimal big-endian ELF64 with one section, .text by default, at
+    `address`."""
+    shstrtab = b"\x00" + name + b"\x00.shstrtab\x00"
     text_off = 0x40
     shstr_off = text_off + len(code)
     shoff = (shstr_off + len(shstrtab) + 7) & ~7
@@ -141,7 +206,8 @@ def linked_elf(code: bytes, address: int) -> bytes:
     out[text_off:text_off + len(code)] = code
     out[shstr_off:shstr_off + len(shstrtab)] = shstrtab
     struct.pack_into(">IIQQQQIIQQ", out, shoff + 64, 1, 1, 6, address, text_off, len(code), 0, 0, 4, 0)
-    struct.pack_into(">IIQQQQIIQQ", out, shoff + 128, 7, 3, 0, 0, shstr_off, len(shstrtab), 0, 0, 1, 0)
+    struct.pack_into(">IIQQQQIIQQ", out, shoff + 128, len(name) + 2, 3, 0, 0, shstr_off, len(shstrtab),
+                     0, 0, 1, 0)
     return bytes(out)
 
 

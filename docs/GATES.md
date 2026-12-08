@@ -42,6 +42,13 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
   catalogue ([`config/functions.tsv`](../config/functions.tsv) for the
   disc, [`config/functions-npua80965.tsv`](../config/functions-npua80965.tsv)
   for the package);
+* a function that reads the TOC is linked with its TOC entries at the
+  slot its code reads (the header's `Slot` line) and with the TOC base
+  (`TOC`) the SDK's linker would give it, the start of the output `.got`
+  plus `0x8000`.  The base must be the one the module descriptor gives
+  the function, and the slot within its reach; the linked entries are
+  compared with the retail ones, and a global the entry holds is placed
+  like a callee (`Global`);
 * every byte of the extent is compared, and a body of another size
   fails;
 * the claims are checked against
@@ -59,6 +66,15 @@ environment (`RAC6_CELL`, `RAC6_DOCKER_IMAGE`, `RAC6_DISC_ELF`,
 `/usr/local/cell`.  With `--keep`, the linked candidates are kept under
 the names the proof commands of the headers compare
 (`<file>.disc.elf`, and `<file>.elf` for the package).
+
+Before a source is written as a claim, it is a draft:
+[`tools/try_body.py`](../tools/try_body.py) runs the same compile and
+link on one file and shows every word that differs, classed by what
+changed, and [`tools/todo.py`](../tools/todo.py) sorts the functions no
+source claims yet by the first thing that stands between them and the
+gate (the twin of an accepted body, ready now, a TOC access, a jump
+table, a call to an unknown address, a parked attempt).  Neither of them
+is a gate.
 
 The project holds two builds of the game - the disc, which is the target,
 and the package, the first target (see [TARGET.md](TARGET.md)).  An
@@ -87,6 +103,57 @@ the project's count.
 Until a PPU compiler and its options are qualified, this gate is **closed**.
 That is a fact about the project, not a failure of a particular attempt, and
 it is why no percentage is published: see `docs/STATE.md`.
+
+### The first step: the composition
+
+[`tools/rebuild_program.py`](../tools/rebuild_program.py) composes the
+executable from the accepted bodies.  It starts from a copy of the retail
+executable, writes into it every byte the sources claim - the code of each
+body, from the linked candidate the body gate kept, and the TOC entries of
+the bodies that read the TOC - and compares the result with the retail
+executable, as a whole and by its SHA-256:
+
+```sh
+python tools/verify_bodies.py ... --keep work/gate
+python tools/rebuild_program.py --gate work/gate [--disc ...] [--package ...]
+```
+
+It refuses two owners for one byte: two extents that overlap, or two TOC
+entries at one address that do not hold the same bytes; and it compares
+the retail executable it was given with the hash
+[`config/target.json`](../config/target.json) pins for it.
+
+Its first run (8 December 2026), on the candidates of the 588 bodies:
+
+| Build | From the candidates | From the retail executable | Result |
+|---|---|---|---|
+| the disc | 588 bodies, 5,876 bytes, and 34 TOC entries, 136 bytes | 10,917,388 bytes of 10,923,400 | **the retail executable**, SHA-256 `4e479829...3732c0`, the pinned one |
+| the package | 291 bodies, 3,436 bytes | 11,155,260 bytes of 11,158,696 | **the retail executable**, SHA-256 `f9575301...9df65f`, the pinned one |
+
+No extent overlaps another, and no TOC entry has two values.  The control
+fails as it should: the same run with one byte of one body's code and
+one byte of another's TOC entry changed gives an executable two bytes
+away from the retail one, and exits with an error.
+
+What that shows is that the claims hold **together**: each byte has one
+owner, every body lands at its own extent, and the composition of all of
+them is still the retail program.  What it does not show is that the
+program can be built.  Every byte no source claims still comes from the
+retail executable, so this is the assembly-fallback baseline of rule 2 of
+[AGENTS.md](../AGENTS.md), and it earns no C credit; the gate needs the
+remaining functions, the data, the SDK's libraries and the link of the
+whole program, and it stays **closed**.
+
+### The counts
+
+[`tools/progress.py`](../tools/progress.py) counts what the gates accept,
+in the format of [objdiff](https://github.com/encounter/objdiff)'s
+progress report (`build/progress/report.json`, not committed): the bodies
+and their bytes, per build and per kind.  It writes counts and no
+percentage, and with `--check` it fails when a document states other
+counts than the tree's, or when a file of `src/text` has no row in
+[src/README.md](../src/README.md); the checks of every push and every
+pull request run it.
 
 ## What a closed gate means for the work
 

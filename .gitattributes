@@ -1,0 +1,6 @@
+# The compiler's build scripts run in a Linux container: a carriage return
+# after the shebang makes them impossible to run, whatever the checkout's
+# own line-ending setting.
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+*.diff      text eol=lf

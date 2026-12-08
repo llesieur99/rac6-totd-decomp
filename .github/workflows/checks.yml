@@ -18,3 +18,11 @@ jobs:
         run: python tools/check_target.py
       - name: No game data, keys or build artifacts in the repository
         run: python tools/check_repository.py
+      - name: The counts the documents state agree with src/text
+        run: python tools/progress.py --check
+      - name: The progress report, in objdiff's format (counts only)
+        run: python tools/progress.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: progress-report
+          path: build/progress/report.json

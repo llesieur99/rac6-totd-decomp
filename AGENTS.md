@@ -62,7 +62,9 @@ not a MIPS one, and the retail build is stripped.
 * The PPU is a big-endian PowerPC. The compiler is Sony's PPC GCC 4.1.1
   of the **SDK 1.9.0 generation** (`CELL 4.1.2.7, RTTI`), and it is
   **buildable from published sources** - the project's first byte-exact
-  body was produced with it.
+  body was produced with it, and `tools/compiler/` is the recipe.  A
+  patched compiler is built apart and is not the one the accepted bodies
+  are proved with (rule 3).
 * The target is the retail **disc** (`BCUS98127` v02.00); the package
   (`NPUA80965` v01.00) is the second build, and an accepted body is
   verified in both (see `docs/TARGET.md`).  An alias keeps the address it
@@ -104,10 +106,13 @@ intent and original behavior still require evidence and review.
 ```
 python3 tools/check_repository.py
 python3 -m unittest discover -s tests -v
+python3 tools/progress.py --check
 ```
 
-The first needs nothing but the repository; the second needs only the
-standard library. The first also refuses a path of one machine (a drive
+The first and the third need nothing but the repository; the second
+needs only the standard library.  The third checks that the counts the
+documents state, and the rows of `src/README.md`, agree with the files of
+`src/text`: a new body needs its row and the new counts. The first also refuses a path of one machine (a drive
 letter, a home directory): paths in the repository are relative to it.
 The body gate of the accepted sources runs again with
 `tools/verify_bodies.py`; it needs the retail executables and the

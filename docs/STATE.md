@@ -8,15 +8,30 @@
 > leaf functions: **100 byte-exact bodies**, each matched in both builds.
 >
 > **The fifth wave** (8 December 2026) promoted the other 357 leaves:
-> **457 byte-exact bodies** on the disc, 291 of them matched in the
-> package too; the other 166 are claimed on the disc only.  See
-> [src/README.md](../src/README.md).
+> 457 bodies on the disc then, 291 of them matched in the package too.
 >
 > **The gate is public** (8 December 2026): `tools/verify_bodies.py` runs
 > every claim again from the repository - 457/457 on the disc, 291/291 in
-> the package.  Its first run corrected two extents claimed past the body
-> and the disc's stub count.  See [GATES.md](GATES.md) and
+> the package, that day.  Its first run corrected two extents claimed past
+> the body and the disc's stub count.  See [GATES.md](GATES.md) and
 > [TARGET.md](TARGET.md).
+>
+> **The sixth wave** (8 December 2026) took the first functions that read
+> the TOC (34) and the bodies of the sibling project that this target's
+> compiler turns into this target's bytes (97).  The project has
+> **588 byte-exact bodies** on the disc, 291 of them matched in the
+> package too; the other 297 are claimed on the disc only.  The gate runs
+> them all again: 588/588 on the disc, 291/291 in the package.  See
+> [src/README.md](../src/README.md).
+>
+> **The tools** (8 December 2026): the compiler's recipe is in the
+> repository and rebuilds a compiler that passes the gate
+> ([COMPILER.md](COMPILER.md)); `tools/try_body.py` tries one source
+> against one address, `tools/todo.py` sorts what is left, and
+> `tools/progress.py` writes the counts - counts, not a percentage - and
+> checks that the documents state them.  `tools/rebuild_program.py`
+> composes the executable from the accepted bodies: a first step toward
+> the complete-program gate, which stays closed ([GATES.md](GATES.md)).
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

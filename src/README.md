@@ -468,14 +468,145 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_8345C0.c`](text/sub_8345C0.c) | an accessor: a 32-bit field | `0x8345C0` | `0x85F794` | 8 | **byte-exact on both** |
 | [`text/sub_8345C8.c`](text/sub_8345C8.c) | an accessor: a 32-bit field | `0x8345C8` | `0x85F78C` | 8 | **byte-exact on both** |
 | [`text/sub_8345D0.c`](text/sub_8345D0.c) | an accessor: a 32-bit field | `0x8345D0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_249E0.c`](text/sub_249E0.c) | returns a constant | `0x249E0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5F258.c`](text/sub_5F258.c) | returns a constant | `0x5F258` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_69888.c`](text/sub_69888.c) | returns a float constant, from the TOC | `0x69888` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_69890.c`](text/sub_69890.c) | returns a float constant, from the TOC | `0x69890` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_7AC90.c`](text/sub_7AC90.c) | returns a constant | `0x7AC90` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_7B350.c`](text/sub_7B350.c) | an accessor: a global's address | `0x7B350` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_7FC28.c`](text/sub_7FC28.c) | an accessor: a global's address | `0x7FC28` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_BE258.c`](text/sub_BE258.c) | returns a float constant, from the TOC | `0xBE258` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_E0960.c`](text/sub_E0960.c) | returns a float constant, from the TOC | `0xE0960` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_E0968.c`](text/sub_E0968.c) | returns a float constant, from the TOC | `0xE0968` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_E0970.c`](text/sub_E0970.c) | returns a float constant, from the TOC | `0xE0970` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_E0978.c`](text/sub_E0978.c) | returns a float constant, from the TOC | `0xE0978` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_E4F20.c`](text/sub_E4F20.c) | returns a float constant, from the TOC | `0xE4F20` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_126CC8.c`](text/sub_126CC8.c) | returns a constant | `0x126CC8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_12F2E8.c`](text/sub_12F2E8.c) | returns a constant | `0x12F2E8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_1393D0.c`](text/sub_1393D0.c) | an accessor: a 32-bit field | `0x1393D0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_139A28.c`](text/sub_139A28.c) | returns a float constant, from the TOC | `0x139A28` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_139AE0.c`](text/sub_139AE0.c) | an accessor: a 32-bit field | `0x139AE0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_170E10.c`](text/sub_170E10.c) | returns a constant | `0x170E10` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_173FE8.c`](text/sub_173FE8.c) | returns a float constant, from the TOC | `0x173FE8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_173FF0.c`](text/sub_173FF0.c) | returns a float constant, from the TOC | `0x173FF0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_173FF8.c`](text/sub_173FF8.c) | returns a float constant, from the TOC | `0x173FF8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_1756D0.c`](text/sub_1756D0.c) | returns a float constant, from the TOC | `0x1756D0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_17CF88.c`](text/sub_17CF88.c) | returns a float constant, from the TOC | `0x17CF88` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_17E580.c`](text/sub_17E580.c) | returns a constant | `0x17E580` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_17E588.c`](text/sub_17E588.c) | returns a constant | `0x17E588` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_181F00.c`](text/sub_181F00.c) | returns a float constant, from the TOC | `0x181F00` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_1ACFE0.c`](text/sub_1ACFE0.c) | returns a float constant, from the TOC | `0x1ACFE0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_1D1B30.c`](text/sub_1D1B30.c) | returns a constant | `0x1D1B30` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_1FE138.c`](text/sub_1FE138.c) | returns a constant | `0x1FE138` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_20A2F8.c`](text/sub_20A2F8.c) | returns a constant | `0x20A2F8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_219CB0.c`](text/sub_219CB0.c) | returns a constant | `0x219CB0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_235390.c`](text/sub_235390.c) | returns a constant | `0x235390` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_2398A0.c`](text/sub_2398A0.c) | returns a constant | `0x2398A0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_246570.c`](text/sub_246570.c) | returns a constant | `0x246570` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_246580.c`](text/sub_246580.c) | returns a constant | `0x246580` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_2CDBF8.c`](text/sub_2CDBF8.c) | an accessor: a global's address | `0x2CDBF8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_305F60.c`](text/sub_305F60.c) | a setter: a 32-bit field | `0x305F60` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_3411F0.c`](text/sub_3411F0.c) | a setter: a 32-bit field | `0x3411F0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_364F60.c`](text/sub_364F60.c) | returns a constant | `0x364F60` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_39B740.c`](text/sub_39B740.c) | returns a constant | `0x39B740` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_3D20F8.c`](text/sub_3D20F8.c) | returns a constant | `0x3D20F8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_429624.c`](text/sub_429624.c) | an empty function | `0x429624` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_429628.c`](text/sub_429628.c) | an empty function | `0x429628` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_42962C.c`](text/sub_42962C.c) | returns a constant | `0x42962C` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_429634.c`](text/sub_429634.c) | an empty function | `0x429634` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_429638.c`](text/sub_429638.c) | an empty function | `0x429638` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_42963C.c`](text/sub_42963C.c) | an empty function | `0x42963C` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_429640.c`](text/sub_429640.c) | an empty function | `0x429640` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_4400C0.c`](text/sub_4400C0.c) | an accessor: a 32-bit field | `0x4400C0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_456268.c`](text/sub_456268.c) | returns a constant | `0x456268` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_48A020.c`](text/sub_48A020.c) | returns a constant | `0x48A020` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_48A9B0.c`](text/sub_48A9B0.c) | an accessor: a global's address | `0x48A9B0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_4919C0.c`](text/sub_4919C0.c) | a setter: two constants | `0x4919C0` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_4919D0.c`](text/sub_4919D0.c) | a setter: two constants | `0x4919D0` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_4919E0.c`](text/sub_4919E0.c) | a setter: a 32-bit field | `0x4919E0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_4919E8.c`](text/sub_4919E8.c) | a setter: a 32-bit field | `0x4919E8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_491BE8.c`](text/sub_491BE8.c) | an accessor: a 32-bit field | `0x491BE8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_501840.c`](text/sub_501840.c) | returns a constant | `0x501840` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5B48E8.c`](text/sub_5B48E8.c) | returns a float constant, from the TOC | `0x5B48E8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5B48F0.c`](text/sub_5B48F0.c) | returns a float constant, from the TOC | `0x5B48F0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5B48F8.c`](text/sub_5B48F8.c) | returns a float constant, from the TOC | `0x5B48F8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5B4970.c`](text/sub_5B4970.c) | returns a float constant, from the TOC | `0x5B4970` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5B9380.c`](text/sub_5B9380.c) | returns a float constant, from the TOC | `0x5B9380` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5BBB28.c`](text/sub_5BBB28.c) | returns a constant | `0x5BBB28` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5BBB38.c`](text/sub_5BBB38.c) | returns a constant | `0x5BBB38` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5D01A0.c`](text/sub_5D01A0.c) | an accessor: a 16-bit field | `0x5D01A0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_5D0380.c`](text/sub_5D0380.c) | an accessor: a 16-bit field | `0x5D0380` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_61B7B8.c`](text/sub_61B7B8.c) | a setter: two constants | `0x61B7B8` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_626F28.c`](text/sub_626F28.c) | an accessor: a global's address | `0x626F28` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_62B958.c`](text/sub_62B958.c) | an accessor: a global's address | `0x62B958` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_637AF8.c`](text/sub_637AF8.c) | a setter: two constants | `0x637AF8` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_637B08.c`](text/sub_637B08.c) | a setter: two constants | `0x637B08` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_637B18.c`](text/sub_637B18.c) | a setter: two constants | `0x637B18` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_63BD98.c`](text/sub_63BD98.c) | an accessor: a 32-bit field | `0x63BD98` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_63BF08.c`](text/sub_63BF08.c) | an accessor: a 32-bit field | `0x63BF08` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_63DAC0.c`](text/sub_63DAC0.c) | an accessor: a global's address | `0x63DAC0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_6426D0.c`](text/sub_6426D0.c) | an accessor: a 32-bit field | `0x6426D0` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_642AE8.c`](text/sub_642AE8.c) | an accessor: a 32-bit field | `0x642AE8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_64D6E8.c`](text/sub_64D6E8.c) | an accessor: a 32-bit field | `0x64D6E8` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_65C858.c`](text/sub_65C858.c) | a setter: two constants | `0x65C858` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_65E818.c`](text/sub_65E818.c) | a setter: two constants | `0x65E818` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_65E828.c`](text/sub_65E828.c) | a setter: two constants | `0x65E828` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_693F48.c`](text/sub_693F48.c) | an accessor: a 32-bit field | `0x693F48` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_693F50.c`](text/sub_693F50.c) | an accessor: a 32-bit field | `0x693F50` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_694A68.c`](text/sub_694A68.c) | returns a constant | `0x694A68` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_696528.c`](text/sub_696528.c) | returns a float constant, from the TOC | `0x696528` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_6A0728.c`](text/sub_6A0728.c) | a setter: two constants | `0x6A0728` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_6A0738.c`](text/sub_6A0738.c) | a setter: two constants | `0x6A0738` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_6D8F98.c`](text/sub_6D8F98.c) | an accessor: a float global | `0x6D8F98` | - | 12 | **byte-exact on the disc** |
+| [`text/sub_6DA164.c`](text/sub_6DA164.c) | an empty function | `0x6DA164` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_6EFF80.c`](text/sub_6EFF80.c) | an empty function | `0x6EFF80` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_6F162C.c`](text/sub_6F162C.c) | returns a constant | `0x6F162C` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_6F5078.c`](text/sub_6F5078.c) | returns a constant | `0x6F5078` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_6F5B58.c`](text/sub_6F5B58.c) | an empty function | `0x6F5B58` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_6F5B5C.c`](text/sub_6F5B5C.c) | an empty function | `0x6F5B5C` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_6F6194.c`](text/sub_6F6194.c) | returns a constant | `0x6F6194` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_6F9248.c`](text/sub_6F9248.c) | an empty function | `0x6F9248` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_6F9484.c`](text/sub_6F9484.c) | an accessor: a global's address | `0x6F9484` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_6F98D8.c`](text/sub_6F98D8.c) | an empty function | `0x6F98D8` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_704FAC.c`](text/sub_704FAC.c) | a wrapper | `0x704FAC` | - | 40 | **byte-exact on the disc** |
+| [`text/sub_712EB0.c`](text/sub_712EB0.c) | an empty function | `0x712EB0` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_714140.c`](text/sub_714140.c) | an empty function | `0x714140` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_714144.c`](text/sub_714144.c) | an empty function | `0x714144` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_757CFC.c`](text/sub_757CFC.c) | an empty function | `0x757CFC` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_757F04.c`](text/sub_757F04.c) | an empty function | `0x757F04` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_75885C.c`](text/sub_75885C.c) | an empty function | `0x75885C` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_758860.c`](text/sub_758860.c) | an empty function | `0x758860` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_7603C0.c`](text/sub_7603C0.c) | an empty function | `0x7603C0` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_7603C4.c`](text/sub_7603C4.c) | an empty function | `0x7603C4` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_7603C8.c`](text/sub_7603C8.c) | an empty function | `0x7603C8` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_7603CC.c`](text/sub_7603CC.c) | an empty function | `0x7603CC` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_765640.c`](text/sub_765640.c) | an empty function | `0x765640` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_773FB0.c`](text/sub_773FB0.c) | a copy: a 32-bit field | `0x773FB0` | - | 12 | **byte-exact on the disc** |
+| [`text/sub_773FBC.c`](text/sub_773FBC.c) | an empty function | `0x773FBC` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_774210.c`](text/sub_774210.c) | an empty function | `0x774210` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_774214.c`](text/sub_774214.c) | an empty function | `0x774214` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_775B04.c`](text/sub_775B04.c) | an accessor: a 32-bit field | `0x775B04` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_775B0C.c`](text/sub_775B0C.c) | its argument, plus a constant | `0x775B0C` | - | 12 | **byte-exact on the disc** |
+| [`text/sub_79B2F4.c`](text/sub_79B2F4.c) | an accessor: a 32-bit field | `0x79B2F4` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_7ADB9C.c`](text/sub_7ADB9C.c) | its argument, plus a constant | `0x7ADB9C` | - | 12 | **byte-exact on the disc** |
+| [`text/sub_7ADE88.c`](text/sub_7ADE88.c) | an empty function | `0x7ADE88` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_7B4F24.c`](text/sub_7B4F24.c) | an empty function | `0x7B4F24` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_7B4F28.c`](text/sub_7B4F28.c) | an empty function | `0x7B4F28` | - | 4 | **byte-exact on the disc** |
+| [`text/sub_7E6EB0.c`](text/sub_7E6EB0.c) | a setter: two constants | `0x7E6EB0` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_7E6EC0.c`](text/sub_7E6EC0.c) | a setter: two constants | `0x7E6EC0` | - | 16 | **byte-exact on the disc** |
+| [`text/sub_7EDC40.c`](text/sub_7EDC40.c) | an accessor: a global's address | `0x7EDC40` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_828660.c`](text/sub_828660.c) | an accessor: a global's address | `0x828660` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_828838.c`](text/sub_828838.c) | an accessor: a global's address | `0x828838` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_832798.c`](text/sub_832798.c) | returns a constant | `0x832798` | - | 8 | **byte-exact on the disc** |
+| [`text/sub_8388A8.c`](text/sub_8388A8.c) | a wrapper | `0x8388A8` | - | 40 | **byte-exact on the disc** |
 
-**457 byte-exact bodies on the disc, the target; 291 of them matched in
+**588 byte-exact bodies on the disc, the target; 291 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the fifth wave.  The
-other 166 are claimed on the disc only: the column *Package* says `-`.
+other 297 are claimed on the disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives
 every alias its disc address.
@@ -512,6 +643,30 @@ are unique on the disc and not placed either.  Each of their headers says so,
 and gives the disc's proof alone.  The same negative controls fail on
 them: a constant moved by one, an offset by four, `int` for `unsigned
 int`.
+
+**The sixth wave** (2026-12-08) took **131** more, all on the disc
+only, in two lots.
+
+* **34 read the TOC.**  The first functions that read a global: 22 return
+  a float constant the TOC holds (`lfs f1, d(r2)`), 11 return the address
+  of a global (`lwz r3, d(r2)`), one returns a float global.  The gate
+  links them with their TOC entry at the slot the code reads, and the TOC
+  base the module descriptor gives the function; the code and the entry
+  are both compared.  The header says so with two lines, `TOC` and
+  `Slot`, and each global is placed like a callee, with a `Global` line.
+  The same source with the constant changed, the global moved by four,
+  the TOC base moved, or no slot given to the link fails.
+* **97 come from the sibling project**
+  ([`rac8-act-decomp`](https://github.com/llesieur99/rac8-act-decomp),
+  GPL-3.0 like this one).  Its accepted sources were compiled with this
+  target's compiler, and every one whose code is the bytes of a function
+  of the disc - bounded on both sides by the module descriptor, and not
+  yet claimed - was taken, renamed to this target's alias: 30 constants,
+  30 empty functions, 13 accessors, 13 functions that store two
+  constants, 4 setters, and 7 others, two of them wrappers.  The
+  sibling's proof is its own; this target's gate is the proof here.  A
+  `Source` line in the header names the sibling's file and commit, and a
+  section says what was taken and what was changed.
 
 The nine wrappers of the first wave
 came from one recipe: the compiler of the right family, the optimisation

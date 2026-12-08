@@ -50,6 +50,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ppu_elf import PpuElf, ElfError  # noqa: E402
 from ppu_stubs import stub_table  # noqa: E402
+from ppu_modules import descriptor  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src", "text")
@@ -86,8 +87,13 @@ class Claim:
     size: int
     flags: list[str]
     package: int | None = None
-    # alias -> (disc address, package address or None)
+    # alias -> (disc address, package address or None); the callees and the
+    # globals, both placed by the linker script
     callees: dict[str, tuple[int, int | None]] = field(default_factory=dict)
+    # build -> the TOC base (r2) of the function, and the address of its
+    # first TOC entry, when the function reads the TOC
+    toc: dict[str, int] = field(default_factory=dict)
+    slot: dict[str, int] = field(default_factory=dict)
 
     def address(self, build: str) -> int | None:
         return self.disc if build == "disc" else self.package
@@ -105,7 +111,11 @@ HEX = r"0x[0-9A-Fa-f]+"
 ADDRESS = re.compile(r"^\s*\*\s*Address\s*:\s*(" + HEX + r")", re.M)
 EXTENT = re.compile(r"^\s*\*\s*Extent\s*:\s*(" + HEX + r")\s*\.\.\s*(" + HEX + r")\s*\((\d+) bytes", re.M)
 PACKAGE = re.compile(r"^\s*\*\s*Package\s*:\s*[A-Z]{4}\d{5} v\d\d\.\d\d, at (" + HEX + r")\s*\.\.\s*(" + HEX + r")", re.M)
-CALLEE = re.compile(r"^\s*\*\s*Callee\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+CALLEE = re.compile(r"^\s*\*\s*(?:Callee|Global)\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+TOC_BASE = re.compile(r"^\s*\*\s*TOC\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+TOC_SLOT = re.compile(r"^\s*\*\s*Slot\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+# a TOC displacement is a signed 16-bit offset from the base
+TOC_REACH = 0x8000
 FLAGS = re.compile(r"^\s*\*\s*Flags\s*:\s*(.+?)\s*$", re.M)
 DEFINITION = re.compile(r"^[A-Za-z_][\w \*]*?\b(\w+)\s*\([^;{}]*?\)\s*\{", re.M)
 CALL = re.compile(r"\b(sub_[0-9A-Fa-f]+)\s*\(")
@@ -134,6 +144,20 @@ def parse_claim(name: str, text: str) -> Claim:
         claim.package = p_start
     for alias, disc_addr, package_addr in CALLEE.findall(head):
         claim.callees[alias] = (int(disc_addr, 16), int(package_addr, 16) if package_addr else None)
+    base, slot = TOC_BASE.search(head), TOC_SLOT.search(head)
+    if bool(base) != bool(slot):
+        raise ClaimError("a TOC base needs its slot, and a slot its TOC base")
+    if base:
+        for build, index in (("disc", 1), ("package", 2)):
+            if base.group(index) and slot.group(index):
+                claim.toc[build] = int(base.group(index), 16)
+                claim.slot[build] = int(slot.group(index), 16)
+                if not -TOC_REACH <= claim.slot[build] - claim.toc[build] < TOC_REACH:
+                    raise ClaimError("the %s's slot is out of the reach of its TOC base" % build)
+        if "disc" not in claim.toc:
+            raise ClaimError("the TOC base and the slot are not given for the disc")
+        if claim.package is not None and "package" not in claim.toc:
+            raise ClaimError("the package is claimed, but its TOC base and slot are not given")
     defined = set(DEFINITION.findall(code))
     called = set(CALL.findall(code)) - defined
     missing = sorted(called - set(claim.callees))
@@ -147,15 +171,26 @@ def parse_claim(name: str, text: str) -> Claim:
 
 
 # ---------------------------------------------------------------- the link step
-def linker_script(address: int, symbols: dict[str, int]) -> str:
+def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
+                  slot: int | None = None) -> str:
     """A minimal script: the body at its address, the callees at theirs.
 
     GCC 4.1 calls an undefined function through a dot-alias, so each callee
-    is placed under both names."""
+    is placed under both names.
+
+    With a TOC base and a slot, the function's TOC entries are placed at
+    the slot, and the TOC base is the retail one.  The SDK's linker takes
+    the base 0x8000 past the start of the output's .got, so an empty .got
+    is placed there; the entries the compiler writes for the file (`.tc32`,
+    four bytes each, in the order of their first use) follow one another
+    from the slot."""
     lines = ["SECTIONS", "{"]
     for name in sorted(symbols):
         lines.append("  .%s = 0x%X;" % (name, symbols[name]))
         lines.append("  %s = 0x%X;" % (name, symbols[name]))
+    if toc is not None:
+        lines.append("  .got 0x%X : { __toc_window = .; }" % (toc - TOC_REACH))
+        lines.append("  .toc 0x%X : { *(.toc) }" % slot)
     lines.append("  .text 0x%X : { *(.text) }" % address)
     lines.append("}")
     return "\n".join(lines) + "\n"
@@ -180,9 +215,9 @@ def apply_link_rule(words: list[int], base: int, stubs: frozenset[int] | set[int
     return patched
 
 
-def text_section(data: bytes) -> tuple[int, int, int]:
-    """The (file offset, address, size) of the .text section of a
-    big-endian ELF."""
+def text_section(data: bytes, wanted: bytes = b".text") -> tuple[int, int, int]:
+    """The (file offset, address, size) of the .text section - or of
+    another one - of a big-endian ELF."""
     if data[:4] != b"\x7fELF" or data[5] != 2:
         raise ElfError("not a big-endian ELF")
     is64 = data[4] == 2
@@ -204,9 +239,30 @@ def text_section(data: bytes) -> tuple[int, int, int]:
     strtab = raw[shstrndx][2]
     for name_off, addr, sh_offset, size in raw:
         end = data.index(b"\x00", strtab + name_off)
-        if data[strtab + name_off:end] == b".text":
+        if data[strtab + name_off:end] == wanted:
             return sh_offset, addr, size
-    raise ElfError("no .text section")
+    raise ElfError("no %s section" % wanted.decode())
+
+
+def toc_entries(path: str) -> tuple[int, bytes] | None:
+    """The address and the bytes of a linked candidate's TOC entries."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    try:
+        offset, address, size = text_section(data, b".toc")
+    except ElfError:
+        return None
+    return address, data[offset:offset + size]
+
+
+def compare_toc(retail: bytes, entries: bytes, slot: int) -> str:
+    """'' when the linked entries hold what the retail TOC holds there."""
+    for index in range(0, len(entries), 4):
+        if retail[index:index + 4] != entries[index:index + 4]:
+            return ("TOC entry at 0x%X: the retail holds %s, the candidate %s"
+                    % (slot + index, retail[index:index + 4].hex().upper(),
+                       entries[index:index + 4].hex().upper()))
+    return ""
 
 
 def link_step(path: str, stubs: frozenset[int]) -> bytes:
@@ -282,9 +338,11 @@ def _init(options: dict, stubs: dict) -> None:
     _WORKER["options"] = options
     _WORKER["stubs"] = stubs
     _WORKER["elf"] = {}
+    _WORKER["bases"] = {}
     for build, path in options["elf"].items():
         with open(path, "rb") as handle:
             _WORKER["elf"][build] = PpuElf(handle.read(), path)
+        _WORKER["bases"][build] = dict(descriptor(_WORKER["elf"][build]))
 
 
 def gate(claim: Claim) -> dict:
@@ -303,7 +361,8 @@ def gate(claim: Claim) -> dict:
         for build in builds:
             script = "%s.lds" % build
             with open(os.path.join(out_dir, script), "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(linker_script(claim.address(build), claim.symbols(build)))
+                handle.write(linker_script(claim.address(build), claim.symbols(build),
+                                           claim.toc.get(build), claim.slot.get(build)))
             links["%s.elf" % build] = script
         source = os.path.join(options["src"], claim.file)
         log = ""
@@ -321,7 +380,11 @@ def gate(claim: Claim) -> dict:
             code = link_step(linked, _WORKER["stubs"][build])
             address = claim.address(build)
             retail = _WORKER["elf"][build].read_vaddr(address, claim.size)
-            result[build + "_result"] = compare_code(retail, code, address, claim.size)
+            outcome = compare_code(retail, code, address, claim.size)
+            if outcome.startswith("match:") and build in claim.toc:
+                outcome = check_toc(claim, build, address, linked) or (
+                    outcome + ", and its TOC entries at 0x%X" % claim.slot[build])
+            result[build + "_result"] = outcome
             if options["keep"]:
                 stem = os.path.splitext(claim.file)[0]
                 suffix = ".disc.elf" if build == "disc" else ".elf"
@@ -329,6 +392,20 @@ def gate(claim: Claim) -> dict:
     finally:
         shutil.rmtree(out_dir, ignore_errors=True)
     return result
+
+
+def check_toc(claim: Claim, build: str, address: int, linked: str) -> str:
+    """'' when the claimed TOC base is the module descriptor's and the
+    linked TOC entries hold what the retail holds at the slot."""
+    base = _WORKER["bases"][build].get(address)
+    if base != claim.toc[build]:
+        return ("TOC base: the header says 0x%X, the module descriptor %s"
+                % (claim.toc[build], "nothing" if base is None else "0x%X" % base))
+    entries = toc_entries(linked)
+    if entries is None or not entries[1]:
+        return "TOC: the header gives a slot, the candidate has no TOC entry"
+    retail = _WORKER["elf"][build].read_vaddr(entries[0], len(entries[1]))
+    return compare_toc(retail, entries[1], entries[0])
 
 
 def status(value: str) -> str:
