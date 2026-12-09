@@ -109,7 +109,9 @@ python tools/lift_bodies.py write
 to C in variants ([`ppu_lift.py`](../tools/ppu_lift.py)) and compiles the
 variants in batches against the retail bytes
 ([`ppu_screen.py`](../tools/ppu_screen.py)), a screen that compares calls
-by their target and TOC accesses without their displacement.  `drafts`
+by their target and TOC accesses without their displacement; the
+variants of a function none of them matches are compiled again with the
+strict aliasing rule off ([COMPILER.md](COMPILER.md#aliasing)).  `drafts`
 sets aside, with the reason, what the chain does not claim, and writes
 the others as drafts.  The gate decides: `controls` writes the negative
 controls it must refuse on every file, and `write` turns only the drafts

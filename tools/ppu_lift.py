@@ -53,6 +53,12 @@ STORES = {"stw": "unsigned int", "stb": "unsigned char", "sth": "unsigned short"
 # plain ones, then with the register-renaming pass (docs/COMPILER.md)
 FLAGS = "-O2 -falign-functions=4"
 FLAG_SETS = [FLAGS, FLAGS + " -frename-registers", "-O1 -falign-functions=4"]
+# the strict aliasing rule off: tried only for the functions no variant
+# matches with the sets above (docs/COMPILER.md, aliasing), so that a
+# function claimed with it fails without it
+ALIASING = "-fno-strict-aliasing"
+SECOND_FLAG_SETS = [FLAGS + " " + ALIASING, FLAGS + " -frename-registers " + ALIASING]
+ALL_FLAG_SETS = FLAG_SETS + SECOND_FLAG_SETS
 MAX_VARIANTS = 400
 # what follows a call to a function the compiler does not know: a nop, which
 # the linker makes the restore of the TOC pointer when the callee needs it

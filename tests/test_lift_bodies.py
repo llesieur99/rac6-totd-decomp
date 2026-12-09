@@ -434,6 +434,21 @@ class ChainTest(unittest.TestCase):
         out = lift_bodies.controls_of(leaf)
         self.assertIn("(p0 + 0xc)", out["other"])
 
+    def test_second_flag_sets(self):
+        plain, renamed, low = ppu_lift.FLAG_SETS
+        info = {(0x100, "000|k"): (plain, "a", None), (0x100, "001|k"): (renamed, "a", None),
+                (0x100, "002|k"): (low, "a", None),
+                (0x200, "000|k"): (plain, "b", None), (0x200, "001|k"): (renamed, "b", None)}
+        result = {(0x100, "000|k"): False, (0x100, "001|k"): False, (0x100, "002|k"): False,
+                  (0x200, "000|k"): False, (0x200, "001|k"): True}
+        second = lift_bodies.second_candidates(info, result)
+        # only the function nothing matched, and only its -O2 variants
+        self.assertEqual(sorted((a, k, f) for a, k, f, _c in second),
+                         [(0x100, "a000|k", ppu_lift.SECOND_FLAG_SETS[0]),
+                          (0x100, "a001|k", ppu_lift.SECOND_FLAG_SETS[1])])
+        self.assertEqual(info[(0x100, "a001|k")][0], renamed + " " + ppu_lift.ALIASING)
+        self.assertEqual(ppu_lift.ALL_FLAG_SETS[3:], ppu_lift.SECOND_FLAG_SETS)
+
     def test_writable_data(self):
         segment = lambda vaddr, memsz, flags: SimpleNamespace(  # noqa: E731
             is_load=True, vaddr=vaddr, memsz=memsz, flags=flags)

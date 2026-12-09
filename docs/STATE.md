@@ -118,9 +118,8 @@
 > `-ffunction-sections` and links each claimed function's section at its
 > address ([GATES.md](GATES.md)).  The first is a class: the override at
 > 0x157D8 and the two destructors at 0x15828 and 0x15838, 140 bytes,
-> byte-exact on the disc with their TOC entry.  The project has
-> **2,407 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 1,667 are claimed on the disc only.  The
+> byte-exact on the disc with their TOC entry; the project had 2,407
+> bodies on the disc then.  The
 > override needs `-fno-strict-aliasing`: without it the reload of the
 > link register moves ahead of the store to the object.  With that flag
 > added, 2,400 of the 2,404 C bodies still match; the four others are
@@ -128,8 +127,21 @@
 > the compiler change, and for one of them a form that reads the word
 > first matches with the flag and without.  Of the 4,038 closest
 > variants of the functions the lifter misses, 35 match with the flag
-> added.  The flag is a file's, like `-frename-registers`; the lifter
-> does not try it yet.
+> added.  The flag is a file's, like `-frename-registers`.
+>
+> **The strict aliasing rule off in the lifter** (8 December 2026): the
+> lifter's chain tries the two `-O2` flag sets again with
+> `-fno-strict-aliasing`, for the functions none of whose variants
+> matches without it ([COMPILER.md](COMPILER.md), aliasing).  92 more
+> functions match on the screen; 65 of them are written as drafts, the
+> gate matches all 65, and **they are promoted**, on the disc only, each
+> failing without the flag.  The project has
+> **2,472 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 1,732 are claimed on the disc only.  The other
+> 27 are set aside for the reasons the chain gives: seven call a routine
+> of their own file, one has TOC entries that do not follow each other,
+> and 19 name an address outside the writable data or are functions the
+> package table places.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

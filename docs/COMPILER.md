@@ -483,3 +483,43 @@ function, from the retail: a steer, which rule 3 of
 reproduces them from the form of the source, with the published
 compiler.  The patch is not used, and no accepted body depends on it; it
 stays in the repository as the record of that measurement.
+
+## Aliasing
+
+GCC's strict aliasing rule lets the compiler assume that a store of one
+type does not change an object of another type, and move loads and
+stores across each other on that ground.  `-fno-strict-aliasing` turns
+the rule off: a store through a pointer can change anything a pointer
+reaches, so the loads and stores keep the order of the source.
+
+### What differs
+
+The first C++ source, [`class_841830.cpp`](../src/text/class_841830.cpp),
+showed it.  The override stores a word in its object and returns; the
+epilogue reloads the link register from the frame.  With the rule on,
+the scheduler moves the reload ahead of the store, the frame and the
+object being of different types; on the disc the store comes first,
+and the comparison fails 48 bytes in.  With `-fno-strict-aliasing` the
+store may change the frame, the reload stays after it, and the three
+functions of the file match.
+
+### What it changes elsewhere
+
+| Run | Flags | Result |
+|---|---|---|
+| every accepted C body (2,404) | its own, plus `-fno-strict-aliasing` | 2,400 match |
+| the closest variant of each function the lifter misses (4,038) | its own, plus `-fno-strict-aliasing` | 35 match |
+
+The four C bodies that fail with the rule off are stores and copies
+whose order, or a second load of the same word, the rule lets the
+compiler change; for one of them a form that reads the word first
+matches with the flag and without.  So the flag is not the whole
+build's, and like `-frename-registers` it is a property of the file to
+be recovered file by file.
+
+### In the lifter
+
+`ppu_lift.SECOND_FLAG_SETS` are the two `-O2` sets with the rule off.
+The lifter's chain tries them only for the functions none of whose
+variants matches with the other sets, so a function it claims with the
+flag fails, with the same source, without it.

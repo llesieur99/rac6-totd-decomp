@@ -18,7 +18,7 @@ import textwrap
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ppu_lift import Lifted, float_literal  # noqa: E402
+from ppu_lift import ALIASING, Lifted, float_literal  # noqa: E402
 
 PASSES = {"hash": "its unique bytes", "hash-order": "its repeated bytes, in address order",
           "order": "its order", "shape": "its shape, the immediates masked",
@@ -419,7 +419,14 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         lines += [" *", " * The TOC", " * -------", " * " + para(toc_text(m, first_toc, ctx))]
     # the hypotheses
     hyp = []
-    if "-frename-registers" in m["flags"]:
+    if ALIASING in m["flags"]:
+        hyp.append("The %s.  `%s` is the file's: the compiler keeps the loads and stores in "
+                   "the order the source gives them, as the disc has them, and the same source "
+                   "fails with every set of flags without it (docs/COMPILER.md, aliasing).%s"
+                   % ("flags" if "-frename-registers" in m["flags"] else "flag", ALIASING,
+                      "  `-frename-registers` is the file's too: the same source without it "
+                      "fails." if "-frename-registers" in m["flags"] else ""))
+    elif "-frename-registers" in m["flags"]:
         if info["calls"]:
             hyp.append("The flag.  `-frename-registers` is the file's: the prologue keeps the "
                        "link register out of `r0`, as the renaming pass does, and the same "

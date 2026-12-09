@@ -225,9 +225,13 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
             info[(a, k)] = (flags, code, lifted)
             cands.append((a, k, flags, code))
     result = ppu_screen.screen(cands, elf, sizes, args.work, args.cell, args.docker) if cands else {}
+    second = second_candidates(info, result)
+    if second:
+        cands += second
+        result.update(ppu_screen.screen(second, elf, sizes, args.work, args.cell, args.docker))
 
     def rank(a, key):
-        return (ppu_lift.FLAG_SETS.index(info[(a, key)][0]), key)
+        return (ppu_lift.ALL_FLAG_SETS.index(info[(a, key)][0]), key)
     best = {}
     for (a, key), ok in result.items():
         if ok is True and (a not in best or rank(a, key) < rank(a, best[a])):
@@ -238,6 +242,21 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
         matches["%X" % a] = {"key": key, "flags": flags, "code": code,
                              "toc": lifted.base, "slots": lifted.slots}
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
+
+
+def second_candidates(info: dict, result: dict) -> list[tuple[int, str, str, str]]:
+    """The variants of the functions none of whose variants matched, again
+    with the second flag sets: each `-O2` variant with the strict aliasing
+    rule off.  `info` is updated with them."""
+    matched = {a for (a, _key), ok in result.items() if ok is True}
+    second = []
+    for (a, key), (flags, code, lifted) in list(info.items()):
+        if a in matched or flags not in ppu_lift.FLAG_SETS[:2]:
+            continue
+        flags = flags + " " + ppu_lift.ALIASING
+        info[(a, "a" + key)] = (flags, code, lifted)
+        second.append((a, "a" + key, flags, code))
+    return second
 
 
 # ---------------------------------------------------------------- drafts
