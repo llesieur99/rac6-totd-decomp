@@ -58,11 +58,13 @@ TOC_RESTORE = 0xE8410028
 COMPILE = ["-c", "-nostdinc", "-fno-builtin", "-ffunction-sections"]
 
 
-def elf_functions(data: bytes) -> dict[str, tuple[bytes, list[tuple[int, int, str]]]]:
+def elf_functions(data: bytes, pads: dict | None = None
+                  ) -> dict[str, tuple[bytes, list[tuple[int, int, str]]]]:
     """{symbol name: (bytes, relocations)} for the functions of the `.text`
     sections of a relocatable ELF64 - `.text`, and the `.text.<name>` of
     `-ffunction-sections`; a relocation is (offset in the function, type,
-    symbol name)."""
+    symbol name).  `pads`, when given, gets the bytes the assembler adds
+    after each function to round its section's size to its alignment."""
     shoff = struct.unpack_from(">Q", data, 0x28)[0]
     shentsize, shnum, shstrndx = struct.unpack_from(">3H", data, 0x3A)
     secs = []
@@ -99,6 +101,8 @@ def elf_functions(data: bytes) -> dict[str, tuple[bytes, list[tuple[int, int, st
         body = data[base + value: base + value + size]
         rel = [(r - value, t, n) for r, t, n in relocs[shndx] if value <= r < value + size]
         out[name.lstrip(".")] = (body, rel)
+        if pads is not None:
+            pads[name.lstrip(".")] = max(0, secs[shndx][3] - value - size)
     return out
 
 
@@ -193,13 +197,15 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
 
 def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int, int],
            work: str, cell: str, image: str | None, batch: int = 400,
-           keep: bool = False, detail: bool = False) -> dict:
+           keep: bool = False, detail: bool = False, pads: dict | None = None) -> dict:
     """{(address, key): True or False} for every candidate (address, key,
     flags, code): True when its object code is the retail code at the
     address and as long as the function (`sizes`).  With `detail`, the
     value is (that answer, the object code, its relocations), or None when
-    the candidate did not compile.  The units are compiled in a directory
-    of `work`, removed at the end unless `keep`."""
+    the candidate did not compile.  `pads`, when given, gets for each
+    candidate the bytes of padding after it in its section (see
+    `elf_functions`).  The units are compiled in a directory of `work`,
+    removed at the end unless `keep`."""
     os.makedirs(work, exist_ok=True)
     run = tempfile.mkdtemp(prefix="screen-", dir=work)
     groups = defaultdict(list)
@@ -243,14 +249,17 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
         if not os.path.exists(path):
             with open(os.path.join(run, name + ".err"), encoding="utf-8") as h:
                 raise RuntimeError("unit %s failed: %s" % (name, h.read()[-2000:]))
+        unit_pads = {}
         with open(path, "rb") as h:
-            funcs = elf_functions(h.read())
+            funcs = elf_functions(h.read(), unit_pads)
         for (n, fn), (a, key) in index.items():
             if n != name:
                 continue
             if fn not in funcs:
                 result[(a, key)] = None if detail else False
                 continue
+            if pads is not None:
+                pads[(a, key)] = unit_pads[fn]
             body, rel = funcs[fn]
             retail = elf.read_vaddr(a, len(body))
             ok = len(body) == sizes[a] and compare(a, body, rel, retail)

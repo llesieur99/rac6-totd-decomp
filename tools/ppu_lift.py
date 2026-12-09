@@ -90,7 +90,7 @@ class Node:
     """A value: P argument, F float argument, K constant, L load, A pointer
     plus offset, Z the low 32 bits (clrldi), OP operation, C call result,
     G the address of a global (from the TOC), KF a float constant (from the
-    TOC)."""
+    TOC), V a variable a loop carries from one round to the next."""
     __slots__ = ("kind", "args")
 
     def __init__(self, kind, *args):
@@ -170,7 +170,8 @@ COMPARES = {"cmpwi": "w", "cmpw": "w", "cmplwi": "lw", "cmplw": "lw",
 
 
 def lift(rows: list, address: int, target: Target, addrs: list | None = None,
-         end: int | None = None, ids: dict | None = None) -> Lifted:
+         end: int | None = None, ids: dict | None = None, start: dict | None = None,
+         loops: dict | None = None, open_end: bool = False) -> Lifted:
     """Follow the values of the function; `rows` are its (word, text)
     pairs, in order.  Raises Unknown for what the lifter does not know.
 
@@ -179,7 +180,21 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     and `ids`, which numbers the calls by their address across the paths;
     it marks each conditional branch with a row `?br <cr>,<bit>,<value>`,
     the outcome the path takes.  A compare sets its condition field, and
-    the branch row records the condition as an event."""
+    the branch row records the condition as an event.
+
+    A function with a loop is followed in pieces.  A path around the loop
+    starts with the registers as the loop finds them (`start`: "regs",
+    "crs", "written"), and ends without a return (`open_end`).  A path
+    through the rest of the function marks the loop with a row `?loop
+    <n>`: there the registers the loop carries from one round to the next
+    (`loops[n]["carried"]`, register -> variable) take their variable,
+    which the loop leaves in them, and the others the loop writes hold
+    nothing known; the event ("loop", n, {register: value}, the registers
+    and condition fields as the loop finds them) records the values the
+    variables start from.  A row `?loop <n>,skip` is the way around a
+    loop that runs no round: the variables start, and stay, there.  A
+    row `?ctr` marks a branch on the count register, which tests no
+    condition field."""
     insns = [parse(t) for _, t in rows]
     words = [w for w, _ in rows]
     if addrs is None:
@@ -194,6 +209,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     events, calls = [], []
     event_at = []
     crs = {}
+    if start is not None:
+        regs = dict(start["regs"])
+        crs = dict(start["crs"])
+        written = set(start["written"])
     saved = set()
     saved_at = set()        # the frame offsets that hold a saved register
     slots = []
@@ -242,6 +261,26 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             events.append(("cond", Node("CMP", *crs[cr]), bit, value == "1"))
             event_at.append(here)
             continue
+        if mn == "?ctr":
+            continue
+        if mn == "?loop":
+            loop = loops[int(ops[0])]   # ops[1:] == ["skip"]: around it
+            init = {r: regs.get(r) for r in sorted(loop["carried"])}
+            snapshot = {"regs": dict(regs), "crs": dict(crs), "written": set(written),
+                        "skip": ops[1:] == ["skip"]}
+            events.append(("loop", int(ops[0]), init, snapshot))
+            event_at.append(here)
+            for r in loop["written"]:
+                regs.pop(r, None)
+            for r, v in loop["carried"].items():
+                regs[r] = Node("V", v)
+                written.add(r)
+            crs.clear()
+            since.clear()
+            continue
+        if mn == "mtctr":
+            regs[("ctr", 0)] = get(reg(ops[0]))
+            continue
         if mn in COMPARES:
             if not ops[0].startswith("cr"):
                 ops = ["cr0"] + ops
@@ -256,13 +295,13 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             if not last:
                 raise Unknown("early blr")
             break
-        if mn == "b" and last:
+        if mn == "b" and last and not open_end:
             t = branch_target(w, here)
             if address <= t < end:
                 raise Unknown("loop")
             call(t, here, tail=True)
             break
-        if last:
+        if last and not open_end:
             raise Unknown("no final blr")
         # the frame
         if mn == "stdu" and ops[1].endswith("(r1)") and ops[0] == "r1":
@@ -339,6 +378,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 v -= 1 << 32
             node, dst = Node("K", v), reg(ops[0])
         elif mn in ("mr", "fmr"):
+            if ops[0] == ops[1]:
+                # `or rN,rN,rN`: a hint to the processor, which C does not write
+                raise Unknown("a hint")
             node, dst = get(reg(ops[1])), reg(ops[0])
         elif mn in ("addi", "ori", "oris", "xori", "andi.", "mulli"):
             src = get(reg(ops[1]))
@@ -429,9 +471,12 @@ def ptr_name(t: str) -> str:
 COMPARE_TYPES = {"w": "int", "lw": "unsigned int", "d": "ptr", "ld": "ptr", "f": "float"}
 
 
-def analyse(events, calls, ret, more_rets=()):
+def analyse(events, calls, ret, more_rets=(), extra=()):
     """Parameter roles, pointer loads, call result types; `more_rets` are
-    the values the other returns of a function with branches give."""
+    the values the other returns of a function with branches give, and
+    `extra` (value, the type it is wanted as) pairs the code reads
+    elsewhere - where a loop's variables start, and what a round makes
+    of them."""
     roles, ptrloads, ctype = {}, set(), {}
 
     def walk(n, want):
@@ -444,6 +489,12 @@ def analyse(events, calls, ret, more_rets=()):
                 roles[i] = want
         elif k == "F":
             roles[("f", n.args[0])] = want
+        elif k == "V":
+            i = ("v", n.args[0])
+            if want == "ptr" or roles.get(i) == "char *":
+                roles[i] = "char *"
+            elif i not in roles or roles[i] == "load":
+                roles[i] = want
         elif k == "L":
             walk(n.args[1], "ptr")
             if want == "ptr":
@@ -489,6 +540,8 @@ def analyse(events, calls, ret, more_rets=()):
     for r in (ret,) + tuple(more_rets):
         if r is not None:
             walk(r, "unsigned long long" if r.kind == "C" else "unsigned int")
+    for n, want in extra:
+        walk(n, want)
     for i in range(len(calls)):
         ctype.setdefault(i, "void")
     return roles, ptrloads, ctype
@@ -498,6 +551,9 @@ def arg_type(n, roles, ptrloads, ctype):
     k = n.kind
     if k == "P":
         return roles.get(n.args[0], "int")
+    if k == "V":
+        t = roles.get(("v", n.args[0]), "int")
+        return "char *" if t in ("ptr", "load") else t
     if k == "K" or k == "OP":
         return "int"
     if k == "L":
@@ -551,6 +607,8 @@ def c_expr(n, ctx):
         return "p%d" % n.args[0]
     if k == "F":
         return "f%d" % n.args[0]
+    if k == "V":
+        return "x%d" % n.args[0]
     if k == "K":
         return const(n.args[0])
     if k == "G":
@@ -599,12 +657,14 @@ def base_expr(b, ctx):
     return c_expr(b, ctx)
 
 
-def load_expr(n, ctx, as_ptr=False):
+def load_expr(n, ctx, as_ptr=False, ptype=None):
+    """A load as C; `ptype` is the pointer type a loaded pointer is read
+    as, `char *` when none is given."""
     t, b, d = n.args
     if struct_of(b, ctx):
         return "%s->f_%x" % (base_expr(b, ctx), d)
     if as_ptr or n in ctx.ptrloads:
-        t = "char *"
+        t = ptype or "char *"
     return "*(%sconst *)(%s + %#x)" % (ptr_name(t), base_expr(b, ctx), d)
 
 
@@ -645,7 +705,10 @@ def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
         expr = c_expr_c(r.args[1], ctx)
     elif r.kind == "Z":
         inner = r.args[0]
-        rtype = "char *" if inner.kind in ("A", "C") else "unsigned int"
+        pointer = inner.kind in ("A", "C") or (
+            inner.kind == "V" and roles.get(("v", inner.args[0])) in ("char *", "ptr", "load")) \
+            or (inner.kind == "P" and roles.get(inner.args[0]) in ("char *", "ptr"))
+        rtype = "char *" if pointer else "unsigned int"
         expr = c_expr_c(inner, ctx)
     elif r.kind == "L":
         rtype = "char *" if r in ptrloads else r.args[0]
@@ -656,6 +719,10 @@ def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
         rtype, expr = "int", c_expr(r, ctx)
     elif r.kind in ("G", "A"):
         rtype, expr = "char *", c_expr(r, ctx)
+    elif r.kind == "V":
+        rtype = roles.get(("v", r.args[0]), "int")
+        rtype = "char *" if rtype in ("ptr", "load") else rtype
+        expr = c_expr(r, ctx)
     elif r.kind == "P":
         if ("r", 3) not in written:
             return None
@@ -676,7 +743,7 @@ def params_of(roles, layout) -> list[str]:
     after the integers or in the first free slots (`layout`)."""
     ints = {k: ("char *" if t in ("ptr", "load") else t) for k, t in roles.items()
             if isinstance(k, int)}
-    flts = {k[1]: t for k, t in roles.items() if isinstance(k, tuple)}
+    flts = {k[1]: t for k, t in roles.items() if isinstance(k, tuple) and k[0] == "f"}
     slots = {i: ("p", i, t) for i, t in ints.items()}
     nxt = 0 if layout == "pack" else max(ints, default=-1) + 1
     for i in range(max(flts, default=-1) + 1):

@@ -1,13 +1,31 @@
-"""The lifter for functions with branches: if, if-else and early returns.
+"""The lifter for functions with branches: if, if-else, early returns and
+loops.
 
-A function this module takes has no loop, no indirect call, and at most
-a few conditional branches, which go forward.  It is cut into basic
-blocks; each path from the entry to a return is a straight line, which
-`ppu_lift.lift` follows like any other, with a row that says which way
-each branch goes on that path (`?br`).  The blocks are then put back
-together as structured C: a conditional branch becomes an `if`, its two
-sides run to the block both reach - the immediate post-dominator - or to
-a return, and the code after the join follows the `if`.
+A function this module takes has no indirect call and a few conditional
+branches.  It is cut into basic blocks; each path from the entry to a
+return is a straight line, which `ppu_lift.lift` follows like any other,
+with a row that says which way each branch goes on that path (`?br`).
+The blocks are then put back together as structured C: a conditional
+branch becomes an `if`, its two sides run to the block both reach - the
+immediate post-dominator - or to a return, and the code after the join
+follows the `if`.
+
+A branch back is a loop only when it closes a cycle: the compiler puts
+a rare side after the return and jumps back from it to the join, and
+that is still an `if`.  A loop (`Loop`) is lifted apart.  The rest of
+the function sees it as one block, a row `?loop`, after which the
+registers the loop writes hold its variables; the paths of its body
+start from the registers as they reach it, with a variable in each
+register the loop writes (`V`).  The registers a round reads from the
+round before, or the code after the loop reads, are the loop's
+variables: each starts from one value and a round leaves one value in
+it.  The loop's test is read on the variables as a round leaves them,
+or as they are at the top of the round; a branch on the count register
+(`bdnz`) is a count, whose bound the code before the loop computes.
+The body is put together like a function, its ends being the next
+round (LATCH) and the way out (BREAK, a `break`).  Nested loops, a loop
+entered in the middle and a way out of a loop that meets the code after
+it elsewhere than at a return make the module give up.
 
 A block is written once, so it must say the same thing on every path
 that reaches it: a value that depends on the way the code came (a phi)
@@ -27,9 +45,11 @@ prints the first variants of each function.
 from __future__ import annotations
 
 import argparse
+import copy
 import itertools
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -62,9 +82,10 @@ def has_branch(rows: list) -> bool:
 def section_padding(rows: list, address: int, flags: str) -> int:
     """The bytes of padding the assembler adds after the function, alone in
     its section.  At -O2 the compiler aligns on eight bytes a label only a
-    branch reaches - one after a return or a jump, alignment `nop`s aside
-    (`.p2align 3`); the section's alignment is then eight, and its size
-    is rounded to it with a `nop`."""
+    branch reaches - one after a return or a jump, alignment `nop`s aside -
+    and a label a branch goes back to, the head of a loop (`.p2align 3`);
+    the section's alignment is then eight, and its size is rounded to it
+    with a `nop`."""
     if "-O2" not in flags.split():
         return 0
     targets = set()
@@ -73,7 +94,9 @@ def section_padding(rows: list, address: int, flags: str) -> int:
             info = branch_info(w, address + 4 * i)
         except Unknown:
             continue
-        if info and info[0] in ("cond", "goto"):
+        if info and info[0] in ("cond", "goto", "ctr"):
+            if info[1] <= address + 4 * i and info[1] >= address:
+                return -4 * len(rows) % 8    # a branch back
             targets.add(info[1])
     for i in range(1, len(rows)):
         if address + 4 * i not in targets:
@@ -89,16 +112,20 @@ def section_padding(rows: list, address: int, flags: str) -> int:
 
 def branch_info(word: int, at: int):
     """What a branch word does: ("cond", target, cr, bit, value) for a
-    conditional branch taken when the bit has that value, ("condret", cr,
-    bit, value) for a conditional return, ("goto", target), ("tail",
-    target), ("ret",), or None for an instruction that does not branch.
-    Raises Unknown for a branch on the count register or through it."""
+    conditional branch taken when the bit has that value, ("ctr", target)
+    for a `bdnz`, ("condret", cr, bit, value) for a conditional return,
+    ("goto", target), ("tail", target), ("ret",), or None for an
+    instruction that does not branch.  Raises Unknown for another branch on
+    the count register, and for a branch through it."""
     op = word >> 26
     if op == 16:
         bo, bi = (word >> 21) & 31, (word >> 16) & 31
         if word & 3:
             raise Unknown("absolute or linking conditional branch")
-        return ("cond", at + ((word & 0xFFFC) ^ 0x8000) - 0x8000) + condition(bo, bi)
+        target = at + ((word & 0xFFFC) ^ 0x8000) - 0x8000
+        if bo & 0x1E == 0x10:
+            return ("ctr", target)            # bdnz: the count register only
+        return ("cond", target) + condition(bo, bi)
     if op == 18:
         if word & 2:
             raise Unknown("absolute branch")
@@ -136,11 +163,18 @@ class Block:
 
 
 EXIT = -1
+# the ends of a loop's body: the next round (LATCH) and the way out of the
+# loop (BREAK); ROOT is where every end meets
+LATCH, BREAK, ROOT = -2, -3, -4
+# the way every path of a function with loops takes, out of its loops:
+# a return block a loop shares with the code after it tells its paths apart
+OUTER = -5
 
 
-def blocks(rows: list, address: int) -> dict[int, Block]:
+def blocks(rows: list, address: int, loops: bool = False) -> dict[int, Block]:
     """The basic blocks of the function, by their start; `succ` is the
-    list of successors (EXIT for a return), the fall-through first."""
+    list of successors (EXIT for a return), the fall-through first.
+    Raises Unknown for a loop, unless `loops`."""
     end = address + 4 * len(rows)
     info = [branch_info(w, address + 4 * k) for k, (w, _t) in enumerate(rows)]
     leaders = {address}
@@ -148,16 +182,14 @@ def blocks(rows: list, address: int) -> dict[int, Block]:
         at = address + 4 * k
         if b is None:
             continue
-        if b[0] in ("cond", "goto"):
+        if b[0] in ("cond", "goto", "ctr"):
             target = b[1]
             if not address <= target < end:
-                if b[0] == "goto" and k == len(rows) - 1:
-                    info[k] = ("tail", target)
-                    continue
-                raise Unknown("branch out of the function")
-            if target <= at:
-                raise Unknown("loop")
-            leaders.add(target)
+                if b[0] != "goto":
+                    raise Unknown("branch out of the function")
+                info[k] = ("tail", target)      # a jump to another function
+            else:
+                leaders.add(target)
         leaders.add(at + 4)
     out = {}
     starts = sorted(a for a in leaders if a < end)
@@ -167,7 +199,7 @@ def blocks(rows: list, address: int) -> dict[int, Block]:
         last = info[k1 - 1]
         if last is None:
             term, succ = ("fall",), [e if e < end else EXIT]
-        elif last[0] == "cond":
+        elif last[0] in ("cond", "ctr"):
             term, succ = last, [e, last[1]]
         elif last[0] == "condret":
             term, succ = last, [e, EXIT]
@@ -179,7 +211,29 @@ def blocks(rows: list, address: int) -> dict[int, Block]:
             if info[k] is not None:
                 raise Unknown("branch inside a block")
         out[s] = Block(s, e, list(range(k0, k1)), term, succ)
+    if not loops:
+        acyclic(out, address)
     return out
+
+
+def acyclic(bl: dict[int, Block], start: int) -> None:
+    """Raises Unknown when a path from `start` comes back to a block it has
+    been through: a loop.  A branch backwards is not one by itself: the
+    compiler puts a block that ends with a return or a jump out of the
+    way, after the code that falls through."""
+    state = {}
+
+    def visit(b):
+        state[b] = "open"
+        for s in bl[b].succ:
+            if s == EXIT:
+                continue
+            if state.get(s) == "open":
+                raise Unknown("loop")
+            if s not in state:
+                visit(s)
+        state[b] = "done"
+    visit(start)
 
 
 def reachable(bl: dict[int, Block], start: int) -> list[int]:
@@ -193,27 +247,294 @@ def reachable(bl: dict[int, Block], start: int) -> list[int]:
     return sorted(seen)
 
 
-def postdominators(bl: dict[int, Block], live: list[int]) -> dict[int, int]:
+def postdominators(bl: dict[int, Block], live: list[int],
+                   sinks: tuple = (EXIT,)) -> dict[int, int]:
     """The immediate post-dominator of each block (EXIT when the paths
-    only meet at the end)."""
-    pdom = {EXIT: {EXIT}}
-    for b in sorted(live, reverse=True):          # forward branches only
-        sets = [pdom[s] for s in bl[b].succ]
-        pdom[b] = {b} | set.intersection(*sets)
+    only meet at the end); `sinks` are the ends of the code, which meet
+    nowhere when there are more than one."""
+    tops = set(sinks) | ({ROOT} if len(sinks) > 1 else set())
+    every = set(live) | tops
+    pdom = {b: set(every) for b in live}
+    for t in tops:
+        pdom[t] = {t} | ({ROOT} if len(sinks) > 1 else set())
+    pdom[ROOT] = {ROOT}
+    changed = True
+    while changed:                      # a block may branch backwards
+        changed = False
+        for b in live:
+            new = {b} | set.intersection(*[pdom[s] for s in bl[b].succ])
+            if new != pdom[b]:
+                pdom[b], changed = new, True
     ipdom = {}
     for b in live:
         others = pdom[b] - {b}
         # the closest: the one every other post-dominator post-dominates
-        ipdom[b] = min(others, key=lambda x: (x == EXIT, x))
+        ipdom[b] = max(others, key=lambda x: len(pdom[x]))
+        if ipdom[b] == ROOT:
+            ipdom[b] = EXIT
     return ipdom
 
 
+def preds_of(bl: dict[int, Block], live) -> dict[int, list[int]]:
+    preds = {b: [] for b in live}
+    for b in live:
+        for s in bl[b].succ:
+            if s in preds:
+                preds[s].append(b)
+    return preds
+
+
+# ---------------------------------------------------------------- the loops
+class Loop:
+    """A loop: the block a round starts with (`header`), the blocks that
+    go back to it (`latches`, {block: the side of its branch that goes
+    back, or None when it always does}), the blocks of its body, the block
+    after it (`exit`), and the blocks out of it that only lead to a return
+    (`region`).  Its test is at the end of the round, in each latch
+    ("cond", or a count: "ctr"), or at the top, in the header ("top",
+    `top` being the side of the header's branch that runs a round).  The
+    lifting adds the variables it carries from one round to the next
+    (register -> variable), the value each starts from and the value a
+    round leaves in it, and its test: a condition under which another
+    round runs, on the variables as a round leaves them (as they are at
+    the top for "top"), or a count."""
+
+    def __init__(self, n, header, latches, body, exit_, region, top=None):
+        self.n, self.header, self.latches, self.body = n, header, latches, body
+        self.exit, self.region, self.top = exit_, region, top
+        self.kind = None
+        self.vids: dict = {}          # every register the loop writes -> a variable
+        self.written: set = set()
+        self.carried: dict = {}       # the registers it carries -> their variable
+        self.init: dict = {}          # variable -> the value it starts from
+        self.update: dict = {}        # variable -> the value a round leaves in it
+        self.cond = None              # ("cond", CMP, bit, value): another round
+        self.count = None             # (bound, unsigned) of a counted loop
+        self.early: set = set()       # the reads a round makes before one of its stores
+        self.blocks = self.ipdom = self.preds = None
+
+
+def find_loops(bl: dict[int, Block], start: int, live: list[int]) -> list[Loop]:
+    """The loops of the function: one branch back to each, at the end of
+    the loop, and no loop in another.  Raises Unknown for the others."""
+    back, state = [], {}
+
+    def visit(b):
+        state[b] = "open"
+        for s in bl[b].succ:
+            if s == EXIT:
+                continue
+            if state.get(s) == "open":
+                back.append((b, s))
+            elif s not in state:
+                visit(s)
+        state[b] = "done"
+    visit(start)
+    preds = preds_of(bl, live)
+    heads: dict[int, list] = {}
+    for latch, header in back:
+        heads.setdefault(header, []).append(latch)
+    loops = []
+    for n, header in enumerate(sorted(heads)):
+        body, todo = {header}, list(heads[header])
+        while todo:
+            b = todo.pop()
+            if b not in body:
+                body.add(b)
+                todo += preds[b]
+        latches, exits = {}, set()
+        for latch in sorted(heads[header]):
+            term, succ = bl[latch].term, bl[latch].succ
+            if term[0] in ("fall", "goto") and latch != header:
+                latches[latch] = None
+                continue
+            if term[0] not in ("cond", "ctr") or term[0] == "ctr" and succ[1] != header:
+                raise Unknown("a loop that does not end with its test")
+            side = succ.index(header)
+            exits.add(succ[1 - side])
+            latches[latch] = side
+        kinds = {bl[latch].term[0] for latch, side in latches.items() if side is not None}
+        top = None
+        if not kinds:
+            # the test at the top: the header goes into the round or out
+            h = bl[header]
+            inside = [x in body for x in h.succ]
+            if h.term[0] != "cond" or inside.count(True) != 1:
+                raise Unknown("a loop that does not end with its test")
+            top = inside.index(True)
+            exits.add(h.succ[1 - top])
+        elif None in latches.values() or len(kinds) > 1 or len(exits) > 1 \
+                or kinds == {"ctr"} and len(latches) > 1:
+            raise Unknown("a loop that does not end with its test")
+        exit_ = exits.pop()
+        if exit_ in body or exit_ == EXIT:
+            raise Unknown("a loop that does not end with its test")
+        if any(p not in body for b in body - {header} for p in preds[b]):
+            raise Unknown("a loop entered in the middle")
+        if header != start and all(p in body for p in preds[header]):
+            raise Unknown("a loop with no way in")
+        region, todo = set(), [x for b in body for x in bl[b].succ
+                               if x not in body and x not in (EXIT, exit_)]
+        while todo:
+            b = todo.pop()
+            if b in region or b == EXIT:
+                continue
+            if b == exit_ or b in body:
+                raise Unknown("a way out of a loop that meets the code after it")
+            region.add(b)
+            todo += bl[b].succ
+        # a block of the region the code out of the loop reaches too only
+        # leads to a return: each of the two copies of it returns
+        loops.append(Loop(n, header, latches, body, exit_, region, top))
+    for a, b in itertools.combinations(loops, 2):
+        if (a.body | a.region) & (b.body | b.region):
+            raise Unknown("nested loops")
+    return loops
+
+
+def dests(word: int, text: str) -> set:
+    """The registers an instruction writes."""
+    op = word >> 26
+    mn, ops = ppu_lift.parse(text)
+    if op == 18 and word & 1:
+        return set(ppu_lift.VOLATILE) | {("r", 3)}
+    if op in (16, 18, 19) or mn in ppu_lift.STORES or mn in ppu_lift.COMPARES:
+        return set()
+    if mn == "mtctr":
+        return {("ctr", 0)}
+    try:
+        return {ppu_lift.reg(ops[0])} if ops else set()
+    except Unknown:
+        return set()
+
+
+def loop_paths(loop: Loop, bl: dict[int, Block], rows: list, address: int) -> list[dict]:
+    """Every path through the loop's body, from its header: to the branch
+    back ("back",), out of the loop ("exit", the block it leaves from), or
+    to a return ("ret"/"condret", the block)."""
+    out = []
+    inside = loop.body | loop.region
+
+    def walk(b, acc_rows, acc_addrs, acc_blocks, ways=()):
+        if len(out) >= MAX_PATHS:
+            raise Unknown("too many paths")
+        block = bl[b]
+        r, a = list(acc_rows), list(acc_addrs)
+        term = block.term
+        for k in (block.rows if term[0] == "fall" else block.rows[:-1]):
+            r.append(rows[k])
+            a.append(address + 4 * k)
+        here = address + 4 * block.rows[-1]
+        visited = acc_blocks + [b]
+
+        def go(t, r2, a2, w2):
+            if t == loop.header:
+                end = ("back",)
+            elif t == loop.exit:
+                end = ("exit", b)
+            elif t in inside:
+                walk(t, r2, a2, visited, w2)
+                return
+            else:
+                raise Unknown("a way out of a loop")
+            out.append({"rows": r2, "addrs": a2, "blocks": visited, "end": end,
+                        "ways": dict(w2)})
+        if term[0] == "fall":
+            go(block.succ[0], r, a, ways)
+        elif term[0] == "goto":
+            go(term[1], r, a, ways)
+        elif term[0] in ("ret", "tail"):
+            r.append(rows[block.rows[-1]])
+            a.append(here)
+            out.append({"rows": r, "addrs": a, "blocks": visited, "end": ("ret", b),
+                        "ways": dict(ways)})
+        elif term[0] == "ctr":
+            for taken in (False, True):
+                go(block.succ[1] if taken else block.succ[0], r + [(0, "?ctr")], a + [here],
+                   ways + ((b, taken),))
+        else:
+            cr, bit, value = term[-3:]
+            for taken in (False, True):
+                mark = (0, "?br %s,%s,%d" % (cr, bit, int(value if taken else not value)))
+                w2 = ways + ((b, taken),)
+                if term[0] == "condret" and taken:
+                    out.append({"rows": r + [mark, (BLR_WORD, "blr")], "addrs": a + [here, here],
+                                "blocks": visited, "end": ("condret", b), "ways": dict(w2)})
+                else:
+                    go(block.succ[1] if taken else block.succ[0], r + [mark], a + [here], w2)
+
+    walk(loop.header, [], [], [])
+    return out
+
+
+def vids_in(n, acc: set) -> set:
+    """The variables a value (or a list, tuple or dict of them) reads."""
+    if isinstance(n, Node):
+        if n.kind == "V":
+            acc.add(n.args[0])
+        for a in n.args:
+            vids_in(a, acc)
+    elif isinstance(n, (list, tuple)):
+        for a in n:
+            vids_in(a, acc)
+    elif isinstance(n, dict):
+        for a in n.values():
+            vids_in(a, acc)
+    return acc
+
+
+def unzext(n):
+    """A value without the zero extension of its low 32 bits."""
+    while n.kind == "Z":
+        n = n.args[0]
+    return n
+
+
+def substitute(n, table: dict, refuse: set):
+    """The value with each part whose key `table` holds replaced by its
+    entry; Unknown when it reads a variable of `refuse`."""
+    if not isinstance(n, Node) or n.kind in ("K", "KF"):
+        return n                        # a constant is no variable's
+    k = key(n)
+    if k in table:
+        return table[k]
+    if k != key(unzext(n)) and key(unzext(n)) in table:
+        return table[key(unzext(n))]
+    if n.kind == "V" and n.args[0] in refuse:
+        raise Unknown("a test on a value the round replaced")
+    return Node(n.kind, *[substitute(a, table, refuse) for a in n.args])
+
+
+def count_bound(n) -> tuple:
+    """(the bound, whether it counts as unsigned) of a counted loop that
+    the count register `n` starts: a constant, a value, or a value less
+    one plus one - what an unsigned bound gives."""
+    if n.kind == "K":
+        if n.args[0] <= 0:
+            raise Unknown("a count the lifter does not read")
+        return n, False
+    if n.kind == "OP" and n.args[0] == "+" and n.args[2].kind == "K" and n.args[2].args[0] == 1:
+        inner = unzext(n.args[1])
+        if inner.kind == "A" and inner.args[1] == -1:
+            return inner.args[0], True
+        if inner.kind == "OP" and inner.args[0] == "+" and inner.args[2].kind == "K" \
+                and inner.args[2].args[0] == -1:
+            return inner.args[1], True
+    if n.kind in ("P", "L", "C"):
+        return n, False
+    raise Unknown("a count the lifter does not read")
+
+
 # ---------------------------------------------------------------- the paths
-def paths(bl: dict[int, Block], rows: list, address: int) -> list[dict]:
+def paths(bl: dict[int, Block], rows: list, address: int,
+          row_addr: dict | None = None, start: int | None = None) -> list[dict]:
     """Every path from the entry to a return: its rows (with a `?br` row
     at each conditional branch), their addresses, its blocks, its end
-    and the way it goes at each branch ({block: taken})."""
+    and the way it goes at each branch ({block: taken}).  `row_addr`
+    gives the address of the rows added after the function's own (the
+    `?loop` rows)."""
     out = []
+    row_addr = row_addr or {}
 
     def walk(b, acc_rows, acc_addrs, acc_blocks, ways=()):
         if len(out) >= MAX_PATHS:
@@ -224,7 +545,7 @@ def paths(bl: dict[int, Block], rows: list, address: int) -> list[dict]:
         body = block.rows if term[0] == "fall" else block.rows[:-1]
         for k in body:
             r.append(rows[k])
-            a.append(address + 4 * k)
+            a.append(row_addr.get(k, address + 4 * k))
         here = address + 4 * block.rows[-1]
         visited = acc_blocks + [b]
         if term[0] == "fall":
@@ -251,7 +572,7 @@ def paths(bl: dict[int, Block], rows: list, address: int) -> list[dict]:
                 else:
                     walk(block.succ[1] if taken else block.succ[0], r2, a2, visited, w2)
 
-    walk(address, [], [], [])
+    walk(address if start is None else start, [], [], [])
     return out
 
 
@@ -300,6 +621,8 @@ def event_key(e) -> tuple:
     the path goes."""
     if e[0] == "cond":
         e = e[:3]
+    if e[0] == "loop":
+        return ("loop", e[1])
     return tuple(key(a) if isinstance(a, Node) else a for a in e)
 
 
@@ -319,22 +642,111 @@ def narrow(n, any_value: bool = False):
 # ---------------------------------------------------------------- lifting
 class Function:
     """A function with branches, lifted: its blocks, the structure of its
-    code, the events of each block and the value of each return."""
+    code, the events of each block and the value of each return.
+
+    A loop is lifted apart.  The rest of the function sees it as one block
+    (a row `?loop`), which leaves its variables in the registers that
+    carry them; the paths around the loop start from the registers as
+    they reach it, with a variable in each register the loop writes, and
+    show which variables a round reads and what it leaves in them."""
 
     def __init__(self, rows: list, address: int, target: ppu_lift.Target):
+        try:
+            self.build(rows, address, target, True)
+        except Unknown:
+            if not getattr(self, "skips", None):
+                raise
+            self.__dict__.clear()
+            self.build(rows, address, target, False)
+
+    def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool) -> None:
+        """Lift the function.  With `guards_too`, the test that only lets
+        the code into a loop when the loop's own test holds is the loop's:
+        the way around the loop (a block of its own, a byte after the
+        header, a row `?loop <n>,skip`) leaves the variables where they
+        start, as a loop that runs no round would."""
         self.address = address
-        self.blocks = blocks(rows, address)
-        live = reachable(self.blocks, address)
-        self.ipdom = postdominators(self.blocks, live)
-        self.preds = {b: [] for b in live}
-        for b in live:
-            for s in self.blocks[b].succ:
-                if s != EXIT:
-                    self.preds[s].append(b)
-        ps = paths(self.blocks, rows, address)
-        if len(ps) < 2:
-            raise Unknown("no branch")
+        self.skips: dict[int, tuple] = {}
+        every = blocks(rows, address, loops=True)
+        live = reachable(every, address)
+        self.every = every
+        self.loops = find_loops(every, address, live)
+        rows = list(rows)
         end = address + 4 * len(rows)
+        row_addr = {}
+        outer = {b: every[b] for b in live}
+        self.loop_at: dict[int, Loop] = {}
+        number = itertools.count()
+        # a loop is a block of its own, two bytes after its header: no
+        # block of the code starts there
+        here = {}
+        # the blocks the code out of the loops reaches: a block of a
+        # loop's region may be one, which the loop shares
+        owner = {b: loop for loop in self.loops for b in loop.body}
+        seen, todo = set(), [address]
+        while todo:
+            b = todo.pop()
+            if b in owner:
+                b = owner[b].exit
+            if b in seen or b == EXIT:
+                continue
+            seen.add(b)
+            todo += every[b].succ
+        for loop in self.loops:
+            for b in loop.body | (loop.region - seen):
+                outer.pop(b, None)
+            m = len(rows)
+            rows.append((0, "?loop %d" % loop.n))
+            row_addr[m] = here[loop.header] = loop.header + 2
+            outer[loop.header + 2] = Block(loop.header + 2, loop.header + 2, [m], ("fall",),
+                                           [loop.exit])
+            self.loop_at[loop.header + 2] = loop
+            loop.kind = "top" if loop.top is not None else \
+                every[min(loop.latches)].term[0]
+            for b in loop.body:
+                for k in every[b].rows:
+                    loop.written |= dests(*rows[k])
+            if loop.kind == "ctr":
+                loop.written.add(("ctr", 0))
+            loop.vids = {r: next(number) for r in sorted(loop.written)}
+        for b, blk in list(outer.items()):
+            if any(x in here for x in blk.succ):
+                term = blk.term
+                if term[0] == "goto":
+                    term = ("goto", here.get(term[1], term[1]))
+                outer[b] = Block(blk.start, blk.end, blk.rows, term,
+                                 [here.get(x, x) for x in blk.succ])
+        self.entry = here.get(address, address)
+        for loop in self.loops if guards_too else ():
+            if loop.kind == "top":
+                continue
+            chain, b = [], loop.header + 2
+            while True:
+                into = [p for p in outer if b in outer[p].succ]
+                if len(into) != 1:
+                    break
+                p, blk = into[0], outer[into[0]]
+                if blk.term[0] in ("fall", "goto"):
+                    chain.append(p)
+                    b = p
+                    continue
+                if blk.term[0] == "cond" and loop.exit in blk.succ and b in blk.succ:
+                    skip = loop.header + 1
+                    m = len(rows)
+                    rows.append((0, "?loop %d,skip" % loop.n))
+                    row_addr[m] = skip
+                    outer[skip] = Block(skip, skip, [m], ("fall",), [loop.exit])
+                    outer[p] = Block(blk.start, blk.end, blk.rows, blk.term,
+                                     [skip if x == loop.exit else x for x in blk.succ])
+                    self.skips[skip] = (loop, p, blk.succ.index(b), chain)
+                break
+        self.blocks = outer
+        live = reachable(outer, self.entry)
+        self.ipdom = postdominators(outer, live)
+        self.preds = preds_of(outer, live)
+        ps = paths(outer, rows, address, row_addr, self.entry)
+        if len(ps) < 2 and not self.loops:
+            raise Unknown("no branch")
         ids: dict[int, int] = {}
         self.calls: dict[int, dict] = {}
         self.events: dict[int, list] = {}     # block -> events
@@ -343,45 +755,240 @@ class Function:
         self.ends: list[tuple] = []
         self.slots: list[int] = []
         self.base = None
+        info = {loop.n: {"carried": loop.vids, "written": loop.written} for loop in self.loops}
+        reach = {loop.n: [] for loop in self.loops}     # (the loop event, the path's rest)
         for p in ps:
-            lifted = ppu_lift.lift(p["rows"], address, target, p["addrs"], end, ids)
-            self.base = lifted.base
-            for s in lifted.slots:
-                if s not in self.slots:
-                    self.slots.append(s)
-            for c in lifted.calls:
-                self.calls.setdefault(c["id"], c)
-            per_block = {}
-            for e, at in zip(lifted.events, lifted.event_at):
-                b = max(s for s in p["blocks"] if s <= at)
-                per_block.setdefault(b, []).append(e)
-            for b in p["blocks"]:
-                evs = per_block.get(b, [])
-                if b in self.events:
-                    if [event_key(e) for e in self.events[b]] != [event_key(e) for e in evs]:
-                        raise Unknown("a value that depends on the path")
-                else:
-                    self.events[b] = evs
+            lifted = ppu_lift.lift(p["rows"], address, target, p["addrs"], end, ids, loops=info)
+            self.take(lifted, p)
             regs = {r: lifted.regs.get(r) for r in (("r", 3), ("f", 1))}
-            self.ends.append((p["ways"], p["end"], regs, lifted.written))
+            ways = dict(p["ways"])
+            if self.loops:
+                ways[OUTER] = True
+            self.ends.append((ways, p["end"], regs, lifted.written))
+            for i, e in enumerate(lifted.events):
+                if e[0] == "loop":
+                    reach[e[1]].append((e, lifted.events[i + 1:], regs))
+        for loop in self.loops:
+            self.lift_loop(loop, rows, target, ids, end, reach[loop.n])
         if sorted(self.calls) != list(range(len(self.calls))):
             raise Unknown("call ids")
         self.drop_tests()
         # each condition, as the one under which the branch is taken
         for b, evs in self.events.items():
-            term = self.blocks[b].term
+            term = every[b].term if b in every else None
             for i, e in enumerate(evs):
                 if e[0] == "cond":
                     kind, a, c = e[1].args
                     evs[i] = ("cond", Node("CMP", kind, narrow(a), c), e[2], term[-1])
+        for loop in self.loops:
+            self.finish_loop(loop)
+        for loop, g, side, chain in self.skips.values():
+            cond = next(e for e in self.events[g] if e[0] == "cond")
+            if not guards(loop, cond[1], cond[2], cond[3] if side == 1 else not cond[3]) \
+                    or any(e[0] not in ("cond", "load", "mat")
+                           for c in chain for e in self.events.get(c, [])):
+                raise Unknown("a test before a loop that is not the loop's")
         self.written = set()
         for _w, _e, _r, w in self.ends:
             self.written |= w
         self.phi_tails: set[int] = set()
-        self.items = self.structure(self.address, EXIT, {}, True)
+        top = {OUTER: True} if self.loops else {}
+        self.items = self.structure(self.entry, EXIT, dict(top), True)
         # the same code with a variable for a value the paths that meet
         # before a return disagree on, or None when they never do
-        self.joined = self.structure(self.address, EXIT, {}, False) if self.phi_tails else None
+        self.joined = self.structure(self.entry, EXIT, dict(top), False) if self.phi_tails \
+            else None
+
+    def take(self, lifted: ppu_lift.Lifted, p: dict) -> None:
+        """Keep what a path's lifting finds: the TOC slots, the calls, the
+        events of each of its blocks - the same on every path."""
+        self.base = lifted.base
+        for s in lifted.slots:
+            if s not in self.slots:
+                self.slots.append(s)
+        for c in lifted.calls:
+            self.calls.setdefault(c["id"], c)
+        per_block = {}
+        for e, at in zip(lifted.events, lifted.event_at):
+            b = max(s for s in p["blocks"] if s <= at)
+            per_block.setdefault(b, []).append(e)
+        for b in p["blocks"]:
+            evs = per_block.get(b, [])
+            if b in self.events:
+                if [event_key(e) for e in self.events[b]] != [event_key(e) for e in evs]:
+                    raise Unknown("a value that depends on the path")
+            else:
+                self.events[b] = evs
+
+    def lift_loop(self, loop: Loop, rows: list, target: ppu_lift.Target, ids: dict, end: int,
+                  reach: list) -> None:
+        """Follow the paths around the loop and find its variables: the
+        registers whose value from the round before a round reads, or the
+        code after the loop reads; each must start from one value, and a
+        round must leave one value in it."""
+        snaps = [e[3] for e, _rest, _regs in reach if not e[3].get("skip")]
+        if not snaps:
+            raise Unknown("a loop no path reaches")
+        first = snaps[0]
+        start = {"regs": {}, "crs": {}, "written": set()}
+        for r, v in first["regs"].items():
+            if all(r in sn["regs"] and key(sn["regs"][r]) == key(v) for sn in snaps):
+                start["regs"][r] = v
+        for cr, v in first["crs"].items():
+            if all(cr in sn["crs"] and tuple(map(key, sn["crs"][cr][1:])) == tuple(map(key, v[1:]))
+                   and sn["crs"][cr][0] == v[0] for sn in snaps):
+                start["crs"][cr] = v
+        for sn in snaps:
+            start["written"] |= sn["written"]
+        if loop.kind == "ctr":
+            if ("ctr", 0) not in start["regs"]:
+                raise Unknown("a count the lifter does not read")
+            loop.count = count_bound(start["regs"][("ctr", 0)])
+        for r, v in loop.vids.items():
+            start["regs"][r] = Node("V", v)
+        ends = []
+        for p in loop_paths(loop, self.every, rows, self.address):
+            lifted = ppu_lift.lift(p["rows"], self.address, target, p["addrs"], end, ids,
+                                   start=start, open_end=p["end"][0] in ("back", "exit"))
+            self.take(lifted, p)
+            ways = dict(p["ways"])
+            ways[loop.header + 2] = True
+            ends.append((ways, p["end"], dict(lifted.regs), lifted.written))
+        by_vid = {v: r for r, v in loop.vids.items()}
+        need, maybe, after = set(), set(), set()
+        for b in loop.body | loop.region:
+            for e in self.events.get(b, []):
+                vids_in(list(e[1:]), need)
+        loop.first = set(need)          # what the first round reads of the start
+        for _w, e, regs, _wr in ends:
+            if e[0] in ("ret", "condret"):
+                vids_in([regs.get(("r", 3)), regs.get(("f", 1))], maybe)
+        outer = set()
+        for _e, rest, regs in reach:
+            for e in rest:
+                vids_in(list(e[1:3]) if e[0] == "loop" else list(e[1:]), after)
+            vids_in(list(regs.values()), maybe)
+            vids_in(list(regs.values()), outer)
+        loop.outer = outer | after      # what the code after the loop may read
+        need = (need | after) & set(by_vid)
+        maybe = (maybe & set(by_vid)) - need
+
+        def carry(v, into):
+            todo = [v]
+            while todo:
+                v = todo.pop()
+                if v in into:
+                    continue
+                r = by_vid[v]
+                values = {key(regs.get(r)): regs.get(r) for _w, e, regs, _wr in ends
+                          if e[0] == "back"}
+                inits = {key(e[2].get(r)): e[2].get(r) for e, _rest, _regs in reach}
+                if len(values) != 1 or len(inits) != 1 or None in values.values() \
+                        or None in inits.values():
+                    raise Unknown("a variable that depends on the path")
+                into[v] = (inits.popitem()[1], values.popitem()[1])
+                todo += sorted(vids_in(into[v][1], set()) & set(by_vid))
+        found = {}
+        for v in sorted(need):
+            carry(v, found)
+        for v in sorted(maybe):
+            trial = dict(found)
+            try:
+                carry(v, trial)
+            except Unknown:
+                continue
+            found = trial
+        loop.carried = {by_vid[v]: v for v in found}
+        loop.init = {v: found[v][0] for v in found}
+        loop.update = {v: found[v][1] for v in found}
+        for v in found:
+            vids_in(loop.update[v], loop.first)
+        for _w, e, regs, _wr in ends:
+            if e[0] in ("ret", "condret"):
+                vids_in([regs.get(("r", 3)), regs.get(("f", 1))], loop.first)
+        loop.middle = any(e[0] == "exit" and loop.latches.get(e[1]) is None
+                          for _w, e, _r, _wr in ends)
+        # the way out of the loop: the variables the code after it reads
+        # hold what the round left in them, or, out of the middle of a
+        # round, what it found
+        for _w, e, regs, _wr in ends:
+            if e[0] != "exit":
+                continue
+            for v in after & set(found):
+                want = loop.update[v] if loop.latches.get(e[1]) is not None \
+                    else Node("V", v)
+                if key(regs.get(by_vid[v])) != key(want):
+                    raise Unknown("a variable the way out of the loop changes")
+        self.ends += ends
+        # the body as code of its own: the test goes to LATCH, the way out
+        # of the loop to BREAK
+        bl = {}
+        for b in loop.body | loop.region:
+            blk = self.every[b]
+            if b in loop.latches:
+                bl[b] = Block(blk.start, blk.end, blk.rows, ("fall",), [LATCH])
+                continue
+            term = blk.term
+            if term[0] == "goto" and term[1] == loop.exit:
+                term = ("goto", BREAK)
+            bl[b] = Block(blk.start, blk.end, blk.rows, term,
+                          [BREAK if x == loop.exit else x for x in blk.succ])
+        loop.blocks = bl
+        loop.ipdom = postdominators(bl, sorted(bl), (EXIT, LATCH, BREAK))
+        loop.preds = preds_of(bl, sorted(bl))
+
+    def finish_loop(self, loop: Loop) -> None:
+        """The loop's test, on the variables as a round leaves them; and
+        the materialized pointers that only start a variable or a count,
+        which the variable's start writes."""
+        changed = {v for v, u in loop.update.items() if key(u) != key(Node("V", v))}
+        if loop.kind == "top":
+            cond = [e for e in self.events[loop.header] if e[0] == "cond"][-1]
+            if any(e[0] not in ("cond", "load", "mat") for e in self.events[loop.header]):
+                raise Unknown("a loop whose test does more than test")
+            loop.cond = ("cond", cond[1], cond[2], cond[3] if loop.top == 1 else not cond[3])
+        if loop.kind == "cond":
+            table = {}
+            for v, u in loop.update.items():
+                table.setdefault(key(u), Node("V", v))
+                table.setdefault(key(unzext(u)), Node("V", v))
+            found = set()
+            for latch, side in loop.latches.items():
+                cond = [e for e in self.events[latch] if e[0] == "cond"][-1]
+                kind, a, b = cond[1].args
+                loop.cond = ("cond", Node("CMP", kind, substitute(a, table, changed),
+                                          substitute(b, table, changed)), cond[2],
+                             cond[3] if side == 1 else not cond[3])
+                found.add(event_key(loop.cond) + (loop.cond[3],))
+            if len(found) > 1:
+                raise Unknown("a loop with two tests")
+        # a value a round reads before it stores or calls: the statements
+        # after the round, and the test of a `do`, must not read it again
+        writes = ("store", "call")
+        if any(e[0] in writes for b in loop.body for e in self.events.get(b, [])):
+            for b in loop.body:
+                evs = self.events.get(b, [])
+                last = max((i for i, e in enumerate(evs) if e[0] in writes), default=-1)
+                for i, e in enumerate(evs):
+                    if e[0] == "load" and (b not in loop.latches or i < last):
+                        loop.early.add(key(e[1]))
+        drop = {key(unzext(i)) for i in loop.init.values() if i.kind == "Z"}
+        if loop.count is not None:
+            drop.add(key(loop.count[0]))
+            bound = loop.count[0]
+            drop.add(key(Node("A", bound, -1)))
+        for b, evs in self.events.items():
+            if b in loop.body:
+                continue
+            self.events[b] = [e for e in evs if not (e[0] == "mat" and key(e[1]) in drop)]
+
+    def loop_items(self, loop: Loop, split: bool) -> list:
+        """The structure of the loop's body, from its header to its test."""
+        view = copy.copy(self)
+        view.blocks, view.ipdom, view.preds = loop.blocks, loop.ipdom, loop.preds
+        view.loop_at = {}
+        start = loop.header if loop.top is None else self.every[loop.header].succ[loop.top]
+        return Function.structure(view, start, LATCH, {loop.header + 2: True}, split)
 
     def drop_tests(self) -> None:
         """A register written before a call only for a test is not one of
@@ -421,7 +1028,7 @@ class Function:
     def tests(self, b: int) -> bool:
         """Whether the block only tests: a condition and the loads it
         reads, nothing else."""
-        if b == EXIT or self.blocks[b].term[0] not in ("cond", "condret"):
+        if b < 0 or b in self.loop_at or self.blocks[b].term[0] not in ("cond", "condret"):
             return False
         return all(e[0] in ("load", "cond") for e in self.events.get(b, []))
 
@@ -450,7 +1057,7 @@ class Function:
     def plain_tail(self, b: int) -> int | None:
         """The return block that b runs to with no statement and no
         branch on the way, or None."""
-        while b != EXIT:
+        while b >= 0:
             block = self.blocks[b]
             if self.events.get(b) or block.term[0] in ("cond", "condret"):
                 return None
@@ -471,6 +1078,16 @@ class Function:
         the return block, and the return there is a "phi" item)."""
         out = []
         while b != EXIT and b != stop:
+            if b == BREAK:
+                out.append(("break",))
+                return out
+            if b == LATCH:
+                return out
+            if b in self.loop_at:
+                loop = self.loop_at[b]
+                out.append(("loop", loop.n, self.loop_items(loop, split)))
+                b = loop.exit
+                continue
             block = self.blocks[b]
             out.append(("block", b))
             t = block.term[0]
@@ -641,7 +1258,7 @@ def block_lines(events, fn: Function, ctx, ptrloads, ctype, local_mode, state) -
                     and load not in ctx.local:
                 t = pointer_type(load, ctx) if load in ptrloads else load.args[0]
                 body.append("%sv%d = %s;" % (ppu_lift.ptr_name(t), state["v"],
-                                             ppu_lift.load_expr(load, ctx)))
+                                             ppu_lift.load_expr(load, ctx, ptype=t)))
                 ctx.local[load] = "v%d" % state["v"]
                 state["v"] += 1
         elif e[0] == "mat":
@@ -755,8 +1372,35 @@ def render_plan(fn: Function, plan) -> str | None:
             return None
         rets[item] = nodes[0]
     events = [e for evs in fn.events.values() for e in evs]
-    roles, ptrloads, ctype = ppu_lift.analyse(events, calls, None,
+    # the loops: their tests read as conditions, where their variables
+    # start and what a round leaves in them as the values they are
+    tests = [loop.cond for loop in fn.loops if loop.cond is not None]
+    loop_values = [n for loop in fn.loops for v in loop.init
+                   for n in (loop.init[v], loop.update[v])]
+    loop_values += [loop.count[0] for loop in fn.loops if loop.count is not None]
+    roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
                                               [r for r in rets.values()] + phi_values)
+    extra = []
+    for loop in fn.loops:
+        for v in loop.init:
+            want = "ptr" if roles.get(("v", v)) == "char *" else "int"
+            extra += [(loop.init[v], want), (loop.update[v], want)]
+        if loop.count is not None:
+            extra.append((loop.count[0], "unsigned int" if loop.count[1] else "int"))
+    roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
+                                              [r for r in rets.values()] + phi_values, extra)
+    for loop in fn.loops:
+        bound = loop.count[0] if loop.count is not None else None
+        if bound is not None and bound.kind == "P" and roles.get(bound.args[0]) != "char *":
+            roles[bound.args[0]] = "unsigned int" if loop.count[1] else "int"
+    vtypes = {}
+    shifted = unsigned_vars([n for e in events + tests for n in e[1:] if isinstance(n, Node)]
+                            + loop_values)
+    for loop in fn.loops:
+        for r, v in loop.carried.items():
+            vtypes[v] = var_type(r, v, loop.init[v], roles, ptrloads, ctype)
+            if v in shifted and vtypes[v] == "int":
+                vtypes[v] = "unsigned int"
     pl = KeyedSet()
     for n in ptrloads:
         pl.add(n)
@@ -774,6 +1418,7 @@ def render_plan(fn: Function, plan) -> str | None:
         structs_head = struct_text(structs, loaded, names)
     state = {"v": 0, "q": 0}
     rtype = ["void"]
+    nulls = [False]
     decisions = iter(range(1000))
 
     declared = {}
@@ -793,6 +1438,76 @@ def render_plan(fn: Function, plan) -> str | None:
             raise Unknown("a variable that depends on the path")
         return ppu_lift.c_expr_c(inner.pop()[1], ctx)
 
+    def loop_lines(item, depth, folded) -> list[str]:
+        """A loop: its variables, the loop statement, its body and what a
+        round leaves in the variables; `folded` when the test that goes
+        round the loop is the loop's own test."""
+        loop = fn.loops[item[1]]
+        pad = "    " * depth
+        out = []
+        once = loop.kind == "cond" and not folded and not loop.middle
+        first = set(loop.first)
+        if (folded or loop.kind == "top") and loop.cond is not None:
+            vids_in(loop.cond[1], first)
+        for v in sorted(loop.carried.values()):
+            if v not in first and (once or v not in loop.outer):
+                # no round reads the value it starts from, nor the code
+                # after a loop that may not run
+                out.append(pad + "%sx%d;" % (ppu_lift.ptr_name(vtypes[v]), v))
+                continue
+            out.append(pad + "%sx%d = %s;" % (ppu_lift.ptr_name(vtypes[v]), v,
+                                              ppu_lift.c_expr(loop.init[v], ctx)))
+        # a round reads again what it loads: a variable the code holds
+        # from before the loop is not that value
+        saved = ctx.local.copy()
+        for b in loop.body:
+            for e in fn.events.get(b, []):
+                if e[0] == "load" and e[1] in ctx.local:
+                    dict.pop(ctx.local, key(e[1]))
+        outside = ctx.local.copy()
+        if loop.kind == "ctr":
+            bound, unsigned = loop.count
+            i = "i%d" % loop.n
+            out.append(pad + "%s %s;" % ("unsigned int" if unsigned else "int", i))
+            out.append(pad + "for (%s = 0; %s < %s; %s++) {" % (i, i, ppu_lift.c_expr(bound, ctx),
+                                                              i))
+        elif folded or loop.kind == "top":
+            out.append(pad + "while (%s) {" % cond_text(loop.cond, ctx, False, cast))
+        else:
+            out.append(pad + "do {")
+        out += emit(item[2], depth + 1, False)
+        out += [pad + "    " + line for line in update_lines(loop, ctx)]
+        ctx.local = outside             # the test of a `do` sees no variable of the round
+        if loop.cond is not None and loop.kind == "cond" and reads_again(loop.cond[1], loop, ctx):
+            raise Unknown("a test that reads again what the round read before its stores")
+        if loop.kind == "cond" and not folded:
+            out.append(pad + "} while (%s);" % cond_text(loop.cond, ctx, False, cast))
+        else:
+            out.append(pad + "}")
+        ctx.local = saved
+        return out
+
+    def folds(item):
+        """The loop an `if` only guards with the loop's own test, or None."""
+        _, terms, fall, taken, _ways, phi = item
+        if phi is not None or len(terms) != 1:
+            return None
+        b, sense = terms[0]
+        cond = next(e for e in fn.events[b] if e[0] == "cond")
+        for side_items, other, holds in ((taken, fall, True), (fall, taken, False)):
+            if any(x[0] != "block" or x[1] not in fn.skips for x in other) \
+                    or not side_items or side_items[-1][0] != "loop":
+                continue
+            if any(x[0] != "block" or any(e[0] not in ("cond", "load", "mat")
+                                          for e in fn.events.get(x[1], []))
+                   for x in side_items[:-1]):
+                continue
+            loop = fn.loops[side_items[-1][1]]
+            value = cond[3] if sense == holds else not cond[3]
+            if guards(loop, cond[1], cond[2], value):
+                return side_items[-1]
+        return None
+
     def ret_line(item):
         if item[0] == "phi" and ret_kind is not None:
             tail = item[1][0][1]
@@ -809,7 +1524,12 @@ def render_plan(fn: Function, plan) -> str | None:
         got = ppu_lift.return_text(r, ret_kind, ctx, roles, pl, ctype, fn.written)
         if got is None:
             raise Unknown("return")
+        if got == ("int", "0") and rtype[0] not in ("float", "double"):
+            nulls[0] = True             # a null pointer, or the integer zero
+            return "return 0;"
         if rtype[0] not in ("void", got[0]):
+            raise Unknown("two return types")
+        if nulls[0] and got[0] in ("float", "double"):
             raise Unknown("two return types")
         rtype[0] = got[0]
         return "return %s;" % got[1]
@@ -848,6 +1568,12 @@ def render_plan(fn: Function, plan) -> str | None:
             elif item[0] in ("return", "phi"):
                 if not (rets.get(item) is None and item not in phi_items and tail and last):
                     out.append(pad + ret_line(item))
+            elif item[0] == "break":
+                out.append(pad + "break;")
+            elif item[0] == "loop":
+                out += loop_lines(item, depth, False)
+            elif folds(item) is not None:
+                out += loop_lines(folds(item), depth, True)
             elif item[5] is not None and ret_kind is not None:
                 # the sides set the variable the return after them gives
                 _, terms, fall, taken, (w_no, w_yes), phi = item
@@ -876,7 +1602,7 @@ def render_plan(fn: Function, plan) -> str | None:
                 first_taken = sides[d] if d < len(sides) else False
                 then, other = (taken, fall) if first_taken else (fall, taken)
                 side_tail = tail and last
-                if early and last and then and then[-1][0] == "return" \
+                if early and last and then and then[-1][0] in ("return", "break") \
                         and not empty(other, side_tail):
                     # if (c) { ...; return; } and the rest after it
                     text = terms_text(terms, fn, ctx, first_taken, cast)
@@ -913,15 +1639,18 @@ def render_plan(fn: Function, plan) -> str | None:
 
     phi_items = {item for item in return_items(items) if item[0] == "phi"
                  and ret_kind is not None}
-    body = emit(items, 1, True)
+    body = prune(emit(items, 1, True))
     params = ppu_lift.params_of(roles, "pack")
     for i, text in enumerate(params):
         if text.startswith("char *p"):
             params[i] = pointer_type(Node("P", int(text[7:])), ctx) + text[6:]
-    head = ppu_lift.head_of(events, calls, [r for r in rets.values()] + phi_values, roles, pl,
-                            ctype)
+    head = ppu_lift.head_of(events, calls, [r for r in rets.values()] + phi_values + loop_values
+                            + [n for t in tests for n in t[1].args[1:]], roles, pl, ctype)
     if head is None:
         return None
+    named = {int(x) for x in re.findall(r"\bx(\d+)\b", "\n".join(body))}
+    if named - set(vtypes):
+        return None                     # a variable no loop carries
     if ctx.structs:
         for k, name in dict.items(ctx.structs):
             if k[0] == "G":
@@ -929,8 +1658,49 @@ def render_plan(fn: Function, plan) -> str | None:
                 head = head.replace("extern char g_%08X[];" % g,
                                     "extern struct %s g_%08X[];" % (name, g))
     head = structs_head + head
+    if rtype[0] == "void" and nulls[0]:
+        rtype[0] = "int"
     sig = "%s{fn}(%s)" % (ppu_lift.ptr_name(rtype[0]), ", ".join(params) or "void")
     return head + sig + "\n{\n" + "".join(s + "\n" for s in body) + "}\n"
+
+
+DEFINES = r"^\s*(?:(?:(?!return\b)[A-Za-z_]\w*\s+)+\**)?%s(?: = (.*)| \+= (.*)| -= (.*)|\+\+|--)?;$"
+CALL = re.compile(r"[A-Za-z_]\w*\s*\(")
+
+
+def prune(lines: list[str]) -> list[str]:
+    """The lines without the locals and loop variables nothing reads: a
+    load into a local the code never uses, or a variable a loop moves on
+    that neither a round nor the code after it reads, is left out, as the
+    compiler leaves it out; an `else` they leave empty goes with them."""
+    lines = list(lines)
+    while True:
+        names = {m.group(1) for line in lines
+                 for m in [re.match(r"^\s*(?:(?:(?!return\b)[A-Za-z_]\w*\s+)+\**)?([vx]\d+)\b", line)]
+                 if m}
+        dead = None
+        for n in sorted(names):
+            own = [i for i, line in enumerate(lines) if re.match(DEFINES % n, line)]
+            if not own or any(re.search(r"\b%s\b" % n, line)
+                              for i, line in enumerate(lines) if i not in own):
+                continue
+            if any(CALL.search(re.match(DEFINES % n, lines[i]).group(0).split(n, 1)[1])
+                   for i in own):
+                continue                # a call is kept for what it does
+            dead = own
+            break
+        if dead is None:
+            break
+        lines = [line for i, line in enumerate(lines) if i not in dead]
+        out = []
+        for line in lines:
+            if out and line.strip() == "}" and out[-1].strip() == "} else {" \
+                    and len(out[-1]) - len(out[-1].lstrip()) == len(line) - len(line.lstrip()):
+                out[-1] = line          # `} else {` then `}`: the `if` ends there
+                continue
+            out.append(line)
+        lines = out
+    return lines
 
 
 def return_items(items) -> list:
@@ -941,7 +1711,120 @@ def return_items(items) -> list:
             out.append(item)
         elif item[0] == "if":
             out += return_items(item[2]) + return_items(item[3])
+        elif item[0] == "loop":
+            out += return_items(item[2])
     return out
+
+
+def var_type(r, v, init, roles, ptrloads, ctype) -> str:
+    """The type of a loop's variable: a pointer when the code reads
+    through it or it starts from one, else what the code makes of it."""
+    if r[0] == "f":
+        return "double" if init.kind == "L" and init.args[0] == "double" else "float"
+    t = roles.get(("v", v))
+    if t == "char *":
+        return t
+    inner = unzext(init)
+    if inner.kind in ("A", "G") or (init.kind == "Z" and inner.kind == "C") \
+            or (inner.kind == "L" and any(key(inner) == key(n) for n in ptrloads)):
+        return "char *"
+    if t not in (None, "load", "ptr"):
+        return t
+    if inner.kind == "L":
+        return inner.args[0]
+    if inner.kind == "P":
+        return roles.get(inner.args[0], "int")
+    if inner.kind == "C":
+        return ctype.get(inner.args[0], "int")
+    return "int"
+
+
+def guards(loop: Loop, cmp, bit: str, value: bool) -> bool:
+    """Whether a test the code runs the loop under (`cmp`, `bit`, `value`)
+    is the loop's own: the test of the first round, on the values the
+    variables start from, or the count of a counted loop not zero."""
+    kind, a, b = cmp.args
+    if loop.kind == "ctr":
+        bound, unsigned = loop.count
+        if b.kind != "K" or b.args[0] != 0 or key(a) != key(bound):
+            return False
+        if unsigned:
+            return kind in ("w", "lw") and (bit, value) == ("eq", False)
+        return kind == "w" and (bit, value) == ("gt", True)
+    table = {}
+    for v, i in loop.init.items():
+        table.setdefault(key(i), Node("V", v))
+        table.setdefault(key(unzext(i)), Node("V", v))
+    try:
+        mine = ("cond", Node("CMP", kind, substitute(a, table, set()), substitute(b, table, set())),
+                bit, value)
+    except Unknown:
+        return False
+    return event_key(mine) + (value,) == event_key(loop.cond) + (loop.cond[3],)
+
+
+def reads_again(n, loop: Loop, ctx) -> bool:
+    """Whether the C of a value reads again, with no variable of its own,
+    a value the round read before one of its stores."""
+    if not isinstance(n, Node) or n in ctx.local:
+        return False
+    if n.kind == "L" and key(n) in loop.early:
+        return True
+    return any(reads_again(a, loop, ctx) for a in n.args)
+
+
+def unsigned_vars(nodes) -> set:
+    """The variables a logical shift reads: unsigned."""
+    out = set()
+
+    def walk(n):
+        if not isinstance(n, Node):
+            return
+        if n.kind == "OP" and n.args[0] == ">>":
+            inner = unzext(n.args[1])
+            if inner.kind == "V":
+                out.add(inner.args[0])
+        for a in n.args:
+            walk(a)
+    for n in nodes:
+        walk(n)
+    return out
+
+
+def update_lines(loop: Loop, ctx) -> list[str]:
+    """The statements that leave in the loop's variables what a round
+    makes of them, each before the ones whose old value it reads."""
+    if any(reads_again(u, loop, ctx) for u in loop.update.values()):
+        raise Unknown("an update that reads again what the round read before its stores")
+    left = {v: u for v, u in loop.update.items() if key(u) != key(Node("V", v))}
+    order = []
+    while left:
+        ready = [v for v in sorted(left)
+                 if not any(w != v and v in vids_in(left[w], set()) for w in left)]
+        if not ready:
+            raise Unknown("variables a round swaps")
+        order.append(ready[0])
+        del left[ready[0]]
+    lines = []
+    for v in order:
+        u = loop.update[v]
+        inner = unzext(u)
+        step = None
+        if inner.kind == "OP" and inner.args[0] == "+" and inner.args[2].kind == "K" \
+                and unzext(inner.args[1]).kind == "V" and unzext(inner.args[1]).args[0] == v:
+            step = inner.args[2].args[0]
+        elif inner.kind == "A" and unzext(inner.args[0]).kind == "V" \
+                and unzext(inner.args[0]).args[0] == v:
+            step = inner.args[1]
+        if step == 1:
+            lines.append("x%d++;" % v)
+        elif step is not None and step > 0:
+            lines.append("x%d += %s;" % (v, ppu_lift.const(step)))
+        elif step is not None:
+            lines.append("x%d -= %s;" % (v, ppu_lift.const(-step)))
+        else:
+            lines.append("x%d = %s;" % (v, ppu_lift.c_expr(u, ctx)))
+    return lines
 
 
 def terms_text(terms, fn: Function, ctx, holds: bool, cast: bool) -> str:
@@ -959,6 +1842,8 @@ def count_ifs(items) -> int:
     for item in items:
         if item[0] == "if":
             n += 1 + count_ifs(item[2]) + count_ifs(item[3])
+        elif item[0] == "loop":
+            n += count_ifs(item[2])
     return n
 
 

@@ -191,9 +191,47 @@
 > that count down the count register), a call through the count
 > register - a virtual call - or a jump table (2,056), a value kept on
 > the stack or a TOC use it does not read (803), and instructions it
+> does not read yet.  The project had 4,097 bodies on the disc then.
+>
+> **A block after the return, and loops** (9 December 2026): the
+> lifter takes two more shapes of branches.  The compiler puts the rare
+> side of a test after the return and jumps from it back to where the
+> paths meet: a jump back is a loop only when the jumps make a cycle,
+> and such a side is an `if` like any other.  Of the 9,323 functions of
+> the ready and toc classes with a branch that goes back, or leaves the
+> function before its end, the lifter takes 704 and the screen matches
+> 338; 272 are written as drafts, the others set aside for the chain's
+> reasons, and the gate matches all 272: **they are promoted**, on the
+> disc only, 24,624 bytes.  240 of them test their two arguments
+> against 1 and `0xFFFF` and construct one global, the shape of the
+> function GCC writes for the static objects of a file.  A loop is
+> lifted apart: the rest of the function sees it as one block, the
+> paths of its body give the values a round hands to the next - the
+> loop's variables -, and the loop is written as `for` when it counts
+> down the count register, `while` when its test comes first and
+> `do` ... `while` when it comes last.  Of the 2,643 functions whose
+> blocks make a loop, the lifter takes 211 and the screen matches 24;
+> 22 are written as drafts, the gate matches 21, and 20 **are
+> promoted**, 1,408 bytes (one is set aside: a line of its code does
+> not fold within 79 columns).  The controls fail on every file: the
+> relation of the first test or of the loop's test reversed (0 of 272,
+> 0 of 22), the slot and the entries of those that read the TOC (0 of
+> 253, 0 of 8), a callee or a field offset moved by four bytes for the
+> others (0 of 19, 0 of 14), and the same source without
+> `-frename-registers` (0 of 269, 0 of 14) or without
+> `-fno-strict-aliasing` (0 of 1).  The head of a loop is aligned on
+> eight bytes like the label after a return, so the section of a loop
+> of an odd number of words ends with a `nop` the disc has: ten of the
+> 20 take it in, and 255 of the 272 ([COMPILER.md](COMPILER.md), the
+> alignment of labels).  The screen now measures that `nop` in the
+> object it compiles.  What the lifter gives up on, of the 2,643: a
+> loop whose test does not end it (453), more paths than it follows
+> (420), a way out of the loop that meets the code after it elsewhere
+> than at a return (326), a value kept on the stack or a TOC use it
+> does not read (269), a loop inside another (246), and instructions it
 > does not read yet.  The project has
-> **4,097 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 3,357 are claimed on the disc only.
+> **4,389 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 3,649 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

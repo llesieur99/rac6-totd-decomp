@@ -9,6 +9,7 @@ together as structured C, and which functions the lifter gives up on.
 
 import os
 import sys
+import re
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
@@ -21,6 +22,18 @@ BLR = 0x4E800020
 ADDRESS = 0x10000
 CR7_EQ = 4 * 7 + 2
 CR6_EQ = 4 * 6 + 2
+CR6_LT = 4 * 6
+CR7_GT = 4 * 7 + 1
+
+
+def branch(at, target):
+    """An unconditional branch."""
+    return 0x48000000 | ((target - at) & 0x03FFFFFC)
+
+
+def bdnz(at, target):
+    """A branch back while the count register, less one, is not zero."""
+    return 0x42000000 | ((target - at) & 0xFFFC)
 
 
 class FakeTarget:
@@ -126,12 +139,35 @@ class BlocksTest(unittest.TestCase):
         # a label reached by falling through too is not aligned
         self.assertEqual(ppu_branch.section_padding(CHOICE[:4] + EITHER[:5], ADDRESS, "-O2"), 0)
 
-    def test_a_branch_backwards_is_a_loop(self):
-        rows = program("addi r3,r3,1",
-                       "cmpwi cr7,r3,9",
-                       ("bne cr7,0x0", lambda at: bc(at, ADDRESS, False, CR7_EQ)),
+    def test_a_block_out_of_the_way_is_not_a_loop(self):
+        # the taken side sits after the return and jumps back to the join
+        rows = program("cmpwi cr7,r4,0",
+                       ("bne cr7,0x14", lambda at: bc(at, ADDRESS + 0x14, False, CR7_EQ)),
+                       "stw r4,56(r3)",
+                       "stw r4,12(r3)",
+                       "blr",
+                       "stw r4,36(r3)",
+                       ("b 0xc", lambda at: 0x48000000 | ((ADDRESS + 0xC - at) & 0x03FFFFFC)))
+        blocks = ppu_branch.blocks(rows, ADDRESS)
+        live = ppu_branch.reachable(blocks, ADDRESS)
+        self.assertEqual(ppu_branch.postdominators(blocks, live)[ADDRESS], ADDRESS + 0xC)
+        fn, found = codes(rows)
+        self.assertIsNotNone(fn)
+        self.assertTrue(any("if (p1 != 0) {\n        *(unsigned int *)(p0 + 0x24) = p1;\n"
+                            "    } else {\n        *(unsigned int *)(p0 + 0x38) = p1;\n    }\n"
+                            "    *(unsigned int *)(p0 + 0xc) = p1;\n" in c for c in found))
+
+    def test_a_jump_to_another_function_inside_the_code(self):
+        # a tail call before the end: the block after it is the other side
+        rows = program("cmpwi cr7,r4,0",
+                       ("beq cr7,0xc", lambda at: bc(at, ADDRESS + 0xC, True, CR7_EQ)),
+                       ("b 0x20000", lambda at: 0x48000000 | ((0x20000 - at) & 0x03FFFFFC)),
+                       "stw r4,44(r3)",
                        "blr")
-        self.assertEqual(codes(rows), (None, []))
+        blocks = ppu_branch.blocks(rows, ADDRESS)
+        self.assertEqual(blocks[ADDRESS + 8].term, ("tail", 0x20000))
+        fn, found = codes(rows)
+        self.assertTrue(any("{callee:20000}(" in c for c in found))
 
     def test_a_value_that_depends_on_the_path(self):
         rows = program("cmpwi cr7,r4,0",
@@ -212,6 +248,31 @@ class TextTest(unittest.TestCase):
         self.assertIn("It tests `p1 != 0`: when it holds, it writes one field; otherwise", does)
         self.assertEqual(info["tests"], 1)
 
+    LOOP = ("unsigned int sub_10000(char *p0)\n{\n"
+            "    unsigned int x0 = 0;\n"
+            "    char *x1 = *(char *const *)(p0 + 0x10);\n"
+            "    while (x1 != 0) {\n"
+            "        x0++;\n"
+            "        x1 = *(char *const *)(x1 + 0x14);\n"
+            "    }\n"
+            "    do {\n"
+            "        *(unsigned int *)(p0 + 0x0) = x0;\n"
+            "    } while (x0 < 4);\n"
+            "    return x0;\n}\n")
+
+    def test_code_tree_of_loops(self):
+        tree = body_text.code_tree(self.LOOP, "sub_10000")
+        self.assertEqual([i[:3] for i in tree if i[0] == "loop"],
+                         [("loop", "while", "x1 != 0"), ("loop", "do", "x0 < 4")])
+
+    def test_describe_loops(self):
+        title, does, info = body_text.describe_branches("sub_10000", {"code": self.LOOP,
+                                                                       "callees": []})
+        self.assertEqual(title, "A setter with two loops: it writes one field.")
+        self.assertIn("It runs rounds while `x1 != 0` holds: each round, it moves its "
+                      "variables on.", does)
+        self.assertEqual(info["loops"], 2)
+
     def test_describe_stores_through_a_loaded_pointer(self):
         code = ("void sub_10000(struct s1 *p0, int p1)\n{\n"
                 "    if (((p0->f_c)->f_40 & 0xFFFF) != p1) {\n"
@@ -240,6 +301,13 @@ class TextTest(unittest.TestCase):
         self.assertIn("char pad_0[0x14];", found["other"])
         self.assertNotIn("test", found)
 
+    def test_control_of_a_loop(self):
+        draft = ("/*\n * Address  : 0x00010000\n */\n\nvoid f(char *p0)\n{\n"
+                 "    char *x0 = p0;\n    do {\n        x0 += 4;\n"
+                 "    } while (x0 < p0 + 0x40);\n}\n")
+        found = lift_bodies.controls_of(draft)
+        self.assertIn("    } while (x0 >= p0 + 0x40);", found["test"])
+
     def test_control_of_a_test(self):
         draft = ("/*\n * Address  : 0x00010000\n */\n\nvoid f(int p0, char *p1)\n{\n"
                  "    if (p1 << 2 != 0 && p0 <= 4) {\n        p1[0] = 1;\n    }\n"
@@ -247,6 +315,235 @@ class TextTest(unittest.TestCase):
         found = lift_bodies.controls_of(draft)
         self.assertIn("    if (p1 << 2 == 0 && p0 <= 4) {", found["test"])
         self.assertIn("    if (p0 == 1) {", found["test"])
+
+
+# a round that adds one to the argument until it is nine
+UNTIL = program("addi r3,r3,1",
+                "cmpwi cr7,r3,9",
+                ("bne cr7,0x0", lambda at: bc(at, ADDRESS, False, CR7_EQ)),
+                "blr")
+# five words eight bytes apart, all set to the second argument
+FILL = program("li r0,5",
+               "mtctr r0",
+               "clrldi r9,r3,32",
+               "addi r3,r3,8",
+               "stw r4,0(r9)",
+               ("bdnz 0x8", lambda at: bdnz(at, ADDRESS + 8)),
+               "blr")
+# the length of a list: the count stays zero when the list is empty
+LENGTH = program("lwz r9,16(r3)",
+                 "li r3,0",
+                 "cmpwi cr7,r9,0",
+                 ("beq cr7,0x24", lambda at: bc(at, ADDRESS + 0x24, True, CR7_EQ)),
+                 "clrldi r9,r9,32",
+                 "addi r3,r3,1",
+                 "lwz r9,20(r9)",
+                 "cmpwi cr7,r9,0",
+                 ("bne cr7,0x10", lambda at: bc(at, ADDRESS + 0x10, False, CR7_EQ)),
+                 "blr")
+# whether one of four words is not zero: a return out of the loop
+ANY = program("addi r3,r3,40",
+              "li r0,4",
+              "clrldi r3,r3,32",
+              "mtctr r0",
+              "lwz r0,0(r3)",
+              "addi r9,r3,4",
+              "cmpwi cr7,r0,0",
+              "clrldi r3,r9,32",
+              ("bne cr7,0x30", lambda at: bc(at, ADDRESS + 0x30, False, CR7_EQ)),
+              ("bdnz 0x10", lambda at: bdnz(at, ADDRESS + 0x10)),
+              "li r3,0",
+              "blr",
+              "li r3,1",
+              "blr")
+
+# the last of a list, found with the test at the top of the loop: the code
+# jumps to the test, which goes back to the round
+LAST = program("clrldi r9,r3,32",
+               ("b 0xc", lambda at: branch(at, ADDRESS + 0xC)),
+               "mr r9,r0",
+               "lwz r0,12(r9)",
+               "cmpwi cr7,r0,0",
+               ("bne cr7,0x8", lambda at: bc(at, ADDRESS + 8, False, CR7_EQ)),
+               "stw r4,12(r9)",
+               "blr")
+# one store or another in each round, the test of the loop copied at the
+# end of each: the header sits between the two copies
+BOTH = program(("b 0x14", lambda at: branch(at, ADDRESS + 0x14)),
+               "stw r4,0(r3)",
+               "addi r3,r3,4",
+               "cmplw cr6,r3,r5",
+               ("bge cr6,0x30", lambda at: bc(at, ADDRESS + 0x30, False, CR6_LT)),
+               "lwz r0,0(r3)",
+               "cmpwi cr7,r0,0",
+               ("beq cr7,0x4", lambda at: bc(at, ADDRESS + 4, True, CR7_EQ)),
+               "stw r6,0(r3)",
+               "addi r3,r3,4",
+               "cmplw cr6,r3,r5",
+               ("blt cr6,0x14", lambda at: bc(at, ADDRESS + 0x14, True, CR6_LT)),
+               "blr")
+# the word equal to the argument among eight: the return out of the loop
+# shares its block with the return after it
+FIND = program("li r0,8",
+               "mtctr r0",
+               "lwz r0,0(r3)",
+               "cmpw cr7,r0,r4",
+               ("beq cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, CR7_EQ)),
+               "addi r3,r3,4",
+               ("bdnz 0x8", lambda at: bdnz(at, ADDRESS + 8)),
+               "li r3,0",
+               "blr")
+
+
+class LoopsTest(unittest.TestCase):
+    def test_a_loop_with_its_test_at_the_end(self):
+        fn, found = codes(UNTIL)
+        self.assertEqual(len(fn.loops), 1)
+        self.assertEqual(fn.loops[0].kind, "cond")
+        self.assertTrue(any("do {\n        x0++;\n    } while (x0 != 9);\n" in c
+                            and "return x0;" in c for c in found), found[:1])
+
+    def test_a_counted_loop(self):
+        fn, found = codes(FILL)
+        self.assertEqual(fn.loops[0].kind, "ctr")
+        self.assertTrue(any("    for (i0 = 0; i0 < 5; i0++) {\n"
+                            "        *(unsigned int *)(x1 + 0x0) = p1;\n"
+                            "        x1 += 8;\n    }\n" in c for c in found), found[:1])
+
+    def test_the_test_before_a_loop_is_the_loop_s_own(self):
+        fn, found = codes(LENGTH)
+        self.assertEqual(len(fn.skips), 1)
+        self.assertTrue(any("    while (x1 != 0) {\n" in c and "return x0;" in c
+                            and "if (" not in c for c in found), found[:1])
+
+    def test_a_return_out_of_a_loop(self):
+        fn, found = codes(ANY)
+        self.assertTrue(any("    for (i0 = 0; i0 < 4; i0++) {\n"
+                            "        if (*(unsigned int const *)(x2 + 0x0) != 0) {\n"
+                            "            return 1;\n        }\n        x2 += 4;\n    }\n"
+                            "    return 0;\n" in c for c in found), found[:1])
+
+    def test_the_test_at_the_top(self):
+        fn, found = codes(LAST)
+        self.assertEqual(fn.loops[0].kind, "top")
+        self.assertTrue(any("    char *x1 = p0;\n"
+                            "    while (*(char *const *)(x1 + 0xc) != 0) {\n"
+                            "        x1 = *(char *const *)(x1 + 0xc);\n    }\n"
+                            "    *(unsigned int *)(x1 + 0xc) = p1;\n" in c for c in found), found[:1])
+
+    def test_the_test_copied_at_the_end_of_each_branch(self):
+        fn, found = codes(BOTH)
+        self.assertEqual(sorted(fn.loops[0].latches.values()), [0, 1])
+        self.assertTrue(any("    do {\n        if (" in c and "        x1 += 4;\n"
+                            "    } while (x1 < p2);\n" in c for c in found), found[:1])
+
+    def test_a_return_the_loop_shares(self):
+        fn, found = codes(FIND)
+        self.assertTrue(any("            return x2;\n        }\n        x2 += 4;\n    }\n"
+                            "    return 0;\n" in c for c in found), found[:1])
+
+    def test_a_read_before_a_store_is_not_read_again(self):
+        # each round reads the next of a list, then clears the field it read
+        rows = program("clrldi r9,r3,32",
+                       "lwz r3,8(r9)",
+                       "stw r4,8(r9)",
+                       "cmpwi cr7,r3,0",
+                       ("bne cr7,0x0", lambda at: bc(at, ADDRESS, False, CR7_EQ)),
+                       "blr")
+        _fn, found = codes(rows)
+        self.assertTrue(found)
+        for c in found:
+            self.assertNotRegex(c, r"x\d+ = \*\(")
+        self.assertTrue(any("        char *v0 = *(char *const *)(x0 + 0x8);\n"
+                            "        *(unsigned int *)(x0 + 0x8) = p1;\n"
+                            "        x0 = v0;\n" in c for c in found), found[:1])
+
+    def test_a_hint_is_refused(self):
+        # `or 31,31,31` in a counted loop: a delay the processor is told of
+        rows = program("li r0,20",
+                       "mtctr r0",
+                       "mr r31,r31",
+                       ("bdnz 0x8", lambda at: bdnz(at, ADDRESS + 8)),
+                       "blr")
+        self.assertEqual(codes(rows), (None, []))
+
+    def test_a_local_nothing_reads_is_left_out(self):
+        lines = ["    char *x1 = p0;",
+                 "    do {",
+                 "        if (*(const unsigned int *)x1 <= p1) {",
+                 "            return x1;",
+                 "        } else {",
+                 "            char *v0 = *(char *const *)(x1 + 0x8);",
+                 "        }",
+                 "        int x2 = p0;",
+                 "        x2 = *(char *const *)(x1 + 0x4);",
+                 "        x1 = *(char *const *)(x1 + 0x8);",
+                 "    } while (x1 != 0);",
+                 "    unsigned int v1 = sub_10(4);",
+                 "    return 0;"]
+        self.assertEqual(ppu_branch.prune(lines),
+                         ["    char *x1 = p0;",
+                          "    do {",
+                          "        if (*(const unsigned int *)x1 <= p1) {",
+                          "            return x1;",
+                          "        }",
+                          "        x1 = *(char *const *)(x1 + 0x8);",
+                          "    } while (x1 != 0);",
+                          "    unsigned int v1 = sub_10(4);",
+                          "    return 0;"])
+
+    def test_a_variable_no_round_reads_first_has_no_start(self):
+        # the round loads the next count before it clears the field, and
+        # the test reads that count: the register it sits in starts with
+        # the argument, which no round reads
+        rows = program("li r9,0",
+                       "lwz r3,0(r4)",
+                       "stw r9,4(r4)",
+                       "addi r9,r9,1",
+                       "cmplw cr7,r3,r9",
+                       ("bgt cr7,0x4", lambda at: bc(at, ADDRESS + 4, True, CR7_GT)),
+                       "blr")
+        fn, found = codes(rows)
+        self.assertEqual(fn.loops[0].kind, "cond")
+        voids = [c for c in found if c.startswith("void")]
+        self.assertTrue(voids)
+        for c in voids:
+            self.assertNotRegex(c, r"x\d+ = p0;")
+        self.assertTrue(any(re.search(r"\n    unsigned int x\d+;\n", c) for c in voids),
+                        voids[:1])
+
+    def test_the_head_of_a_loop_aligns_the_section(self):
+        rows = program("li r0,5",
+                       "mtctr r0",
+                       "addi r3,r3,1",
+                       ("bdnz 0x8", lambda at: bdnz(at, ADDRESS + 8)),
+                       "blr")
+        self.assertEqual(ppu_branch.section_padding(rows, ADDRESS, "-O2 -falign-functions=4"), 4)
+        self.assertEqual(ppu_branch.section_padding(rows, ADDRESS, "-O1"), 0)
+        even = program("li r0,5", "mtctr r0", "addi r3,r3,1", "addi r4,r4,1",
+                       ("bdnz 0x8", lambda at: bdnz(at, ADDRESS + 8)), "blr")
+        self.assertEqual(ppu_branch.section_padding(even, ADDRESS, "-O2"), 0)
+
+    def test_a_loop_in_a_loop_is_refused(self):
+        rows = program("li r0,0",
+                       "addi r0,r0,1",
+                       "cmpwi cr7,r0,3",
+                       ("bne cr7,0x4", lambda at: bc(at, ADDRESS + 4, False, CR7_EQ)),
+                       "addi r3,r3,1",
+                       "cmpwi cr6,r3,7",
+                       ("bne cr6,0x0", lambda at: bc(at, ADDRESS, False, CR6_EQ)),
+                       "blr")
+        self.assertEqual(codes(rows), (None, []))
+
+    def test_a_loop_entered_in_the_middle_is_refused(self):
+        rows = program("cmpwi cr7,r4,0",
+                       ("beq cr7,0xc", lambda at: bc(at, ADDRESS + 0xC, True, CR7_EQ)),
+                       "addi r3,r3,2",
+                       "addi r3,r3,1",
+                       "cmpwi cr6,r3,9",
+                       ("bne cr6,0x8", lambda at: bc(at, ADDRESS + 8, False, CR6_EQ)),
+                       "blr")
+        self.assertEqual(codes(rows), (None, []))
 
 
 if __name__ == "__main__":

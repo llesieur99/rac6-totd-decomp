@@ -301,7 +301,8 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
 # ---------------------------------------------------------------- with branches
 def code_tree(code: str, name: str) -> list:
     """The body of a function the branch lifter wrote (ppu_branch.py), as
-    [("stmt", text) | ("if", condition, then, else)]."""
+    [("stmt", text) | ("if", condition, then, else) | ("loop", "while" |
+    "do" | "for", condition or bound, body)]."""
     start = code.index(name + "(")
     lines = code[code.index("\n{\n", start) + 3:].rstrip().splitlines()[:-1]
     return parse_lines([line[4:] for line in lines])
@@ -310,6 +311,17 @@ def code_tree(code: str, name: str) -> list:
 def parse_lines(lines: list[str]) -> list:
     out, i = [], 0
     while i < len(lines):
+        loop = re.match(r"(while|for) \((.*)\) \{$|do \{$", lines[i])
+        if loop:
+            body, i = inner_lines(lines, i + 1)
+            kind, test = loop.group(1) or "do", loop.group(2)
+            if kind == "do":
+                test = re.match(r"\} while \((.*)\);$", lines[i]).group(1)
+            elif kind == "for":
+                test = re.match(r"\w+ = 0; \w+ < (.*); \w+\+\+$", test).group(1)
+            out.append(("loop", kind, test, parse_lines(body)))
+            i += 1
+            continue
         m = re.match(r"if \((.*)\) \{$", lines[i])
         if not m:
             out.append(("stmt", lines[i]))
@@ -327,19 +339,20 @@ def parse_lines(lines: list[str]) -> list:
 def inner_lines(lines: list[str], i: int) -> tuple[list[str], int]:
     """The lines of a block, one level in, up to its closing brace."""
     out = []
-    while lines[i] not in ("}", "} else {"):
+    while not lines[i].startswith("}"):
         out.append(lines[i][4:])
         i += 1
     return out, i
 
 
 def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
-    """(tests, the callees called in order, stores) of a code tree."""
+    """(tests, the callees called in order, stores) of a code tree; the
+    test of a loop is not counted."""
     tests, called, stores = 0, [], 0
     for item in tree:
-        if item[0] == "if":
-            t, c, s = tree_counts(item[2] + item[3], callees)
-            tests += 1 + t
+        if item[0] in ("if", "loop"):
+            t, c, s = tree_counts(item[2] + item[3] if item[0] == "if" else item[3], callees)
+            tests += t + (item[0] == "if")
             called += [x for x in c if x not in called]
             stores += s
             continue
@@ -362,7 +375,14 @@ def side_text(tree: list, callees: list[str]) -> str:
         parts.append("writes %s field%s" % (num(stores), "" if stores == 1 else "s"))
     if any(i[0] == "if" for i in tree):
         parts.append("tests again")
+    if any(i[0] == "loop" for i in tree):
+        parts.append("loops")
+    steps = sum(1 for i in tree if i[0] == "stmt" and re.match(r"x\d+(\+\+| [-+]?= )", i[1]))
+    if steps:
+        parts.append("moves %s on" % ("its variable" if steps == 1 else "its variables"))
     for item in tree:
+        if item == ("stmt", "break;"):
+            parts.append("leaves the loop")
         if item[0] == "stmt" and item[1].startswith("rv") and " = " in item[1]:
             parts.append("sets the result" + value_text(item[1].split(" = ", 1)[1], " to "))
         elif item[0] == "stmt" and item[1].startswith("return"):
@@ -383,6 +403,30 @@ def test_text(cond: str) -> str:
     return "`%s`" % cond if len(cond) <= 44 else "a condition"
 
 
+def count_loops(tree: list) -> int:
+    n = 0
+    for item in tree:
+        if item[0] == "if":
+            n += count_loops(item[2] + item[3])
+        elif item[0] == "loop":
+            n += 1 + count_loops(item[3])
+    return n
+
+
+def loop_text(item: tuple, callees: list[str]) -> str:
+    """What a loop does, as a sentence."""
+    _, kind, test, body = item
+    each = side_text(body, callees)
+    if kind == "for":
+        times = NUM[int(test)] if test.isdigit() and int(test) < len(NUM) else \
+            value_text(test, "", "a number of")
+        return "It runs a round %s times: each round, it %s." % (times, each)
+    if kind == "while":
+        return "It runs rounds while %s holds: each round, it %s." % (test_text(test), each)
+    return "It runs rounds, the first one at once, while %s holds after the round: " \
+        "each round, it %s." % (test_text(test), each)
+
+
 def article(words: str) -> str:
     return "an" if words[:1] in "aeiou" else "a"
 
@@ -395,6 +439,7 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
     tree = code_tree(code, name)
     rtype = code[:code.index(name + "(")].split("\n")[-1].strip()
     tests, called, stores = tree_counts(tree, callees)
+    loops = count_loops(tree)
     sentences, plain = [], []
 
     def flush():
@@ -406,6 +451,13 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
             if not item[1].startswith(("return", "rv")) or not sentences:
                 plain.append(item)
             continue
+        if item[0] == "loop":
+            # the loop's own variables, and the values it starts from, are
+            # said with the loop
+            plain[:] = [p for p in plain if not re.match(r"[\w ]+?\*?[xiv]\d+( = .*)?;$", p[1])]
+            flush()
+            sentences.append(loop_text(item, callees))
+            continue
         flush()
         then, other = side_text(item[2], callees), side_text(item[3], callees)
         text = "It tests %s: when it holds, it %s" % (test_text(item[1]), then)
@@ -414,21 +466,23 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
     flush()
     if rtype != "void":
         sentences.append("It returns %s `%s`." % (article(rtype), rtype))
-    s = "" if tests == 1 else "s"
+    has = "%s test%s" % (num(tests), "" if tests == 1 else "s")
+    if loops:
+        has = ("a loop" if loops == 1 else "%s loops" % num(loops)) + \
+            (" and %s" % has if tests else "")
     if called:
         names = " and ".join("`%s`" % c for c in called) if len(called) <= 2 else \
             "%s functions" % num(len(called))
-        title = "A routine with %s test%s: it calls %s." % (num(tests), s, names)
+        title = "A routine with %s: it calls %s." % (has, names)
     elif stores:
-        title = "A setter with %s test%s: it writes %s field%s." % (
-            num(tests), s, num(stores), "" if stores == 1 else "s")
+        title = "A setter with %s: it writes %s field%s." % (
+            has, num(stores), "" if stores == 1 else "s")
     elif rtype != "void":
-        title = "An accessor with %s test%s: it returns a value it reads or computes." % (
-            num(tests), s)
+        title = "An accessor with %s: it returns a value it reads or computes." % has
     else:
-        title = "A leaf with %s test%s." % (num(tests), s)
+        title = "A leaf with %s." % has
     return title, " ".join(sentences), dict(stores=stores, calls=len(called), rtype=rtype,
-                                             tests=tests)
+                                             tests=tests, loops=loops)
 
 
 def kind_of(title: str) -> str:
@@ -575,9 +629,11 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                % ends)
     if m.get("padding"):
         ext += ("  Its last %d bytes are a `nop` the assembler writes, and the disc has it "
-                "before the next function: the compiler aligns on eight bytes a label only "
-                "a branch reaches (`.p2align 3`), the function's section takes that "
-                "alignment, and its size is rounded to it." % m["padding"])
+                "before the next function: the compiler aligns on eight bytes %s "
+                "(`.p2align 3`), the function's section takes that alignment, and its size "
+                "is rounded to it." % (m["padding"], "the head of a loop and a label only a "
+                                       "branch reaches" if info.get("loops") else
+                                       "a label only a branch reaches"))
     lines += [" *", " * The extent", " * ----------", " * " + para(ext)]
     if n_slots:
         lines += [" *", " * The TOC", " * -------", " * " + para(toc_text(m, first_toc, ctx))]
@@ -616,16 +672,27 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "is written for the pointers, and a pointer and a 32-bit integer often give "
                    "the same bytes.  The objects' layouts are unknown, so the fields are "
                    "reached by their offsets.")
-    if m.get("branches"):
+    if m.get("branches") and info.get("tests"):
         hyp.append("The tests.  Each compare's width and signedness are the code's: `cmpw` is "
                    "a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a 64-bit one.  The "
                    "sense of each `if` and the order of its sides are those that give the "
                    "disc's layout of the blocks; another arrangement of the same logic gives "
                    "other bytes, but the authors' own spelling is not known.")
-        if re.search(r"^\s*rv\d+ = ", m["code"], re.M):
-            hyp.append("The result.  A variable holds the value each side gives, and one "
-                       "`return` hands it on: on the disc, the sides' values meet before the "
-                       "return.")
+    if info.get("loops"):
+        one = info["loops"] == 1
+        hyp.append("The loop%s.  %s - `for` when it counts down the count register, `while` "
+                   "when its test comes first, `do` ... `while` when the first round runs at "
+                   "once - and the width and signedness of %s test are the code's, and give "
+                   "the disc's layout of the blocks.  %s variables are the values a round "
+                   "hands to the next, named by their order (`x`); the authors may have "
+                   "walked the same values another way - an index rather than a pointer, a "
+                   "count kept apart - that gives the same bytes."
+                   % ("" if one else "s", "Its form" if one else "The form of each",
+                      "its" if one else "each", "Its" if one else "The loops'"))
+    if m.get("branches") and re.search(r"^\s*rv\d+ = ", m["code"], re.M):
+        hyp.append("The result.  A variable holds the value each side gives, and one "
+                   "`return` hands it on: on the disc, the sides' values meet before the "
+                   "return.")
     as_struct = set(re.findall(r"^extern struct \w+ (g_[0-9A-F]{8})\[\];$", m["code"], re.M))
     if m["globals"] and as_struct:
         many = len(m["globals"]) > 1

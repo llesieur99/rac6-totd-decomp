@@ -239,11 +239,14 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
             k = "%03d|%s" % (i, key)
             info[(a, k)] = (flags, code, lifted)
             cands.append((a, k, flags, code))
-    result = ppu_screen.screen(cands, elf, sizes, args.work, args.cell, args.docker) if cands else {}
+    pads = {}
+    result = ppu_screen.screen(cands, elf, sizes, args.work, args.cell, args.docker,
+                               pads=pads) if cands else {}
     second = second_candidates(info, result)
     if second:
         cands += second
-        result.update(ppu_screen.screen(second, elf, sizes, args.work, args.cell, args.docker))
+        result.update(ppu_screen.screen(second, elf, sizes, args.work, args.cell, args.docker,
+                                        pads=pads))
 
     def rank(a, key):
         return (ppu_lift.ALL_FLAG_SETS.index(info[(a, key)][0]), key)
@@ -255,7 +258,8 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
     for a, key in best.items():
         flags, code, lifted = info[(a, key)]
         matches["%X" % a] = {"key": key, "flags": flags, "code": code,
-                             "toc": lifted.base, "slots": lifted.slots}
+                             "toc": lifted.base, "slots": lifted.slots,
+                             "padding": pads.get((a, key), 0)}
         if args.branches:
             matches["%X" % a]["branches"] = True
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
@@ -303,11 +307,15 @@ def clear(folder: str) -> None:
 
 def padding(m: dict, rows: list, address: int, size: int, elf) -> int | None:
     """The padding of the function's section that its extent takes in: the
-    `nop`s the assembler adds (`ppu_branch.section_padding`), or None when
-    the disc does not have them after the function."""
-    if not m.get("branches"):
+    `nop`s the assembler adds - as the screen measured them in the object
+    it compiled, or as `ppu_branch.section_padding` foresees them -, or
+    None when the disc does not have them after the function."""
+    if "padding" in m:
+        pad = m["padding"]
+    elif not m.get("branches"):
         return 0
-    pad = ppu_branch.section_padding(rows, address, m["flags"])
+    else:
+        pad = ppu_branch.section_padding(rows, address, m["flags"])
     if pad and elf.read_vaddr(address + size, pad) != NOP_BYTES * (pad // 4):
         return None
     return pad
@@ -390,7 +398,7 @@ FLOAT_LITERAL = re.compile(r"(?<![\w.])(-?\d+(?:\.\d*(?:e[+-]?\d+)?|e[+-]?\d+))f
 
 
 REVERSED = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
-FIRST_TEST = re.compile(r"^(\s*if \(.*?) (==|!=|<=|>=|<|>) ", re.M)
+FIRST_TEST = re.compile(r"^(\s*(?:if|while|\} while|for) \(.*?) (==|!=|<=|>=|<|>) ", re.M)
 
 
 def controls_of(text: str) -> dict[str, str]:
@@ -469,7 +477,7 @@ def cmd_write(args: argparse.Namespace) -> int:
     if os.path.exists(mine_path):
         with open(mine_path, encoding="utf-8") as handle:
             mine = set(json.load(handle))
-    files = []
+    files, left = [], []
     for name in sorted(meta, key=lambda n: meta[n]["disc"]):
         if not gate.get(name, {}).get("disc_result", "").startswith("match"):
             continue
@@ -479,8 +487,14 @@ def cmd_write(args: argparse.Namespace) -> int:
             lifted = ppu_branch.Function(listing, m["disc"], target)
         else:
             lifted = ppu_lift.lift(listing, m["disc"], target)
-        text, title = body_text.body_file(name, m, lifted, first_toc_text(listing), ctx)
+        try:
+            text, title = body_text.body_file(name, m, lifted, first_toc_text(listing), ctx)
+        except ValueError:
+            left.append(name)           # a line the text cannot fold within 79 columns
+            continue
         files.append((name, m, text, title))
+    if left:
+        print("set aside, a line over 79 columns: %s" % ", ".join(left))
     if not files:
         print("the gate matched none of the drafts in %s" % gate_path)
         return 1

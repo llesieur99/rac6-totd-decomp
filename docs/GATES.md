@@ -121,17 +121,31 @@ basic blocks, lifts each path from the entry to a return, keeps the
 function only when every block does the same on every path through it,
 and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a
-value the paths return after they meet.  A loop, a branch through the
-count register, a jump table or a value read from the stack makes it
-give up.  The screen compiles each function in a section of its own, as
-alone in its file: at `-O2` the compiler aligns on eight bytes a label
-only a branch reaches, and the section takes that alignment, so its size
-is rounded to eight with a `nop` the disc has too.  The extent of such a
-function takes in that `nop` (`ppu_branch.section_padding`).  `drafts`
-sets aside, with the reason, what the chain does not claim, and writes
-the others as drafts.  The gate decides: `controls` writes the negative
-controls it must refuse on every file - for a function with branches,
-the relation of its first test reversed too - and `write` turns only the drafts
+value the paths return after they meet.  A block the code jumps back
+to is a loop only when the jumps make a cycle: the compiler also puts a
+rare branch after the return and jumps back from it to where the paths
+meet.  A loop is lifted apart.  The rest of the function sees it as one
+block; the paths of its body, from the block a round starts with, show
+the registers a round hands to the next - the loop's variables -, the
+value each starts from and the value a round leaves in it.  The loop is
+written as `do` ... `while` when its test ends the round (copied, it
+may end each branch of the round), as `while` when the test starts the
+round or when the test before the loop is the loop's own test on the
+values the variables start from, and as `for` when it counts down the
+count register; a `break` or a `return` leaves it.  A loop inside
+another, a call through the count register, a jump table or a value
+read from the stack makes the lifter give up.  The screen compiles each
+function in a section of its own, as alone in its file: at `-O2` the
+compiler aligns on eight bytes a label only a branch reaches and the
+head of a loop, the section takes that alignment, and its size is
+rounded to eight with a `nop` the disc has too.  The screen measures
+that `nop` in the object it compiles, and the extent of the function
+takes it in (`ppu_branch.section_padding` foresees it for a match the
+screen did not measure).  `drafts` sets aside, with the reason, what
+the chain does not claim, and writes the others as drafts.  The gate
+decides: `controls` writes the negative controls it must refuse on every
+file - for a function with branches, the relation of its first test,
+or of its loop's test, reversed too - and `write` turns only the drafts
 it matched into files of src/text, with their header and explanations
 ([`body_text.py`](../tools/body_text.py)), and the rows of the table of
 [src/README.md](../src/README.md).  The decoded instructions and the
