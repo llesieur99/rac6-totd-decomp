@@ -2415,15 +2415,16 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_6F1FE0.c`](text/sub_6F1FE0.c) | a wrapper | `0x6F1FE0` | - | 44 | **byte-exact on the disc** |
 | [`text/sub_830690.c`](text/sub_830690.c) | a wrapper | `0x830690` | - | 52 | **byte-exact on the disc** |
 | [`text/sub_832928.c`](text/sub_832928.c) | a wrapper | `0x832928` | - | 52 | **byte-exact on the disc** |
+| [`text/class_841830.cpp`](text/class_841830.cpp) | a class: an override and two destructors (C++) | `0x157D8`, `0x15828`, `0x15838` | - | 140 | **byte-exact on the disc** |
 
-**2,404 byte-exact bodies on the disc, the target; 740 of them matched in
+**2,407 byte-exact bodies on the disc, the target; 740 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, and 47 of
-the twins.  The other 1,664 are claimed on the
+the twins.  The other 1,667 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives
@@ -2668,6 +2669,35 @@ declared `__attribute__((visibility("hidden")))`, but that declaration
 stands for the routine's definition in the file, so the chain sets them
 aside (see [docs/STATE.md](../docs/STATE.md), what is left).
 
+**C++: a class, claimed by symbol** (2026-12-08): **3** functions, on
+the disc only, 140 bytes, in one file - the first C++ source.  Half of
+the functions the lifter misses store a vtable pointer: they are C++
+constructors and destructors, and one definition compiles to several
+functions there.  A `.cpp` file therefore claims its functions by
+symbol: a `Symbol` line names each function's mangled symbol, followed
+by its `Address`, `Extent` and, when the package is claimed, `Package`;
+the other fields - the callees, the globals, the TOC, the flags - are
+the file's, given once.  The file is compiled with `-ffunction-sections`,
+and the gate links it once, each claimed function's section at its
+address and the file's other code after the last of them, then compares
+each function with the disc's bytes.
+
+The class is the one whose vtable is at 0x841830: an override of its
+base's method, and the destructor of the complete object and the
+deleting one.  The base's destructor is inline, and its store of the
+base's vtable pointer is what both destructors write; the base's vtable
+is a global at its disc address.  The file's flags are measured:
+`-fno-strict-aliasing` keeps the override's store ahead of the reload
+of the link register, as on the disc, and the comparison fails without
+it (with that flag added, 2,400 of the 2,404 C bodies still match, and 35
+more of the functions the lifter misses do; see
+[docs/STATE.md](../docs/STATE.md)); `-frename-registers` keeps the deleting destructor's link register
+out of `r0`.  `-fno-rtti` is the vtables' own (their type-information
+words are zero); `-fno-exceptions` changes no byte of the three and
+keeps the exception runtime out of the link.  The compiler also emits
+the destructor of the base object, the same code under another symbol;
+the disc keeps one copy, and only the complete object's is claimed.
+
 The first nine wrappers came from one recipe: the compiler of the right
 family, the optimisation level of the file, the link rule and
 `-falign-functions=4`.  **Twenty-three** more followed, and measured the
@@ -2686,7 +2716,8 @@ uses.
 
 When a file lands here it holds:
 
-* one function, and nothing else;
+* one function, and nothing else - or, in a C++ file, the functions of
+  one class that the file claims by symbol, each at its address;
 * the behaviour of the retail function, including its bugs;
 * the types and the names the evidence supports, with the alias marked as
   an alias;

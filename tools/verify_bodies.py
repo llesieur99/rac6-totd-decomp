@@ -10,6 +10,12 @@ the build's own stubs - and compares every byte of the extent with
 the build's executable.  It also checks the claims against
 config/package-to-disc.tsv.
 
+A C++ file (.cpp) claims its functions by symbol - a `Symbol` line, then
+the function's `Address`, `Extent` and `Package` - since one definition
+can compile to several functions; it is compiled with
+-ffunction-sections and each claimed function's section is linked at its
+address and compared on its own.
+
 Nothing of the game is in the repository, and no path is written in this
 tool: the two rebuilt executables and the compiler are given on the
 command line, or by the environment.
@@ -94,6 +100,9 @@ class Claim:
     # first TOC entry, when the function reads the TOC
     toc: dict[str, int] = field(default_factory=dict)
     slot: dict[str, int] = field(default_factory=dict)
+    # the function's symbol, when the file claims its functions by symbol
+    # (a C++ file: one definition can compile to several functions)
+    symbol: str | None = None
 
     def address(self, build: str) -> int | None:
         return self.disc if build == "disc" else self.package
@@ -117,8 +126,20 @@ TOC_SLOT = re.compile(r"^\s*\*\s*Slot\s*:\s*(" + HEX + r") \(disc\)(?: and (" + 
 # a TOC displacement is a signed 16-bit offset from the base
 TOC_REACH = 0x8000
 FLAGS = re.compile(r"^\s*\*\s*Flags\s*:\s*(.+?)\s*$", re.M)
+# a line that carries the flags on: only more flags, indented under them
+MORE_FLAGS = re.compile(r"\A\s*\*\s{4,}(-.*?)\s*$")
 DEFINITION = re.compile(r"^[A-Za-z_][\w \*]*?\b(\w+)\s*\([^;{}]*?\)\s*\{", re.M)
 CALL = re.compile(r"\b(sub_[0-9A-Fa-f]+)\s*\(")
+# a file that claims its functions by symbol: one block of these fields per
+# function, the other fields shared by all of them
+SYMBOL = re.compile(r"^\s*\*\s*Symbol\s*:\s*`([\w.$]+)`", re.M)
+FIELD = re.compile(r"^\s*\*\s*(\w+)\s*:")
+CONTINUATION = re.compile(r"^\s*\*\s{4,}\S")
+BLOCK_FIELDS = ("Symbol", "Address", "Extent", "Package")
+SOURCE_SUFFIXES = (".c", ".cpp")
+# the flag that puts each function in a section of its own, so that the
+# link places each claimed symbol at its address
+FUNCTION_SECTIONS = "-ffunction-sections"
 
 
 def parse_claim(name: str, text: str) -> Claim:
@@ -135,7 +156,13 @@ def parse_claim(name: str, text: str) -> Claim:
     start, end, size = int(extent.group(1), 16), int(extent.group(2), 16), int(extent.group(3))
     if start != disc or end - start != size:
         raise ClaimError("the extent does not agree with the address and the size")
-    claim = Claim(name, disc, size, flags.group(1).split())
+    words = flags.group(1).split()
+    for line in head[flags.end():].splitlines()[1:]:
+        more = MORE_FLAGS.match(line)
+        if not more:
+            break
+        words += more.group(1).split()
+    claim = Claim(name, disc, size, words)
     package = PACKAGE.search(head)
     if package:
         p_start, p_end = int(package.group(1), 16), int(package.group(2), 16)
@@ -170,10 +197,73 @@ def parse_claim(name: str, text: str) -> Claim:
     return claim
 
 
+def parse_claims(name: str, text: str) -> list[Claim]:
+    """The claims of one file: one, or one per `Symbol` block.
+
+    A file that claims by symbol gives each function a block - its
+    `Symbol`, `Address`, `Extent` and, when the package is claimed, its
+    `Package` - and the other fields (the callees, the globals, the TOC,
+    the flags) once, for all of them."""
+    head, sep, code = text.partition("*/")
+    if not sep:
+        raise ClaimError("no header comment")
+    if not SYMBOL.search(head):
+        if name.endswith(".cpp"):
+            raise ClaimError("a C++ file names the symbol of each function it claims")
+        return [parse_claim(name, text)]
+    shared, blocks, current = [], [], None
+    for line in head.splitlines(keepends=True):
+        match = FIELD.match(line)
+        if match and match.group(1) == "Symbol":
+            current = [line]
+            blocks.append(current)
+        elif current is not None and (match and match.group(1) in BLOCK_FIELDS
+                                      or not match and CONTINUATION.match(line)):
+            current.append(line)
+        else:
+            current = None
+            shared.append(line)
+    claims, seen = [], set()
+    for block in blocks:
+        claim = parse_claim(name, "".join(shared) + "".join(block) + "*/" + code)
+        claim.symbol = SYMBOL.search(block[0]).group(1)
+        if claim.symbol in seen:
+            raise ClaimError("the symbol %s is claimed twice" % claim.symbol)
+        seen.add(claim.symbol)
+        claims.append(claim)
+    if FUNCTION_SECTIONS not in claims[0].flags:
+        raise ClaimError("a claim by symbol needs %s in its flags" % FUNCTION_SECTIONS)
+    return claims
+
+
+def is_source(name: str) -> bool:
+    return name.endswith(SOURCE_SUFFIXES)
+
+
+def read_claims(src: str, names: list[str] | None = None) -> tuple[list[Claim], list[str]]:
+    """The claims of the sources of `src` (or of the files `names`), and
+    the problems of the headers that do not state one."""
+    claims, problems = [], []
+    if names is None:
+        names = sorted(n for n in os.listdir(src) if is_source(n))
+    for name in names:
+        with open(os.path.join(src, name), encoding="utf-8") as handle:
+            try:
+                claims += parse_claims(name, handle.read())
+            except ClaimError as exc:
+                problems.append("%s: %s" % (name, exc))
+    return claims, problems
+
+
 # ---------------------------------------------------------------- the link step
 def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
-                  slot: int | None = None) -> str:
+                  slot: int | None = None,
+                  sections: list[tuple[str, int, int]] | None = None) -> str:
     """A minimal script: the body at its address, the callees at theirs.
+
+    With `sections` - (symbol, address, size) for each function a file
+    claims by symbol - each function's own section is placed at its
+    address, and the file's other code after the last of them.
 
     GCC 4.1 calls an undefined function through a dot-alias, so each callee
     is placed under both names.
@@ -191,7 +281,13 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
     if toc is not None:
         lines.append("  .got 0x%X : { __toc_window = .; }" % (toc - TOC_REACH))
         lines.append("  .toc 0x%X : { *(.toc) }" % slot)
-    lines.append("  .text 0x%X : { *(.text) }" % address)
+    if sections:
+        for symbol, at, _size in sorted(sections, key=lambda s: s[1]):
+            lines.append("  .text.%s 0x%X : { *(.text.%s) }" % (symbol, at, symbol))
+        rest = (max(at + size for _symbol, at, size in sections) + 15) & ~15
+        lines.append("  .text 0x%X : { *(.text*) }" % rest)
+    else:
+        lines.append("  .text 0x%X : { *(.text) }" % address)
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -265,11 +361,12 @@ def compare_toc(retail: bytes, entries: bytes, slot: int) -> str:
     return ""
 
 
-def link_step(path: str, stubs: frozenset[int]) -> bytes:
-    """Apply the call rule to a linked candidate, in place; return its code."""
+def link_step(path: str, stubs: frozenset[int], section: bytes = b".text") -> bytes:
+    """Apply the call rule to a linked candidate's code section, in place;
+    return its code."""
     with open(path, "rb") as handle:
         data = bytearray(handle.read())
-    offset, base, size = text_section(bytes(data))
+    offset, base, size = text_section(bytes(data), section)
     words = list(struct.unpack_from(">%dI" % (size // 4), data, offset))
     if apply_link_rule(words, base, stubs):
         struct.pack_into(">%dI" % len(words), data, offset, *words)
@@ -348,28 +445,41 @@ def _init(options: dict, stubs: dict) -> None:
         _WORKER["bases"][build] = dict(descriptor(_WORKER["elf"][build]))
 
 
-def gate(claim: Claim) -> dict:
-    """Compile, link and compare one claim on each build it names."""
+def gate(claims: list[Claim]) -> list[dict]:
+    """Compile the file of `claims` once, link it once per build, and
+    compare each claimed function on each build it names.  A file claims
+    one function, or several by symbol (`parse_claims`)."""
     options = _WORKER["options"]
-    builds = [b for b in BUILDS if claim.address(b) is not None and b in _WORKER["elf"]]
-    result = {"file": claim.file, "disc": claim.disc, "package": claim.package}
-    for build in BUILDS:
-        if claim.address(build) is None:
-            result[build + "_result"] = "not claimed"
-        elif build not in _WORKER["elf"]:
-            result[build + "_result"] = "not run: no executable"
+    first = claims[0]
+    by_symbol = first.symbol is not None
+    builds = [b for b in BUILDS
+              if b in _WORKER["elf"] and any(c.address(b) is not None for c in claims)]
+    results = []
+    for claim in claims:
+        result = {"file": claim.file, "symbol": claim.symbol, "disc": claim.disc,
+                  "package": claim.package}
+        for build in BUILDS:
+            if claim.address(build) is None:
+                result[build + "_result"] = "not claimed"
+            elif build not in _WORKER["elf"]:
+                result[build + "_result"] = "not run: no executable"
+        results.append(result)
     out_dir = tempfile.mkdtemp(prefix="verify-bodies-")
     try:
         links = {}
         for build in builds:
+            placed = [c for c in claims if c.address(build) is not None]
+            sections = ([(c.symbol, c.address(build), c.size) for c in placed]
+                        if by_symbol else None)
             script = "%s.lds" % build
-            with open(os.path.join(out_dir, script), "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(linker_script(claim.address(build), claim.symbols(build),
-                                           claim.toc.get(build), claim.slot.get(build)))
+            with open(os.path.join(out_dir, script), "w", encoding="utf-8",
+                      newline="\n") as handle:
+                handle.write(linker_script(placed[0].address(build), first.symbols(build),
+                                           first.toc.get(build), first.slot.get(build), sections))
             links["%s.elf" % build] = script
-        source = os.path.join(options["src"], claim.file)
+        source = os.path.join(options["src"], first.file)
         log = ""
-        for command in compile_commands(source, out_dir, claim.flags, links,
+        for command in compile_commands(source, out_dir, first.flags, links,
                                         options["cell"], options["image"]):
             done = subprocess.run(command, capture_output=True, text=True)
             log += done.stdout + done.stderr
@@ -377,24 +487,32 @@ def gate(claim: Claim) -> dict:
                 break
         for build in builds:
             linked = os.path.join(out_dir, "%s.elf" % build)
-            if not os.path.exists(linked):
-                result[build + "_result"] = "compile/link failed: " + " ".join(log.split())[-200:]
-                continue
-            code = link_step(linked, _WORKER["stubs"][build])
-            address = claim.address(build)
-            retail = _WORKER["elf"][build].read_vaddr(address, claim.size)
-            outcome = compare_code(retail, code, address, claim.size)
-            if outcome.startswith("match:") and build in claim.toc:
-                outcome = check_toc(claim, build, address, linked) or (
-                    outcome + ", and its TOC entries at 0x%X" % claim.slot[build])
-            result[build + "_result"] = outcome
-            if options["keep"]:
-                stem = os.path.splitext(claim.file)[0]
+            for claim, result in zip(claims, results):
+                address = claim.address(build)
+                if address is None:
+                    continue
+                if not os.path.exists(linked):
+                    result[build + "_result"] = "compile/link failed: " + " ".join(log.split())[-200:]
+                    continue
+                section = (".text." + claim.symbol).encode() if by_symbol else b".text"
+                try:
+                    code = link_step(linked, _WORKER["stubs"][build], section)
+                except ElfError:
+                    result[build + "_result"] = "the link has no section %s" % section.decode()
+                    continue
+                retail = _WORKER["elf"][build].read_vaddr(address, claim.size)
+                outcome = compare_code(retail, code, address, claim.size)
+                if outcome.startswith("match:") and build in claim.toc:
+                    outcome = check_toc(claim, build, address, linked) or (
+                        outcome + ", and its TOC entries at 0x%X" % claim.slot[build])
+                result[build + "_result"] = outcome
+            if options["keep"] and os.path.exists(linked):
+                stem = os.path.splitext(first.file)[0]
                 suffix = ".disc.elf" if build == "disc" else ".elf"
                 shutil.copyfile(linked, os.path.join(options["keep"], stem + suffix))
     finally:
         shutil.rmtree(out_dir, ignore_errors=True)
-    return result
+    return results
 
 
 def check_toc(claim: Claim, build: str, address: int, linked: str) -> str:
@@ -507,7 +625,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.keep:
         os.makedirs(args.keep, exist_ok=True)
 
-    names = sorted(n for n in os.listdir(args.src) if n.endswith(".c"))
+    names = sorted(n for n in os.listdir(args.src) if is_source(n))
     if args.files:
         wanted = {os.path.basename(f) for f in args.files}
         unknown = sorted(wanted - set(names))
@@ -516,13 +634,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         names = [n for n in names if n in wanted]
 
-    claims, problems = [], []
-    for name in names:
-        with open(os.path.join(args.src, name), encoding="utf-8") as handle:
-            try:
-                claims.append(parse_claim(name, handle.read()))
-            except ClaimError as exc:
-                problems.append("%s: %s" % (name, exc))
+    claims, problems = read_claims(args.src, names)
     whole = not args.files and os.path.abspath(args.src) == os.path.abspath(SRC)
     problems += check_table(claims, read_table(TABLE), complete=whole)
 
@@ -541,10 +653,14 @@ def main(argv: list[str] | None = None) -> int:
     results = []
     with ProcessPoolExecutor(max_workers=max(1, args.jobs), initializer=_init,
                              initargs=(options, stubs)) as pool:
-        for row in pool.map(gate, claims):
+        files = {}
+        for claim in claims:
+            files.setdefault(claim.file, []).append(claim)
+        for row in (r for rows in pool.map(gate, files.values()) for r in rows):
             results.append(row)
             print("%-24s disc 0x%06X %-6s package %-9s %s" % (
-                row["file"], row["disc"], status(row["disc_result"]),
+                row["file"] if row["symbol"] is None else "%s %s" % (row["file"], row["symbol"]),
+                row["disc"], status(row["disc_result"]),
                 "0x%06X" % row["package"] if row["package"] is not None else "-",
                 status(row["package_result"])), flush=True)
             for build in BUILDS:

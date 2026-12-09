@@ -60,15 +60,16 @@ TABLE_ROW = re.compile(r"^\| \[`text/([^`]+)`\]", re.M)
 def claims(src: str = vb.SRC) -> tuple[list[vb.Claim], dict[str, set[str]], list[str]]:
     """The claims of src/text, the kinds of each file, and the problems."""
     out, kinds, problems = [], {}, []
-    for name in sorted(n for n in os.listdir(src) if n.endswith(".c")):
+    for name in sorted(n for n in os.listdir(src) if vb.is_source(n)):
         with open(os.path.join(src, name), encoding="utf-8") as handle:
             text = handle.read()
         try:
-            claim = vb.parse_claim(name, text)
+            file_claims = vb.parse_claims(name, text)
         except vb.ClaimError as exc:
             problems.append("%s: %s" % (name, exc))
             continue
-        out.append(claim)
+        out += file_claims
+        claim = file_claims[0]
         kind = {"calls"} if any(not alias.startswith("g_") for alias in claim.callees) else {"leaf"}
         if claim.toc:
             kind.add("toc")

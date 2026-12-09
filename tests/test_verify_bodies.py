@@ -147,6 +147,72 @@ class TocClaimTest(unittest.TestCase):
             self.assertIsNone(vb.toc_entries(path))
 
 
+def cpp_source(flags="-O2 -falign-functions=4 -ffunction-sections -fno-rtti", second=True):
+    """A C++ file that claims two functions of one definition by symbol."""
+    lines = ["/*", " * The destructor of a class.", " *",
+             " * Symbol   : `_ZN1BD1Ev`, the destructor of the complete object",
+             " * Address  : 0x00010000",
+             " * Extent   : 0x00010000 .. 0x0001000C (12 bytes, 3 instructions)",
+             " * Package  : not claimed.  The pairing does not place it,",
+             " *            and a match there is not claimed"]
+    if second:
+        lines += [" * Symbol   : `_ZN1BD0Ev`, the deleting destructor",
+                  " * Address  : 0x00010010",
+                  " * Extent   : 0x00010010 .. 0x00010044 (52 bytes, 13 instructions)"]
+    lines += [" * Global   : `_ZTV1A`, at 0x00020000 (disc)",
+              " * Callee   : `_ZdlPv`, at 0x00013D20 (disc)",
+              " * Flags    : " + flags, " */"]
+    return "\n".join(lines) + ("\nstruct A { virtual ~A() {} virtual void f(); };\n"
+                               "struct B : A { virtual ~B(); };\nB::~B() {}\n")
+
+
+class SymbolClaimTest(unittest.TestCase):
+    def test_one_claim_per_symbol(self):
+        d1, d0 = vb.parse_claims("b.cpp", cpp_source())
+        self.assertEqual((d1.symbol, d1.disc, d1.size), ("_ZN1BD1Ev", 0x10000, 12))
+        self.assertEqual((d0.symbol, d0.disc, d0.size), ("_ZN1BD0Ev", 0x10010, 52))
+        # the other fields are the file's, shared by both
+        for claim in (d1, d0):
+            self.assertEqual(claim.callees, {"_ZTV1A": (0x20000, None), "_ZdlPv": (0x13D20, None)})
+            self.assertIn("-ffunction-sections", claim.flags)
+            self.assertIsNone(claim.package)
+
+    def test_a_c_file_is_one_claim(self):
+        claims = vb.parse_claims("sub_7049B4.c", source())
+        self.assertEqual(len(claims), 1)
+        self.assertIsNone(claims[0].symbol)
+
+    def test_what_a_file_by_symbol_needs(self):
+        with self.assertRaises(vb.ClaimError):       # each function in its section
+            vb.parse_claims("b.cpp", cpp_source(flags="-O2 -falign-functions=4"))
+        with self.assertRaises(vb.ClaimError):       # a C++ file names its symbols
+            vb.parse_claims("b.cpp", source())
+        twice = cpp_source().replace("`_ZN1BD0Ev`", "`_ZN1BD1Ev`")
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claims("b.cpp", twice)
+
+    def test_flags_over_two_lines(self):
+        text = cpp_source(flags="-O2 -falign-functions=4\n *            -ffunction-sections -fno-rtti")
+        claim = vb.parse_claims("b.cpp", text)[0]
+        self.assertEqual(claim.flags, ["-O2", "-falign-functions=4", "-ffunction-sections", "-fno-rtti"])
+        # an indented line that is not flags ends them
+        claim = vb.parse_claim("x.c", source(flags="-O2\n *            (the file's)"))
+        self.assertEqual(claim.flags, ["-O2"])
+
+    def test_the_sources(self):
+        self.assertTrue(vb.is_source("b.cpp") and vb.is_source("sub_10000.c"))
+        self.assertFalse(vb.is_source("README.md"))
+
+    def test_each_section_at_its_address(self):
+        script = vb.linker_script(0x10000, {}, sections=[("_ZN1BD0Ev", 0x10010, 52),
+                                                         ("_ZN1BD1Ev", 0x10000, 12)])
+        self.assertIn("  .text._ZN1BD1Ev 0x10000 : { *(.text._ZN1BD1Ev) }", script)
+        self.assertIn("  .text._ZN1BD0Ev 0x10010 : { *(.text._ZN1BD0Ev) }", script)
+        # the file's other code goes after the last claimed function
+        self.assertIn("  .text 0x10050 : { *(.text*) }", script)
+        self.assertLess(script.index("_ZN1BD1Ev 0x10000"), script.index("_ZN1BD0Ev 0x10010"))
+
+
 class LinkStepTest(unittest.TestCase):
     BASE = 0x2000
 

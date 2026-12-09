@@ -99,7 +99,9 @@ def compose(retail: bytes, elf: PpuElf, claims: list[vb.Claim], build: str, gate
             continue
         with open(path, "rb") as handle:
             linked = handle.read()
-        offset, base, _size = vb.text_section(linked)
+        # a function claimed by symbol is the section of its own
+        section = b".text" if claim.symbol is None else (".text." + claim.symbol).encode()
+        offset, base, _size = vb.text_section(linked, section)
         put(address, linked[offset + address - base:offset + address - base + claim.size], claim.file, False)
         stats["bodies"] += 1
         stats["body_bytes"] += claim.size

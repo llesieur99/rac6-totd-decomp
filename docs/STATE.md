@@ -93,9 +93,8 @@
 > `ppu_screen.differences`).  A register written before a call can be a
 > temporary rather than an argument, so the lifter now tries one and two
 > arguments less too, after its other variants, and **55 functions are
-> promoted** with it, on the disc only.  The project has
-> **2,404 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 1,664 are claimed on the disc only.  A call to a
+> promoted** with it, on the disc only.  The project had 2,404 bodies
+> on the disc then.  A call to a
 > routine of the function's own file is reproduced when the callee is
 > declared hidden, and those functions wait for the routine (see *What
 > is left, and why*).  **Most of the rest is C++.**  Of the 4,135 lifted
@@ -112,6 +111,25 @@
 > destructors among them call one of a few routines, 463 of them the one
 > at 0x13D20.  The gate compiles C, and one function per file: C++
 > sources, with the function chosen by its symbol, are the next step.
+>
+> **C++ in the gate** (8 December 2026): a `.cpp` file claims its
+> functions by symbol - a `Symbol` line, then the function's `Address`,
+> `Extent` and `Package` - and the gate compiles it with
+> `-ffunction-sections` and links each claimed function's section at its
+> address ([GATES.md](GATES.md)).  The first is a class: the override at
+> 0x157D8 and the two destructors at 0x15828 and 0x15838, 140 bytes,
+> byte-exact on the disc with their TOC entry.  The project has
+> **2,407 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 1,667 are claimed on the disc only.  The
+> override needs `-fno-strict-aliasing`: without it the reload of the
+> link register moves ahead of the store to the object.  With that flag
+> added, 2,400 of the 2,404 C bodies still match; the four others are
+> stores and copies whose order, or a second load, the strict rule lets
+> the compiler change, and for one of them a form that reads the word
+> first matches with the flag and without.  Of the 4,038 closest
+> variants of the functions the lifter misses, 35 match with the flag
+> added.  The flag is a file's, like `-frename-registers`; the lifter
+> does not try it yet.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

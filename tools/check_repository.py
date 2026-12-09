@@ -63,7 +63,7 @@ KEY_EXEMPT = {
     "tools/check_repository.py",
 }
 
-TEXT_SUFFIXES = (".py", ".md", ".json", ".yml", ".yaml", ".txt", ".cfg", ".toml", "")
+TEXT_SUFFIXES = (".py", ".md", ".json", ".yml", ".yaml", ".txt", ".cfg", ".toml", ".c", ".cpp", ".h", "")
 
 # The public text may name an instruction - the measurements are built on
 # them - but it may not carry a *listing* of the retail code.  A listing

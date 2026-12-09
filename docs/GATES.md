@@ -31,7 +31,7 @@ all of them, as written:
 ```sh
 python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
     [--disc work/disc/EBOOT.elf] [--package work/eboot/EBOOT.elf] \
-    [--keep work/gate] [--jobs 4] [file.c ...]
+    [--keep work/gate] [--jobs 4] [file.c|file.cpp ...]
 ```
 
 * the file is compiled once, with the flags of its header, and linked
@@ -54,6 +54,18 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
   like a callee (`Global`);
 * every byte of the extent is compared, and a body of another size
   fails;
+* a C++ file (`.cpp`) claims its functions **by symbol**, since one
+  definition can compile to several functions (a destructor gives the
+  complete object's, the base object's and the deleting one).  Each
+  claimed function has a `Symbol` line - its mangled symbol - followed
+  by its `Address`, `Extent` and, when the package is claimed, its
+  `Package`; the other fields are the file's, given once.  The file is
+  compiled with `-ffunction-sections`, which the header's flags must
+  carry, and linked once per build with each claimed function's section
+  at its address and the file's other code after the last of them;
+  each function is compared on its own.  A C file may claim by symbol
+  too; without a `Symbol` line it claims one function, the whole of its
+  `.text`;
 * the claims are checked against
   [`config/package-to-disc.tsv`](../config/package-to-disc.tsv): a body
   claimed in both builds has its `body-gate` row with the same two

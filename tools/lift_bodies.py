@@ -118,15 +118,8 @@ def read_pairs(path: str | None) -> dict[int, tuple[int, str]]:
 
 def claimed(src: str) -> set[int]:
     """The disc addresses the files of `src` claim."""
-    out = set()
-    for name in os.listdir(src):
-        if name.endswith(".c"):
-            with open(os.path.join(src, name), encoding="utf-8") as handle:
-                try:
-                    out.add(vb.parse_claim(name, handle.read()).disc)
-                except vb.ClaimError:
-                    pass
-    return out
+    claims, _problems = vb.read_claims(src)
+    return {claim.disc for claim in claims}
 
 
 def writable_data(elf: PpuElf, bases: set[int]) -> list[tuple[int, int]]:

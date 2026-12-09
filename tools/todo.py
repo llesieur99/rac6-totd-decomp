@@ -112,17 +112,11 @@ def claimed(build: str) -> dict[int, tuple[str, int]]:
     """The addresses src/text claims in the build, with the file and the
     size of each."""
     files = {}
-    for name in sorted(os.listdir(vb.SRC)):
-        if not name.endswith(".c"):
-            continue
-        with open(os.path.join(vb.SRC, name), encoding="utf-8") as handle:
-            try:
-                claim = vb.parse_claim(name, handle.read())
-            except vb.ClaimError:
-                continue
+    claims, _problems = vb.read_claims(vb.SRC)
+    for claim in claims:
         address = claim.address(build)
         if address is not None:
-            files[address] = (name, claim.size)
+            files[address] = (claim.file, claim.size)
     return files
 
 
