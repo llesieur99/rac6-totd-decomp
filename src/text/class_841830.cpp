@@ -101,9 +101,10 @@
  *   written `int`; the second is extended as a pointer is.  The layouts
  *   are unknown beyond the offsets the code reads and writes, and the
  *   field is written in the class, not in its base.
- * * The base's other methods.  Their prototypes are unknown: the file
- *   names them only because the class's vtable, which the file emits,
- *   holds their descriptors.  The vtable itself is not compared yet.
+ * * The base's other methods.  Their prototypes are unknown: the base,
+ *   declared in classes.h with the classes other files share, names
+ *   them only because the class's vtable, which the file emits, holds
+ *   their descriptors.  The vtable itself is not compared yet.
  * * The other destructor.  The compiler also emits the destructor of
  *   the base object, the same code under another symbol; the disc keeps
  *   one copy, and only the complete object's is claimed.
@@ -115,19 +116,7 @@
  * are counted.
  */
 
-struct source {
-    char pad[64];
-    int value;
-};
-
-class class_8562F0 {
-public:
-    virtual ~class_8562F0() {}
-    virtual void method_61B6D0(int, source *);
-    virtual void method_61B6E8();
-    virtual void method_61B6F0();
-    virtual void method_61B6F8();
-};
+#include "classes.h"
 
 class class_841830 : public class_8562F0 {
 public:

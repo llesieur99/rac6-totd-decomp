@@ -135,13 +135,34 @@
 > matches without it ([COMPILER.md](COMPILER.md), aliasing).  92 more
 > functions match on the screen; 65 of them are written as drafts, the
 > gate matches all 65, and **they are promoted**, on the disc only, each
-> failing without the flag.  The project has
-> **2,472 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 1,732 are claimed on the disc only.  The other
+> failing without the flag.  The project had 2,472 bodies on the disc
+> then.  The other
 > 27 are set aside for the reasons the chain gives: seven call a routine
 > of their own file, one has TOC entries that do not follow each other,
 > and 19 name an address outside the writable data or are functions the
 > package table places.
+>
+> **The destructors of 699 classes** (8 December 2026): a chain of its
+> own, [`tools/class_bodies.py`](../tools/class_bodies.py), finds the
+> classes through the vtables of the disc - their first two slots hold
+> the descriptors of the destructor of the complete object and of the
+> deleting one - and drafts each class in every form of hierarchy its
+> stores allow: the root's store is the one the compiler keeps, and how
+> deep the inline destructors go shows in the registers.  The gate
+> matches exactly one form for each of 699 classes, and **1,355
+> functions are promoted**, on the disc only, 50,240 bytes, one C++ file
+> per class; the 185 classes the files share are declared once, in
+> `src/text/classes.h`, the bases whose vtables come from other files
+> with a key function.  The slot moved by one entry and the vtable an
+> entry holds moved by four bytes fail on all 1,355, `operator delete`
+> moved by four bytes on all 671 deleting destructors, and so does the
+> same source without `-frename-registers`.  Not written: 118 bases
+> (their destructors need the file of their key function), 23 classes
+> whose TOC entries do not follow each other, 30 of other forms or
+> another routine than `operator delete`, and 59 the gate matches in no
+> form ([src/README.md](../src/README.md)).  The project has
+> **3,827 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 3,087 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

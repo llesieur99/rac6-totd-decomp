@@ -65,7 +65,9 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
   at its address and the file's other code after the last of them;
   each function is compared on its own.  A C file may claim by symbol
   too; without a `Symbol` line it claims one function, the whole of its
-  `.text`;
+  `.text`.  The classes several files share are declared once, in
+  [`src/text/classes.h`](../src/text/classes.h), which the files include
+  from their own directory;
 * the claims are checked against
   [`config/package-to-disc.tsv`](../config/package-to-disc.tsv): a body
   claimed in both builds has its `body-gate` row with the same two
@@ -120,6 +122,31 @@ it matched into files of src/text, with their header and explanations
 [src/README.md](../src/README.md).  The decoded instructions and the
 drafts are derived from the executable: they stay in `work/lift/`, which
 git ignores.
+
+The destructors of C++ classes have a chain of their own:
+
+```sh
+python tools/class_bodies.py drafts
+python tools/verify_bodies.py --disc-only --src work/classes/drafts/<form> --tsv work/classes/drafts/<form>.tsv
+python tools/class_bodies.py pick
+python tools/verify_bodies.py --disc-only --src work/classes/chosen --tsv work/classes/chosen.tsv
+python tools/verify_bodies.py --disc-only --src work/classes/controls/<folder> --tsv work/classes/controls/<folder>.tsv
+python tools/class_bodies.py write
+```
+
+[`class_bodies.py`](../tools/class_bodies.py) finds the classes through
+the vtables of the disc: the first two slots of a vtable hold the
+descriptors of the destructor of the complete object and of the deleting
+one, and the vtable pointers a destructor stores say where the class
+sits - below a root whose destructor is inline, below a middle class, or
+alone.  Each class is drafted in every form of hierarchy its code can
+come from, with the classes the drafts share in `classes.h`, and the
+gate decides between the forms.  `pick` keeps the matched form and
+writes the controls the gate must refuse - the slot moved by one entry,
+the vtable an entry holds moved by four bytes, the callee moved by four
+bytes - and one it measures, the flags without `-frename-registers`;
+`write` writes only the files the gate matched, with the classes they
+need added to `classes.h`.
 
 The project holds two builds of the game - the disc, which is the target,
 and the package, the first target (see [TARGET.md](TARGET.md)).  An
