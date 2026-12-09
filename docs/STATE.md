@@ -160,9 +160,40 @@
 > (their destructors need the file of their key function), 23 classes
 > whose TOC entries do not follow each other, 30 of other forms or
 > another routine than `operator delete`, and 59 the gate matches in no
-> form ([src/README.md](../src/README.md)).  The project has
-> **3,827 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 3,087 are claimed on the disc only.
+> form ([src/README.md](../src/README.md)).  The project had 3,827
+> bodies on the disc then.
+>
+> **Branches** (9 December 2026): the lifter writes functions with
+> conditional branches too ([`tools/ppu_branch.py`](../tools/ppu_branch.py)).
+> It cuts a function into basic blocks, lifts each path from the entry
+> to a return, keeps the function only when every block does the same
+> on every path through it, and writes the paths back as `if` and
+> `else`: `&&` and `||` for the tests that lead to one side, a `return`
+> inside a side, a variable for a value the paths return after they
+> meet, and a structure for an object whose fields the code reaches
+> through one pointer.  Of the 13,382 functions of the ready and toc
+> classes with a conditional branch, 1,505 are lifted and the screen
+> matches 364; 271 are written as drafts, the others set aside for the
+> chain's reasons (58 call a routine of their own file), and the gate
+> matches 270: **they are promoted**, on the disc only, 17,324 bytes.
+> Their controls fail on every file: the first test's relation reversed
+> (0 of 270), the slot moved by one entry and every entry's content
+> changed for the 60 that read the TOC, a callee or a field offset moved
+> by four bytes for 206 of the others, and the same source without
+> `-frename-registers` (0 of 189) or without `-fno-strict-aliasing` (0
+> of 15).  At `-O2` the compiler aligns on eight bytes a label only a
+> branch reaches, and the section of such a function ends with a `nop`
+> the assembler adds; the disc has it, and the extent of 37 of the 270
+> takes it in ([COMPILER.md](COMPILER.md), the alignment of labels).
+> The screen now compiles each candidate in a section of its own, as
+> the gate does: where a function fell in a unit moved its labels.  What
+> the lifter gives up on, of the 13,382: a loop (6,771, and 953 more
+> that count down the count register), a call through the count
+> register - a virtual call - or a jump table (2,056), a value kept on
+> the stack or a TOC use it does not read (803), and instructions it
+> does not read yet.  The project has
+> **4,097 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 3,357 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

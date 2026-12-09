@@ -17,6 +17,7 @@ published.
 | `compiler/` | what `tools/compiler/build.py` fetches and builds: `src/`, `cell/`, and a patched compiler in its own directory |
 | `drafts/` | one directory per area of work: its scripts, its candidates, its gate output |
 | `lift/` | the lifter's chain: the decoded instructions, the screen's results, the drafts and their controls |
+| `branch/` | the same chain for the functions with branches (`lift --branches --work work/branch`) |
 | `rebuild/` | the linked candidates kept by the gate, and the executable composed from them |
 | `tools/` | the private helpers: the SELF decryption and the key extraction |
 | `tools_pub/` | a copy of the published tools, for the measurements |

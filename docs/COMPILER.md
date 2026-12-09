@@ -523,3 +523,28 @@ be recovered file by file.
 The lifter's chain tries them only for the functions none of whose
 variants matches with the other sets, so a function it claims with the
 flag fails, with the same source, without it.
+
+## The alignment of labels
+
+At `-O2` the compiler aligns on **eight** bytes a label that only a
+branch reaches - the first instruction after a return or a jump - with
+`.p2align 3,,7`.  Two things follow, both measured on the functions with
+branches the lifter writes ([`tools/ppu_branch.py`](../tools/ppu_branch.py)):
+
+* **inside the function**, the assembler puts a `nop` before such a
+  label when it falls on a word that is not a multiple of eight; the
+  disc has those `nop`s too, between a return and the next block;
+* **after the function**, the section takes the alignment of eight, and
+  the assembler rounds its size up with a `nop`.  A function alone in
+  its file then ends with that word.  The disc has it before the next
+  function in every case found: 37 of the 270 functions with branches
+  the gate matched end so, and the rule predicts them exactly, with no
+  function predicted that does not.
+
+The `nop` inside comes from where the label falls in the section, so a
+function's code depends on where it starts in its section: the screen
+compiles each candidate in a section of its own (`-ffunction-sections`),
+as the gate compiles each file, and `ppu_branch.section_padding` gives
+the padding the extent of a file takes in.  The 270 are all at `-O2`;
+the rule is not measured at `-O1`, and the tool applies it at `-O2`
+only.

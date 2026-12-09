@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lift functions to C, screen them, and write the drafts, the negative
 controls and the files of src/text, for the functions whose code runs
-straight through.
+straight through, and - with `lift --branches` - for those with a few
+forward branches (`ppu_branch.py`).
 
 The steps, in the order they are run (every path below is the default):
 
@@ -14,12 +15,17 @@ The steps, in the order they are run (every path below is the default):
     python tools/verify_bodies.py --disc-only --src work/lift/controls/slot
     python tools/verify_bodies.py --disc-only --src work/lift/controls/entries
     python tools/verify_bodies.py --disc-only --src work/lift/controls/other
+    python tools/verify_bodies.py --disc-only --src work/lift/controls/test
     python tools/lift_bodies.py write
 
 * `lift` reads the functions of the chosen classes from the list
   `tools/todo.py` writes, decodes them with the toolchain's objdump
   (`ppu_disasm.py`), lifts each one to C variants (`ppu_lift.py`), and
-  screens the variants against the retail bytes (`ppu_screen.py`).  The
+  screens the variants against the retail bytes (`ppu_screen.py`).  With
+  `--branches`, it takes only the functions with a conditional branch,
+  and lifts them with `ppu_branch.py`; give it a work directory of its
+  own (`--work work/branch`), since the two steps keep the same file
+  names.  The
   functions go in chunks; a chunk's result is kept, so a run that stops
   starts again where it was.  The best match of each function - the
   plainest flags, then the first variant - goes to `matches.json`.
@@ -30,14 +36,17 @@ The steps, in the order they are run (every path below is the default):
   later); a function the package table places (its claim must name the
   package, which this chain does not measure); a callee declared hidden,
   which stands for a routine of the function's own file (docs/STATE.md,
-  what is left); a function src/text already claims.  The others become
-  drafts the gate reads.
+  what is left); a function src/text already claims; a function with
+  branches whose section the assembler pads (`ppu_branch.section_padding`)
+  where the disc has no `nop` after it.  The others become drafts the
+  gate reads, the padding in the extent of those that have it.
 * the gate decides: only a draft it matches on the disc is written.
-* `controls` writes three folders the gate must refuse on every file: the
+* `controls` writes the folders the gate must refuse on every file: the
   slot moved by one entry; every TOC entry's content changed - a global's
-  address by four bytes, a float by one unit in the last place; and, for
+  address by four bytes, a float by one unit in the last place; for
   the functions without a TOC read, one callee or one field offset moved
-  by four bytes.
+  by four bytes; and, for the functions with branches, the relation of
+  their first test reversed.
 * `write` writes the files of src/text, with their header and
   explanations (`body_text.py`), and the rows of the table of
   src/README.md in `rows.md`.  It does not overwrite a file it did not
@@ -69,6 +78,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import verify_bodies as vb  # noqa: E402
 import body_text  # noqa: E402
+import ppu_branch  # noqa: E402
 import ppu_disasm  # noqa: E402
 import ppu_lift  # noqa: E402
 import ppu_screen  # noqa: E402
@@ -78,6 +88,7 @@ from ppu_elf import PpuElf  # noqa: E402
 DEFAULT_WORK = os.path.join(vb.ROOT, "work", "lift")
 DEFAULT_TODO = os.path.join(vb.ROOT, "work", "todo-disc.tsv")
 PF_W = 2
+NOP_BYTES = struct.pack(">I", ppu_lift.NOP_WORD)
 
 
 # ---------------------------------------------------------------- inputs
@@ -187,6 +198,9 @@ def cmd_lift(args: argparse.Namespace) -> int:
         with open(dis_path, "w", encoding="utf-8") as handle:
             json.dump(dis, handle)
         print("%d functions decoded" % len(decoded), flush=True)
+    if args.branches:
+        chosen = [a for a in chosen if ppu_branch.has_branch(dis["%X" % a])]
+        print("%d functions with a conditional branch" % len(chosen), flush=True)
     parts = os.path.join(args.work, "screen")
     os.makedirs(parts, exist_ok=True)
     matches, lifted_count = {}, 0
@@ -215,8 +229,9 @@ def cmd_lift(args: argparse.Namespace) -> int:
 def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuElf,
                  sizes: dict[int, int], args: argparse.Namespace) -> dict:
     cands, info, lifted_count = [], {}, 0
+    lifter = ppu_branch if args.branches else ppu_lift
     for a in chunk:
-        lifted, vs = ppu_lift.lift_variants(dis.get("%X" % a, []), a, target)
+        lifted, vs = lifter.lift_variants(dis.get("%X" % a, []), a, target)
         if lifted is None or not vs:
             continue
         lifted_count += 1
@@ -241,6 +256,8 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
         flags, code, lifted = info[(a, key)]
         matches["%X" % a] = {"key": key, "flags": flags, "code": code,
                              "toc": lifted.base, "slots": lifted.slots}
+        if args.branches:
+            matches["%X" % a]["branches"] = True
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
 
 
@@ -284,6 +301,18 @@ def clear(folder: str) -> None:
             os.remove(os.path.join(folder, name))
 
 
+def padding(m: dict, rows: list, address: int, size: int, elf) -> int | None:
+    """The padding of the function's section that its extent takes in: the
+    `nop`s the assembler adds (`ppu_branch.section_padding`), or None when
+    the disc does not have them after the function."""
+    if not m.get("branches"):
+        return 0
+    pad = ppu_branch.section_padding(rows, address, m["flags"])
+    if pad and elf.read_vaddr(address + size, pad) != NOP_BYTES * (pad // 4):
+        return None
+    return pad
+
+
 def cmd_drafts(args: argparse.Namespace) -> int:
     with open(os.path.join(args.work, "matches.json"), encoding="utf-8") as handle:
         matches = json.load(handle)
@@ -317,6 +346,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             why["a function the package table places"] += 1
         elif ppu_lift.HIDDEN in m["code"]:
             why["a callee of its own file"] += 1
+        elif padding(m, dis["%X" % a], a, sizes[a], elf) is None:
+            why["a section padding the disc does not have"] += 1
         else:
             keep[a] = m
     out = os.path.join(args.work, "drafts")
@@ -329,16 +360,18 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         code = re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: alias(int(x.group(1), 16)), code)
         globs = sorted({int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", code)})
         callee_names = [(alias(x), x) for x in cs]
+        pad = padding(m, dis["%X" % a], a, sizes[a], elf)
         with open(os.path.join(out, name + ".c"), "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(draft_text(name, a, sizes[a], m, callee_names, globs, code))
+            handle.write(draft_text(name, a, sizes[a] + pad, m, callee_names, globs, code))
         rows = dis["%X" % a]
         kinds = sorted({"KF" if t.startswith("lfs") else "G" for _, t in rows
                         if "(r2)" in t and t.startswith(("lfs", "lwz"))})
         paired = pairs.get(a)
-        meta[name] = dict(disc=a, size=sizes[a], paired=paired[0] if paired else None,
+        meta[name] = dict(disc=a, size=sizes[a] + pad, padding=pad, paired=paired[0] if paired else None,
                           pair=paired[1] if paired else None, kinds=kinds,
                           callees=callee_names, globals=globs, toc=m["toc"], slots=m["slots"],
-                          flags=m["flags"], key=m["key"], code=code)
+                          flags=m["flags"], key=m["key"], code=code,
+                          branches=m.get("branches", False))
     with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
         json.dump(meta, handle, indent=1)
     print("%d drafts in %s; set aside: %s" % (len(meta), out, dict(why) or "none"))
@@ -356,10 +389,18 @@ def ulp(match) -> str:
 FLOAT_LITERAL = re.compile(r"(?<![\w.])(-?\d+(?:\.\d*(?:e[+-]?\d+)?|e[+-]?\d+))f\b")
 
 
+REVERSED = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
+FIRST_TEST = re.compile(r"^(\s*if \(.*?) (==|!=|<=|>=|<|>) ", re.M)
+
+
 def controls_of(text: str) -> dict[str, str]:
     """The negative controls of one draft, by folder."""
     head, sep, code = text.partition("*/")
     out = {}
+    reversed_code = FIRST_TEST.sub(lambda m: "%s %s " % (m.group(1), REVERSED[m.group(2)]),
+                                   code, count=1)
+    if reversed_code != code:
+        out["test"] = head + sep + reversed_code
     if " * Slot     :" in head:
         out["slot"] = re.sub(r"(\* Slot     : 0x)([0-9A-F]+)",
                              lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head) \
@@ -376,6 +417,11 @@ def controls_of(text: str) -> dict[str, str]:
         if c_head == head:
             c_code = re.sub(r"\+ 0x([0-9a-fA-F]+)\)",
                             lambda m: "+ %#x)" % (int(m.group(1), 16) + 4), code, count=1)
+        if c_head == head and c_code == code:
+            # a structure's first field four bytes further
+            c_code = re.sub(r"(char pad_\w+\[0x)([0-9a-fA-F]+)\]",
+                            lambda m: m.group(1) + "%x]" % (int(m.group(2), 16) + 4), code,
+                            count=1)
         if c_head != head or c_code != code:
             out["other"] = c_head + sep + c_code
     return out
@@ -383,7 +429,7 @@ def controls_of(text: str) -> dict[str, str]:
 
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
-    counts = {"slot": 0, "entries": 0, "other": 0}
+    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []
@@ -429,7 +475,10 @@ def cmd_write(args: argparse.Namespace) -> int:
             continue
         m = meta[name]
         listing = dis["%X" % m["disc"]]
-        lifted = ppu_lift.lift(listing, m["disc"], target)
+        if m.get("branches"):
+            lifted = ppu_branch.Function(listing, m["disc"], target)
+        else:
+            lifted = ppu_lift.lift(listing, m["disc"], target)
         text, title = body_text.body_file(name, m, lifted, first_toc_text(listing), ctx)
         files.append((name, m, text, title))
     if not files:
@@ -477,6 +526,8 @@ def main(argv: list[str] | None = None) -> int:
     lift.add_argument("--address", action="append", type=lambda s: int(s, 16),
                       help="a function to lift, instead of the classes")
     lift.add_argument("--limit", type=int, default=0, help="lift the first N only")
+    lift.add_argument("--branches", action="store_true",
+                      help="the functions with a conditional branch, with ppu_branch.py")
     lift.add_argument("--chunk", type=int, default=300, help="functions screened at once")
     lift.add_argument("--cell", default=os.environ.get("RAC6_CELL"))
     lift.add_argument("--docker", default=os.environ.get("RAC6_DOCKER_IMAGE"))

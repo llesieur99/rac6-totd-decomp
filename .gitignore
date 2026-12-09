@@ -10,6 +10,7 @@ work/eboot/
 work/analysis/
 work/drafts/
 work/lift/
+work/branch/
 work/classes/
 work/*.tsv
 work/*.pkg

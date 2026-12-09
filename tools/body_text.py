@@ -68,8 +68,10 @@ def bullets(items: list[str]) -> str:
 
 
 # ---------------------------------------------------------------- the code
-def fold(line: str) -> list[str]:
-    """A code line over 79 characters, folded after its `=` or its commas."""
+def fold(line: str, cont: int | None = None) -> list[str]:
+    """A code line over 79 characters, folded after its `=` or its commas,
+    or before an operator - `&&` or `||` first, a relation last; `cont` is
+    the indent of the lines a test is continued on."""
     if len(line) <= 79:
         return [line]
     indent = len(line) - len(line.lstrip())
@@ -88,18 +90,32 @@ def fold(line: str) -> list[str]:
             out.append(pad + x + ("," if i < len(args) - 2 else m.group(4)))
         if all(len(o) <= 79 for o in out):
             return out
-    # break before a binary operator at the lowest depth, nearest the end
-    best, depth = None, 0
+    # break before a binary operator at the lowest depth, nearest the end;
+    # at one depth, before `&&` or `||` rather than another operator
+    best, depth, relation = None, 0, None
     for i, ch in enumerate(line):
         if ch == "(":
             depth += 1
         elif ch == ")":
             depth -= 1
-        elif ch == " " and i < 79 and re.match(r" (\+|-|&|\||\^|<<|>>|\*) ", line[i:]):
-            if best is None or depth < best[1] or (depth == best[1] and i > best[0]):
-                best = (i, depth)
+        elif ch == " " and indent < i < 79:
+            op = re.match(r" (&&|\|\||==|!=|<=|>=|<|>|\+|-|&|\||\^|<<|>>|\*) ", line[i:])
+            if not op:
+                continue
+            if op.group(1) in ("==", "!=", "<=", ">=", "<", ">"):
+                if relation is None or depth < relation[1] or (depth == relation[1]
+                                                               and i > relation[0]):
+                    relation = (i, depth, False)
+                continue
+            logic = op.group(1) in ("&&", "||")
+            if best is None or depth < best[1] or (depth == best[1] and (logic, i) > best[2:]):
+                best = (i, depth, logic, i)
+    best = best or relation
     if best:
         i = best[0]
+        if cont is not None or best[2]:
+            step = indent + 8 if cont is None else cont
+            return [line[:i]] + fold(" " * step + line[i + 1:], step)
         rest = " " * (indent + 8) + line[i + 1:]
         return [line[:i]] + fold(rest)
     raise ValueError("cannot fold: %r" % line)
@@ -112,6 +128,14 @@ def nice_float(m) -> str:
 
 def style(code: str) -> str:
     """The code as src/text writes it."""
+    out = []
+    for line in restyle(code).splitlines():
+        out += fold(line)
+    return "\n".join(out) + "\n"
+
+
+def restyle(code: str) -> str:
+    """The code's spelling as src/text writes it, its lines as they are."""
     code = re.sub(r"(?<![\w.])(-?\d+(?:\.\d*)?(?:e[+-]?\d+)?)f\b", nice_float, code)
     code = re.sub(r"\((\w+) \+ 0[xX]0\)", r"\1", code)
     code = re.sub(r" \+ 0[xX]0\)", ")", code)
@@ -120,10 +144,7 @@ def style(code: str) -> str:
     code = re.sub(r"0x([0-9a-fA-F]+)", lambda m: "0x" + m.group(1).upper(), code)
     code = re.sub(r"\*\(((?:unsigned |signed )?(?:int|char|short|long long|float|double)) const \*\)",
                   r"*(const \1 *)", code)
-    out = []
-    for line in code.splitlines():
-        out += fold(line)
-    return "\n".join(out) + "\n"
+    return code
 
 
 # ---------------------------------------------------------------- what it does
@@ -277,6 +298,139 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
     return title, " ".join(sentences), dict(stores=len(stores), calls=len(calls), rtype=rtype)
 
 
+# ---------------------------------------------------------------- with branches
+def code_tree(code: str, name: str) -> list:
+    """The body of a function the branch lifter wrote (ppu_branch.py), as
+    [("stmt", text) | ("if", condition, then, else)]."""
+    start = code.index(name + "(")
+    lines = code[code.index("\n{\n", start) + 3:].rstrip().splitlines()[:-1]
+    return parse_lines([line[4:] for line in lines])
+
+
+def parse_lines(lines: list[str]) -> list:
+    out, i = [], 0
+    while i < len(lines):
+        m = re.match(r"if \((.*)\) \{$", lines[i])
+        if not m:
+            out.append(("stmt", lines[i]))
+            i += 1
+            continue
+        then, i = inner_lines(lines, i + 1)
+        other = []
+        if lines[i] == "} else {":
+            other, i = inner_lines(lines, i + 1)
+        out.append(("if", m.group(1), parse_lines(then), parse_lines(other)))
+        i += 1
+    return out
+
+
+def inner_lines(lines: list[str], i: int) -> tuple[list[str], int]:
+    """The lines of a block, one level in, up to its closing brace."""
+    out = []
+    while lines[i] not in ("}", "} else {"):
+        out.append(lines[i][4:])
+        i += 1
+    return out, i
+
+
+def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
+    """(tests, the callees called in order, stores) of a code tree."""
+    tests, called, stores = 0, [], 0
+    for item in tree:
+        if item[0] == "if":
+            t, c, s = tree_counts(item[2] + item[3], callees)
+            tests += 1 + t
+            called += [x for x in c if x not in called]
+            stores += s
+            continue
+        line = item[1]
+        for x in callees:
+            if re.search(r"\b%s\(" % re.escape(x), line) and x not in called:
+                called.append(x)
+        if re.match(r"(\*\(|[\w>()-]+->f_\w+ = )", line) and " = " in line:
+            stores += 1
+    return tests, called, stores
+
+
+def side_text(tree: list, callees: list[str]) -> str:
+    """What one side of a test does, in a few words."""
+    parts = []
+    _t, called, stores = tree_counts([i for i in tree if i[0] == "stmt"], callees)
+    if called:
+        parts.append("calls " + " and ".join("`%s`" % c for c in called))
+    if stores:
+        parts.append("writes %s field%s" % (num(stores), "" if stores == 1 else "s"))
+    if any(i[0] == "if" for i in tree):
+        parts.append("tests again")
+    for item in tree:
+        if item[0] == "stmt" and item[1].startswith("rv") and " = " in item[1]:
+            parts.append("sets the result" + value_text(item[1].split(" = ", 1)[1], " to "))
+        elif item[0] == "stmt" and item[1].startswith("return"):
+            parts.append("returns" + ("" if item[1] == "return;" else
+                                      value_text(item[1][len("return "):], " ", " a value")))
+    return ", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else \
+        (parts[0] if parts else "does nothing more")
+
+
+def value_text(expr: str, lead: str, otherwise: str = "") -> str:
+    """A short value as code, after `lead`; `otherwise` for a long one."""
+    expr = restyle(expr.rstrip(";"))
+    return "%s`%s`" % (lead, expr) if len(expr) <= 24 else otherwise
+
+
+def test_text(cond: str) -> str:
+    cond = restyle(cond)
+    return "`%s`" % cond if len(cond) <= 44 else "a condition"
+
+
+def article(words: str) -> str:
+    return "an" if words[:1] in "aeiou" else "a"
+
+
+def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
+    """(title, what it does, facts) of a function with branches, read
+    from its code."""
+    code = m["code"]
+    callees = [c[0] for c in m["callees"]]
+    tree = code_tree(code, name)
+    rtype = code[:code.index(name + "(")].split("\n")[-1].strip()
+    tests, called, stores = tree_counts(tree, callees)
+    sentences, plain = [], []
+
+    def flush():
+        if plain:
+            sentences.append("It " + side_text(plain, callees) + ".")
+            plain.clear()
+    for item in tree:
+        if item[0] == "stmt":
+            if not item[1].startswith(("return", "rv")) or not sentences:
+                plain.append(item)
+            continue
+        flush()
+        then, other = side_text(item[2], callees), side_text(item[3], callees)
+        text = "It tests %s: when it holds, it %s" % (test_text(item[1]), then)
+        text += "; otherwise it %s." % other if item[3] else "."
+        sentences.append(text)
+    flush()
+    if rtype != "void":
+        sentences.append("It returns %s `%s`." % (article(rtype), rtype))
+    s = "" if tests == 1 else "s"
+    if called:
+        names = " and ".join("`%s`" % c for c in called) if len(called) <= 2 else \
+            "%s functions" % num(len(called))
+        title = "A routine with %s test%s: it calls %s." % (num(tests), s, names)
+    elif stores:
+        title = "A setter with %s test%s: it writes %s field%s." % (
+            num(tests), s, num(stores), "" if stores == 1 else "s")
+    elif rtype != "void":
+        title = "An accessor with %s test%s: it returns a value it reads or computes." % (
+            num(tests), s)
+    else:
+        title = "A leaf with %s test%s." % (num(tests), s)
+    return title, " ".join(sentences), dict(stores=stores, calls=len(called), rtype=rtype,
+                                             tests=tests)
+
+
 def kind_of(title: str) -> str:
     """The title's kind, as the table of src/README.md writes it."""
     t = title.split(":")[0].rstrip(".")
@@ -331,7 +485,8 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
            ctx: Context) -> tuple[str, str]:
     """(the header comment, the title) of a body claimed on the disc."""
     a, size = m["disc"], m["size"]
-    title, does, info = describe(name, m, lifted)
+    title, does, info = describe_branches(name, m) if m.get("branches") else \
+        describe(name, m, lifted)
     lines = ["/*", " * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)", " *",
              " * " + wrap(title, 3), " *",
              " * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,",
@@ -395,11 +550,15 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
               + (", and its TOC entries at 0x%X" % m["slots"][0] if n_slots else "")]
     lines += [" *", " * What the code does", " * ------------------", " * " + para(does)]
     # the extent
+    if m.get("branches"):
+        ends = "the extent ends with the last of its blocks, after the code of every test"
+    else:
+        ends = "the extent ends at the return"
     if info["calls"]:
-        ext = ("A frame and %s call%s.  The start is in the module descriptor; the extent ends "
-               "at the return, and every byte of it is compared.  %s placed at the address%s "
+        ext = ("A frame and %s call%s.  The start is in the module descriptor; %s, and every "
+               "byte of it is compared.  %s placed at the address%s "
                "the disc's own `bl` name%s, and the link step applies the SDK's call rule."
-               % (num(info["calls"]), "" if info["calls"] == 1 else "s",
+               % (num(info["calls"]), "" if info["calls"] == 1 else "s", ends,
                   "The callee is" if one else "The callees are",
                   "" if one else "es", "s" if one else ""))
         for alias, addr in m["callees"]:
@@ -412,8 +571,13 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                            "between the functions"))
     else:
         ext = ("A leaf: no frame and no call, so no call for the link step to rewrite.  The "
-               "start is in the module descriptor; the extent ends at the return, and every "
-               "byte of it is compared.")
+               "start is in the module descriptor; %s, and every byte of it is compared."
+               % ends)
+    if m.get("padding"):
+        ext += ("  Its last %d bytes are a `nop` the assembler writes, and the disc has it "
+                "before the next function: the compiler aligns on eight bytes a label only "
+                "a branch reaches (`.p2align 3`), the function's section takes that "
+                "alignment, and its size is rounded to it." % m["padding"])
     lines += [" *", " * The extent", " * ----------", " * " + para(ext)]
     if n_slots:
         lines += [" *", " * The TOC", " * -------", " * " + para(toc_text(m, first_toc, ctx))]
@@ -435,11 +599,44 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
             hyp.append("The flag.  `-frename-registers` is the file's: the leaf's values sit in "
                        "the registers the renaming pass gives them, and the same source without "
                        "the flag fails (docs/COMPILER.md, the link register).")
-    hyp.append("The types.  The widths of the loads and stores are the code's; `char *` is "
-               "written for the pointers, and a pointer and a 32-bit integer often give the same "
-               "bytes.  The objects' layouts are unknown, so the fields are reached by their "
-               "offsets.")
-    if m["globals"]:
+    structs = sorted(set(re.findall(r"^struct (\w+) \{$", m["code"], re.M)))
+    if structs:
+        hyp.append("The types.  The widths of the loads and stores are the code's, and a "
+                   "pointer and a 32-bit integer often give the same bytes.  `struct %s` "
+                   "stand%s for what a pointer points to: only the fields the code reaches "
+                   "are written, at their offsets, named by them, with padding between them; "
+                   "the rest of the layout is unknown.  The code reaches the fields through "
+                   "the structure because the compiler then keeps each field's offset in the "
+                   "load or store that uses it, as the disc does; a byte pointer plus an "
+                   "offset makes it compute the address apart when the code reaches the same "
+                   "field twice." % ("`, `struct ".join(structs), "" if len(structs) > 1
+                                     else "s"))
+    else:
+        hyp.append("The types.  The widths of the loads and stores are the code's; `char *` "
+                   "is written for the pointers, and a pointer and a 32-bit integer often give "
+                   "the same bytes.  The objects' layouts are unknown, so the fields are "
+                   "reached by their offsets.")
+    if m.get("branches"):
+        hyp.append("The tests.  Each compare's width and signedness are the code's: `cmpw` is "
+                   "a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a 64-bit one.  The "
+                   "sense of each `if` and the order of its sides are those that give the "
+                   "disc's layout of the blocks; another arrangement of the same logic gives "
+                   "other bytes, but the authors' own spelling is not known.")
+        if re.search(r"^\s*rv\d+ = ", m["code"], re.M):
+            hyp.append("The result.  A variable holds the value each side gives, and one "
+                       "`return` hands it on: on the disc, the sides' values meet before the "
+                       "return.")
+    as_struct = set(re.findall(r"^extern struct \w+ (g_[0-9A-F]{8})\[\];$", m["code"], re.M))
+    if m["globals"] and as_struct:
+        many = len(m["globals"]) > 1
+        hyp.append("The global%s.  %s type%s not known: %s declared as an array of the "
+                   "structure the code reaches, which places %s first field at %s address; "
+                   "`g_` and the address on the disc make %s alias%s."
+                   % ("s" if many else "", "Their" if many else "Its",
+                      "s are" if many else " is", "a global the code reaches by fields is"
+                      if many else "it is", "its", "its" if not many else "the global's",
+                      "their" if many else "its", "es" if many else ""))
+    elif m["globals"]:
         many = len(m["globals"]) > 1
         hyp.append("The global%s.  %s type%s not known: %s reached as bytes, and no structure "
                    "is invented for %s.  `g_` and the address on the disc make %s alias%s."

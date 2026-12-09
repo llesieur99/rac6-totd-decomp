@@ -102,7 +102,7 @@ python tools/lift_bodies.py lift --cell <root> --docker <image> --class toc --cl
 python tools/lift_bodies.py drafts
 python tools/verify_bodies.py --disc-only --src work/lift/drafts --tsv work/lift/gate.tsv
 python tools/lift_bodies.py controls
-python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other>
+python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test>
 python tools/lift_bodies.py write
 ```
 
@@ -113,10 +113,25 @@ variants in batches against the retail bytes
 ([`ppu_screen.py`](../tools/ppu_screen.py)), a screen that compares calls
 by their target and TOC accesses without their displacement; the
 variants of a function none of them matches are compiled again with the
-strict aliasing rule off ([COMPILER.md](COMPILER.md#aliasing)).  `drafts`
+strict aliasing rule off ([COMPILER.md](COMPILER.md#aliasing)).  With
+`lift --branches --work work/branch`, the chain takes the functions with
+conditional branches instead, and lifts them with
+[`ppu_branch.py`](../tools/ppu_branch.py): it cuts the function into
+basic blocks, lifts each path from the entry to a return, keeps the
+function only when every block does the same on every path through it,
+and writes the paths back as `if` and `else`, with `&&` and `||` for the
+tests that lead to one side, an early `return`, and a variable for a
+value the paths return after they meet.  A loop, a branch through the
+count register, a jump table or a value read from the stack makes it
+give up.  The screen compiles each function in a section of its own, as
+alone in its file: at `-O2` the compiler aligns on eight bytes a label
+only a branch reaches, and the section takes that alignment, so its size
+is rounded to eight with a `nop` the disc has too.  The extent of such a
+function takes in that `nop` (`ppu_branch.section_padding`).  `drafts`
 sets aside, with the reason, what the chain does not claim, and writes
 the others as drafts.  The gate decides: `controls` writes the negative
-controls it must refuse on every file, and `write` turns only the drafts
+controls it must refuse on every file - for a function with branches,
+the relation of its first test reversed too - and `write` turns only the drafts
 it matched into files of src/text, with their header and explanations
 ([`body_text.py`](../tools/body_text.py)), and the rows of the table of
 [src/README.md](../src/README.md).  The decoded instructions and the

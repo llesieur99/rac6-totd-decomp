@@ -108,6 +108,7 @@ class Lifted(NamedTuple):
     calls: list
     base: int | None
     slots: list
+    event_at: list | None = None    # the address of each event's instruction
 
 
 def float_literal(bits: int) -> str:
@@ -162,19 +163,39 @@ def branch_target(word: int, at: int) -> int:
     return at + d
 
 
-def lift(rows: list, address: int, target: Target) -> Lifted:
+# the compares, by mnemonic: the width and the signedness of the comparison
+COMPARES = {"cmpwi": "w", "cmpw": "w", "cmplwi": "lw", "cmplw": "lw",
+            "cmpdi": "d", "cmpd": "d", "cmpldi": "ld", "cmpld": "ld",
+            "fcmpu": "f", "fcmpo": "f"}
+
+
+def lift(rows: list, address: int, target: Target, addrs: list | None = None,
+         end: int | None = None, ids: dict | None = None) -> Lifted:
     """Follow the values of the function; `rows` are its (word, text)
-    pairs, in order.  Raises Unknown for what the lifter does not know."""
+    pairs, in order.  Raises Unknown for what the lifter does not know.
+
+    A path through a function with branches (`ppu_branch.py`) gives the
+    address of each row (`addrs`), the end of the whole function (`end`),
+    and `ids`, which numbers the calls by their address across the paths;
+    it marks each conditional branch with a row `?br <cr>,<bit>,<value>`,
+    the outcome the path takes.  A compare sets its condition field, and
+    the branch row records the condition as an event."""
     insns = [parse(t) for _, t in rows]
     words = [w for w, _ in rows]
-    end = address + 4 * len(rows)
+    if addrs is None:
+        addrs = [address + 4 * k for k in range(len(rows))]
+    if end is None:
+        end = address + 4 * len(rows)
     regs = {}
     for i in range(8):
         regs[("r", 3 + i)] = Node("P", i)
         regs[("f", 1 + i)] = Node("F", i)
     written, since = set(), set()
     events, calls = [], []
+    event_at = []
+    crs = {}
     saved = set()
+    saved_at = set()        # the frame offsets that hold a saved register
     slots = []
     base = target.bases.get(address)
 
@@ -183,7 +204,7 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
             raise Unknown("dead register %s%d" % r)
         return regs[r]
 
-    def call(callee, tail=False, local=False):
+    def call(callee, at, tail=False, local=False):
         snap = {i: regs.get(("r", 3 + i)) for i in range(8)}
         lo = max([r[1] - 3 + 1 for r in since if r[0] == "r" and 3 <= r[1] <= 10], default=0)
         hi = lo
@@ -197,10 +218,13 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
         fewer = [n for n in range(lo - 1, lo - 3, -1) if 0 <= n <= live]
         if lo > live:
             fewer = sorted(set(fewer) | {live}, reverse=True)
-        idx = len(calls)
+        idx = len(calls) if ids is None else ids.setdefault(at, len(ids))
         calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
-                      "tail": tail, "local": local or tail})
+                      "tail": tail, "local": local or tail, "at": at, "id": idx,
+                      "since": sorted(r[1] - 3 for r in since
+                                      if r[0] == "r" and 3 <= r[1] <= 10)})
         events.append(("call", idx))
+        event_at.append(at)
         for r in VOLATILE:
             regs.pop(r, None)
         regs[("r", 3)] = Node("C", idx)
@@ -210,15 +234,33 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
     for k, (mn, ops) in enumerate(insns):
         last = k == len(insns) - 1
         w = words[k]
+        here = addrs[k]
+        if mn == "?br":
+            cr, bit, value = ops
+            if cr not in crs:
+                raise Unknown("branch on an unknown condition")
+            events.append(("cond", Node("CMP", *crs[cr]), bit, value == "1"))
+            event_at.append(here)
+            continue
+        if mn in COMPARES:
+            if not ops[0].startswith("cr"):
+                ops = ["cr0"] + ops
+            a = get(reg(ops[1]))
+            b = Node("K", int(ops[2], 0)) if mn.endswith("i") else get(reg(ops[2]))
+            crs[ops[0]] = (COMPARES[mn], a, b)
+            continue
+        dot = mn.endswith(".") and mn != "andi."
+        if dot:
+            mn = mn[:-1]
         if mn == "blr":
             if not last:
                 raise Unknown("early blr")
             break
         if mn == "b" and last:
-            t = branch_target(w, address + 4 * k)
+            t = branch_target(w, here)
             if address <= t < end:
                 raise Unknown("loop")
-            call(t, tail=True)
+            call(t, here, tail=True)
             break
         if last:
             raise Unknown("no final blr")
@@ -238,17 +280,23 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
             r = reg(ops[0])
             if r == ("r", 0) or r[1] >= 14 or r in saved:
                 saved.add(r)
+                saved_at.add(mem(ops[1])[0])
                 continue
             raise Unknown("stack store")
         if mn in ("ld", "lwz", "lfd") and ops[1].endswith("(r1)"):
             r = reg(ops[0])
             if r in (("r", 0), ("r", 2)) or r in saved:
                 continue
+            if mem(ops[1])[0] in saved_at:
+                # the return address, read back into another register
+                regs.pop(r, None)
+                saved.add(r)
+                continue
             raise Unknown("stack load")
         if mn == "bl":
             # the compiler leaves no nop after a call to a function that
             # binds locally
-            call(branch_target(w, address + 4 * k),
+            call(branch_target(w, here), here,
                  local=words[k + 1] not in (NOP_WORD, TOC_RESTORE_WORD))
             continue
         # the TOC: the address of a global, or a float constant
@@ -276,10 +324,12 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
             d, b = mem(ops[1])
             node = Node("L", LOADS[mn], get(b), d)
             events.append(("load", node))
+            event_at.append(here)
             dst = reg(ops[0])
         elif mn in STORES:
             d, b = mem(ops[1])
             events.append(("store", STORES[mn], get(b), d, get(reg(ops[0]))))
+            event_at.append(here)
             continue
         elif mn == "li":
             node, dst = Node("K", int(ops[1], 0)), reg(ops[0])
@@ -313,6 +363,7 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
                 node = Node("Z", src)
                 if src.kind == "A":
                     events.append(("mat", src))
+                    event_at.append(here)
             elif n in (56, 48):
                 node = Node("OP", "zext", src, n)
             else:
@@ -364,7 +415,9 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
         regs[dst] = node
         written.add(dst)
         since.add(dst)
-    return Lifted(address, events, regs, written, calls, base, slots)
+        if mn == "andi." or dot:
+            crs["cr0"] = ("w", node, Node("K", 0))
+    return Lifted(address, events, regs, written, calls, base, slots, event_at)
 
 
 # ---------------------------------------------------------------- types
@@ -372,8 +425,13 @@ def ptr_name(t: str) -> str:
     return t if t.endswith("*") else t + " "
 
 
-def analyse(events, calls, ret):
-    """Parameter roles, pointer loads, call result types."""
+# what a compare says of its operands' types
+COMPARE_TYPES = {"w": "int", "lw": "unsigned int", "d": "ptr", "ld": "ptr", "f": "float"}
+
+
+def analyse(events, calls, ret, more_rets=()):
+    """Parameter roles, pointer loads, call result types; `more_rets` are
+    the values the other returns of a function with branches give."""
     roles, ptrloads, ctype = {}, set(), {}
 
     def walk(n, want):
@@ -417,11 +475,20 @@ def analyse(events, calls, ret):
         elif e[0] == "store":
             walk(e[2], "ptr")
             walk(e[4], e[1])
+        elif e[0] == "cond":
+            kind, a, b = e[1].args
+            for n in (a, b):
+                if n.kind == "A" and kind in ("w", "lw"):
+                    # an integer plus a constant, compared as an integer
+                    walk(n.args[0], COMPARE_TYPES[kind])
+                else:
+                    walk(n, COMPARE_TYPES[kind])
     for c in calls:
         for j in range(c["n"]):
             walk(c["snap"][j], "int")
-    if ret is not None:
-        walk(ret, "unsigned long long" if ret.kind == "C" else "unsigned int")
+    for r in (ret,) + tuple(more_rets):
+        if r is not None:
+            walk(r, "unsigned long long" if r.kind == "C" else "unsigned int")
     for i in range(len(calls)):
         ctype.setdefault(i, "void")
     return roles, ptrloads, ctype
@@ -450,6 +517,26 @@ class Ctx:
         self.local = {}
         self.ptrloads = ptrloads
         self.ctype = ctype
+        # base -> the struct it points to, when the code names the fields
+        # (ppu_branch.py); None: every access is a cast of the base plus
+        # an offset
+        self.structs = None
+
+
+def struct_of(b, ctx):
+    """The struct a base points to when the code names its fields, or None."""
+    if ctx.structs is None:
+        return None
+    while b.kind == "Z":
+        b = b.args[0]
+    return ctx.structs.get(b)
+
+
+def as_bytes(n, ctx) -> str:
+    """A value in an address computation: a pointer to a struct is cast to
+    `char *`, so that an offset counts bytes."""
+    text = c_expr(n, ctx)
+    return "(char *)" + text if struct_of(n, ctx) else text
 
 
 def const(v: int) -> str:
@@ -473,7 +560,7 @@ def c_expr(n, ctx):
     if k == "L":
         return load_expr(n, ctx)
     if k == "A":
-        return "(%s + %#x)" % (c_expr(n.args[0], ctx), n.args[1])
+        return "(%s + %#x)" % (as_bytes(n.args[0], ctx), n.args[1])
     if k == "Z":
         return c_expr(n.args[0], ctx)
     if k == "C":
@@ -491,6 +578,8 @@ def c_expr(n, ctx):
     if op == ">>s":
         return "((int)%s >> %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
     sym = op[1:] if op.startswith("f") and len(op) == 2 else op
+    if sym in ("+", "-"):
+        return "(%s %s %s)" % (as_bytes(n.args[1], ctx), sym, as_bytes(n.args[2], ctx))
     return "(%s %s %s)" % (c_expr(n.args[1], ctx), sym, c_expr(n.args[2], ctx))
 
 
@@ -512,6 +601,8 @@ def base_expr(b, ctx):
 
 def load_expr(n, ctx, as_ptr=False):
     t, b, d = n.args
+    if struct_of(b, ctx):
+        return "%s->f_%x" % (base_expr(b, ctx), d)
     if as_ptr or n in ctx.ptrloads:
         t = "char *"
     return "*(%sconst *)(%s + %#x)" % (ptr_name(t), base_expr(b, ctx), d)
@@ -536,6 +627,96 @@ def globals_of(events, calls, ret) -> set[int]:
             walk(c["snap"][j])
     walk(ret)
     return found
+
+
+def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
+    """(type, expression) of a returned value, or None when it makes no
+    sense."""
+    if r.kind == "C":
+        rtype = ctype[r.args[0]]
+        expr = "r%d" % r.args[0]
+    elif ret_kind == "f1":
+        rtype = r.args[0] if r.kind == "L" else "float"
+        expr = c_expr(r, ctx)
+    elif r.kind == "OP" and r.args[0] == "extsw":
+        rtype, expr = "int", c_expr_c(r.args[1], ctx)
+    elif r.kind == "OP" and r.args[0] == "zext":
+        rtype = "unsigned char" if r.args[2] == 56 else "unsigned short"
+        expr = c_expr_c(r.args[1], ctx)
+    elif r.kind == "Z":
+        inner = r.args[0]
+        rtype = "char *" if inner.kind in ("A", "C") else "unsigned int"
+        expr = c_expr_c(inner, ctx)
+    elif r.kind == "L":
+        rtype = "char *" if r in ptrloads else r.args[0]
+        if rtype in ("float", "double"):
+            return None
+        expr = c_expr(r, ctx)
+    elif r.kind == "K":
+        rtype, expr = "int", c_expr(r, ctx)
+    elif r.kind in ("G", "A"):
+        rtype, expr = "char *", c_expr(r, ctx)
+    elif r.kind == "P":
+        if ("r", 3) not in written:
+            return None
+        rtype = roles.get(r.args[0], "unsigned int")
+        rtype = "char *" if rtype == "ptr" else rtype
+        expr = c_expr(r, ctx)
+    elif r.kind == "OP":
+        rtype, expr = "unsigned long long", c_expr_c(r, ctx)
+    else:
+        return None
+    if rtype == "void":
+        return None
+    return rtype, expr
+
+
+def params_of(roles, layout) -> list[str]:
+    """The parameters, from their roles; the floating point ones packed
+    after the integers or in the first free slots (`layout`)."""
+    ints = {k: ("char *" if t in ("ptr", "load") else t) for k, t in roles.items()
+            if isinstance(k, int)}
+    flts = {k[1]: t for k, t in roles.items() if isinstance(k, tuple)}
+    slots = {i: ("p", i, t) for i, t in ints.items()}
+    nxt = 0 if layout == "pack" else max(ints, default=-1) + 1
+    for i in range(max(flts, default=-1) + 1):
+        while nxt in slots:
+            nxt += 1
+        t = flts.get(i, "float")
+        slots[nxt] = ("f", i, t if t in ("float", "double") else "float")
+        nxt += 1
+    params = []
+    for k in range(max(slots, default=-1) + 1):
+        kind, i, t = slots.get(k, ("p", k, "int"))
+        params.append("%s%s%d" % (ptr_name(t), kind, i))
+    return params
+
+
+def head_of(events, calls, rets, roles, ptrloads, ctype) -> str | None:
+    """The declarations of the globals and the callees; None when one
+    callee would need two prototypes."""
+    protos, local = {}, set()
+    for i, c in enumerate(calls):
+        types = tuple(arg_type(c["snap"][j], roles, ptrloads, ctype) for j in range(c["n"]))
+        p = (ctype[i], types)
+        if protos.setdefault(c["target"], p) != p:
+            return None
+        if c["local"]:
+            local.add(c["target"])
+    head = ""
+    found = set()
+    for r in rets:
+        found |= globals_of(events, calls, r)
+    for g in sorted(found):
+        head += "extern char g_%08X[];\n" % g
+    for t, (rt, types) in sorted(protos.items()):
+        head += "extern %s{callee:%X}(%s);\n" % (ptr_name(rt), t,
+                                                 ", ".join(types) if types else "void")
+        if t in local:
+            head = head[:-2] + HIDDEN + ";\n"
+    if head:
+        head += "\n"
+    return head
 
 
 def render(lifted: Lifted, plan) -> str | None:
@@ -593,79 +774,15 @@ def render(lifted: Lifted, plan) -> str | None:
                 body.append(text + ";")
     rtype = "void"
     if ret is not None:
-        r = ret
-        if r.kind == "C":
-            rtype = ctype[r.args[0]]
-            expr = "r%d" % r.args[0]
-        elif ret_kind == "f1":
-            rtype = r.args[0] if r.kind == "L" else "float"
-            expr = c_expr(r, ctx)
-        elif r.kind == "OP" and r.args[0] == "extsw":
-            rtype, expr = "int", c_expr_c(r.args[1], ctx)
-        elif r.kind == "OP" and r.args[0] == "zext":
-            rtype = "unsigned char" if r.args[2] == 56 else "unsigned short"
-            expr = c_expr_c(r.args[1], ctx)
-        elif r.kind == "Z":
-            inner = r.args[0]
-            rtype = "char *" if inner.kind in ("A", "C") else "unsigned int"
-            expr = c_expr_c(inner, ctx)
-        elif r.kind == "L":
-            rtype = "char *" if r in ptrloads else r.args[0]
-            if rtype in ("float", "double"):
-                return None
-            expr = c_expr(r, ctx)
-        elif r.kind == "K":
-            rtype, expr = "int", c_expr(r, ctx)
-        elif r.kind == "G":
-            rtype, expr = "char *", c_expr(r, ctx)
-        elif r.kind == "P":
-            if ("r", 3) not in written:
-                return None
-            rtype = roles.get(r.args[0], "unsigned int")
-            rtype = "char *" if rtype == "ptr" else rtype
-            expr = c_expr(r, ctx)
-        elif r.kind == "OP":
-            rtype, expr = "unsigned long long", c_expr_c(r, ctx)
-        else:
+        got = return_text(ret, ret_kind, ctx, roles, ptrloads, ctype, written)
+        if got is None:
             return None
-        if rtype == "void":
-            return None
+        rtype, expr = got
         body.append("return %s;" % expr)
-    # the parameters
-    ints = {k: ("char *" if t in ("ptr", "load") else t) for k, t in roles.items()
-            if isinstance(k, int)}
-    flts = {k[1]: t for k, t in roles.items() if isinstance(k, tuple)}
-    slots = {i: ("p", i, t) for i, t in ints.items()}
-    nxt = 0 if layout == "pack" else max(ints, default=-1) + 1
-    for i in range(max(flts, default=-1) + 1):
-        while nxt in slots:
-            nxt += 1
-        t = flts.get(i, "float")
-        slots[nxt] = ("f", i, t if t in ("float", "double") else "float")
-        nxt += 1
-    params = []
-    for k in range(max(slots, default=-1) + 1):
-        kind, i, t = slots.get(k, ("p", k, "int"))
-        params.append("%s%s%d" % (ptr_name(t), kind, i))
-    # the prototypes of the callees
-    protos, local = {}, set()
-    for i, c in enumerate(calls):
-        types = tuple(arg_type(c["snap"][j], roles, ptrloads, ctype) for j in range(c["n"]))
-        p = (ctype[i], types)
-        if protos.setdefault(c["target"], p) != p:
-            return None
-        if c["local"]:
-            local.add(c["target"])
-    head = ""
-    for g in sorted(globals_of(events, calls, ret)):
-        head += "extern char g_%08X[];\n" % g
-    for t, (rt, types) in sorted(protos.items()):
-        head += "extern %s{callee:%X}(%s);\n" % (ptr_name(rt), t,
-                                                 ", ".join(types) if types else "void")
-        if t in local:
-            head = head[:-2] + HIDDEN + ";\n"
-    if head:
-        head += "\n"
+    params = params_of(roles, layout)
+    head = head_of(events, calls, [ret], roles, ptrloads, ctype)
+    if head is None:
+        return None
     sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")
     return head + sig + "\n{\n" + "".join("    %s\n" % s for s in body) + "}\n"
 

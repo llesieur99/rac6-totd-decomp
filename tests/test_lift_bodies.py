@@ -207,10 +207,11 @@ def words(*ws):
     return b"".join(struct.pack(">I", w) for w in ws)
 
 
-def relocatable(text, functions, relocations, undefined):
-    """A minimal big-endian relocatable ELF64: `.text`, its relocations, a
-    symbol table.  functions: (name, offset, size); relocations: (offset,
-    type, symbol name); undefined: names of undefined symbols."""
+def relocatable(text, functions, relocations, undefined, section=".text"):
+    """A minimal big-endian relocatable ELF64: a code section (`.text`, or
+    the name given), its relocations, a symbol table.  functions: (name,
+    offset, size); relocations: (offset, type, symbol name); undefined:
+    names of undefined symbols."""
     strtab = b"\0"
     names = {}
     for name in [f[0] for f in functions] + list(undefined):
@@ -227,9 +228,10 @@ def relocatable(text, functions, relocations, undefined):
     symtab = b"".join(symbols)
     rela = b"".join(struct.pack(">QQq", off, (index[sym] << 32) | typ, 0)
                     for off, typ, sym in relocations)
-    shstr = b"\0.text\0.rela.text\0.symtab\0.strtab\0.shstrtab\0"
-    offs = {n: shstr.index(n.encode() + b"\0") for n in
-            (".text", ".rela.text", ".symtab", ".strtab", ".shstrtab")}
+    shstr = b"\0" + section.encode() + b"\0.rela.text\0.symtab\0.strtab\0.shstrtab\0"
+    offs = {n: shstr.index(b"\0" + n.encode() + b"\0") + 1 for n in
+            (".rela.text", ".symtab", ".strtab", ".shstrtab")}
+    offs[".text"] = 1
     body = bytearray(64)
     placed = {}
     for name, data in ((".text", text), (".rela.text", rela), (".symtab", symtab),
@@ -259,6 +261,15 @@ class ScreenTest(unittest.TestCase):
         self.assertEqual(funcs["f1"], (words(0x38600000, BLR), []))
         self.assertEqual(funcs["f2"], (words(0x48000001, NOP), [(0, 10, "sub_10200_0")]))
 
+    def test_elf_functions_in_sections_of_their_own(self):
+        text = words(0x48000001, NOP, BLR)
+        data = relocatable(text, [(".f2", 0, 12)], [(0, 10, "sub_10200_0")], ["sub_10200_0"],
+                           section=".text.f2")
+        self.assertEqual(ppu_screen.elf_functions(data),
+                         {"f2": (text, [(0, 10, "sub_10200_0")])})
+        data = relocatable(text, [(".f2", 0, 12)], [], [], section=".data")
+        self.assertEqual(ppu_screen.elf_functions(data), {})
+
     def test_equal_words(self):
         self.assertTrue(ppu_screen.compare(0x10000, words(0x38600000, BLR), [],
                                            words(0x38600000, BLR)))
@@ -276,6 +287,17 @@ class ScreenTest(unittest.TestCase):
         # the TOC restore stands only after a call
         self.assertFalse(ppu_screen.compare(0x10000, words(NOP), [],
                                             words(ppu_screen.TOC_RESTORE)))
+
+    def test_tail_call_by_its_target(self):
+        jump = bl(0x10004, 0x10200) & ~1
+        rel = [(4, ppu_screen.R_PPC64_REL24, "sub_10200_7")]
+        self.assertTrue(ppu_screen.compare(0x10000, words(0x7C0802A6, 0x48000000), rel,
+                                           words(0x7C0802A6, jump)))
+        # a call does not stand for a jump, nor a jump for a call
+        self.assertFalse(ppu_screen.compare(0x10000, words(0x7C0802A6, 0x48000001), rel,
+                                            words(0x7C0802A6, jump)))
+        self.assertFalse(ppu_screen.compare(0x10000, words(0x7C0802A6, 0x48000000), rel,
+                                            words(0x7C0802A6, jump | 1)))
 
     def test_differences(self):
         body = words(0x38600000, 0x38800000, BLR)
@@ -299,9 +321,10 @@ class ScreenTest(unittest.TestCase):
     def test_unit_text(self):
         index = {}
         parts = ppu_screen.unit_text([(0x10000, "000|k", "-O2", "void {fn}(void)\n{\n"
-                                       "    {callee:10200}();\n}\n")], "t0_0", index)
+                                       "    {callee:10200}(g_10230000);\n}\n")], "t0_0",
+                                     index)
         self.assertEqual(index, {("t0_0", "c_10000_0"): (0x10000, "000|k")})
-        self.assertIn("sub_10200_10000_0();", parts["c_10000_0"])
+        self.assertIn("sub_10200_10000_0(g_10230000_10000_0);", parts["c_10000_0"])
 
     def test_failing_functions(self):
         err = ("t0_0.c: In function 'c_10000_0':\nt0_0.c:3: error: expected ';'\n"

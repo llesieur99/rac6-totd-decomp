@@ -9,13 +9,20 @@ retail bytes at its address:
 
 * a call (`R_PPC64_REL24`) matches when the retail `bl` goes to the
   address the callee's name says - the candidates name a callee
-  `sub_XXXXXX_<tag>`, after its address;
+  `sub_XXXXXX_<tag>`, after its address; a tail call, a `b`, the same
+  way, when the retail word is a `b` too;
 * a TOC access (`R_PPC64_TOC16`, `R_PPC64_TOC16_DS`) matches on the rest
   of the instruction: the displacement is the link's, and the screen does
   not link;
 * the `nop` after a call matches the TOC restore the link step writes
   there (docs/ABI.md);
 * every other word must be equal, and the length must be the function's.
+
+The callees and the globals of a candidate are renamed after it, so that
+candidates that declare them differently share a unit, and each function
+is compiled in a section of its own (`-ffunction-sections`): a label the
+compiler aligns falls where it falls when the function is alone in its
+file, whatever comes before it in the unit.
 
 It is a screen, not the gate: what it keeps still goes through
 `verify_bodies.py`, which links each candidate at its address with its
@@ -45,12 +52,16 @@ R_PPC64_TOC16_DS = 63
 NOP = 0x60000000
 TOC_RESTORE = 0xE8410028
 # the options of the gate's compile step, with the candidate's flags after
-COMPILE = ["-c", "-nostdinc", "-fno-builtin"]
+# each function in a section of its own, as alone in its file at the gate:
+# the alignment of a label inside it does not depend on where the function
+# falls in the unit
+COMPILE = ["-c", "-nostdinc", "-fno-builtin", "-ffunction-sections"]
 
 
 def elf_functions(data: bytes) -> dict[str, tuple[bytes, list[tuple[int, int, str]]]]:
     """{symbol name: (bytes, relocations)} for the functions of the `.text`
-    of a relocatable ELF64; a relocation is (offset in the function, type,
+    sections of a relocatable ELF64 - `.text`, and the `.text.<name>` of
+    `-ffunction-sections`; a relocation is (offset in the function, type,
     symbol name)."""
     shoff = struct.unpack_from(">Q", data, 0x28)[0]
     shentsize, shnum, shstrndx = struct.unpack_from(">3H", data, 0x3A)
@@ -66,7 +77,7 @@ def elf_functions(data: bytes) -> dict[str, tuple[bytes, list[tuple[int, int, st
     def sname(i):
         return cstr(secs[shstrndx][2] + secs[i][0])
 
-    text = [i for i in range(shnum) if sname(i) == ".text"][0]
+    texts = {i for i in range(shnum) if sname(i) == ".text" or sname(i).startswith(".text.")}
     symtab = [i for i, s in enumerate(secs) if s[1] == 2][0]
     strs = secs[secs[symtab][4]]
     symbols = []
@@ -74,19 +85,19 @@ def elf_functions(data: bytes) -> dict[str, tuple[bytes, list[tuple[int, int, st
         st_name, st_info, _other, st_shndx, st_value, st_size = struct.unpack_from(
             ">IBBHQQ", data, secs[symtab][2] + 24 * k)
         symbols.append((cstr(strs[2] + st_name), st_info, st_shndx, st_value, st_size))
-    relocs = []
+    relocs = defaultdict(list)
     for s in secs:
-        if s[1] == 4 and s[5] == text:
+        if s[1] == 4 and s[5] in texts:
             for k in range(s[3] // 24):
                 r_off, r_info, _addend = struct.unpack_from(">QQq", data, s[2] + 24 * k)
-                relocs.append((r_off, r_info & 0xFFFFFFFF, symbols[r_info >> 32][0]))
+                relocs[s[5]].append((r_off, r_info & 0xFFFFFFFF, symbols[r_info >> 32][0]))
     out = {}
-    base = secs[text][2]
     for name, info, shndx, value, size in symbols:
-        if shndx != text or (info & 15) != 2:
+        if shndx not in texts or (info & 15) != 2:
             continue
+        base = secs[shndx][2]
         body = data[base + value: base + value + size]
-        rel = [(r - value, t, n) for r, t, n in relocs if value <= r < value + size]
+        rel = [(r - value, t, n) for r, t, n in relocs[shndx] if value <= r < value + size]
         out[name.lstrip(".")] = (body, rel)
     return out
 
@@ -97,7 +108,8 @@ def word_matches(address: int, i: int, w: int, r: int, rel_at: dict) -> bool:
     if i in rel_at:
         t, n = rel_at[i]
         if t == R_PPC64_REL24:
-            if (r & 0xFC000003) != 0x48000001:
+            # a `bl`, or a `b` for a tail call: the link bit as the candidate's
+            if (r & 0xFC000002) != 0x48000000 or (r & 1) != (w & 1):
                 return False
             d = r & 0x03FFFFFC
             if d & 0x02000000:
@@ -142,6 +154,9 @@ def unit_text(chunk: list[tuple[int, str, str, str]], name: str,
         index[(name, fn)] = (address, key)
         tag = "%X_%d" % (address, j)
         code = re.sub(r"\{callee:([0-9A-F]+)\}", r"sub_\1_{tag}", code)
+        # a global, too, is the candidate's own: two candidates may declare
+        # it with two types
+        code = re.sub(r"\bg_([0-9A-F]{8})\b", r"g_\1_{tag}", code)
         parts[fn] = code.replace("{fn}", fn).replace("{tag}", tag)
     return parts
 
@@ -211,6 +226,11 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
             bad = failing_functions(err)
             if not bad:
                 raise RuntimeError("unit %s failed: %s" % (name, err[-2000:]))
+            if "internal compiler error" in err:
+                # gcc stops at the first crash: the other variants of the
+                # function would most likely crash it again, one by one
+                crashed = {index[(name, fn)][0] for fn in bad if (name, fn) in index}
+                bad |= {fn for fn in texts[name] if index.get((name, fn), (None,))[0] in crashed}
             for fn in bad:
                 texts[name].pop(fn, None)
             failed.append((name, flags))
