@@ -91,38 +91,46 @@ def elf_functions(data: bytes) -> dict[str, tuple[bytes, list[tuple[int, int, st
     return out
 
 
+def word_matches(address: int, i: int, w: int, r: int, rel_at: dict) -> bool:
+    """Whether the candidate's word `w` at offset `i` stands for the
+    retail word `r`, under the screen's rules."""
+    if i in rel_at:
+        t, n = rel_at[i]
+        if t == R_PPC64_REL24:
+            if (r & 0xFC000003) != 0x48000001:
+                return False
+            d = r & 0x03FFFFFC
+            if d & 0x02000000:
+                d -= 0x04000000
+            m = re.match(r"\.?sub_([0-9A-Fa-f]+)", n)
+            return bool(m) and int(m.group(1), 16) == address + i + d
+        if t == R_PPC64_TOC16:
+            return (w & 0xFFFF0000) == (r & 0xFFFF0000)
+        if t == R_PPC64_TOC16_DS:
+            return (w & 0xFFFF0003) == (r & 0xFFFF0003)
+        return False
+    return w == r or (w == NOP and r == TOC_RESTORE and i - 4 in rel_at)
+
+
+def differences(address: int, body: bytes, rel: list[tuple[int, int, str]],
+                retail: bytes) -> list[int]:
+    """The offsets of the words that differ, over the shorter of the two
+    (the lengths are compared apart)."""
+    # a TOC16 relocation applies to the instruction's low half-word (+2)
+    rel_at = {o & ~3: (t, n) for o, t, n in rel}
+    out = []
+    for i in range(0, min(len(body), len(retail)) - 3, 4):
+        w = int.from_bytes(body[i:i + 4], "big")
+        r = int.from_bytes(retail[i:i + 4], "big")
+        if not word_matches(address, i, w, r, rel_at):
+            out.append(i)
+    return out
+
+
 def compare(address: int, body: bytes, rel: list[tuple[int, int, str]], retail: bytes) -> bool:
     """True when the object code is the retail code, under the screen's
     rules (see the module's description)."""
-    if len(body) != len(retail):
-        return False
-    # a TOC16 relocation applies to the instruction's low half-word (+2)
-    rel_at = {o & ~3: (t, n) for o, t, n in rel}
-    for i in range(0, len(body), 4):
-        w = int.from_bytes(body[i:i + 4], "big")
-        r = int.from_bytes(retail[i:i + 4], "big")
-        if i in rel_at:
-            t, n = rel_at[i]
-            if t == R_PPC64_REL24:
-                if (r & 0xFC000003) != 0x48000001:
-                    return False
-                d = r & 0x03FFFFFC
-                if d & 0x02000000:
-                    d -= 0x04000000
-                m = re.match(r"\.?sub_([0-9A-Fa-f]+)", n)
-                if not m or int(m.group(1), 16) != address + i + d:
-                    return False
-            elif t == R_PPC64_TOC16:
-                if (w & 0xFFFF0000) != (r & 0xFFFF0000):
-                    return False
-            elif t == R_PPC64_TOC16_DS:
-                if (w & 0xFFFF0003) != (r & 0xFFFF0003):
-                    return False
-            else:
-                return False
-        elif w != r and not (w == NOP and r == TOC_RESTORE and i - 4 in rel_at):
-            return False
-    return True
+    return len(body) == len(retail) and not differences(address, body, rel, retail)
 
 
 def unit_text(chunk: list[tuple[int, str, str, str]], name: str,
@@ -170,11 +178,13 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
 
 def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int, int],
            work: str, cell: str, image: str | None, batch: int = 400,
-           keep: bool = False) -> dict:
+           keep: bool = False, detail: bool = False) -> dict:
     """{(address, key): True or False} for every candidate (address, key,
     flags, code): True when its object code is the retail code at the
-    address and as long as the function (`sizes`).  The units are compiled
-    in a directory of `work`, removed at the end unless `keep`."""
+    address and as long as the function (`sizes`).  With `detail`, the
+    value is (that answer, the object code, its relocations), or None when
+    the candidate did not compile.  The units are compiled in a directory
+    of `work`, removed at the end unless `keep`."""
     os.makedirs(work, exist_ok=True)
     run = tempfile.mkdtemp(prefix="screen-", dir=work)
     groups = defaultdict(list)
@@ -219,11 +229,12 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
             if n != name:
                 continue
             if fn not in funcs:
-                result[(a, key)] = False
+                result[(a, key)] = None if detail else False
                 continue
             body, rel = funcs[fn]
             retail = elf.read_vaddr(a, len(body))
-            result[(a, key)] = len(body) == sizes[a] and compare(a, body, rel, retail)
+            ok = len(body) == sizes[a] and compare(a, body, rel, retail)
+            result[(a, key)] = (ok, body, rel) if detail else ok
     if not keep:
         shutil.rmtree(run, ignore_errors=True)
     return result

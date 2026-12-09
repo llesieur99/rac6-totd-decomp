@@ -28,8 +28,10 @@ The steps, in the order they are run (every path below is the default):
   lays a file's entries from one slot); a global outside the writable
   data segment (a string literal or a function descriptor is left for
   later); a function the package table places (its claim must name the
-  package, which this chain does not measure); a function src/text
-  already claims.  The others become drafts the gate reads.
+  package, which this chain does not measure); a callee declared hidden,
+  which stands for a routine of the function's own file (docs/STATE.md,
+  what is left); a function src/text already claims.  The others become
+  drafts the gate reads.
 * the gate decides: only a draft it matches on the disc is written.
 * `controls` writes three folders the gate must refuse on every file: the
   slot moved by one entry; every TOC entry's content changed - a global's
@@ -301,6 +303,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             why["an address outside the writable data segment"] += 1
         elif a in table:
             why["a function the package table places"] += 1
+        elif ppu_lift.HIDDEN in m["code"]:
+            why["a callee of its own file"] += 1
         else:
             keep[a] = m
     out = os.path.join(args.work, "drafts")

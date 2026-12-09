@@ -54,6 +54,12 @@ STORES = {"stw": "unsigned int", "stb": "unsigned char", "sth": "unsigned short"
 FLAGS = "-O2 -falign-functions=4"
 FLAG_SETS = [FLAGS, FLAGS + " -frename-registers", "-O1 -falign-functions=4"]
 MAX_VARIANTS = 400
+# what follows a call to a function the compiler does not know: a nop, which
+# the linker makes the restore of the TOC pointer when the callee needs it
+NOP_WORD, TOC_RESTORE_WORD = 0x60000000, 0xE8410028
+# how a callee is declared when the compiler knew it bound locally: no nop
+# after its calls, and a call last in the function becomes a jump
+HIDDEN = ' __attribute__((visibility("hidden")))'
 # the registers a call does not preserve
 VOLATILE = [("r", 0)] + [("r", i) for i in range(4, 13)] + [("f", i) for i in range(0, 14)]
 
@@ -171,14 +177,23 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
             raise Unknown("dead register %s%d" % r)
         return regs[r]
 
-    def call(callee, tail=False):
+    def call(callee, tail=False, local=False):
         snap = {i: regs.get(("r", 3 + i)) for i in range(8)}
         lo = max([r[1] - 3 + 1 for r in since if r[0] == "r" and 3 <= r[1] <= 10], default=0)
         hi = lo
         while hi < 8 and hi < lo + 2 and snap.get(hi) is not None and snap[hi].kind in ("P", "C"):
             hi += 1
+        # The highest register written before the call may be a temporary
+        # (a copy, or a value just stored), not an argument: fewer arguments
+        # are tried too, down to two less, and never past a register that
+        # holds no value.
+        live = next((i for i in range(8) if snap[i] is None), 8)
+        fewer = [n for n in range(lo - 1, lo - 3, -1) if 0 <= n <= live]
+        if lo > live:
+            fewer = sorted(set(fewer) | {live}, reverse=True)
         idx = len(calls)
-        calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "tail": tail})
+        calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
+                      "tail": tail, "local": local or tail})
         events.append(("call", idx))
         for r in VOLATILE:
             regs.pop(r, None)
@@ -225,7 +240,10 @@ def lift(rows: list, address: int, target: Target) -> Lifted:
                 continue
             raise Unknown("stack load")
         if mn == "bl":
-            call(branch_target(w, address + 4 * k))
+            # the compiler leaves no nop after a call to a function that
+            # binds locally
+            call(branch_target(w, address + 4 * k),
+                 local=words[k + 1] not in (NOP_WORD, TOC_RESTORE_WORD))
             continue
         # the TOC: the address of a global, or a float constant
         if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith("(r2)"):
@@ -624,18 +642,22 @@ def render(lifted: Lifted, plan) -> str | None:
         kind, i, t = slots.get(k, ("p", k, "int"))
         params.append("%s%s%d" % (ptr_name(t), kind, i))
     # the prototypes of the callees
-    protos = {}
+    protos, local = {}, set()
     for i, c in enumerate(calls):
         types = tuple(arg_type(c["snap"][j], roles, ptrloads, ctype) for j in range(c["n"]))
         p = (ctype[i], types)
         if protos.setdefault(c["target"], p) != p:
             return None
+        if c["local"]:
+            local.add(c["target"])
     head = ""
     for g in sorted(globals_of(events, calls, ret)):
         head += "extern char g_%08X[];\n" % g
     for t, (rt, types) in sorted(protos.items()):
         head += "extern %s{callee:%X}(%s);\n" % (ptr_name(rt), t,
                                                  ", ".join(types) if types else "void")
+        if t in local:
+            head = head[:-2] + HIDDEN + ";\n"
     if head:
         head += "\n"
     sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")
@@ -669,6 +691,11 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     order_sets = list(itertools.islice(itertools.product(*[seg_orders(n) for n in counts]), 60))
     arity_sets = list(itertools.islice(itertools.product(
         *[range(c["arity"][0], c["arity"][1] + 1) for c in calls]), 8))
+    # then the combinations with fewer arguments, after all the others
+    more = [a for a in itertools.islice(itertools.product(
+        *[list(range(c["arity"][0], c["arity"][1] + 1)) + c["fewer"] for c in calls]), 64)
+        if a not in arity_sets]
+    arity_groups = (arity_sets, more[:8])
     rets = [None]
     if ("r", 3) in written:
         rets = [None, "r3"]
@@ -678,8 +705,8 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
         e[0] == "store" and e[1] in ("float", "double") for e in events)
     layouts = ("pack", "after") if has_float else ("pack",)
     out, seen = [], set()
-    for ret in rets:
-        for arity in arity_sets:
+    for group in arity_groups:
+        for ret, arity in itertools.product(rets, group):
             for local_mode in ("ptr", "none", "all"):
                 for orders in order_sets:
                     for layout in layouts:

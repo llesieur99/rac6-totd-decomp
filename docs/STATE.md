@@ -68,9 +68,8 @@
 > promoted on the disc only: 229 that read the TOC - 203 the address of a
 > global of the writable data segment, 26 a float constant - from the
 > lifter, which now reads the TOC, and 110 of the functions the stubs
-> made ready, which call through them.  The project has
-> **2,349 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 1,609 are claimed on the disc only.  See
+> made ready, which call through them: 2,349 bodies on the disc then,
+> 740 of them matched in the package too.  See
 > [src/README.md](../src/README.md).
 >
 > **The tools** (8 December 2026): the compiler's recipe is in the
@@ -87,6 +86,32 @@
 > of src/text.  Run again on the list the 339 bodies above came from, it
 > writes their 339 files again, byte for byte.  The decoded instructions
 > and the drafts stay in `work/lift/`.
+>
+> **What the lifter misses** (8 December 2026): the closest variant of
+> each lifted function that does not match is compiled and compared with
+> the disc word by word (`ppu_screen.screen` with `detail`, and
+> `ppu_screen.differences`).  A register written before a call can be a
+> temporary rather than an argument, so the lifter now tries one and two
+> arguments less too, after its other variants, and **55 functions are
+> promoted** with it, on the disc only.  The project has
+> **2,404 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 1,664 are claimed on the disc only.  A call to a
+> routine of the function's own file is reproduced when the callee is
+> declared hidden, and those functions wait for the routine (see *What
+> is left, and why*).  **Most of the rest is C++.**  Of the 4,135 lifted
+> functions whose variants compile, 1,988 store an address read from the
+> TOC at offset 0 of their first argument - the pointer to a virtual
+> table - and differ in the register that carries it, or in a second
+> store through the zero-extended pointer: they are constructors and
+> destructors.  Compiled as C++, `struct A { virtual ~A() {} };` and
+> `struct B : A { virtual ~B(); };` give `B::~B() {}` the disc's code at
+> 0x15828 exactly, with both flag sets of the family, and the sixteen
+> shapes the constructors and destructors of a small family of class
+> hierarchies compile to are the code of 1,476 of the functions left on
+> the disc, TOC displacements and call targets aside; the deleting
+> destructors among them call one of a few routines, 463 of them the one
+> at 0x13D20.  The gate compiles C, and one function per file: C++
+> sources, with the function chosen by its symbol, are the next step.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
@@ -233,8 +258,15 @@ file.**  The compiler leaves no patch point after such a call, and the
 patch point of the linker's TOC rule.  The routines are 140 to 188 bytes
 long - the same routine with different constants, a family of their own -
 and they have to be reproduced first, because the compiler inlines a
-static function whose body is trivial.  The thirteen wrappers above and
-the eight of these families are parked in
+static function whose body is trivial.  The same rule reaches further
+than these families: a callee declared
+`__attribute__((visibility("hidden")))` binds locally, and the compiler
+then leaves no patch point after the call and turns a call that ends
+the function into a jump.  That declaration reproduces the code of the
+functions the lifter's chain sets aside as calling "a callee of its own
+file" (`tools/lift_bodies.py`), but it stands for the routine's
+definition in the file: they wait for the routine.  The thirteen
+wrappers above and the eight of these families are parked in
 [`nonmatching/text/sub_769954.c`](../nonmatching/text/sub_769954.c) and
 [`nonmatching/text/sub_75F800.c`](../nonmatching/text/sub_75F800.c).
 

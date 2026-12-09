@@ -2360,15 +2360,70 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_8306C8.c`](text/sub_8306C8.c) | a setter | `0x8306C8` | - | 12 | **byte-exact on the disc** |
 | [`text/sub_832960.c`](text/sub_832960.c) | a setter | `0x832960` | - | 12 | **byte-exact on the disc** |
 | [`text/sub_832970.c`](text/sub_832970.c) | a setter | `0x832970` | - | 12 | **byte-exact on the disc** |
+| [`text/sub_149E8.c`](text/sub_149E8.c) | a routine of three calls | `0x149E8` | - | 92 | **byte-exact on the disc** |
+| [`text/sub_24E00.c`](text/sub_24E00.c) | a wrapper | `0x24E00` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_24E30.c`](text/sub_24E30.c) | a wrapper | `0x24E30` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_24E60.c`](text/sub_24E60.c) | a wrapper | `0x24E60` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_25C30.c`](text/sub_25C30.c) | a wrapper | `0x25C30` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_57470.c`](text/sub_57470.c) | a wrapper | `0x57470` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_7FA40.c`](text/sub_7FA40.c) | a wrapper | `0x7FA40` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_EBB10.c`](text/sub_EBB10.c) | a routine of three calls | `0xEBB10` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_16D2E0.c`](text/sub_16D2E0.c) | a wrapper | `0x16D2E0` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_1CD500.c`](text/sub_1CD500.c) | a wrapper | `0x1CD500` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_1D2760.c`](text/sub_1D2760.c) | a wrapper | `0x1D2760` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_1FF108.c`](text/sub_1FF108.c) | a routine of two calls | `0x1FF108` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_20C2F8.c`](text/sub_20C2F8.c) | a wrapper | `0x20C2F8` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_20FD90.c`](text/sub_20FD90.c) | a wrapper | `0x20FD90` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_21A268.c`](text/sub_21A268.c) | a wrapper | `0x21A268` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_21EC00.c`](text/sub_21EC00.c) | a wrapper | `0x21EC00` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_235400.c`](text/sub_235400.c) | a wrapper | `0x235400` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_2355F8.c`](text/sub_2355F8.c) | a wrapper | `0x2355F8` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_2394A8.c`](text/sub_2394A8.c) | a routine of three calls | `0x2394A8` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_242388.c`](text/sub_242388.c) | a wrapper | `0x242388` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_24DA88.c`](text/sub_24DA88.c) | a wrapper | `0x24DA88` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_256448.c`](text/sub_256448.c) | a routine of three calls | `0x256448` | - | 100 | **byte-exact on the disc** |
+| [`text/sub_274710.c`](text/sub_274710.c) | a routine of two calls | `0x274710` | - | 104 | **byte-exact on the disc** |
+| [`text/sub_27E158.c`](text/sub_27E158.c) | a wrapper | `0x27E158` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_2E3A68.c`](text/sub_2E3A68.c) | a wrapper | `0x2E3A68` | - | 68 | **byte-exact on the disc** |
+| [`text/sub_2F3928.c`](text/sub_2F3928.c) | a wrapper | `0x2F3928` | - | 68 | **byte-exact on the disc** |
+| [`text/sub_320EE8.c`](text/sub_320EE8.c) | a routine of four calls | `0x320EE8` | - | 108 | **byte-exact on the disc** |
+| [`text/sub_332230.c`](text/sub_332230.c) | a routine of two calls | `0x332230` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_39AD88.c`](text/sub_39AD88.c) | a routine of three calls | `0x39AD88` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_3B1A20.c`](text/sub_3B1A20.c) | a routine of two calls | `0x3B1A20` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_46AB58.c`](text/sub_46AB58.c) | a wrapper | `0x46AB58` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_46AB90.c`](text/sub_46AB90.c) | a wrapper | `0x46AB90` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_46AC38.c`](text/sub_46AC38.c) | a wrapper | `0x46AC38` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_46ADB8.c`](text/sub_46ADB8.c) | a routine of two calls | `0x46ADB8` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_46B328.c`](text/sub_46B328.c) | a wrapper | `0x46B328` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_46B360.c`](text/sub_46B360.c) | a wrapper | `0x46B360` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_46B390.c`](text/sub_46B390.c) | a wrapper | `0x46B390` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_46B3C0.c`](text/sub_46B3C0.c) | a wrapper | `0x46B3C0` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_46B3F8.c`](text/sub_46B3F8.c) | a wrapper | `0x46B3F8` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_46B430.c`](text/sub_46B430.c) | a wrapper | `0x46B430` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_46B460.c`](text/sub_46B460.c) | a wrapper | `0x46B460` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_46B498.c`](text/sub_46B498.c) | a wrapper | `0x46B498` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_46B4F0.c`](text/sub_46B4F0.c) | a wrapper | `0x46B4F0` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_5B3200.c`](text/sub_5B3200.c) | a wrapper | `0x5B3200` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_5C3DF8.c`](text/sub_5C3DF8.c) | a wrapper | `0x5C3DF8` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_5C5988.c`](text/sub_5C5988.c) | a wrapper | `0x5C5988` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_5D1460.c`](text/sub_5D1460.c) | a routine of two calls | `0x5D1460` | - | 72 | **byte-exact on the disc** |
+| [`text/sub_5F5ED0.c`](text/sub_5F5ED0.c) | a wrapper | `0x5F5ED0` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_5F8CF0.c`](text/sub_5F8CF0.c) | a wrapper | `0x5F8CF0` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_6916D8.c`](text/sub_6916D8.c) | a routine of two calls | `0x6916D8` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_6949A0.c`](text/sub_6949A0.c) | a wrapper | `0x6949A0` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_6D969C.c`](text/sub_6D969C.c) | a routine of two calls | `0x6D969C` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_6F1FE0.c`](text/sub_6F1FE0.c) | a wrapper | `0x6F1FE0` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_830690.c`](text/sub_830690.c) | a wrapper | `0x830690` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_832928.c`](text/sub_832928.c) | a wrapper | `0x832928` | - | 52 | **byte-exact on the disc** |
 
-**2,349 byte-exact bodies on the disc, the target; 740 of them matched in
+**2,404 byte-exact bodies on the disc, the target; 740 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, and 47 of
-the twins.  The other 1,609 are claimed on the
+the twins.  The other 1,664 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives
@@ -2590,6 +2645,28 @@ callee or one field offset moved by four bytes, fail on all 110.
 In the package, 104 are placed by the pairing of the two builds; none is
 claimed there, since the package's TOC bases and slots are not measured
 and the package is not run for these sources.  Their headers say so.
+
+**Calls with fewer arguments** (2026-12-08): **55** functions, all on the
+disc only, 3,412 bytes.  A register written just before a call can be a
+temporary - a copy of an argument, a value stored on the way - and not an
+argument the callee takes; the lifter counted it, and the variants of
+those functions either did not match or did not compile.  It now tries
+one and two arguments less too, after the others.  The 55 make calls -
+41 one call, eight two, six three - and 14 of them read the TOC too, the
+address of one of ten globals of the writable data segment.  51 carry
+`-frename-registers`, and the same source without it fails.  The gate
+matched all 55, and their controls fail on every file: the slot moved by
+one entry and every entry's content changed for the 14 that read the
+TOC, one callee or one field offset moved by four bytes for the 41
+others.  The pairing of the two builds places none of them in the
+package.
+
+The lifter also finds functions whose call has no patch point after it,
+or ends the function as a jump: a callee of their own file, which the
+compiler knew bound locally.  Their code is reproduced with the callee
+declared `__attribute__((visibility("hidden")))`, but that declaration
+stands for the routine's definition in the file, so the chain sets them
+aside (see [docs/STATE.md](../docs/STATE.md), what is left).
 
 The first nine wrappers came from one recipe: the compiler of the right
 family, the optimisation level of the file, the link rule and

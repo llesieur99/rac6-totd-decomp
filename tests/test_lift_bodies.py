@@ -119,6 +119,36 @@ class LiftTest(unittest.TestCase):
                       "    {callee:10200}();\n}\n", cs)
         self.assertEqual(ppu_lift.callees(cs[0]), [0x10200])
 
+    def test_fewer_arguments_after_the_others(self):
+        # r4 is written before the call, but only as a temporary
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "lwz r4,8(r3)"), (0, "stw r4,12(r3)"),
+                (bl(a + 20, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.calls[0]["fewer"], [1, 0])
+        two = [i for i, c in enumerate(cs) if "(char *, unsigned int);" in c]
+        one = [i for i, c in enumerate(cs) if "{callee:10200}(p0);" in c]
+        self.assertTrue(two and one)
+        self.assertLess(max(two), min(one))
+
+    def test_a_local_callee_is_hidden(self):
+        a = 0x10000
+        # no nop after the call: the compiler knew the callee bound locally
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        _, cs = codes(rows, a)
+        self.assertIn('extern void {callee:10200}(void) __attribute__((visibility("hidden")));',
+                      cs[0])
+        # a call that ends the function is a jump, to a local callee too
+        _, cs = codes([(0, "addi r3,r3,8"), (0x48000200, "b 0x10204")], a)
+        self.assertIn("{callee:10204}(char *) __attribute__", cs[0])
+        # after a nop, the callee is an ordinary extern
+        _, cs = codes(rows[:4] + [(NOP, "nop")] + rows[4:], a)
+        self.assertNotIn("hidden", cs[0])
+
     def test_flags_order(self):
         _, variants = ppu_lift.lift_variants(rows_of("li r3,0", "blr"), 0x10000,
                                              FakeTarget({}, {}))
@@ -246,6 +276,12 @@ class ScreenTest(unittest.TestCase):
         # the TOC restore stands only after a call
         self.assertFalse(ppu_screen.compare(0x10000, words(NOP), [],
                                             words(ppu_screen.TOC_RESTORE)))
+
+    def test_differences(self):
+        body = words(0x38600000, 0x38800000, BLR)
+        retail = words(0x38600000, 0x38800001, BLR, BLR)
+        self.assertEqual(ppu_screen.differences(0x10000, body, [], retail), [4])
+        self.assertFalse(ppu_screen.compare(0x10000, body, [], retail))
 
     def test_toc_relocations(self):
         # lwz r9,0(r2) against lwz r9,-0x7FF8(r2): the displacement is the link's

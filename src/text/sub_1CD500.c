@@ -1,0 +1,74 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A wrapper: it calls `sub_C7428`.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x001CD500
+ * Extent   : 0x001CD500 .. 0x001CD534 (52 bytes, 13 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * Callee   : `sub_C7428`, at 0x000C7428 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on the disc**, the target.  The 52 bytes at
+ *            0x001CD500 are reproduced.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family, linked at the measured address with the callee at its
+ * retail address, and compared with the retail bytes of the disc:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_1CD500.c
+ *     disc: match: 52 bytes at 0x1CD500
+ *
+ * What the code does
+ * ------------------
+ * It calls `sub_C7428` and passes it six arguments: the 64-bit field at
+ * 0x48 of the object pointed to by the pointer at 0x14 of its first
+ * argument; 2; 26; its fourth argument; its fifth argument; and its sixth
+ * argument.
+ *
+ * The extent
+ * ----------
+ * A frame and one call.  The start is in the module descriptor; the
+ * extent ends at the return, and every byte of it is compared.  The
+ * callee is placed at the address the disc's own `bl` names, and the link
+ * step applies the SDK's call rule.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the prologue keeps the
+ *   link register out of `r0`, as the renaming pass does, and the same
+ *   source without the flag fails (docs/COMPILER.md, the link register).
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
+ * * The callees' prototypes.  They are read from what the code hands over
+ *   and uses: an argument a callee ignores, or a result nothing uses,
+ *   does not show; `void` is written for a result the code drops.
+ * * The return.  `void` is written.  Handing on a 64-bit result gives the
+ *   same bytes and is not ruled out; an `int` or pointer result would be
+ *   extended, and the function would be longer.
+ * * The name.  `sub_1CD500` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+extern void sub_C7428(unsigned long long, int, int, int, int, int);
+
+void sub_1CD500(char *p0, int p1, int p2, int p3, int p4, int p5)
+{
+    char *v0 = *(char *const *)(p0 + 0x14);
+    sub_C7428(*(const unsigned long long *)(v0 + 0x48), 2, 0x1A, p3, p4, p5);
+}
