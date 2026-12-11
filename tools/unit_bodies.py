@@ -386,6 +386,39 @@ class Inputs:
         return runs
 
 
+def forward_tail_calls(members: list[Member], elf: PpuElf) -> None:
+    """A lone relative branch forwards every argument and the return value.
+    Recover its prototype from the local destination, including through a
+    chain of such wrappers. A cycle supplies no independent prototype."""
+    by_address = {m.address: m for m in members}
+    targets = {}
+    for m in members:
+        if m.size != 4:
+            continue
+        word = int.from_bytes(elf.read_vaddr(m.address, 4), "big")
+        dest = ppu_lift.branch_target(word, m.address)
+        if word >> 26 == 18 and word & 3 == 0 and dest in by_address:
+            targets[m.address] = dest
+    for address, dest in targets.items():
+        visited = {address}
+        end = dest
+        while end in targets and end not in visited:
+            visited.add(end)
+            end = targets[end]
+        if end in visited:
+            continue
+        wrapper, callee = by_address[address], by_address[end]
+        proto = definition(callee.name, callee.code)
+        symbol = re.search(r"\b%s(?=\()" % re.escape(callee.name), proto)
+        result = "" if proto[:symbol.start()].strip() == "void" else "return "
+        signature = proto[:symbol.start()] + wrapper.name + proto[symbol.end():]
+        args = ", ".join(name for _, name in params(proto))
+        wrapper.does = ("It forwards its arguments and return value to `%s` "
+                        "with a single relative branch." % by_address[dest].name)
+        wrapper.code = "%s\n{\n    %s%s(%s);\n}\n" % (
+            signature, result, by_address[dest].name, args)
+
+
 def draft_text(members: list[Member], flags: str) -> str:
     """A draft: the claim of each function, the fields of the file once."""
     names = {m.name for m in members}
@@ -482,6 +515,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         if len({m.file_toc for m in members if m.file_toc is not None}) > 1:
             why["two files' own TOCs"] += 1
             continue
+        forward_tail_calls(members, inp.elf)
         name = unit_name(members)
         sets = sorted({m.flags for m in members}, key=ppu_lift.ALL_FLAG_SETS.index)
         for flags in sets:
@@ -609,7 +643,7 @@ def sections(text: str) -> dict[str, str]:
 
 def describe(m: Member, inp: Inputs) -> tuple[str, str]:
     """(title, what it does) of one member."""
-    if m.file:
+    if m.file or m.does:
         return "", m.does
     meta = {"disc": m.address, "size": m.size, "code": m.code, "callees": m.callees,
             "globals": m.globals, "slots": m.slots, "flags": m.flags}

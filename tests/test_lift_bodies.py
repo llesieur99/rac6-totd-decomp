@@ -385,6 +385,22 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn("0xffff00ULL", regular)
         self.assertEqual(ppu_lift.doubleword_mask(60, 3), 0xf00000000000000f)
 
+    def test_global_address_is_widened_before_adding_only_without_a_truncation(self):
+        g = ppu_lift.Node("G", 0x80010000)
+        offset = ppu_lift.Node("A", g, 32)
+        narrowed = ppu_lift.Node("Z", offset)
+        call = {"snap": {0: offset, 1: narrowed}, "fsnap": [], "nf": 0, "since": [0, 1]}
+        self.assertTrue(ppu_lift.has_global_offset([call]))
+        ppu_lift.set_arity(call, 2, "pack", wide_globals=True)
+        first, second = [n for n, _ in call["args"]]
+        self.assertEqual(first.args, ("global-offset", g, 32))
+        self.assertIs(second, narrowed)
+        self.assertEqual(ppu_lift.arg_type(first, {}, set(), {}), "unsigned long long")
+        self.assertEqual(ppu_lift.c_expr(first, ppu_lift.Ctx(set(), {})),
+                         "((unsigned long long)(unsigned int)g_80010000 + 0x20)")
+        ppu_lift.set_arity(call, 2, "pack")
+        self.assertIs(call["args"][0][0], offset)
+
     def test_doubleword_fields_keep_the_high_bits(self):
         self.assertIn("((unsigned long long)p0 << 58)",
                       self.returned("rldicr r3,r3,58,5", "blr"))

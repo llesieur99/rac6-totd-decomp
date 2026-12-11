@@ -163,10 +163,13 @@ def arities(listing: dict, elf=None) -> dict[int, int]:
         if got is not None:
             local[a] = got
     count = {a: max((x - 2 for x in r), default=0) for a, (r, _c) in local.items()}
-    targets = {}
-    for a, (_r, calls) in local.items():
-        targets[a] = [((resolve(elf, t) if elf is not None and t >= 0 else t), free)
-                      for t, free in calls]
+    # A stub has one destination in this ELF, however many routines call it.
+    resolved = {}
+    if elf is not None:
+        dests = {t for _, calls in local.values() for t, _ in calls if t >= 0}
+        resolved = {t: resolve(elf, t) for t in dests}
+    targets = {a: [(resolved.get(t, t), free) for t, free in calls]
+               for a, (_, calls) in local.items()}
     changed = True
     while changed:
         changed = False

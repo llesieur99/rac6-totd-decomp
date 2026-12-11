@@ -1621,7 +1621,7 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
     return body
 
 
-def render(fn: Function, plan) -> str | None:
+def render(fn: Function, plan, prepared=None) -> str | None:
     """One C variant for plan = (arities, ret_kind, local_mode, sides,
     early, cast, fields, join, the stack's choice, layout), or None when
     the plan makes no sense for the function; `fields` is "struct" when the code
@@ -1632,7 +1632,7 @@ def render(fn: Function, plan) -> str | None:
     None when the function keeps nothing on the stack; `layout` places the
     floats among the arguments, as `ppu_lift.call_args` does."""
     try:
-        return render_plan(fn, plan)
+        return render_plan(fn, plan, prepared)
     except (Unknown, KeyError, AttributeError, StopIteration):
         return None
 
@@ -1676,14 +1676,8 @@ def phi_types(wrappers: list, inner: list, ret_kind, ctx, roles, pl, ctype,
     return var, var
 
 
-def render_plan(fn: Function, plan) -> str | None:
-    arities, ret_kind, local_mode, sides, early, cast, fields, join, choice, layout = plan
-    items = fn.joined if join else fn.items
-    if items is None:
-        return None
-    calls = [fn.calls[i] for i in range(len(fn.calls))]
-    for c, n in zip(calls, arities):
-        ppu_lift.set_arity(c, n, layout)
+def render_inputs(fn: Function, items, calls, ret_kind):
+    """Values and types shared by renderings of the same calls and returns."""
     reg = ("r", 3) if ret_kind == "r3" else ("f", 1)
     rets, phis, phi_values = {}, {}, []
     for item in return_items(items):
@@ -1724,8 +1718,9 @@ def render_plan(fn: Function, plan) -> str | None:
             extra += [(loop.init[v], want), (loop.update[v], want)]
         if loop.count is not None:
             extra.append((loop.count[0], "unsigned int" if loop.count[1] else "int"))
-    roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
-                                              [r for r in rets.values()] + phi_values, extra)
+    if extra:
+        roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
+                                                  list(rets.values()) + phi_values, extra)
     for loop in fn.loops:
         bound = loop.count[0] if loop.count is not None else None
         if bound is not None and bound.kind == "P" and roles.get(bound.args[0]) != "char *":
@@ -1744,6 +1739,35 @@ def render_plan(fn: Function, plan) -> str | None:
         vtypes[v] = var_type((reg, 0), v, next(iter(values.values())), roles, ptrloads, ctype)
         if v in shifted and vtypes[v] == "int":
             vtypes[v] = "unsigned int"
+    return rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes
+
+
+def render_plan(fn: Function, plan, prepared=None) -> str | None:
+    arities, ret_kind, local_mode, sides, early, cast, fields, join, choice, layout = plan[:10]
+    wide_globals = len(plan) > 10 and plan[10]
+    items = fn.joined if join else fn.items
+    if items is None:
+        return None
+    calls = [fn.calls[i] for i in range(len(fn.calls))]
+    for c, n in zip(calls, arities):
+        ppu_lift.set_arity(c, n, layout, wide_globals)
+    # Branch orientation, variable placement and field spelling all reuse
+    # this analysis. Bound its memory independently of the number of plans.
+    signature = (fn, tuple(arities), ret_kind, join, layout, wide_globals)
+    if prepared is not None and signature in prepared:
+        inputs = prepared[signature]
+    else:
+        inputs = render_inputs(fn, items, calls, ret_kind)
+        if prepared is not None:
+            if len(prepared) >= 32:
+                del prepared[next(iter(prepared))]
+            prepared[signature] = inputs
+    if inputs is None:
+        return None
+    rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes = inputs
+    reg = ("r", 3) if ret_kind == "r3" else ("f", 1)
+    roles = roles.copy()  # a stack layout can give an argument a name and type of its own
+    ctype = ctype.copy()
     pl = KeyedSet()
     for n in ptrloads:
         pl.add(n)
@@ -2296,20 +2320,22 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     field_modes = ("struct",) if fn.one_path else ("cast", "struct")
     if fn.bitfields:
         field_modes += ("packed",)
+    wide_modes = (False, True) if ppu_lift.has_global_offset(calls) else (False,)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
-               field_modes, (False, True) if fn.joined else (False,), stack, layouts]
+               field_modes, (False, True) if fn.joined else (False,), stack, layouts, wide_modes]
     # Python's len() cannot represent all side masks for 63 or more tests.
     # ranked_plans consumes integer ranges lazily, so use their full size.
     sizes = [1 << n_if if c is side_sets else len(c) for c in choices]
     out, seen, barren = [], set(), 0
+    prepared = {}
     for arity, idx in ranked_plans((arity_sets, more), sizes):
         if barren >= MAX_BARREN:
             break
         barren += 1
-        ret, sides, early, cast, local_mode, fields, join, choice, layout = (
+        ret, sides, early, cast, local_mode, fields, join, choice, layout, wide = (
             c[i] for c, i in zip(choices, idx))
         code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join, choice,
-                           layout))
+                           layout, wide), prepared)
         if not code:
             continue
         k = "%s|%s|%s|%s|%d|%d|%s|%d" % (
@@ -2319,6 +2345,8 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
             k += "|%s%s" % ("".join(map(str, choice[0])), "+" if choice[1] else "")
         if layout != "pack":
             k += "|" + layout
+        if wide:
+            k += "|wide-global"
         once = hoisted(code)
         for kk, cc in ([(k + "|hoisted", once)] if once else []) + [(k, code)]:
             for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None):

@@ -284,7 +284,7 @@ class PlansTest(unittest.TestCase):
     def test_duplicate_sources_do_not_exhaust_a_large_side_space(self):
         fn = ppu_branch.Function(GUARD, ADDRESS, FakeTarget())
         tried = []
-        def duplicate(_fn, plan):
+        def duplicate(_fn, plan, prepared=None):
             tried.append(plan)
             return "void {fn}(void) { }"
         with patch.object(ppu_branch, "count_ifs", return_value=70), \
@@ -309,7 +309,7 @@ class PlansTest(unittest.TestCase):
         fn, _cs = codes(GUARD)
         tried = []
 
-        def nothing(_fn, plan):
+        def nothing(_fn, plan, prepared=None):
             tried.append(plan)
             return None
         render, ppu_branch.render = ppu_branch.render, nothing

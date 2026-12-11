@@ -530,7 +530,12 @@
 > A rotate-and-insert can be written as a C bit field. A doubleword
 > written again through one of its two words uses a union for those
 > overlapping accesses.
-> The project has **7,369 byte-exact bodies** on the disc, 757 of them
+> When a callee receives an address plus an offset before it has been
+> narrowed, the lifter can express the addition in an unsigned doubleword.
+> The compiler then loads the base address from the TOC and adds the offset
+> in a register. A same-file wrapper consisting of one branch forwards the
+> target's arguments and return value.
+> The project has **7,422 byte-exact bodies** on the disc, 757 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

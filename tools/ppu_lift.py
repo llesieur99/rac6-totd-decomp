@@ -1546,10 +1546,24 @@ def agreeing_arities(calls, more=False, count=8, skip=()) -> list[tuple]:
     return out
 
 
-def set_arity(c, n, layout) -> None:
+def global_offset(n):
+    return n is not None and n.kind == "A" and n.args[0].kind == "G" and n.args[1] != 0
+
+
+def has_global_offset(calls):
+    return any(global_offset(n) for c in calls for n in c["snap"].values())
+
+
+def set_arity(c, n, layout, wide_globals=False) -> None:
     """Give a call the arity of a plan."""
     c["n"], c["nfn"] = n if isinstance(n, tuple) else (n, c.get("nf", 0))
-    c["args"] = call_args(c, layout)
+    args = call_args(c, layout)
+    if wide_globals:
+        # The TOC supplies a zero-extended address. If the sum reaches
+        # the call without narrowing, it may be a doubleword argument.
+        args = [(Node("OP", "global-offset", *a.args) if not f and global_offset(a) else a, f)
+                for a, f in args]
+    c["args"] = args
 
 
 def float_type(n, roles, ctype) -> str:
@@ -1724,6 +1738,8 @@ def arg_type(n, roles, ptrloads, ctype):
     if k == "V":
         t = roles.get(("v", n.args[0]), "int")
         return "char *" if t in ("ptr", "load") else t
+    if k == "OP" and n.args[0] == "global-offset":
+        return "unsigned long long"
     if k == "K" or k == "OP":
         return "int"
     if k == "L":
@@ -1876,6 +1892,10 @@ def c_expr(n, ctx):
         ctx.field_statements.extend(lines)
         ctx.local[n] = name + ".word"
         return ctx.local[n]
+    if op == "global-offset":
+        _, base, offset = n.args
+        return "((unsigned long long)(unsigned int)%s %s %s)" % (
+            c_expr(base, ctx), "+" if offset >= 0 else "-", const(abs(offset)))
     if op == "quotient":
         _, t, a, b = n.args
         return "((%s)%s / (%s)%s)" % (t, c_expr(a, ctx), t, c_expr(b, ctx))
@@ -2376,14 +2396,14 @@ def choices_of(frame, homes, events, values) -> list:
     return [(o, p) for p in (False, True) for o in orders]
 
 
-def render(lifted: Lifted, plan, bitfields=False) -> str | None:
+def render(lifted: Lifted, plan, bitfields=False, wide_globals=False) -> str | None:
     """One C variant for plan = (order per segment, arities, ret_kind,
     local_mode, layout, the stack's choice); None when the plan does not
     make sense."""
     events, regs, written, calls = lifted.events, lifted.regs, lifted.written, lifted.calls
     orders, arities, ret_kind, local_mode, layout, choice = plan
     for c, n in zip(calls, arities):
-        set_arity(c, n, layout)
+        set_arity(c, n, layout, wide_globals)
     ret = regs.get(("r", 3)) if ret_kind == "r3" else regs.get(("f", 1)) if ret_kind == "f1" \
         else None
     if ret_kind and ret is None:
@@ -2511,13 +2531,15 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     choices = stack_choices(lifted)
     out, seen = [], set()
     field_modes = (False, True) if lifted.has_inserts else (False,)
+    wide_modes = (False, True) if has_global_offset(calls) else (False,)
     for group in arity_groups:
         for ret, arity in itertools.product(rets, group):
             for local_mode in ("ptr", "none", "all"):
-                for orders, layout, choice, bits in itertools.product(order_sets, layouts, choices, field_modes):
+                for orders, layout, choice, bits, wide in itertools.product(
+                        order_sets, layouts, choices, field_modes, wide_modes):
                     plan = (orders, arity, ret, local_mode, layout, choice)
                     try:
-                        code = render(lifted, plan, bitfields=bits)
+                        code = render(lifted, plan, bitfields=bits, wide_globals=wide)
                     except (Unknown, KeyError, AttributeError):
                         code = None
                     if not code:
@@ -2532,6 +2554,8 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
                         if choice is not None:
                             key += "|%s%s" % ("".join(map(str, choice[0])),
                                               "+" if choice[1] else "")
+                        if wide:
+                            key += "|wide-global"
                         out.append((key + "|bitfield" if bits else key, flags, code))
                         if len(out) >= MAX_VARIANTS:
                             return out

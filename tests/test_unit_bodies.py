@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import unittest
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 
@@ -17,6 +18,27 @@ CALLER = ("extern void {callee:10D10}(char *);\n"
 
 
 class Groups(unittest.TestCase):
+    def test_single_branch_wrappers_forward_the_destination_prototype(self):
+        a = ub.Member(0x1000, "sub_1000", "void sub_1000(void)\n{\n}\n", 4, "-O2",
+                      None, [], [], [])
+        b = ub.Member(0x1004, "sub_1004", "void sub_1004(void)\n{\n}\n", 4, "-O2",
+                      None, [], [], [])
+        c = ub.Member(0x1008, "sub_1008", "float sub_1008(char *p0, float f0)\n{\n"
+                      "    return f0;\n}\n", 12, "-O2", None, [], [], [])
+        elf = SimpleNamespace(read_vaddr=lambda a, n: (0x48000004).to_bytes(4, "big"))
+        ub.forward_tail_calls([a, b, c], elf)
+        self.assertIn("float sub_1000(char *p0, float f0)", a.code)
+        self.assertIn("return sub_1004(p0, f0);", a.code)
+        self.assertIn("return sub_1008(p0, f0);", b.code)
+
+    def test_calls_and_cycles_have_no_forwarded_prototype(self):
+        members = [ub.Member(a, "f%d" % a, "untouched", 4, "-O2", None, [], [], [])
+                   for a in (0x1000, 0x1004, 0x1008)]
+        words = {0x1000: 0x48000004, 0x1004: 0x4bfffffc, 0x1008: 0x4bfffff9}
+        elf = SimpleNamespace(read_vaddr=lambda a, n: words[a].to_bytes(4, "big"))
+        ub.forward_tail_calls(members, elf)
+        self.assertTrue(all(m.code == "untouched" for m in members))
+
     def test_local_callees(self):
         self.assertEqual(ub.local_callees(CALLER), [0x2000])
 
