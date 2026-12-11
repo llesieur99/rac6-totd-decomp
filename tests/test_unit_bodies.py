@@ -54,6 +54,24 @@ class Compose(unittest.TestCase):
                          [("char *", "p0"), ("unsigned int", "p1")])
         self.assertEqual(ub.params("void f(void)"), [])
 
+    def test_a_forwarded_pointer_keeps_its_byte_arithmetic(self):
+        callee = "int sub_1000(struct object *p0)\n{\n    return p0->field;\n}\n"
+        caller = ("int sub_2000(char *p0)\n{\n    if (*(unsigned char *)(p0 + 168))\n"
+                  "        return sub_1000(p0);\n    return 0;\n}\n")
+        code = dict(ub.handed_on([("sub_1000", callee), ("sub_2000", caller)]))["sub_2000"]
+        self.assertIn("sub_2000(char *p0)", code)
+        self.assertIn("(p0 + 168)", code)
+        self.assertIn("sub_1000((struct object *)p0)", code)
+
+    def test_conflicting_pointer_views_are_local_to_their_calls(self):
+        members = [("sub_1", "void sub_1(struct first *p0)\n{\n}\n"),
+                   ("sub_2", "void sub_2(struct second *p0)\n{\n}\n"),
+                   ("sub_3", "void sub_3(int p0)\n{\n    sub_1(p0);\n    sub_2(p0);\n}\n")]
+        code = dict(ub.handed_on(members))["sub_3"]
+        self.assertIn("void sub_3(int p0)", code)
+        self.assertIn("sub_1((struct first *)p0)", code)
+        self.assertIn("sub_2((struct second *)p0)", code)
+
     def test_a_routine_takes_the_arguments_it_ignores(self):
         empty = "void sub_3000(void)\n{\n}\n"
         caller = ("extern void sub_3000(int, unsigned short)" + ppu_lift.HIDDEN + ";\n\n"

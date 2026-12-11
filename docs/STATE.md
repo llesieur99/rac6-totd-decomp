@@ -522,7 +522,10 @@
 > The lifter also recovers an inverted condition bit and can keep a
 > comparison across intervening register operations. One unsigned
 > comparison using an inverted bit is verified in both builds.
-> The project has **7,351 byte-exact bodies** on the disc, 753 of them
+> In the functions of one source file, a caller can pass a byte pointer
+> to a typed callee and still use byte offsets locally. The call uses
+> the callee's type while the caller retains its byte view.
+> The project has **7,361 byte-exact bodies** on the disc, 753 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

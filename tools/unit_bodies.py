@@ -146,25 +146,39 @@ def handed_on(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     out = []
     for name, code in members:
         own = definition(name, code)
-        mine = dict((pn, t) for t, pn in protos[name])
-        new = {}
-        for callee, args in re.findall(r"\b(\w+)\(([^()]*)\)", code[code.index(own):]):
+        head, _, body = code.partition(own)
+        syntax = body_text.outside_literals(body)
+        mine = {pn: t for t, pn in protos[name]}
+        forwards = collections.defaultdict(list)
+        for call in re.finditer(r"\b(\w+)\(([^()]*)\)", syntax):
+            callee = call[1]
             if callee not in protos or callee == name:
                 continue
-            for k, a in enumerate(x.strip() for x in args.split(",")):
-                if a in mine and k < len(protos[callee]):
-                    t = protos[callee][k][0]
-                    if t.endswith("*") and mine[a] != t and new.get(a, t) == t:
-                        new[a] = t
-        if new:
-            proto = own
-            for pn, t in new.items():
+            pos = call.start(2)
+            for raw, (t, _) in zip(call[2].split(","), protos[callee]):
+                pn = raw.strip()
+                if pn in mine and t.endswith("*"):
+                    forwards[pn].append((pos + len(raw) - len(raw.lstrip()), t))
+                pos += len(raw) + 1
+
+        proto, casts = own, []
+        for pn, sites in forwards.items():
+            types = {t for _, t in sites}
+            uses = len(re.findall(r"\b%s\b" % pn, syntax))
+            if len(types) == 1 and uses == len(sites) and not mine[pn].endswith("*"):
+                # The register only passes on a pointer, so the callee gives
+                # its type. An integer parameter would be extended at the call.
+                t = sites[0][1]
                 proto = re.sub(r"[^,(]*\b%s\s*(?=[,)])" % pn,
-                               lambda _m, t=t, pn=pn: (" " if _m.group(0).startswith(" ")
-                                                       else "") + "%s%s" % (
-                                   t if t.endswith("*") else t + " ", pn), proto, count=1)
-            code = code.replace(own, proto, 1)
-        out.append((name, code))
+                               lambda m: (" " if m[0].startswith(" ") else "") + t + pn,
+                               proto, count=1)
+            else:
+                # Change the view at the call, keeping the scale of pointer
+                # arithmetic and the types of all other uses in the caller.
+                casts.extend((pos, "(%s)" % t) for pos, t in sites if mine[pn] != t)
+        for pos, cast in sorted(casts, reverse=True):
+            body = body[:pos] + cast + body[pos:]
+        out.append((name, head + proto + body))
     return out
 
 
