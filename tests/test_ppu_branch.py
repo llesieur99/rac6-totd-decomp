@@ -7,6 +7,7 @@ is tested is how blocks are found, how paths are followed and put back
 together as structured C, and which functions the lifter gives up on.
 """
 
+import itertools
 import os
 import sys
 import re
@@ -116,6 +117,17 @@ class BlocksTest(unittest.TestCase):
         self.assertTrue(ppu_branch.has_branch(EARLY))
         self.assertFalse(ppu_branch.has_branch(program("stw r4,0(r3)", "blr")))
 
+    def test_code_that_reads_a_field_it_writes(self):
+        # one path, a field read and written back: lifted for the field
+        # the code names, the one form that keeps the offset in the access
+        rows = program("lwz r0,8(r3)", "ori r0,r0,4", "stw r0,8(r3)", "blr")
+        self.assertFalse(ppu_branch.has_branch(rows))
+        fn, found = codes(rows)
+        self.assertTrue(fn.one_path)
+        self.assertTrue(found)
+        self.assertIn("p0->f_8 = (p0->f_8 | 4);", found[0])
+        self.assertTrue(all("p0->f_8 = " in c for c in found))
+
     def test_a_call_through_a_pointer_does_not_branch(self):
         self.assertIsNone(ppu_branch.branch_info(0x4E800421, ADDRESS))     # bctrl
         with self.assertRaises(ppu_branch.Unknown):
@@ -186,6 +198,41 @@ class BlocksTest(unittest.TestCase):
                        "stw r0,0(r3)",
                        "blr")
         self.assertEqual(codes(rows), (None, []))
+
+
+class PlansTest(unittest.TestCase):
+    def test_the_sides_of_the_tests(self):
+        sides = ppu_branch.Sides(4)
+        self.assertEqual(len(sides), 16)
+        self.assertEqual([sides[i] for i in range(16)],
+                         list(itertools.product((False, True), repeat=4)))
+
+    def test_the_plans_come_in_the_order_of_their_cost(self):
+        # what sorting the whole product would give, without the product
+        sizes, groups = [2, 3, 1, 2], ([("a",), ("b",)], [("c",)])
+        whole = []
+        for g, group in enumerate(groups):
+            for a, arity in enumerate(group):
+                for idx in itertools.product(*[range(n) for n in sizes]):
+                    whole.append(((g, (a > 0) + sum(i > 0 for i in idx), a) + idx, arity, idx))
+        whole.sort(key=lambda p: p[0])
+        self.assertEqual(list(ppu_branch.ranked_plans(groups, sizes)),
+                         [(arity, idx) for _rank, arity, idx in whole])
+
+    def test_a_function_no_plan_renders_gives_up(self):
+        fn, _cs = codes(GUARD)
+        tried = []
+
+        def nothing(_fn, plan):
+            tried.append(plan)
+            return None
+        render, ppu_branch.render = ppu_branch.render, nothing
+        barren, ppu_branch.MAX_BARREN = ppu_branch.MAX_BARREN, 5
+        try:
+            self.assertEqual(ppu_branch.variants(fn), [])
+        finally:
+            ppu_branch.render, ppu_branch.MAX_BARREN = render, barren
+        self.assertEqual(len(tried), 5)
 
 
 class StructureTest(unittest.TestCase):

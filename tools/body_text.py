@@ -136,6 +136,15 @@ def fold(line: str, cont: int | None = None) -> list[str]:
     raise ValueError("cannot fold: %r" % line)
 
 
+def folded(line: str) -> list[str]:
+    """`fold`, each line deeper than the one before; when the lines run
+    out of room that way, every line after the first one indent deeper."""
+    try:
+        return fold(line)
+    except ValueError:
+        return fold(line, len(line) - len(line.lstrip()) + 8)
+
+
 def nice_float(m) -> str:
     bits = struct.unpack(">I", struct.pack(">f", float(m.group(1))))[0]
     return float_literal(bits)
@@ -145,7 +154,7 @@ def style(code: str) -> str:
     """The code as src/text writes it."""
     out = []
     for line in restyle(code).splitlines():
-        out += fold(line)
+        out += folded(line)
     return "\n".join(out) + "\n"
 
 
@@ -1011,12 +1020,15 @@ EMPTY = re.compile(r"^void \w+\(void\)\n\{\n\}\n*\Z", re.M)
 
 def arity_text(m: dict, lifted, ctx: Context) -> list[str]:
     """For each callee the code hands fewer arguments than the registers
-    the caller wrote before the call, the measure that says so."""
+    the caller wrote before the call, the measure that says so; for each
+    it hands more than its own code reads, the registers that say so."""
     calls = lifted.calls.values() if isinstance(lifted.calls, dict) else lifted.calls
-    written = {}
+    written, unread = {}, {}
     for c in calls:
         if c.get("target") is not None and c.get("since"):
             written.setdefault(c["target"], set()).update(c["since"])
+        if c.get("target") is not None and c.get("unread"):
+            unread.setdefault(c["target"], set()).update(c["unread"])
     out = []
     for alias, address in m["callees"]:
         decl = re.search(r"^extern [^;]*\b%s\(([^)]*)\);" % re.escape(alias), m["code"], re.M)
@@ -1024,6 +1036,14 @@ def arity_text(m: dict, lifted, ctx: Context) -> list[str]:
             continue
         given = 0 if decl.group(1).strip() in ("", "void") else decl.group(1).count(",") + 1
         known = ctx.arity(address)
+        extra = sorted(i for i in unread.get(address, ()) if known is not None and known <= i < given)
+        if extra:
+            out.append("The arguments of `%s`.  The code hands it %s, more than the %s its own "
+                       "code reads (docs/ABI.md, a routine's arity): no instruction reads what "
+                       "the caller wrote in %s before the call, and the compiler keeps no value "
+                       "nothing uses." % (alias, num(given), num(known) if known else "none",
+                                          ", ".join("`r%d`" % (3 + i) for i in extra)))
+            continue
         past = sorted(i for i in written[address] if i >= given)
         if known is None or given != known or not past:
             continue

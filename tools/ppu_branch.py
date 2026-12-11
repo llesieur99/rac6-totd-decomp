@@ -61,6 +61,11 @@ from ppu_elf import PpuElf  # noqa: E402
 BLR_WORD = 0x4E800020
 MAX_PATHS = 8
 MAX_VARIANTS = 400
+# the plans a function renders before it gives up when none gives a
+# source: over 216 functions of the disc that give one, the first came
+# by the 137th plan, while the 24 that give none took 88% of the time,
+# up to 663,552 plans each
+MAX_BARREN = 2000
 BITS = ("lt", "gt", "eq", "so")
 # the relation a path's condition gives, by bit and value, and its negation
 RELATIONS = {("lt", True): "<", ("lt", False): ">=", ("gt", True): ">", ("gt", False): "<=",
@@ -71,8 +76,9 @@ RELATIONS = {("lt", True): "<", ("lt", False): ">=", ("gt", True): ">", ("gt", F
 
 # ---------------------------------------------------------------- the blocks
 def has_branch(rows: list) -> bool:
-    """Whether the code has a conditional branch or a conditional return."""
-    for w, _t in rows:
+    """Whether the code has a conditional branch or a conditional return,
+    other than those of a conversion (ppu_lift.long_conversions)."""
+    for w, _t in ppu_lift.long_conversions(rows):
         op = w >> 26
         if op == 16:
             return True
@@ -581,14 +587,60 @@ def paths(bl: dict[int, Block], rows: list, address: int,
 
 
 # ---------------------------------------------------------------- keys
-def key(n) -> tuple:
+# the number of each structure a key was given, and the key of each value
+# already keyed, with the value: a value many others share is keyed once,
+# where keys made of keys would be built and hashed again at each use
+INTERNED: dict = {}
+STRUCTURES: list = []
+KEYED: dict = {}
+
+
+class Key:
+    """The one key of a structure (`interned`): two keys are equal when
+    they are the same, and never equal a value of the code."""
+    __slots__ = ("number",)
+
+    def __init__(self, number: int):
+        self.number = number
+
+    def __repr__(self):
+        return "Key(%d)" % self.number
+
+
+def key(n):
     """A value's identity across the paths: a load by its instruction, a
-    call by its id, the rest by what it is made of."""
+    call by its id, the rest by what it is made of - one number for one
+    structure."""
     if not isinstance(n, Node):
-        return ("v", n)
+        return interned(("v", n))
+    hit = KEYED.get(id(n))
+    if hit is not None and hit[0] is n:
+        return hit[1]
     if n.kind == "L":
-        return ("L", n.args[0], key(n.args[1]), n.args[2], getattr(n, "at", None))
-    return (n.kind,) + tuple(key(a) for a in n.args)
+        k = interned(("L", n.args[0], key(n.args[1]), n.args[2], getattr(n, "at", None)))
+    else:
+        k = interned((n.kind,) + tuple(key(a) for a in n.args))
+    KEYED[id(n)] = (n, k)
+    return k
+
+
+def interned(parts: tuple):
+    """The number of a structure; the structure itself when it cannot be
+    hashed."""
+    try:
+        k = INTERNED.get(parts)
+    except TypeError:
+        return parts
+    if k is None:
+        k = INTERNED[parts] = Key(len(STRUCTURES))
+        STRUCTURES.append(parts)
+    return k
+
+
+def expand(k) -> tuple:
+    """The structure a key stands for, the keys in it expanded too."""
+    parts = STRUCTURES[k.number] if type(k) is Key else k
+    return tuple(expand(x) if type(x) is Key else x for x in parts)
 
 
 class Keyed(dict):
@@ -655,6 +707,7 @@ class Function:
     show which variables a round reads and what it leaves in them."""
 
     def __init__(self, rows: list, address: int, target: ppu_lift.Target):
+        rows = ppu_lift.long_conversions(rows)
         try:
             self.build(rows, address, target, True)
         except Unknown:
@@ -663,7 +716,7 @@ class Function:
             self.__dict__.clear()
             self.build(rows, address, target, False)
         # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
-        self.fast = any(t.split()[0] in ppu_lift.FAST_ONLY for _w, t in rows if t)
+        self.fast = ppu_lift.fast_of([t for _w, t in rows])
 
     def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool) -> None:
         """Lift the function.  With `guards_too`, the test that only lets
@@ -751,8 +804,9 @@ class Function:
         self.ipdom = postdominators(outer, live)
         self.preds = preds_of(outer, live)
         ps = paths(outer, rows, address, row_addr, self.entry)
-        if len(ps) < 2 and not self.loops:
-            raise Unknown("no branch")
+        # code with one path: lifted here for the fields it names
+        # (lift_bodies.py lift --fields)
+        self.one_path = len(ps) < 2 and not self.loops
         ids: dict[int, int] = {}
         self.calls: dict[int, dict] = {}
         self.events: dict[int, list] = {}     # block -> events
@@ -1018,7 +1072,9 @@ class Function:
 
     def drop_tests(self) -> None:
         """A register written before a call only for a test is not one of
-        the call's arguments: the arities start below it."""
+        the call's arguments: the arities start below it.  A register that
+        no instruction read before the call is not written for a test,
+        which reads it."""
         tested = set()
 
         def walk(n):
@@ -1033,7 +1089,8 @@ class Function:
                     walk(e[1].args[1])
                     walk(e[1].args[2])
         for c in self.calls.values():
-            kept = [j for j in c["since"] if key(c["snap"][j]) not in tested]
+            kept = [j for j in c["since"]
+                    if key(c["snap"][j]) not in tested or j in c.get("unread", ())]
             lo = max(kept, default=-1) + 1
             old_lo, old_hi = c["arity"]
             if lo >= old_lo:
@@ -1282,6 +1339,11 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
     for e in events:
         if e[0] == "load":
             load = e[1]
+            # a struct is copied where its first doubleword is loaded
+            lines = ppu_lift.copy_lines(load, state["copies"], state["named"], ctx)
+            if lines is not None:
+                body += lines
+                continue
             if (local_mode == "all" or (local_mode == "ptr" and load in ptrloads)) \
                     and load not in ctx.local:
                 t = pointer_type(load, ctx) if load in ptrloads else load.args[0]
@@ -1435,7 +1497,8 @@ def render_plan(fn: Function, plan) -> str | None:
         structs, loaded = struct_fields(events, calls, list(rets.values()) + phi_values, pl)
         if not structs:
             return None
-        names = {k: "{fn}_s%d" % i for i, k in enumerate(sorted(structs, key=repr))}
+        names = {k: "{fn}_s%d" % i
+                 for i, k in enumerate(sorted(structs, key=lambda k: repr(expand(k))))}
         ctx.structs = Keyed()
         for k, name in names.items():
             dict.__setitem__(ctx.structs, k, name)
@@ -1448,7 +1511,13 @@ def render_plan(fn: Function, plan) -> str | None:
         if on_stack is None:
             return None
         ctx.stack = on_stack.stack
-    state = {"v": 0, "q": 0}
+    copies = ppu_lift.struct_copies(
+        [a for e in events + tests for a in e[1:] if isinstance(a, Node)]
+        + [a for c in calls for a, _f in c.get("args", ())]
+        + [r for r in rets.values() if r is not None] + phi_values + loop_values)
+    ctx.copies = Keyed()
+    ctx.views = ppu_lift.struct_views(events)
+    state = {"v": 0, "q": 0, "copies": copies, "named": {}}
     rtype = ["void"]
     nulls = [False]
     decisions = iter(range(1000))
@@ -1689,6 +1758,7 @@ def render_plan(fn: Function, plan) -> str | None:
         return None                     # a variable no loop carries
     if ctx.structs:
         for k, name in dict.items(ctx.structs):
+            k = expand(k)
             if k[0] == "G":
                 g = k[1][1]
                 head = head.replace("extern char g_%08X[];" % g,
@@ -1697,6 +1767,7 @@ def render_plan(fn: Function, plan) -> str | None:
     if on_stack is not None:
         head = on_stack.structs + head
         body = ["    " + d for d in on_stack.decls] + body
+    head = ppu_lift.struct_values_head(events, bool(copies)) + head
     if rtype[0] == "void" and nulls[0]:
         rtype[0] = "int"
     sig = "%s{fn}(%s)" % (ppu_lift.ptr_name(rtype[0]), ", ".join(params) or "void")
@@ -1886,14 +1957,56 @@ def count_ifs(items) -> int:
     return n
 
 
+class Sides:
+    """The sides of `n` tests, each test's condition as the code has it or
+    inverted: the i-th set is the bits of i, the first test the highest
+    bit - the order of `itertools.product((False, True), repeat=n)`,
+    without the 2**n sets in memory."""
+
+    def __init__(self, n: int):
+        self.n = n
+
+    def __len__(self) -> int:
+        return 1 << self.n
+
+    def __getitem__(self, i: int) -> tuple:
+        return tuple(bool((i >> (self.n - 1 - j)) & 1) for j in range(self.n))
+
+
+def with_nonzero(sizes: list[int], k: int):
+    """The index tuples over choices of `sizes` values with exactly `k`
+    of them off their first value, in lexicographic order."""
+    if k > sum(s > 1 for s in sizes):
+        return
+    if not sizes:
+        yield ()
+        return
+    for v in range(sizes[0]):
+        need = k - (v > 0)
+        if need < 0:
+            return
+        for tail in with_nonzero(sizes[1:], need):
+            yield (v,) + tail
+
+
+def ranked_plans(groups, sizes: list[int]):
+    """(arity, index tuple) for every plan: group by group, the plans with
+    the fewest choices off their first value first - a set of arities after
+    the first counts as one -, then by the set of arities, then by the
+    indexes.  Generated in that order, so that the variants stop at
+    MAX_VARIANTS without the whole product of the choices in memory."""
+    for group in groups:
+        for cost in range(len(sizes) + 2):
+            for a, arity in enumerate(group):
+                for idx in with_nonzero(sizes, cost - (a > 0)) if cost >= (a > 0) else ():
+                    yield arity, idx
+
+
 def variants(fn: Function) -> list[tuple[str, str, str]]:
     """(key, flags, code) for each variant, at most MAX_VARIANTS."""
     calls = [fn.calls[i] for i in range(len(fn.calls))]
-    arity_sets = list(itertools.islice(itertools.product(
-        *[ppu_lift.arity_choices(c) for c in calls]), 8))
-    more = [a for a in itertools.islice(itertools.product(
-        *[ppu_lift.arity_choices(c, True) for c in calls]), 64)
-        if a not in arity_sets][:8]
+    arity_sets = ppu_lift.agreeing_arities(calls)
+    more = ppu_lift.agreeing_arities(calls, True, skip=arity_sets)
     rets = [None]
     if ("r", 3) in fn.written:
         rets = [None, "r3"]
@@ -1901,7 +2014,7 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
         # a float, or an integer the code converted from one
         rets = [None, "f1"] + (["r3"] if ("r", 3) in fn.written else [])
     n_if = count_ifs(fn.items)
-    side_sets = list(itertools.product((False, True), repeat=n_if))
+    side_sets = Sides(n_if)
     values = [v for c in fn.calls.values() for v in list(c["snap"].values()) +
               list(c["fsnap"].values())[:c["nf"]]]
     values += [v for _w, _e, regs, _wr in fn.ends for v in regs.values() if v is not None]
@@ -1909,17 +2022,12 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
                                 [e for evs in fn.events.values() for e in evs], values)
     layouts = ("pack", "after", "high") if any(c["nf"] or c["nfhi"] for c in calls)         else ("pack",)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
-               ("cast", "struct"), (False, True) if fn.joined else (False,), stack, layouts]
-    # the plans with the fewest choices off their first value come first
-    plans = []
-    for g, group in enumerate((arity_sets, more)):
-        for a, arity in enumerate(group):
-            for idx in itertools.product(*[range(len(c)) for c in choices]):
-                cost = (a > 0) + sum(i > 0 for i in idx)
-                plans.append(((g, cost, a) + idx, arity, idx))
-    plans.sort(key=lambda p: p[0])
+               ("struct",) if fn.one_path else ("cast", "struct"), (False, True) if fn.joined else (False,), stack, layouts]
     out, seen = [], set()
-    for _rank, arity, idx in plans:
+    for tried, (arity, idx) in enumerate(ranked_plans((arity_sets, more),
+                                                      [len(c) for c in choices])):
+        if not out and tried == MAX_BARREN:
+            break
         ret, sides, early, cast, local_mode, fields, join, choice, layout = (
             c[i] for c, i in zip(choices, idx))
         code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join, choice,
@@ -1947,11 +2055,19 @@ def lift_variants(rows: list, address: int,
                   target: ppu_lift.Target) -> tuple[Function | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants; (None, []) when the module
     gives up."""
+    KEYED.clear()
+    INTERNED.clear()
+    STRUCTURES.clear()
     try:
         fn = Function(rows, address, target)
     except (Unknown, KeyError, ValueError, IndexError):
         return None, []
-    return fn, variants(fn)
+    finally:
+        KEYED.clear()
+    try:
+        return fn, variants(fn)
+    finally:
+        KEYED.clear()
 
 
 def main(argv: list[str] | None = None) -> int:

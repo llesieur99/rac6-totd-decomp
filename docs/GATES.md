@@ -167,13 +167,41 @@ type the code shows (docs/ABI.md).  A float a call takes is in the next
 floating point register and leaves its slot's integer register unused,
 and a float a call returns is in `f1`; a conversion between a float and
 an integer goes through a slot of the stack, which the lifter reads as
-the conversion (docs/ABI.md).  A function with a `fsel` or a square root
-in line is tried with `-ffast-math`, and only with it
-(docs/COMPILER.md, fast math), and a function that reads its file's own
+the conversion (docs/ABI.md).  A function with a `fsel` in line is tried
+with `-ffast-math`, and only with it, one with a square root without it
+first (docs/COMPILER.md, fast math), and a function that reads its file's own
 TOC with `-mminimal-toc` (docs/COMPILER.md, the minimal TOC).  A loop inside another, a jump through
 the count register, a jump table, or another value of the stack
 outside the frame's locals and the arguments' homes makes the lifter
-give up.  The screen compiles each
+give up.  What the code does not decide - a call's arity, the type of
+its result, which side of a test the source writes first, a local as a
+variable or a structure - gives the variants, the plans with the fewest
+choices off their first value first, up to 400 for a function.  The
+calls of one callee take one arity and one prototype, since C gives a
+callee one: a call that drops the result agrees with one that uses it,
+and the constant 0 with a pointer.  A function with branches whose first
+2,000 plans give no source gives up (`ppu_branch.MAX_BARREN`).  The
+compiler writes a product by a constant as shifts and sums of the value
+when they are cheaper than a multiplication, in an order of its own:
+the lifter writes a sum or a difference of two multiples of one value as
+the product (`ppu_lift.product`), `x * 384` for `(x << 9) - (x << 7)`.
+A value the code computes once and uses many times is written as often
+as it is used: past 4,000 operations in one expression
+(`ppu_lift.MAX_TREE`), no source writes it so, and the lifter gives up.
+The compiler clears bits of a word with a mask in a register, or, where
+the register costs more, with a rotation that brings them to the top,
+a mask, and the rotation back: the lifter reads the pair as the mask
+(`x & 0xfffffff7`).  A struct built or read whole, and a signed integer
+converted to a float, are in [ABI.md](ABI.md).  Written
+`*(T *)(p + d) = ... *(T *)(p + d) ...`, a field read and written back
+through one pointer has its address computed once, as a 32-bit pointer
+extended to the register (`addi`, `clrldi`), and a global's field read
+as `*(T *)(g + d)` takes a TOC entry of its own, the address plus the
+offset: the code that keeps the offset in the access names the field of
+a struct.  The lifter of code with branches names the fields; with
+`lift --fields`, `tools/lift_bodies.py` gives it the functions without
+a branch too, for that variant only.
+The screen compiles each
 function in a section of its own, as alone in its file: at `-O2` the
 compiler aligns on eight bytes a label only a branch reaches and the
 head of a loop, the section takes that alignment, and its size is

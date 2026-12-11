@@ -409,9 +409,42 @@
 > functions that call an empty routine of their file (the compiler
 > drops a call to an empty function it can see, and keeps it only when
 > the routine's body empties late, as a loop over a static array of
-> objects whose constructor does nothing does in C++).  The project has
-> **5,917 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 5,177 are claimed on the disc only.
+> objects whose constructor does nothing does in C++).  The project had
+> 5,917 bodies on the disc then.
+>
+> **Named fields, conversions and structs by value** (11 December 2026):
+> a field the code reads and writes back through one pointer, and a
+> global's field, keep their offset in the access only when the source
+> names the field of a struct: written as a pointer plus an offset, the
+> compiler computes the address apart, or takes a TOC entry for the
+> global plus the offset ([GATES.md](GATES.md)).  The lifter of code with
+> branches names the fields, and `lift_bodies.py lift --fields` gives it
+> the functions without a branch too.  The lifter also reads a signed
+> integer converted to a float, which the compiler rounds to 53 bits
+> first and branches around, as one conversion; a struct of four words
+> built in two registers, or read whole, as a struct value
+> ([ABI.md](ABI.md)); a word shifted right and zero-extended in one
+> `rldicl`; and bits cleared by a rotation, a mask and the rotation back.
+> The plans of a function with branches come with the fewest choices off
+> their first value first, the calls of one callee agree on one
+> prototype, and a register the caller wrote and nothing read before a
+> call is an argument ([ABI.md](ABI.md), a routine's arity).
+> **739 bodies are promoted**, on the disc only: 737 functions alone,
+> and two files that join a function and the routine of its file,
+> claimed alone before.  The controls fail on every body: the TOC slot
+> moved and the entries changed (0 of 506 each), another constant (0 of
+> 237), the test inverted (0 of 204), one character of a string changed
+> (0 of 1), the same source at `-O2` (0 of 50), without
+> `-frename-registers` (0 of 571) and without `-fno-strict-aliasing` (0
+> of 153); for the two files, each control fails on at least one of
+> their functions.  Four leaves of floats at `-O2` have nothing a control
+> could change.  Two square roots of a sum of squares, tried with
+> `-ffast-math`, match without it too, and are claimed without it
+> ([COMPILER.md](COMPILER.md), fast math).  The lifters, run again on
+> 300 functions without a branch and 200 with branches that matched
+> before, match them all.  The project has
+> **6,656 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 5,916 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

@@ -550,9 +550,15 @@ for a minimum.
 ### In the lifter
 
 `ppu_lift.FAST_FLAG_SETS` are the two `-O2` sets with `-ffast-math`.  A
-function with a `fsel`, a `fsqrt` or a `fsqrts` is tried with them, and
-only with them; the chain's control is the same source without the flag,
-which the gate must refuse.
+function with a `fsel` is tried with them, and only with them; the
+chain's control is the same source without the flag, which the gate
+must refuse.  A square root needs the call for the cases it cannot
+compute only when the compiler cannot tell its value is not negative:
+the root of a sum of squares is a `fsqrts` alone at `-O2`, and two
+functions of the disc, the length of a vector and the distance of two
+points, match without the option, which their control showed.  A
+function whose only such instruction is a square root is tried with the
+plain sets first, then with the option (`ppu_lift.fast_of`).
 
 ## The minimal TOC
 

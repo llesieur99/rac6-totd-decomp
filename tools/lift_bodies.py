@@ -23,7 +23,11 @@ The steps, in the order they are run (every path below is the default):
   (`ppu_disasm.py`), lifts each one to C variants (`ppu_lift.py`), and
   screens the variants against the retail bytes (`ppu_screen.py`).  With
   `--branches`, it takes only the functions with a conditional branch,
-  and lifts them with `ppu_branch.py`; give it a work directory of its
+  and lifts them with `ppu_branch.py`; with `--fields`, the functions
+  without one, which `ppu_branch.py` lifts for the fields of structs they
+  name, where `ppu_lift.py` casts a pointer plus an offset (a field of
+  a global, or one read and written back, keeps its offset in the access
+  only so - docs/GATES.md); give it a work directory of its
   own (`--work work/branch`), since the two steps keep the same file
   names.  The lifter tries first, for each call, the arity the callee's
   own code reads (`ppu_arity.py`), measured over the work directory's
@@ -230,6 +234,9 @@ def cmd_lift(args: argparse.Namespace) -> int:
     if args.branches:
         chosen = [a for a in chosen if ppu_branch.has_branch(dis["%X" % a])]
         print("%d functions with a conditional branch" % len(chosen), flush=True)
+    elif args.fields:
+        chosen = [a for a in chosen if not ppu_branch.has_branch(dis["%X" % a])]
+        print("%d functions without a conditional branch" % len(chosen), flush=True)
     # the arity of each routine of the listing, from its own code
     target.arities = ppu_arity.arities(dis, elf)
     parts = os.path.join(args.work, "screen")
@@ -260,7 +267,7 @@ def cmd_lift(args: argparse.Namespace) -> int:
 def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuElf,
                  sizes: dict[int, int], args: argparse.Namespace) -> dict:
     cands, info, lifted_count = [], {}, 0
-    lifter = ppu_branch if args.branches else ppu_lift
+    lifter = ppu_branch if args.branches or args.fields else ppu_lift
     for a in chunk:
         lifted, vs = lifter.lift_variants(dis.get("%X" % a, []), a, target)
         if lifted is None or not vs:
@@ -296,7 +303,7 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
                              "padding": pads.get((a, key), 0)}
         if lifted.file_toc is not None:
             matches["%X" % a].update(file_toc=lifted.file_toc, file_slots=lifted.file_slots)
-        if args.branches:
+        if args.branches or args.fields:
             matches["%X" % a]["branches"] = True
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
 
@@ -723,6 +730,9 @@ def main(argv: list[str] | None = None) -> int:
     lift.add_argument("--limit", type=int, default=0, help="lift the first N only")
     lift.add_argument("--branches", action="store_true",
                       help="the functions with a conditional branch, with ppu_branch.py")
+    lift.add_argument("--fields", action="store_true",
+                      help="the functions without one, with ppu_branch.py, for the fields "
+                      "they name")
     lift.add_argument("--chunk", type=int, default=300, help="functions screened at once")
     lift.add_argument("--cell", default=os.environ.get("RAC6_CELL"))
     lift.add_argument("--docker", default=os.environ.get("RAC6_DOCKER_IMAGE"))

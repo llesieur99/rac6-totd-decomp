@@ -1,0 +1,97 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A leaf: it writes one field and returns a value.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x00277200
+ * Extent   : 0x00277200 .. 0x00277250 (80 bytes, 20 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ *            gives the function
+ * Slot     : 0x00898F54 (disc), the first of the two TOC entries it reads
+ * Global   : `g_106755B0`, at 0x106755B0 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on the disc**, the target.  The 80 bytes at
+ *            0x00277200 are reproduced, and the linked TOC entries hold
+ *            what the disc's hold at 0x00898F54.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family and linked at the measured address, with its TOC entries
+ * at the slot and the TOC base at the disc's; the code is compared with
+ * the disc's bytes, and so are the entries:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_277200.c
+ *     disc: match: 80 bytes at 0x277200, and its TOC entries at 0x898F54
+ *
+ * What the code does
+ * ------------------
+ * It writes a value computed from the 32-bit field at 0x0 of the global
+ * `g_106755B0` into the 32-bit field at 0x0 of the global `g_106755B0`.
+ * It returns a value computed from the 32-bit field at 0x0 of the global
+ * `g_106755B0`, its second floating point argument and its first floating
+ * point argument.
+ *
+ * The extent
+ * ----------
+ * A leaf: no frame and no call, so no call for the link step to rewrite.
+ * The start is in the module descriptor; the extent ends at the return,
+ * and every byte of it is compared.
+ *
+ * The TOC
+ * -------
+ * The function reads two entries of the TOC, which follow each other in
+ * the order the code first reads them, the first time with
+ * `lwz r11,-0x6FCC(r2)`.  The base is the module descriptor's for this
+ * function - one of the disc's three - and the gate checks it; the slot
+ * is the base plus the displacement.  The compiler writes two four-byte
+ * entries (`.tc32`) for the file, the link lays them from the slot, and
+ * the SDK's linker computes the displacements from the base, which it
+ * takes 0x8000 past the start of the output's `.got`.  The bytes of the
+ * entries are compared too: an entry that holds the address of a global
+ * is relocated to the global, which the link places at its disc address;
+ * an entry that holds a constant is the constant itself, so the literal
+ * of the source is checked bit for bit.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the leaf's values sit
+ *   in the registers the renaming pass gives them, and the same source
+ *   without the flag fails (docs/COMPILER.md, the link register).
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
+ * * The global.  Its type is not known: it is reached as bytes, and no
+ *   structure is invented for it.  `g_` and the address on the disc make
+ *   its alias.
+ * * The constants.  `lfs` loads a single-precision float from the TOC;
+ *   the literal is written as a `float`, and the gate compares the
+ *   entry's bits.
+ * * The name.  `sub_277200` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+extern char g_106755B0[];
+
+float sub_277200(float f0, float f1)
+{
+    unsigned int v0 = *(const unsigned int *)g_106755B0;
+    *(unsigned int *)g_106755B0 =
+        ((((v0 * 0x343FD) + 0x270000) - 0x613D) >> 1);
+    return ((((float)((((v0 * 0x343FD) + 0x270000) - 0x613D) >> 8)
+            * 5.9604645e-08f) * (f1 - f0)) + f0);
+}

@@ -1,0 +1,144 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A routine with no tests: it calls three functions.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x000DDCE0
+ * Extent   : 0x000DDCE0 .. 0x000DDD84 (164 bytes, 41 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * Callee   : `sub_10710`, at 0x00010710 (disc)
+ * Callee   : `sub_13560`, at 0x00013560 (disc)
+ * Callee   : `sub_14230`, at 0x00014230 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
+ * Result   : **byte-exact on the disc**, the target.  The 164 bytes at
+ *            0x000DDCE0 are reproduced.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family, linked at the measured address with the callees at
+ * their retail addresses, and compared with the retail bytes of the disc:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_DDCE0.c
+ *     disc: match: 164 bytes at 0xDDCE0
+ *
+ * What the code does
+ * ------------------
+ * It calls `sub_10710` and `sub_14230` and `sub_13560` and writes four
+ * fields.
+ *
+ * The extent
+ * ----------
+ * A frame and three calls.  The start is in the module descriptor; the
+ * extent ends with the last of its blocks, after the code of every test,
+ * and every byte of it is compared.  The callees are placed at the
+ * addresses the disc's own `bl` name, and the link step applies the SDK's
+ * call rule.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flags.  `-fno-strict-aliasing` is the file's: the compiler keeps
+ *   the loads and stores in the order the source gives them, as the disc
+ *   has them, and the same source fails with every set of flags without
+ *   it (docs/COMPILER.md, aliasing).  `-frename-registers` is the file's
+ *   too: the same source without it fails.
+ * * The arguments of `sub_13560`.  The code hands it two, as many as its
+ *   own code reads (docs/ABI.md, a routine's arity); what the caller
+ *   wrote in `r5`, `r6`, `r9` is its own.
+ * * The arguments of `sub_14230`.  The code hands it two, as many as its
+ *   own code reads (docs/ABI.md, a routine's arity); what the caller
+ *   wrote in `r7` is its own.
+ * * The types.  The widths of the loads and stores are the code's, and a
+ *   pointer and a 32-bit integer often give the same bytes.
+ *   `struct sub_DDCE0_s0`, `struct sub_DDCE0_s1`, `struct sub_DDCE0_s2`,
+ *   `struct sub_DDCE0_s3`, `struct sub_DDCE0_s4`, `struct sub_DDCE0_s5`
+ *   stand for what a pointer points to: only the fields the code reaches
+ *   are written, at their offsets, named by them, with padding between
+ *   them; the rest of the layout is unknown.  The code reaches the fields
+ *   through the structure because the compiler then keeps each field's
+ *   offset in the load or store that uses it, as the disc does; a byte
+ *   pointer plus an offset makes it compute the address apart when the
+ *   code reaches the same field twice.
+ * * The order of the stores.  The compiler's scheduler moves stores: the
+ *   source writes them in an order that gives the retail one, which need
+ *   not be the authors' order.
+ * * The callees' prototypes.  They are read from what the code hands over
+ *   and uses: an argument a callee ignores, or a result nothing uses,
+ *   does not show; `void` is written for a result the code drops.
+ * * The return.  `void` is written.  Handing on a 64-bit result gives the
+ *   same bytes and is not ruled out; an `int` or pointer result would be
+ *   extended, and the function would be longer.
+ * * The name.  `sub_DDCE0` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+struct sub_DDCE0_s0;
+struct sub_DDCE0_s1;
+struct sub_DDCE0_s2;
+struct sub_DDCE0_s3;
+struct sub_DDCE0_s4;
+struct sub_DDCE0_s5;
+struct sub_DDCE0_s0 {
+    char pad_0[0x10];
+    unsigned long long f_10;
+    char pad_18[0x20];
+    float f_38;
+    char pad_3c[0x54];
+    float f_90;
+};
+struct sub_DDCE0_s1 {
+    char pad_0[0x48];
+    unsigned long long f_48;
+};
+struct sub_DDCE0_s2 {
+    char pad_0[0x14];
+    struct sub_DDCE0_s1 *f_14;
+};
+struct sub_DDCE0_s3 {
+    char pad_0[0x68];
+    unsigned int f_68;
+};
+struct sub_DDCE0_s4 {
+    char pad_0[0x4];
+    unsigned int f_4;
+    char pad_8[0x8];
+    struct sub_DDCE0_s2 *f_10;
+};
+struct sub_DDCE0_s5 {
+    char pad_0[0x14];
+    struct sub_DDCE0_s3 *f_14;
+};
+
+extern char *sub_10710(int);
+extern void sub_13560(char *, char *);
+extern float sub_14230(unsigned int, int);
+
+void sub_DDCE0(struct sub_DDCE0_s4 *p0, struct sub_DDCE0_s5 *p1, float f0)
+{
+    struct sub_DDCE0_s0 *r0 = sub_10710(0x6B);
+    struct sub_DDCE0_s2 *v0 = p0->f_10;
+    struct sub_DDCE0_s1 *v1 = v0->f_14;
+    unsigned long long v2 = v1->f_48;
+    r0->f_38 = f0;
+    r0->f_10 = v2;
+    unsigned int v3 = p0->f_4;
+    float r1 = sub_14230(v3, 0);
+    r0->f_90 = r1;
+    struct sub_DDCE0_s3 *v4 = p1->f_14;
+    char *q0 = (char *)p1 + 0x8;
+    unsigned int v5 = v4->f_68;
+    v4->f_68 = (v5 | 0x4000000);
+    sub_13560(q0, r0);
+}

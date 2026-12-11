@@ -1,12 +1,12 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A setter: it writes one field.
+ * An accessor: it returns a value it reads or computes.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x002EA440
- * Extent   : 0x002EA440 .. 0x002EA44C (12 bytes, 3 instructions)
+ * Address  : 0x001ADE98
+ * Extent   : 0x001ADE98 .. 0x001ADEA4 (12 bytes, 3 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
@@ -14,7 +14,7 @@
  *            generation
  * Flags    : -O2 -falign-functions=4
  * Result   : **byte-exact on the disc**, the target.  The 12 bytes at
- *            0x002EA440 are reproduced.
+ *            0x001ADE98 are reproduced.
  *
  * The proof
  * ---------
@@ -22,13 +22,13 @@
  * build's family, linked at the measured address, and compared with the
  * retail bytes of the disc:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_2EA440.c
- *     disc: match: 12 bytes at 0x2EA440
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_1ADE98.c
+ *     disc: match: 12 bytes at 0x1ADE98
  *
  * What the code does
  * ------------------
- * It writes 1 into the 32-bit field at 0x344 of the object its first
- * argument points to.
+ * It returns a value computed from the 32-bit field at 0x688 of its first
+ * argument.
  *
  * The extent
  * ----------
@@ -42,7 +42,7 @@
  *   `char *` is written for the pointers, and a pointer and a 32-bit
  *   integer often give the same bytes.  The objects' layouts are unknown,
  *   so the fields are reached by their offsets.
- * * The name.  `sub_2EA440` is an alias: it says the place on the disc,
+ * * The name.  `sub_1ADE98` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -52,7 +52,7 @@
  * is counted.
  */
 
-void sub_2EA440(char *p0)
+unsigned long long sub_1ADE98(char *p0)
 {
-    *(unsigned int *)(p0 + 0x344) = 1;
+    return ((*(const unsigned int *)(p0 + 0x688) >> 2) & 1);
 }

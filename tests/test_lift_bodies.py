@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import body_text  # noqa: E402
 import lift_bodies  # noqa: E402
 import ppu_disasm  # noqa: E402
+import ppu_branch  # noqa: E402
 import ppu_lift  # noqa: E402
 import ppu_screen  # noqa: E402
 import verify_bodies as vb  # noqa: E402
@@ -74,6 +75,24 @@ class FloatLiteralTest(unittest.TestCase):
     def test_not_finite_is_unknown(self):
         with self.assertRaises(ppu_lift.Unknown):
             ppu_lift.float_literal(0x7F800000)
+
+
+class FoldTest(unittest.TestCase):
+    def test_a_long_test_keeps_one_indent_when_the_steps_run_out(self):
+        d = ["(*(float const *)(q0 + 0x%X) - *(float const *)(q1 + 0x%X))" % (k, k)
+             for k in (8, 0, 4)]
+        line = "    if (((%s) + (%s)) < (f0 * f0)) {" % (
+            "(%s * %s)" % (d[0], d[0]),
+            "(%s * %s) + (%s * %s)" % (d[1], d[1], d[2], d[2]))
+        with self.assertRaises(ValueError):
+            body_text.fold(line)
+        out = body_text.folded(line)
+        self.assertTrue(all(len(o) <= 79 for o in out))
+        self.assertEqual({len(o) - len(o.lstrip()) for o in out[1:]}, {12})
+        self.assertEqual(" ".join(o.strip() for o in out), line.strip())
+        # a line the steps fold is folded the same as before
+        short = "    x = (a + b) * " + " + ".join("v%d" % i for i in range(20)) + ";"
+        self.assertEqual(body_text.folded(short), body_text.fold(short))
 
 
 class LiftTest(unittest.TestCase):
@@ -158,6 +177,39 @@ class LiftTest(unittest.TestCase):
         one = [i for i, c in enumerate(cs) if "{callee:10200}(p0);" in c]
         self.assertTrue(two and one)
         self.assertLess(max(two), min(one))
+
+    def test_a_register_past_a_dead_one_is_a_temporary(self):
+        # after the first call, r5 to r8 hold nothing: r9 is a temporary
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"),
+                (0, "li r4,1"), (0, "li r9,2"),
+                (bl(a + 28, 0x10300), "bl 0x10300"), (NOP, "nop"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.calls[1]["arity"], (2, 2))
+        self.assertTrue(any("{callee:10300}(r0, 1);" in c for c in cs))
+
+    def test_the_calls_of_one_callee_agree(self):
+        calls = [{"target": 1, "arity": (2, 3), "fewer": [1], "nf": 0},
+                 {"target": 1, "arity": (3, 3), "fewer": [2], "nf": 0},
+                 {"target": 2, "arity": (1, 1), "fewer": [0], "nf": 0},
+                 {"target": None, "fnptr": "p", "arity": (0, 1), "fewer": [], "nf": 0}]
+        self.assertEqual(ppu_lift.agreeing_arities(calls), [(3, 3, 1, 0), (3, 3, 1, 1)])
+        self.assertEqual(ppu_lift.agreeing_arities(calls[:3], True, skip=[(3, 3, 1)]),
+                         [(2, 2, 1), (2, 2, 0), (3, 3, 0)])
+
+    def test_a_prototype_two_calls_agree_on(self):
+        # one call drops the result, and hands the constant 0 for a pointer
+        self.assertEqual(ppu_lift.agreeing(("int", ("char *", "int"), (False, False)),
+                                           ("void", ("int", "int"), (True, False))),
+                         ("int", ("char *", "int"), (False, False)))
+        self.assertIsNone(ppu_lift.agreeing(("int", ("int",), (False,)),
+                                            ("char *", ("int",), (False,))))
+        self.assertIsNone(ppu_lift.agreeing(("void", ("int",), (False,)),
+                                            ("void", ("char *",), (False,))))
+        self.assertIsNone(ppu_lift.agreeing(("void", ("int",), (False,)),
+                                            ("void", ("int", "int"), (False, False))))
 
     def test_a_local_callee_is_hidden(self):
         a = 0x10000
@@ -386,6 +438,13 @@ class FrameTest(unittest.TestCase):
         found = self.returning(["fsqrts f1,f1", "blr"])
         self.assertIn("float {fn}(float f0)\n{\n    return __builtin_sqrtf(f0);\n}\n",
                       [c for _f, c in found])
+        # a square root alone may be the plain flags': the compiler drops the
+        # call of a root it knows is not negative - tried first without it
+        flags = [f for f, _c in found]
+        self.assertEqual(flags[0], ppu_lift.FLAGS)
+        self.assertIn(ppu_lift.FLAGS + " " + ppu_lift.FAST, flags)
+        self.assertEqual(ppu_lift.fast_of(["fsqrts f1,f1", "fsel f1,f0,f2,f1"]), "fsel")
+        self.assertIsNone(ppu_lift.fast_of(["fadds f1,f1,f2", ""]))
 
     def test_a_stack_address_outside_the_frame_is_unknown(self):
         rows = [(0, "stdu r1,-112(r1)"), (0, "addi r3,r1,8"), (0, "addi r1,r1,112"),
@@ -608,6 +667,135 @@ class BodyTextTest(unittest.TestCase):
         m.update(slots=[])
         self.assertIn("the package is not run for this source",
                       body_text.package_reason(m, self.ctx))
+
+    def test_a_register_nothing_reads_is_an_argument(self):
+        # the caller writes r5 and reads it nowhere: the call hands it,
+        # though the callee reads one argument
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "li r5,7"), (bl(a + 16, 0x10200), "bl 0x10200"),
+                (NOP, "nop"), (0, "addi r1,r1,112"), (0, "ld r0,16(r1)"), (0, "mtlr r0"),
+                (BLR, "blr")]
+        lifted, found = codes(rows, a, FakeTarget({}, {}, arities={0x10200: 1}))
+        self.assertEqual(lifted.calls[0]["unread"], [2])
+        self.assertIn("{callee:10200}(p0, p1, 7);", found[0])
+        m = {"callees": [("sub_10200", 0x10200)],
+             "code": ("extern void sub_10200(char *, int, int);\n\n"
+                      "void sub_10000(char *p0)\n{\n}\n")}
+        said = body_text.arity_text(m, lifted,
+                                    body_text.Context(set(), set(), 3, {0x10200: 1}.get))
+        self.assertEqual(len(said), 1)
+        self.assertIn("hands it three, more than the one", said[0])
+        self.assertIn("wrote in `r5`", said[0])
+
+    def test_an_expression_too_large_to_write(self):
+        # each sum doubles the expression the float is written with
+        tail = [(0, "stfs f1,0(r3)"), (BLR, "blr")]
+        self.assertTrue(codes([(0, "fadds f1,f1,f1")] * 10 + tail)[1])
+        self.assertEqual(codes([(0, "fadds f1,f1,f1")] * 12 + tail), (None, []))
+
+    def test_a_product_the_compiler_wrote_as_shifts(self):
+        # 384 = 512 - 128, and 9 = 8 + 1
+        rows = [(0, "rlwinm r9,r3,9,0,22"), (0, "rlwinm r0,r3,7,0,24"), (0, "subf r0,r0,r9"),
+                (0, "stw r0,0(r4)"), (BLR, "blr")]
+        self.assertIn("= (p0 * 0x180);", codes(rows)[1][0])
+        rows = [(0, "slwi r9,r3,3"), (0, "add r0,r9,r3"), (0, "stw r0,0(r4)"), (BLR, "blr")]
+        self.assertIn("= (p0 * 9);", codes(rows)[1][0])
+        # two different values stay a sum
+        rows = [(0, "slwi r9,r3,3"), (0, "add r0,r9,r5"), (0, "stw r0,0(r4)"), (BLR, "blr")]
+        self.assertIn("<< 3", codes(rows)[1][0])
+
+    def test_a_word_shifted_as_a_doubleword(self):
+        # rotated right by 8 and masked from bit 40: the word shifted right
+        # by 8, zero-extended to be converted
+        rows = [(0, "rldicl r0,r3,56,40"), (0, "std r0,-16(r1)"), (0, "lfd f0,-16(r1)"),
+                (0, "fcfid f0,f0"), (0, "frsp f0,f0"), (0, "stfs f0,0(r4)"), (BLR, "blr")]
+        self.assertIn("= (float)(p0 >> 8);", codes(rows)[1][0])
+        # a narrower mask keeps fewer bits
+        rows = [(0, "rldicl r0,r3,40,59"), (0, "stw r0,0(r4)"), (BLR, "blr")]
+        self.assertIn("= ((p0 >> 0x18) & 0x1f);", codes(rows)[1][0])
+
+    ROUNDING = ["sradi r9,r3,53", "clrldi r11,r3,53", "addi r9,r9,1", "addi r11,r11,2047",
+                "cmpldi cr7,r9,2", "or r11,r11,r3", "rldicr r11,r11,0,52"]
+    CONVERTED = ["std r11,-16(r1)", "lfd f0,-16(r1)", "fcfid f0,f0", "frsp f0,f0",
+                 "stfs f0,0(r4)"]
+
+    def test_a_signed_integer_rounded_and_converted(self):
+        # rounded to 53 bits unless it fits, the branch over a `mr` that
+        # keeps the value: one conversion
+        rows = rows_of(*self.ROUNDING) + [(0x409C0008, "bge cr7,0x24"), (0, "mr r11,r3")] + \
+            rows_of(*self.CONVERTED, "blr")
+        self.assertFalse(ppu_branch.has_branch(rows))
+        found = codes(rows)[1]
+        self.assertIn("void {fn}(long long p0, char *p1)", found[0])
+        self.assertIn("*(float *)(p1 + 0x0) = (float)(long long)p0;", found[0])
+        # an int needs no cast to a doubleword
+        rows = rows_of("extsw r3,r3", *self.ROUNDING) + \
+            [(0x409C0008, "bge cr7,0x28"), (0, "mr r11,r3")] + rows_of(*self.CONVERTED, "blr")
+        self.assertIn("= (float)(int)p0;", codes(rows)[1][0])
+
+    def test_an_integer_converted_with_the_keeping_out_of_line(self):
+        # the branch goes to a `mr` after the end of the function, which
+        # branches back
+        rows = rows_of(*self.ROUNDING) + [(0x419C0020, "blt cr7,0x3c")] + \
+            rows_of(*self.CONVERTED, "blr", "nop") + \
+            [(0, "mr r11,r3"), (0x4BFFFFE0, "b 0x20")]
+        self.assertFalse(ppu_branch.has_branch(rows))
+        self.assertIn("= (float)(long long)p0;", codes(rows)[1][0])
+        # a branch back elsewhere is no conversion the lifter knows
+        rows[-1] = (0x4BFFFFDC, "b 0x1c")
+        self.assertTrue(ppu_branch.has_branch(rows))
+
+    def test_a_bit_cleared_by_two_rotations(self):
+        # rotated right by 4, the top bit cleared, rotated back: bit 3 cleared
+        rows = [(0, "lbz r0,121(r3)"), (0, "rlwinm r0,r0,28,1,31"), (0, "rotlwi r0,r0,4"),
+                (0, "stb r0,121(r3)"), (BLR, "blr")]
+        self.assertIn("(*(unsigned char const *)(p0 + 0x79) & 0xfffffff7);", codes(rows)[1][0])
+        # a rotation not undone is no value the lifter writes
+        rows = [(0, "rlwinm r0,r3,28,1,31"), (0, "stw r0,0(r4)"), (BLR, "blr")]
+        with self.assertRaises(ppu_lift.Unknown):
+            ppu_lift.lift(rows, 0x10000, FakeTarget({}, {}))
+        rows = [(0, "rlwinm r0,r3,28,1,31"), (0, "rotlwi r0,r0,3"), (0, "stw r0,0(r4)"),
+                (BLR, "blr")]
+        with self.assertRaises(ppu_lift.Unknown):
+            ppu_lift.lift(rows, 0x10000, FakeTarget({}, {}))
+
+    def test_a_struct_value_built_in_two_registers(self):
+        # four floats put two by two in the halves of r7 and r8, from zero,
+        # and stored as two doublewords: a struct of four floats
+        rows = [(0, "stfs f1,-16(r1)"), (0, "lwz r9,-16(r1)"), (0, "li r7,0"),
+                (0, "li r8,0"), (0, "li r0,0"), (0, "rldimi r7,r9,32,0"),
+                (0, "stfs f2,-16(r1)"), (0, "lwz r11,-16(r1)"), (0, "rldimi r7,r11,0,32"),
+                (0, "rldimi r8,r0,0,32"), (0, "rldimi r8,r0,32,0"),
+                (0, "std r7,32(r3)"), (0, "std r8,40(r3)"), (BLR, "blr")]
+        lifted, found = codes(rows)
+        self.assertEqual([e[1] for e in lifted.events], ["struct {fn}_vec4"])
+        code = found[0]
+        self.assertIn("} __attribute__((aligned(16)));", code)
+        self.assertIn("static inline struct {fn}_vec4 {fn}_vec4(float x, float y, "
+                      "float z, float w)", code)
+        # at an offset from its base, the store is to a field of a struct
+        self.assertIn("((struct {fn}_v0 *)p0)->f_20 = {fn}_vec4(f0, f1, 0.0f, 0.0f);", code)
+        self.assertIn("    char pad_0[0x20];\n    struct {fn}_vec4 f_20;\n", code)
+        # half a struct stored alone is no store the lifter knows
+        with self.assertRaises(ppu_lift.Unknown):
+            ppu_lift.lift(rows[:-2] + [(BLR, "blr")], 0x10000, FakeTarget({}, {}))
+
+    def test_a_struct_copied_and_read_as_floats(self):
+        # the doublewords of a struct loaded, their words moved to float
+        # registers through the stack: a copy of the struct, its fields read
+        rows = [(0, "ld r10,24(r3)"), (0, "ld r9,16(r3)"), (0, "rldicl r0,r10,32,32"),
+                (0, "rldicl r7,r9,32,32"), (0, "stw r0,-16(r1)"), (0, "lfs f0,-16(r1)"),
+                (0, "stw r10,-16(r1)"), (0, "lfs f12,-16(r1)"), (0, "stw r9,-16(r1)"),
+                (0, "fmuls f0,f12,f0"), (0, "lfs f11,-16(r1)"), (0, "stw r7,-16(r1)"),
+                (0, "lfs f12,-16(r1)"), (0, "fadds f13,f11,f12"), (0, "stfs f0,4(r4)"),
+                (0, "stfs f13,0(r4)"), (BLR, "blr")]
+        code = codes(rows)[1][0]
+        self.assertIn("struct {fn}_vec4 s0 = *(struct {fn}_vec4 const *)(p0 + 0x10);", code)
+        self.assertIn("*(float *)(p1 + 0x4) = (s0.w * s0.z);", code)
+        self.assertIn("*(float *)(p1 + 0x0) = (s0.y + s0.x);", code)
+        # a copy needs no function that makes one
+        self.assertNotIn("static inline", code)
 
     def test_the_callee_s_arity(self):
         a = 0x10000

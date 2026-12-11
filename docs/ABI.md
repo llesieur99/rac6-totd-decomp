@@ -370,7 +370,15 @@ or the module descriptor gives (docs/TARGET.md), 18 not measured:
 
 The lifter tries the measured arity first and the registers the caller
 wrote after it - an argument the callee never reads is not measured -,
-and the gate decides.
+and the gate decides.  A call hands no argument past a register that
+holds no value - one a call before it left undefined -: a register the
+caller wrote after it is a temporary.  A register the caller wrote that
+no instruction reads before the call is an argument, whether the callee
+reads it or not: the compiler keeps no value that nothing uses, and a
+parameter a routine never reads is still in its prototype.  Read in
+the order of the instructions, without following the branches, the
+listing has 2,378 calls that hand such a register past the arity of
+their callee, in 1,654 of the functions the project has still to match.
 
 ## A conversion between a float and an integer
 
@@ -384,10 +392,43 @@ pointer in a function without one.
 | `(int)f` stored | `fctiwz`, `stfiwx` to the object |
 | `(unsigned int)f`, `(long long)f` | `fctidz`, `stfd` to the slot, `ld` |
 | `(float)u`, `u` unsigned | `std` to the slot, `lfd`, `fcfid`, `frsp` |
+| `(float)i`, `i` an `int` or a `long long` | the rounding below, then as `(float)u` |
 
 The slot is no local of the source: the lifter reads each pair of store
 and load as the conversion, and a store of a constant read back with
-`lfs` as the float of its bits.
+`lfs` as the float of its bits.  An unsigned word is zero-extended
+first, and shifted with it in one `rldicl` when the source shifts it
+right: `(float)(u >> 8)` is `rldicl r0,r3,56,40`.
+
+The compiler converts a signed integer to a float as a doubleword, an
+`int` sign-extended first.  A doubleword can have more bits than a
+double keeps, and rounding it twice, to the double and then to the
+float, can round it wrongly: the code rounds it once to 53 bits when it
+does not fit (`sradi`, `clrldi`, `addi`, `cmpldi`, `or`, `rldicr`) and
+branches around the rounding, over a `mr` that keeps the value or, laid
+out of line, to a `mr` after the function's return that branches back.
+The lifter reads the whole sequence as the conversion
+(`ppu_lift.long_conversions`): 300 of the functions the project has
+still to match hold it, and the lifter knows the sequence in 256 of
+them.
+
+## A struct of four words, by value
+
+A struct of four floats or words aligned on 16 bytes
+(`struct { float x, y, z, w; } __attribute__((aligned(16)))`) that the
+code builds and stores whole is built in two registers: its words are
+put two by two in their halves, from zero, with `rldimi`, and the two
+doublewords are stored.  A float goes through the stack (`stfs`, then
+`lwz`), a constant comes from the TOC.  The lifter writes the store as a
+call of an inline function that makes the struct from its fields, and a
+struct read whole and taken apart (`ld`, `rldicl` for the high word,
+`stw` and `lfs` through the stack) as a copy of the struct, read by its
+fields.  A store at an offset from a pointer the code loaded keeps the
+offset in the access only when the source stores to a field of a
+struct: through a cast of the pointer plus the offset, the compiler
+computes the address apart (`addi`, `clrldi`).  1,465 of the functions
+the project has still to match put two words in one register this way;
+the lifter writes 489 of them with such a struct.
 
 ## The epilogue's two shapes
 
