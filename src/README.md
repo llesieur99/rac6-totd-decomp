@@ -1254,6 +1254,16 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_4F41D8.c`](text/sub_4F41D8.c) | an accessor | `0x4F41D8` | `0x52A368` | 8 | **byte-exact on both** |
 | [`text/sub_4F41F8.c`](text/sub_4F41F8.c) | an accessor | `0x4F41F8` | `0x52A388` | 12 | **byte-exact on both** |
 | [`text/sub_501E68.c`](text/sub_501E68.c) | a routine of two calls | `0x501E68` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_7E7008.c`](text/sub_7E7008.c) | pack four 16-bit fields | `0x7E7008` | `0x812440` | 60 | **byte-exact on both** |
+| [`text/sub_510B90.c`](text/sub_510B90.c) | Pack the 6-bit tag, 26-bit middle field and 32-bit low field | `0x510B90` | `0x5454E8` | 28 | **byte-exact on both** |
+| [`text/sub_510BB0.c`](text/sub_510BB0.c) | Combine the tag with the low 58 bits of the payload | `0x510BB0` | `0x5454D4` | 20 | **byte-exact on both** |
+| [`text/sub_510BC8.c`](text/sub_510BC8.c) | Replace bits 32 through 57 and preserve the rest of the word | `0x510BC8` | `0x545504` | 28 | **byte-exact on both** |
+| [`text/sub_510BE8.c`](text/sub_510BE8.c) | Replace the low 32 bits and preserve the high 32 bits | `0x510BE8` | `0x545520` | 24 | **byte-exact on both** |
+| [`text/sub_510C00.c`](text/sub_510C00.c) | Replace the low 58 bits and preserve the six-bit tag | `0x510C00` | `0x545538` | 24 | **byte-exact on both** |
+| [`text/sub_510C30.c`](text/sub_510C30.c) | Store the tag with all 58 payload bits set | `0x510C30` | `0x545590` | 24 | **byte-exact on both** |
+| [`text/sub_510C48.c`](text/sub_510C48.c) | Store the tag with all 58 payload bits set | `0x510C48` | `0x545578` | 24 | **byte-exact on both** |
+| [`text/sub_510C70.c`](text/sub_510C70.c) | Pack the 6-bit tag, 26-bit middle field and 32-bit low field | `0x510C70` | `0x5455C4` | 28 | **byte-exact on both** |
+| [`text/sub_510C90.c`](text/sub_510C90.c) | Pack the 6-bit tag, 26-bit middle field and 32-bit low field | `0x510C90` | `0x5455A8` | 28 | **byte-exact on both** |
 | [`text/sub_510C18.c`](text/sub_510C18.c) | a setter | `0x510C18` | `0x545550` | 8 | **byte-exact on both** |
 | [`text/sub_510C20.c`](text/sub_510C20.c) | a setter | `0x510C20` | `0x545558` | 16 | **byte-exact on both** |
 | [`text/sub_510C60.c`](text/sub_510C60.c) | a setter | `0x510C60` | `0x545568` | 16 | **byte-exact on both** |
@@ -5656,14 +5666,14 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/class_8566C0.cpp`](text/class_8566C0.cpp) | the destructors of a class (C++) | `0x642638`, `0x642648` | - | 64 | **byte-exact on the disc** |
 | [`text/class_856700.cpp`](text/class_856700.cpp) | the destructors of a class (C++) | `0x642AA0`, `0x642AB0` | - | 64 | **byte-exact on the disc** |
 
-**6,953 byte-exact bodies on the disc, the target; 740 of them matched in
+**6,963 byte-exact bodies on the disc, the target; 750 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
-402 of the bodies written from source forms or by the lifter, and 47 of
-the twins.  The other 6,213 are claimed on the
+402 of the bodies written from source forms or by the lifter, 47 of
+the twins, nine packed-word setters and a four-word packer.  The other 6,213 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

@@ -303,6 +303,31 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn("return (unsigned int)(p0 >> 32);",
                       self.returned("rldicl r3,r3,32,32", "blr"))
 
+    def test_doubleword_fields_keep_the_high_bits(self):
+        self.assertIn("((unsigned long long)p0 << 58)",
+                      self.returned("rldicr r3,r3,58,5", "blr"))
+        self.assertIn("((unsigned long long)p0 << 32) & 0x3ffffff00000000ULL",
+                      self.returned("rldic r3,r3,32,6", "blr"))
+        self.assertIn("((unsigned long long)p0 >> 57) & 0x1ULL",
+                      self.returned("rldicl r3,r3,7,63", "blr"))
+
+    def test_clear_the_middle_of_a_doubleword(self):
+        self.assertIn("return ((unsigned long long)p0 & 0xfc000000ffffffffULL);",
+                      self.returned("rldicl r4,r3,6,26", "rotldi r3,r4,58", "blr"))
+
+    def test_packed_doubleword_keeps_the_low_word_truncation(self):
+        code = self.returned("rldicr r5,r3,0,31", "clrldi r6,r4,32", "or r3,r5,r6", "blr")
+        self.assertIn("p0 & 0xffffffff00000000ULL", code)
+        self.assertIn("p1 & 0xffffffffULL", code)
+        narrowed = self.returned("clrldi r4,r3,32", "clrldi r4,r4,6",
+                                 "rldicr r3,r4,0,47", "blr")
+        self.assertIn("p0 & 0xffff0000ULL", narrowed)
+
+    def test_doubleword_rotations_without_a_single_shift(self):
+        for text in ("rotldi r3,r3,13", "rldic r3,r3,40,50", "rldicr. r3,r3,0,32"):
+            with self.subTest(text=text):
+                self.assertFalse(any("return " in code for code in codes(rows_of(text, "blr"))[1]))
+
     def test_merged_bits_need_a_branch(self):
         lifted, cs = codes(rows_of("fcmpu cr7,f1,f2", "cror 4*cr7+eq,4*cr7+lt,4*cr7+eq",
                                    "mfcr r3", "blr"))

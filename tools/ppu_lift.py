@@ -192,6 +192,28 @@ class Node:
         return "%s%r" % (self.kind, self.args)
 
 
+WORD64 = (1 << 64) - 1
+
+
+def field64(src, shift, mask):
+    """A rotated doubleword restricted to mask. Fold successive rotations
+    before rendering: the compiler can rotate a field back after clearing it."""
+    if src.kind == "OP" and src.args[0] == "field64":
+        _, src, previous, bits = src.args
+        mask &= ((bits << shift) | (bits >> (64 - shift))) & WORD64
+        shift = (shift + previous) % 64
+    return Node("OP", "field64", src, shift, mask)
+
+
+def wide_operand(n):
+    """Keep a cleared argument's width when it feeds a packed doubleword."""
+    if n.kind == "Z":
+        return field64(wide_operand(n.args[0]), 0, 0xffffffff)
+    if n.kind == "OP" and n.args[0] == "&" and n.args[2].kind == "K":
+        return field64(wide_operand(n.args[1]), 0, n.args[2].args[0] & WORD64)
+    return n
+
+
 class Since(set):
     """The registers written since the last call; `unread`, those of them
     that no instruction read since it wrote them."""
@@ -958,6 +980,19 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             if width < 32 - k:
                 node = Node("OP", "&", node, Node("K", (1 << width) - 1))
             dst = reg(ops[0])
+        elif mn in ("rldic", "rldicr", "rldicl", "rotldi") and not dot:
+            shift = int(ops[2])
+            begin = int(ops[3]) if mn in ("rldic", "rldicl") else 0
+            end = int(ops[3]) if mn == "rldicr" else 63
+            if mn == "rldic":
+                end = 63 - shift
+            # PowerPC numbers bits from the high end. A wrapped range
+            # covers both ends of the word.
+            low = WORD64 >> begin
+            high = WORD64 ^ ((1 << (63 - end)) - 1)
+            mask = low & high if begin <= end else low | high
+            node = field64(wide_operand(get(reg(ops[1]))), shift, mask)
+            dst = reg(ops[0])
         elif mn == "andc":
             node = Node("OP", "&", get(reg(ops[1])), Node("OP", "~", get(reg(ops[2]))))
             dst = reg(ops[0])
@@ -975,6 +1010,11 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             else:
                 sym = {"add": "+", "and": "&", "or": "|", "xor": "^", "mullw": "*",
                        "slw": "<<", "srw": ">>"}[mn]
+            if sym == "|" and any(x.kind == "OP" and x.args[0] in ("field64", "|64")
+                                  for x in (a, b)):
+                if dot:
+                    raise Unknown("a doubleword condition")
+                sym, a, b = "|64", wide_operand(a), wide_operand(b)
             node, dst = product(sym, a, b) or Node("OP", sym, a, b), reg(ops[0])
         elif mn in ("slwi", "srwi", "clrlwi", "srawi"):
             src, n = get(reg(ops[1])), int(ops[2])
@@ -1450,6 +1490,10 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                         walk(a.args[2], "double")
                     elif isinstance(a, Node):
                         walk(a, "double" if double else "float")
+            elif op in ("field64", "|64"):
+                walk(n.args[1], "unsigned long long")
+                if op == "|64":
+                    walk(n.args[2], "unsigned long long")
             elif op in ("<<64", ">>64", "hi32", ">>s64"):
                 walk(n.args[1], "long long" if op == ">>s64" else "unsigned long long")
                 if len(n.args) > 2:
@@ -1621,6 +1665,24 @@ def c_expr(n, ctx):
         return sel_text(n, ctx)
     if op == ">>s":
         return "((int)%s >> %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
+    if op == "|64":
+        return "(%s | %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
+    if op == "field64":
+        _, src, shift, mask = n.args
+        value = "(unsigned long long)%s" % c_expr(src, ctx)
+        if shift:
+            wrapped = (1 << shift) - 1
+            if not (mask & wrapped):
+                value = "(%s << %d)" % (value, shift)
+                if mask == (WORD64 ^ wrapped):
+                    mask = WORD64
+            elif not (mask & ~wrapped):
+                value = "(%s >> %d)" % (value, 64 - shift)
+                if mask == wrapped:
+                    mask = WORD64
+            else:
+                raise Unknown("a doubleword rotation with both halves live")
+        return value if mask == WORD64 else "(%s & %#xULL)" % (value, mask)
     if op == "hi32":
         return "(unsigned int)(%s >> 32)" % c_expr(n.args[1], ctx)
     if op in ("<<64", ">>64", ">>s64"):

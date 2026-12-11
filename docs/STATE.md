@@ -481,9 +481,19 @@
 > with both: **231 bodies are promoted**, on the disc only.  The
 > controls fail on every file: the TOC slot moved and the vtable an
 > entry holds moved (0 of 272 each), and the callee moved, on each
-> deleting destructor (0 of 136).  The project has
-> **6,953 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 6,213 are claimed on the disc only.
+> deleting destructor (0 of 136).  The project had
+> 6,953 bodies on the disc, 740 of them matched in the
+> package too; the other 6,213 were claimed on the disc only.
+>
+> **Packed-word setters** (11 December 2026). Nine leaves write a 64-bit
+> word with a six-bit tag and a 58-bit payload. The payload can also be
+> written as fields of 26 and 32 bits. Four bodies occur once in each
+> executable. For the repeated bodies, incoming direct calls and calls
+> through TOC-adjusting stubs distinguish the copies (see the source
+> headers). The lifter also recovers a leaf that takes 16 bits from each
+> of four words and packs them into a 64-bit return value.
+> The project has **6,963 byte-exact bodies** on the disc, 750 of them
+> matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
