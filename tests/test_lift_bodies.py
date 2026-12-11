@@ -182,6 +182,135 @@ Disassembly of section .data:
 """
 
 
+class InstructionsTest(unittest.TestCase):
+    """The value each arithmetic instruction gives, in the C of a returning
+    variant."""
+
+    def returned(self, *texts):
+        _lifted, cs = codes(rows_of(*texts))
+        found = [c for c in cs if "return" in c]
+        self.assertTrue(found, texts)
+        return found[0]
+
+    def test_indexed_load_and_store(self):
+        self.assertIn("return *(unsigned int const *)(p0 + p1);",
+                      self.returned("lwzx r3,r3,r4", "blr"))
+        _lifted, cs = codes(rows_of("stwx r5,r3,r4", "blr"))
+        self.assertIn("    *(unsigned int *)(p0 + p1) = p2;\n", cs[0])
+
+    def test_unary(self):
+        self.assertIn("return (~p0);", self.returned("not r3,r3", "blr"))
+        self.assertIn("return (-p0);", self.returned("neg r3,r3", "blr"))
+
+    def test_immediates(self):
+        self.assertIn("return (p0 + 0x10000);", self.returned("addis r3,r3,1", "blr"))
+        self.assertIn("return (0xa - p0);", self.returned("subfic r3,r3,10", "blr"))
+
+    def test_signed_division_by_a_power_of_two(self):
+        self.assertIn("return (p0 / 4);", self.returned("srawi r3,r3,2", "addze r3,r3", "blr"))
+        # without the shift before it, the carry is not known
+        self.assertIsNone(codes(rows_of("addze r3,r3", "blr"))[0])
+
+    def test_and_with_complement(self):
+        self.assertIn("return (p0 & (~p1));", self.returned("andc r3,r3,r4", "blr"))
+
+    def test_fused_multiply_add(self):
+        self.assertIn("return ((f0 * f1) + f2);", self.returned("fmadds f1,f1,f2,f3", "blr"))
+        self.assertIn("return -((f0 * f1) - f2);", self.returned("fnmsubs f1,f1,f2,f3", "blr"))
+
+    def test_doublewords(self):
+        code = self.returned("sld r3,r3,r4", "blr")
+        self.assertIn("unsigned long long {fn}(unsigned long long p0, int p1)", code)
+        self.assertIn("return (p0 << p1);", code)
+        self.assertIn("return (unsigned int)(p0 >> 32);",
+                      self.returned("rldicl r3,r3,32,32", "blr"))
+
+    def test_merged_bits_need_a_branch(self):
+        lifted, cs = codes(rows_of("fcmpu cr7,f1,f2", "cror 4*cr7+eq,4*cr7+lt,4*cr7+eq",
+                                   "mfcr r3", "blr"))
+        self.assertIsNone(lifted)
+        self.assertEqual(cs, [])
+
+
+class FrameTest(unittest.TestCase):
+    """What the code keeps in its frame: an argument whose address it
+    takes, its locals, and the TOC around a call through a pointer."""
+
+    def test_an_argument_whose_address_is_taken(self):
+        a = 0x10000
+        # the argument is stored in its home in the caller's parameter area
+        rows = [(0, "stdu r1,-112(r1)"), (0x7C8802A6, "mflr r4"), (0, "stw r3,160(r1)"),
+                (0, "addi r3,r1,160"), (0, "std r4,128(r1)"),
+                (bl(a + 20, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "ld r0,128(r1)"),
+                (0, "mtlr r0"), (0, "addi r1,r1,112"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.frame, 112)
+        self.assertEqual(lifted.homes, {0: "unsigned int"})
+        self.assertTrue(any("{callee:10200}(&p0);" in c for c in cs))
+        self.assertTrue(all(" l0" not in c for c in cs))
+
+    def test_a_local_the_callee_fills(self):
+        a = 0x10000
+        # the locals start 112 bytes above the stack pointer
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "addi r5,r1,112"),
+                (0, "std r0,144(r1)"), (bl(a + 16, 0x10200), "bl 0x10200"),
+                (0, "lwz r3,112(r1)"), (0, "ld r0,144(r1)"), (0, "addi r1,r1,128"),
+                (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.frame, 128)
+        plain = [c for c in cs if "    unsigned int l0;\n" in c and "return" in c]
+        self.assertTrue(plain)
+        self.assertIn("{callee:10200}(p0, p1, &l0);", plain[0])
+        self.assertIn("return l0;", plain[0])
+        # the local may be larger than what the code reaches
+        padded = [c for c in cs if "struct {fn}_l0 {" in c and "return" in c]
+        self.assertTrue(padded)
+        self.assertIn("    char pad_4[12];\n", padded[0])
+        self.assertIn("return l0.f_0;", padded[0])
+
+    def test_a_local_the_code_writes(self):
+        a = 0x10000
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "stw r4,112(r1)"),
+                (0, "addi r5,r1,112"), (0, "li r4,8"), (0, "std r0,144(r1)"),
+                (bl(a + 24, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "ld r0,144(r1)"),
+                (0, "addi r1,r1,128"), (0, "mtlr r0"), (BLR, "blr")]
+        _lifted, cs = codes(rows, a)
+        self.assertTrue(any("    l0 = p1;\n" in c and "{callee:10200}(p0, 8, &l0);" in c
+                            for c in cs))
+
+    def test_a_stack_address_outside_the_frame_is_unknown(self):
+        rows = [(0, "stdu r1,-112(r1)"), (0, "addi r3,r1,8"), (0, "addi r1,r1,112"),
+                (BLR, "blr")]
+        self.assertIsNone(codes(rows)[0])
+
+    def test_a_call_through_a_pointer(self):
+        # the pointer is the address of the function's descriptor: its code
+        # address, then its TOC; the caller's TOC is saved around the call
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "lwz r9,0(r3)"), (0, "lwz r10,24(r9)"), (0, "lwz r4,0(r10)"),
+                (0, "std r2,40(r1)"), (0, "mtctr r4"), (0, "lwz r2,4(r10)"),
+                (0x4E800421, "bctrl"), (0, "ld r2,40(r1)"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows)
+        self.assertEqual(len(lifted.calls), 1)
+        self.assertIsNone(lifted.calls[0]["target"])
+        self.assertIsNotNone(lifted.calls[0]["fnptr"])
+        # the registers that lead to the function are no arguments of it
+        self.assertEqual(lifted.calls[0]["arity"], (0, 1))
+        one = [c for c in cs if "((void (*)(char *))v1)(p0);" in c]
+        self.assertTrue(one)
+        self.assertNotIn("extern", one[0])
+        self.assertEqual(ppu_lift.callees(one[0]), [])
+
+    def test_a_pointer_call_needs_its_descriptor(self):
+        # the count register from elsewhere than the descriptor's first word
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "std r2,40(r1)"), (0, "mtctr r3"), (0, "lwz r2,4(r4)"),
+                (0x4E800421, "bctrl"), (0, "ld r2,40(r1)"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        self.assertIsNone(codes(rows)[0])
+
+
 class DisasmTest(unittest.TestCase):
     def test_parse_listing(self):
         out = ppu_disasm.parse_listing(LISTING, {0: 0x10000, 8: 0x20000})
@@ -386,6 +515,37 @@ class BodyTextTest(unittest.TestCase):
         prose = " ".join(" ".join(line.strip().lstrip("*").split()) for line in text.splitlines())
         self.assertIn("the import stub of a system library's function", prose)
         self.assertEqual(vb.parse_claim("sub_10000.c", text).callees["sub_10200"][0], 0x10200)
+
+    def test_a_call_through_a_pointer(self):
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "lwz r9,0(r3)"), (0, "lwz r10,24(r9)"), (0, "lwz r4,0(r10)"),
+                (0, "std r2,40(r1)"), (0, "mtctr r4"), (0, "lwz r2,4(r10)"),
+                (0x4E800421, "bctrl"), (0, "ld r2,40(r1)"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted = ppu_lift.lift(rows, 0x10000, FakeTarget({}, {}))
+        code = ("void sub_10000(char *p0)\n{\n    char *v0 = *(char *const *)p0;\n"
+                "    char *v1 = *(char *const *)(v0 + 0x18);\n"
+                "    ((void (*)(char *))v1)(p0);\n}\n")
+        m = dict(disc=0x10000, size=60, paired=None, pair=None, kinds=[], callees=[],
+                 globals=[], toc=None, slots=[], flags="-O2 -falign-functions=4", key="0",
+                 code=code)
+        text, title = body_text.body_file("sub_10000", m, lifted, None, self.ctx)
+        self.assertEqual(title, "A wrapper: it calls a function through a pointer.")
+        prose = " ".join(" ".join(line.strip().lstrip("*").split()) for line in text.splitlines())
+        self.assertIn("It calls the function whose pointer is the 32-bit field at 0x18", prose)
+        self.assertIn("and passes it its first argument.", prose)
+        self.assertIn("owes nothing to the link step", prose)
+        self.assertNotIn("The callees' prototypes", prose)
+        self.assertNotIn(" * Callee", text)
+
+    def test_the_frame(self):
+        self.assertEqual(body_text.frame_text("    g(p0);\n", None), "")
+        text = body_text.frame_text("    g(&p0);\n", SimpleNamespace(frame=112))
+        self.assertIn("the address of its first argument", text)
+        code = "    struct sub_10000_l0 l0;\n    unsigned int l1;\n    char l2[8];\n"
+        self.assertEqual(body_text.LOCAL.findall(code), ["l0", "l1", "l2"])
+        text = body_text.frame_text(code, SimpleNamespace(frame=144))
+        self.assertIn("The locals `l0`, `l1` and `l2` are in the frame of 144 bytes", text)
 
     def test_style(self):
         self.assertEqual(body_text.style("    x = *(unsigned int const *)(p0 + 0x0) + -0x10;"),

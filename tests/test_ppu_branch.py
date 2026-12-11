@@ -112,6 +112,11 @@ class BlocksTest(unittest.TestCase):
         self.assertTrue(ppu_branch.has_branch(EARLY))
         self.assertFalse(ppu_branch.has_branch(program("stw r4,0(r3)", "blr")))
 
+    def test_a_call_through_a_pointer_does_not_branch(self):
+        self.assertIsNone(ppu_branch.branch_info(0x4E800421, ADDRESS))     # bctrl
+        with self.assertRaises(ppu_branch.Unknown):
+            ppu_branch.branch_info(0x4E800420, ADDRESS)                     # bctr
+
     def test_blocks_and_post_dominators(self):
         blocks = ppu_branch.blocks(GUARD, ADDRESS)
         self.assertEqual(sorted(blocks), [ADDRESS, ADDRESS + 8, ADDRESS + 0x14, ADDRESS + 0x18])
@@ -208,6 +213,20 @@ class StructureTest(unittest.TestCase):
         self.assertTrue(any("rv0 = 1;" in c and "rv0 = 2;" in c and "return rv0;" in c
                             for c in cs))
 
+    def test_a_float_compare_with_its_bits_merged(self):
+        def merged(bits):
+            return program("fcmpu cr7,f1,f2", "cror " + bits,
+                           ("beq cr7,0x10", lambda at: bc(at, ADDRESS + 0x10, True, CR7_EQ)),
+                           "stfs f1,0(r3)", "blr")
+        _fn, cs = codes(merged("4*cr7+eq,4*cr7+lt,4*cr7+eq"))
+        self.assertIn("if (!(f0 <= f1)) {", cs[0])
+        _fn, cs = codes(merged("4*cr7+eq,4*cr7+gt,4*cr7+eq"))
+        self.assertIn("if (!(f0 >= f1)) {", cs[0])
+        # the summary-overflow bit is not a relation of the compare
+        fn, cs = codes(merged("4*cr7+eq,4*cr7+so,4*cr7+eq"))
+        self.assertIsNone(fn)
+        self.assertEqual(cs, [])
+
 
 class StructsTest(unittest.TestCase):
     def test_the_fields_of_a_pointer(self):
@@ -247,6 +266,20 @@ class TextTest(unittest.TestCase):
         self.assertEqual(title, "A setter with one test: it writes two fields.")
         self.assertIn("It tests `p1 != 0`: when it holds, it writes one field; otherwise", does)
         self.assertEqual(info["tests"], 1)
+
+    def test_describe_a_call_through_a_pointer(self):
+        code = ("void sub_10000(char *p0)\n{\n"
+                "    if (p0 != 0) {\n"
+                "        char *v0 = *(char *const *)(p0 + 0x0);\n"
+                "        char *v1 = *(char *const *)(v0 + 0x18);\n"
+                "        ((void (*)(char *))v1)(p0);\n"
+                "    }\n}\n")
+        title, does, info = body_text.describe_branches("sub_10000", {"code": code,
+                                                                       "callees": []})
+        self.assertEqual(title, "A routine with one test: it calls a function through a "
+                                "pointer.")
+        self.assertIn("when it holds, it calls a function through a pointer.", does)
+        self.assertEqual((info["calls"], info["pointer"]), (1, 1))
 
     LOOP = ("unsigned int sub_10000(char *p0)\n{\n"
             "    unsigned int x0 = 0;\n"

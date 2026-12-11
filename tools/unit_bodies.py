@@ -1,0 +1,750 @@
+#!/usr/bin/env python3
+"""Write together the functions of one source file of the game: a
+function that calls a routine of its own file, and that routine, in one C
+file that claims each of them by symbol.
+
+A call to a function the compiler knows to be defined in the same file
+has no `nop` after it, and a call last in the function becomes a jump:
+the callee shares the file's TOC, so the linker never has to restore it.
+The lifter's chain reproduces such a call by declaring the callee hidden
+(`ppu_lift.HIDDEN`), and sets the function aside: the declaration gives
+the bytes, but the file it stands for is not written.  This tool writes
+that file.
+
+The steps, in the order they are run (every path below is the default):
+
+    python tools/unit_bodies.py drafts --from work/lift --from work/branch
+    python tools/verify_bodies.py --disc-only --src work/units/f<k> \\
+        --tsv work/units/f<k>.tsv                   (for each set it lists)
+    python tools/unit_bodies.py pick
+    python tools/verify_bodies.py --disc-only --src work/units/chosen \\
+        --tsv work/units/chosen.tsv
+    python tools/verify_bodies.py --disc-only --src work/units/controls/<folder> \\
+        --tsv work/units/controls/<folder>.tsv        (for each folder it lists)
+    python tools/unit_bodies.py write
+
+* `drafts` reads the matches of the lifter's chains (each `--from` work
+  directory's `matches.json`) and the files of src/text.  The functions
+  are joined by their calls to a routine of their own file; a group is
+  drafted when each of its functions is either matched by a chain or
+  claimed alone by a C file of src/text, which it then replaces.  A group
+  is set aside when a function of it is not available, is claimed in the
+  package or by symbol, is placed by the package's table, matches at
+  `-O1` only, names an address outside the writable data, reads TOC
+  entries that do not follow each other, or when its functions have two
+  TOC bases.  The functions of one file share its flags, so the group is
+  drafted once with each set of flags its functions were matched with,
+  in `f<k>/`, `k` the set's index in `ppu_lift.ALL_FLAG_SETS`.
+* `pick` keeps, for each group, the first set of flags under which the
+  gate matches every function, copies that draft to `chosen/`, and writes
+  the negative controls: the relation of the first test reversed, the
+  slot moved by one entry, the entries' contents changed, a callee moved
+  by four bytes (`lift_bodies.controls_of`), and the same file without
+  `-frename-registers` or without `-fno-strict-aliasing` when its flags
+  have them.
+* `write` checks that the gate matched every function of `chosen/` and
+  refused each control file - a control is refused when the gate refuses
+  one of its functions, and how many it refuses is printed - and writes
+  the files of src/text, the rows of src/README.md in `rows.md`, and in
+  `replaced.json` the files of src/text whose function a new file now
+  claims: those are to be removed, with their rows, by whoever runs the
+  tool.  It does not overwrite a file it did not write itself.
+
+Everything but the files of src/text stays in the work directory, which
+git ignores: the drafts name addresses of the game's executable.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import csv
+import json
+import os
+import re
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import body_text  # noqa: E402
+import lift_bodies as lb  # noqa: E402
+import ppu_branch  # noqa: E402
+import ppu_lift  # noqa: E402
+import verify_bodies as vb  # noqa: E402
+
+DEFAULT_WORK = os.path.join(vb.ROOT, "work", "units")
+HIDDEN_CALLEE = re.compile(r"\{callee:([0-9A-F]+)\}\([^)]*\)" + re.escape(ppu_lift.HIDDEN))
+RENAME, ALIASING = "-frename-registers", ppu_lift.ALIASING
+
+
+# ---------------------------------------------------------------- the groups
+def local_callees(code: str) -> list[int]:
+    """The callees a lifted variant declares hidden: routines of its file."""
+    return sorted({int(x, 16) for x in HIDDEN_CALLEE.findall(code)})
+
+
+def groups(edges: dict[int, list[int]]) -> list[list[int]]:
+    """The functions joined by their calls to a routine of their own file,
+    one sorted list per group; `edges` maps a caller to its routines."""
+    adj = collections.defaultdict(set)
+    for a, cs in edges.items():
+        for c in cs:
+            adj[a].add(c)
+            adj[c].add(a)
+    seen, out = set(), []
+    for a in sorted(adj):
+        if a in seen:
+            continue
+        comp, stack = set(), [a]
+        while stack:
+            x = stack.pop()
+            if x not in comp:
+                comp.add(x)
+                stack += adj[x]
+        seen |= comp
+        out.append(sorted(comp))
+    return out
+
+
+DEFINITION = r"^([A-Za-z_][^\n;{}=]*?\b%s\s*\([^)]*\))\s*\{"
+# the first function a file defines, by its name
+DEFINED = r"^[A-Za-z_][^\n;{}=]*?\b(\w+)\s*\([^)]*\)\s*\{"
+
+
+def definition(name: str, code: str) -> str:
+    """The prototype of the function `name` that `code` defines."""
+    found = re.search(DEFINITION % re.escape(name), code, re.M)
+    if not found:
+        raise ValueError("no definition of %s" % name)
+    return " ".join(found.group(1).split())
+
+
+def params(proto: str) -> list[tuple[str, str]]:
+    """(type, name) of each parameter of a prototype."""
+    inner = proto[proto.index("(") + 1:proto.rindex(")")].strip()
+    if inner in ("", "void"):
+        return []
+    out = []
+    for p in inner.split(","):
+        m = re.fullmatch(r"\s*(.*?)\s*\b(\w+)\s*", p)
+        out.append((m.group(1), m.group(2)))
+    return out
+
+
+def handed_on(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with the type of a parameter a function hands unchanged to
+    a routine of its file made that of the routine's parameter: the
+    function's own chain could not see that type, and a pointer handed on
+    as an integer would be extended at the call."""
+    protos = {n: params(definition(n, c)) for n, c in members}
+    out = []
+    for name, code in members:
+        own = definition(name, code)
+        mine = dict((pn, t) for t, pn in protos[name])
+        new = {}
+        for callee, args in re.findall(r"\b(\w+)\(([^()]*)\)", code[code.index(own):]):
+            if callee not in protos or callee == name:
+                continue
+            for k, a in enumerate(x.strip() for x in args.split(",")):
+                if a in mine and k < len(protos[callee]):
+                    t = protos[callee][k][0]
+                    if t.endswith("*") and mine[a] != t and new.get(a, t) == t:
+                        new[a] = t
+        if new:
+            proto = own
+            for pn, t in new.items():
+                proto = re.sub(r"[^,(]*\b%s\s*(?=[,)])" % pn,
+                               lambda _m, t=t, pn=pn: (" " if _m.group(0).startswith(" ")
+                                                       else "") + "%s%s" % (
+                                   t if t.endswith("*") else t + " ", pn), proto, count=1)
+            code = code.replace(own, proto, 1)
+        out.append((name, code))
+    return out
+
+
+def compose(members: list[tuple[str, str]]) -> str:
+    """The code of one file from its functions' codes, (name, code) in the
+    order of their addresses: the structures declared first, each callee
+    of another file declared once, the routines of the file declared from
+    their definitions - without the hidden attribute: they are defined
+    here -, then the functions."""
+    members = handed_on(members)
+    names = {n for n, _ in members}
+    fwd, decls, bodies = [], [], []
+
+    def kept(code: str) -> list[str]:
+        out = []
+        for line in code.strip("\n").splitlines():
+            callee = re.match(r"extern [^;(]*?\b(\w+)\s*\(", line)
+            if callee and callee.group(1) in names:
+                continue
+            if re.fullmatch(r"struct \w+;", line):
+                if line not in fwd:
+                    fwd.append(line)
+                continue
+            out.append(line)
+        return out
+    codes = [kept(code) for _name, code in members]
+    # the declarations each function's code begins with, once for the file
+    for lines in codes:
+        for line in lines:
+            if line.strip() and not line.startswith("extern "):
+                break
+            if line.strip() and line not in decls:
+                decls.append(line)
+    for lines in codes:
+        body = [x for x in lines if x not in decls]
+        bodies.append("\n".join(body).strip("\n"))
+    protos = [definition(n, c) + ";" for n, c in members]
+    head = "\n".join(fwd + decls + protos)
+    return head + "\n\n" + "\n\n".join(bodies) + "\n"
+
+
+# ---------------------------------------------------------------- the members
+class Member:
+    """One function of a group: from a chain's match or from a file of
+    src/text, whose text says what the function does (`does`)."""
+    FIELDS = ("address", "name", "code", "size", "flags", "toc", "slots", "callees",
+              "globals", "file", "match", "padding", "does")
+
+    def __init__(self, address: int, name: str, code: str, size: int, flags: str,
+                 toc: int | None, slots: list[int], callees: list[tuple[str, int]],
+                 globs: list[int], file: str | None = None, match: dict | None = None,
+                 padding: int = 0, does: str = ""):
+        self.address, self.name, self.code, self.size = address, name, code, size
+        self.flags, self.toc, self.slots = flags, toc, slots
+        self.callees, self.globals, self.file, self.match = callees, globs, file, match
+        self.padding, self.does = padding, does
+
+    def to_json(self) -> dict:
+        return {k: getattr(self, k) for k in self.FIELDS}
+
+    @classmethod
+    def from_json(cls, d: dict) -> "Member":
+        m = cls(d["address"], d["name"], d["code"], d["size"], d["flags"], d["toc"],
+                d["slots"], [tuple(c) for c in d["callees"]], d["globals"])
+        m.file, m.match, m.padding, m.does = d["file"], d["match"], d["padding"], d["does"]
+        return m
+
+
+def flag_text(flags: list[str]) -> str:
+    """The flags of a file's header, without the claim's own option."""
+    return " ".join(f for f in flags if f != vb.FUNCTION_SECTIONS)
+
+
+class Inputs:
+    """What `drafts` reads: the matches, the claims, the listing."""
+
+    def __init__(self, args: argparse.Namespace):
+        self.matches = {}
+        self.dis = {}
+        for work in args.sources:
+            with open(os.path.join(work, "matches.json"), encoding="utf-8") as handle:
+                for k, m in json.load(handle).items():
+                    self.matches.setdefault(int(k, 16), m)
+            with open(os.path.join(work, "disasm.json"), encoding="utf-8") as handle:
+                self.dis.update(json.load(handle))
+        self.sizes = {int(r["address"], 16): int(r["size"]) for r in lb.read_todo(args.todo)}
+        self.elf = lb.load_elf(args.disc)
+        self.target = ppu_lift.Target(self.elf)
+        self.writable = lb.writable_data(self.elf, set(self.target.bases.values()))
+        self.table = lb.read_table()
+        claims, _problems = vb.read_claims(args.src)
+        self.claims = collections.defaultdict(list)
+        for c in claims:
+            self.claims[c.file].append(c)
+        self.claimed = {c.disc: c for c in claims}
+        self.src = args.src
+
+    def alias(self, a: int) -> str:
+        t = self.table.get(a)
+        return t[1] if t and t[1] != "-" else "sub_%X" % a
+
+    def member(self, a: int) -> tuple[Member | None, str]:
+        """The function at `a` as a member of a group, or None and why."""
+        if a in self.claimed:
+            c = self.claimed[a]
+            if c.symbol or len(self.claims[c.file]) > 1 or not c.file.endswith(".c"):
+                return None, "a function claimed by symbol"
+            if c.package is not None:
+                return None, "a function claimed in the package"
+            with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
+                code = handle.read().partition("*/")[2]
+            found = re.search(DEFINED, code, re.M)
+            if not found:
+                return None, "a file whose definition the tool does not read"
+            name = found.group(1)
+            callees = sorted(((k, v[0]) for k, v in c.callees.items()
+                              if not k.startswith("g_")), key=lambda kv: kv[1])
+            globs = sorted(v[0] for k, v in c.callees.items() if k.startswith("g_"))
+            with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
+                does = sections(handle.read()).get("What the code does", "")
+            return Member(a, name, code, c.size, flag_text(c.flags), c.toc.get("disc"),
+                          [c.slot["disc"]] if "disc" in c.slot else [], callees, globs,
+                          file=c.file, does=does), ""
+        m = self.matches.get(a)
+        if m is None:
+            return None, "a routine no chain matched"
+        if m["flags"].startswith("-O1"):
+            return None, "a match at -O1 only"
+        if any(b - s != 4 for s, b in zip(m["slots"], m["slots"][1:])):
+            return None, "TOC entries that do not follow each other"
+        if a in self.table:
+            return None, "a function the package table places"
+        name = self.alias(a)
+        code = m["code"].replace("{fn}", name)
+        code = re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: self.alias(int(x.group(1), 16)), code)
+        globs = sorted({int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", code)})
+        if any(not any(lo <= g < hi for lo, hi in self.writable) for g in globs):
+            return None, "an address outside the writable data segment"
+        pad = lb.padding(m, self.dis["%X" % a], a, self.sizes[a], self.elf)
+        if pad is None:
+            return None, "a section padding the disc does not have"
+        callees = [(self.alias(x), x) for x in ppu_lift.callees(m["code"])]
+        return Member(a, name, code, self.sizes[a] + pad, m["flags"], m["toc"], m["slots"],
+                      callees, globs, match=m, padding=pad), ""
+
+
+def draft_text(members: list[Member], flags: str) -> str:
+    """A draft: the claim of each function, the fields of the file once."""
+    names = {m.name for m in members}
+    lines = ["/*"]
+    for m in members:
+        lines += [" * Symbol   : `%s`" % m.name, " * Address  : 0x%08X" % m.address,
+                  " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)"
+                  % (m.address, m.address + m.size, m.size, m.size // 4)]
+    toc, slots = file_toc(members)
+    if slots:
+        lines += [" * TOC      : 0x%08X (disc)" % toc, " * Slot     : 0x%08X (disc)" % slots[0]]
+    for alias, x in file_callees(members, names):
+        lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
+    for g in sorted({g for m in members for g in m.globals}):
+        lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    lines += [" * Flags    : %s %s" % (flags, vb.FUNCTION_SECTIONS), " */", ""]
+    return "\n".join(lines) + "\n" + compose([(m.name, m.code) for m in members])
+
+
+def file_toc(members: list[Member]) -> tuple[int | None, list[int]]:
+    slots = sorted({s for m in members for s in m.slots})
+    toc = next((m.toc for m in members if m.slots), None)
+    return toc, slots
+
+
+def file_callees(members: list[Member], names: set[str]) -> list[tuple[str, int]]:
+    out = {}
+    for m in members:
+        for alias, x in m.callees:
+            if alias not in names:
+                out[alias] = x
+    return sorted(out.items(), key=lambda kv: kv[1])
+
+
+# the pair GCC writes for the static objects of a file: a routine that
+# constructs them when its arguments are 1 and 0xFFFF (initialise, at the
+# default priority), and a function that calls it with those values
+STATIC_ROUTINE = re.compile(r"if \(p0 == 1 && p1 == 0xFFFF\)")
+STATIC_CALL = re.compile(r"\(1, \(unsigned short\)-1\);")
+
+
+def static_pair(members: list[Member]) -> bool:
+    return len(members) == 2 and bool(STATIC_ROUTINE.search(members[0].code)) and \
+        bool(STATIC_CALL.search(members[1].code))
+
+
+def kind_of(members: list[Member]) -> str:
+    """What the file is, for its row of src/README.md."""
+    if static_pair(members):
+        return "the construction of a file's static objects"
+    return "%s functions of one source file" % body_text.num(len(members))
+
+
+def unit_name(members: list[Member]) -> str:
+    return "unit_%X" % members[0].address
+
+
+# ---------------------------------------------------------------- drafts
+def cmd_drafts(args: argparse.Namespace) -> int:
+    inp = Inputs(args)
+    edges = {a: local_callees(m["code"]) for a, m in inp.matches.items()
+             if a not in inp.claimed}
+    edges = {a: cs for a, cs in edges.items() if cs}
+    why, index = collections.Counter(), {}
+    for k in range(len(ppu_lift.ALL_FLAG_SETS)):
+        lb.clear(os.path.join(args.work, "f%d" % k))
+    for group in groups(edges):
+        members, reasons = [], []
+        for a in group:
+            m, reason = inp.member(a)
+            members.append(m)
+            if m is None:
+                reasons.append(reason)
+        if reasons:
+            why[reasons[0]] += 1
+            continue
+        if all(m.file for m in members):
+            continue
+        if len({m.toc for m in members if m.slots}) > 1:
+            why["two TOC bases"] += 1
+            continue
+        name = unit_name(members)
+        sets = sorted({m.flags for m in members}, key=ppu_lift.ALL_FLAG_SETS.index)
+        for flags in sets:
+            k = ppu_lift.ALL_FLAG_SETS.index(flags)
+            try:
+                text = draft_text(members, flags)
+            except ValueError:
+                why["a definition the tool does not read"] += 1
+                break
+            with open(os.path.join(args.work, "f%d" % k, name + ".c"), "w",
+                      encoding="utf-8", newline="\n") as handle:
+                handle.write(text)
+        else:
+            index[name] = {"members": [m.to_json() for m in members],
+                           "sets": [ppu_lift.ALL_FLAG_SETS.index(f) for f in sets],
+                           "replaces": sorted({m.file for m in members if m.file})}
+            why["drafted"] += 1
+    with open(os.path.join(args.work, "index.json"), "w", encoding="utf-8") as handle:
+        json.dump(index, handle, indent=1)
+    used = sorted({k for u in index.values() for k in u["sets"]})
+    print("%d groups drafted, %d functions, %d of them claimed alone now; %s"
+          % (len(index), sum(len(u["members"]) for u in index.values()),
+             sum(len(u["replaces"]) for u in index.values()), dict(why)))
+    for k in used:
+        print("next: python tools/verify_bodies.py --disc-only --src %s --tsv %s"
+              % (os.path.join(args.work, "f%d" % k), os.path.join(args.work, "f%d.tsv" % k)))
+    return 0 if index else 1
+
+
+# ---------------------------------------------------------------- pick
+def read_gate(path: str) -> dict[str, list[dict]]:
+    """file -> its rows of a gate TSV."""
+    out = collections.defaultdict(list)
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as handle:
+            for r in csv.DictReader(handle, delimiter="\t"):
+                out[r["file"]].append(r)
+    return out
+
+
+def all_match(rows: list[dict], n: int) -> bool:
+    return len(rows) == n and all(r["disc_result"].startswith("match") for r in rows)
+
+
+def without_flag(text: str, flag: str) -> str | None:
+    """The same file without one of its flags, or None when it has not."""
+    head, sep, code = text.partition("*/")
+    line = re.search(r"^ \* Flags    : (.*)$", head, re.M)
+    if not line or flag not in line.group(1).split():
+        return None
+    kept = " ".join(f for f in line.group(1).split() if f != flag)
+    return head[:line.start(1)] + kept + head[line.end(1):] + sep + code
+
+
+def cmd_pick(args: argparse.Namespace) -> int:
+    with open(os.path.join(args.work, "index.json"), encoding="utf-8") as handle:
+        index = json.load(handle)
+    gates = {k: read_gate(os.path.join(args.work, "f%d.tsv" % k))
+             for k in range(len(ppu_lift.ALL_FLAG_SETS))}
+    chosen = os.path.join(args.work, "chosen")
+    folders = ("test", "slot", "entries", "other", "rename", "alias")
+    lb.clear(chosen)
+    for f in folders:
+        lb.clear(os.path.join(args.work, "controls", f))
+    picks, counts = {}, collections.Counter()
+    for name, u in sorted(index.items()):
+        k = next((k for k in u["sets"]
+                  if all_match(gates[k].get(name + ".c", []), len(u["members"]))), None)
+        if k is None:
+            counts["no set of flags matches every function"] += 1
+            continue
+        shutil.copy(os.path.join(args.work, "f%d" % k, name + ".c"), chosen)
+        with open(os.path.join(chosen, name + ".c"), encoding="utf-8") as handle:
+            text = handle.read()
+        found = lb.controls_of(text)
+        for flag, folder in ((RENAME, "rename"), (ALIASING, "alias")):
+            other = without_flag(text, flag)
+            if other:
+                found[folder] = other
+        for folder, control in found.items():
+            with open(os.path.join(args.work, "controls", folder, name + ".c"), "w",
+                      encoding="utf-8", newline="\n") as handle:
+                handle.write(control)
+            counts[folder] += 1
+        picks[name] = dict(u, set=k)
+    with open(os.path.join(args.work, "picks.json"), "w", encoding="utf-8") as handle:
+        json.dump(picks, handle, indent=1)
+    print("%d groups chosen; controls: %s" % (len(picks), dict(counts)))
+    print("next: python tools/verify_bodies.py --disc-only --src %s --tsv %s" % (
+        chosen, os.path.join(args.work, "chosen.tsv")))
+    print("and each folder of %s, with --tsv <folder>.tsv" % os.path.join(args.work, "controls"))
+    return 0 if picks else 1
+
+
+# ---------------------------------------------------------------- write
+FIELD_LINE = re.compile(r"(Target|Package|Symbol|Address|Extent|Callee|TOC|Slot|Global|"
+                        r"Compiler|Flags|Result) *: ")
+
+
+def sections(text: str) -> dict[str, str]:
+    """The sections of a file's header, by title, as plain text; the
+    title paragraph is under ""."""
+    head = text.partition("*/")[0]
+    lines = [re.sub(r"^ \* ?", "", x) for x in head.splitlines()[1:]]
+    out, title, buf = {}, "", []
+    i = 2                                       # after the game's line and a blank
+    while i < len(lines):
+        if i + 1 < len(lines) and re.fullmatch(r"-+", lines[i + 1]) and lines[i]:
+            out[title] = " ".join(" ".join(buf).split())
+            title, buf = lines[i], []
+            i += 2
+            continue
+        if not title and FIELD_LINE.match(lines[i]):
+            out[""] = " ".join(" ".join(buf).split())
+            title, buf = None, []
+        elif title is not None:
+            buf.append(lines[i])
+        i += 1
+    if title:
+        out[title] = " ".join(" ".join(buf).split())
+    return out
+
+
+def describe(m: Member, inp: Inputs) -> tuple[str, str]:
+    """(title, what it does) of one member."""
+    if m.file:
+        return "", m.does
+    meta = {"disc": m.address, "size": m.size, "code": m.code, "callees": m.callees,
+            "globals": m.globals, "slots": m.slots, "flags": m.flags}
+    if m.match.get("branches"):
+        title, does, _info = body_text.describe_branches(m.name, meta)
+    else:
+        lifted = ppu_lift.lift(inp.dis["%X" % m.address], m.address, inp.target)
+        title, does, _info = body_text.describe(m.name, meta, lifted)
+    return title, does
+
+
+def differ(bad: int, n: int) -> str:
+    """How many functions of a file a control changes, in words."""
+    if bad == n:
+        return "each of its functions differs" if n > 2 else "both its functions differ"
+    return "%s of its %s functions differ%s" % (body_text.num(bad), body_text.num(n),
+                                                 "s" if bad == 1 else "")
+
+
+def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
+                refused: dict[str, tuple[int, int]]) -> str:
+    """The header comment of a written file."""
+    W = body_text.wrap
+    names = {m.name for m in members}
+    calls = []
+    for m in members:
+        for c in local_callees(m.match["code"]) if m.match else []:
+            callee = next(x.name for x in members if x.address == c)
+            calls.append("`%s` calls `%s`" % (m.name, callee))
+    title = ("%s functions of one source file: %s, a routine of its own file."
+             % (body_text.num(len(members)).capitalize(), "; ".join(calls)))
+    total = sum(m.size for m in members)
+    lines = ["/*", " * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)", " *",
+             " * " + W(title, 3), " *",
+             " * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,",
+             " *            rebuilt PPU ELF",
+             " * Package  : not claimed.  " + W(
+                 "The package is not run for these sources, and a match there is not claimed",
+                 len(" * Package  : not claimed.  "), rest=" *            ")]
+    for m in members:
+        lines += [" * Symbol   : `%s`" % m.name, " * Address  : 0x%08X" % m.address,
+                  " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)"
+                  % (m.address, m.address + m.size, m.size, m.size // 4)]
+    for alias, x in file_callees(members, names):
+        lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
+    toc, slots = file_toc(members)
+    if slots:
+        lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % toc,
+                  " *            gives the functions",
+                  " * Slot     : 0x%08X (disc), the first of the TOC entries the file"
+                  % slots[0], " *            reads"]
+    for g in sorted({g for m in members for g in m.globals}):
+        lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    lines += [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
+              " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
+              " *            generation",
+              " * Flags    : " + W("%s %s" % (flags, vb.FUNCTION_SECTIONS),
+                                   len(" * Flags    : "), rest=" *            ")]
+    res = ("**byte-exact on the disc**, the target.  The %d bytes of the %s functions are "
+           "reproduced at their addresses%s." % (
+               total, body_text.num(len(members)),
+               ", and the linked TOC entries hold what the disc's hold from 0x%08X" % slots[0]
+               if slots else ""))
+    lines.append(" * Result   : " + W(res, len(" * Result   : "), rest=" *            "))
+    lines += [" *", " * The proof", " * ---------", " * " + body_text.para(
+        "The file is compiled once, each function in a section of its own, and linked once "
+        "with each claimed function's section at its address, the callees and the globals "
+        "at theirs%s; each function is compared with the disc's bytes%s:" % (
+            ", the TOC entries from the slot and the TOC base at the disc's" if slots else "",
+            ", and so are the entries" if slots else "")), " *",
+        " *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name]
+    for m in members:
+        lines.append(" *     disc: match: %d bytes at 0x%X%s" % (
+            m.size, m.address, ", and its TOC entries at 0x%X" % slots[0] if slots else ""))
+    file_text = ("The call has no `nop` after it, and a call last in a function is a jump: "
+                 "the compiler knew that the callee binds locally, which it does for a "
+                 "function defined in the same file, and then never leaves the linker a TOC "
+                 "to restore.  So the functions are written in one file, in the order of their "
+                 "addresses, each routine declared before the first function that calls it; "
+                 "`-ffunction-sections` puts each in a section of its own, which the gate "
+                 "links at its address.  With the routine declared apart, in a file of its "
+                 "own, the call is followed by a `nop`, and the function is longer.")
+    if static_pair(members):
+        file_text += ("  The pair is the one GCC writes for the static objects of a file: "
+                      "`%s` constructs them when its arguments are 1 and `0xFFFF` - "
+                      "initialise, at the default priority -, and `%s` calls it with those "
+                      "values." % (members[0].name, members[1].name))
+    lines += [" *", " * The file", " * --------", " * " + body_text.para(file_text)]
+    lines += [" *", " * What the code does", " * ------------------"]
+    lines.append(body_text.bullets(["`%s`.  %s" % (m.name, describe(m, inp)[1])
+                                    for m in members]))
+    if slots:
+        lines += [" *", " * The TOC", " * -------", " * " + body_text.para(
+            "The functions read the TOC from the entry at 0x%08X on.  The compiler writes "
+            "the entries of a file in the order of their first use, and the link lays them "
+            "one after the other from the slot; the disc's entries follow each other the "
+            "same way, and each one holds the address of what the code names." % slots[0])]
+    hyp = []
+    rename = refused.get("rename")
+    if rename:
+        hyp.append("The flag.  `-frename-registers` is the file's: the same file without it "
+                   "fails (%s)." % differ(*rename))
+    alias = refused.get("alias")
+    if alias:
+        hyp.append("The aliasing rule.  `-fno-strict-aliasing` is the file's: the same file "
+                   "without it fails (%s)." % differ(*alias))
+    hyp.append("The file.  It holds the functions that show they share it; the game's file "
+               "held others too, whose calls to these do not show it.  The order of the "
+               "functions in it is their order on the disc.")
+    pairs = [(m.name, m.code) for m in members]
+    handed = [n for (n, c), (_n, c2) in zip(pairs, handed_on(pairs))
+              if definition(n, c) != definition(n, c2)]
+    hyp.append("The types and the prototypes.  The widths of the loads and stores are the "
+               "code's, and a pointer and a 32-bit integer often give the same bytes; the "
+               "callees' prototypes are read from what the code hands over and uses.%s"
+               % ("  A parameter %s hands unchanged to a routine of the file has the type "
+                  "of the routine's parameter: as an integer, the compiler would extend it "
+                  "at the call, which the disc does not do." % body_text.listed(
+                      ["`%s`" % n for n in handed]) if handed else ""))
+    hyp.append("The names.  Each is an alias: it says the place on the disc, the target, "
+               "where the function was found.")
+    lines += [" *", " * What is still a hypothesis", " * --------------------------",
+              body_text.bullets(hyp)]
+    lines += [" *", " * Reopening condition", " * -------------------",
+              " * The source is a match; it is promoted.  If the build's compiler or its",
+              " * flags ever change, the comparison has to be run again before the bodies",
+              " * are counted.", " */", ""]
+    return "\n".join(lines)
+
+
+def cmd_write(args: argparse.Namespace) -> int:
+    with open(os.path.join(args.work, "picks.json"), encoding="utf-8") as handle:
+        picks = json.load(handle)
+    gate = read_gate(os.path.join(args.work, "chosen.tsv"))
+    controls = {f: read_gate(os.path.join(args.work, "controls", f + ".tsv"))
+                for f in ("test", "slot", "entries", "other", "rename", "alias")}
+    inp = Inputs(args)
+    mine_path = os.path.join(args.work, "written.json")
+    mine = set()
+    if os.path.exists(mine_path):
+        with open(mine_path, encoding="utf-8") as handle:
+            mine = set(json.load(handle))
+    files, problems = [], []
+    for name, u in sorted(picks.items()):
+        n = len(u["members"])
+        if not all_match(gate.get(name + ".c", []), n):
+            problems.append("%s: the gate does not match every function" % name)
+            continue
+        refused, kept = {}, True
+        for folder, rows in controls.items():
+            if not os.path.exists(os.path.join(args.work, "controls", folder, name + ".c")):
+                continue
+            got = rows.get(name + ".c", [])
+            bad = sum(1 for r in got if not r["disc_result"].startswith("match"))
+            if not got or not bad:
+                problems.append("%s: the %s control is not refused" % (name, folder))
+                kept = False
+            refused[folder] = (bad, n)
+        if not kept:
+            continue
+        members = [Member.from_json(d) for d in u["members"]]
+        flags = ppu_lift.ALL_FLAG_SETS[u["set"]]
+        text = unit_header(name, members, flags, inp, refused) + "\n" + body_text.style(
+            compose([(m.name, m.code) for m in members]))
+        long_lines = [line for line in text.splitlines() if len(line) > 79]
+        if long_lines:
+            problems.append("%s: a line over 79 columns" % name)
+            continue
+        files.append((name, members, text, refused))
+    for p in problems:
+        print("set aside: " + p)
+    taken = [n for n, *_ in files if os.path.exists(os.path.join(args.src, n + ".c"))
+             and n not in mine]
+    if taken:
+        print("error: %d files exist in %s, and this tool did not write them: %s"
+              % (len(taken), args.src, ", ".join(taken[:5])), file=sys.stderr)
+        return 2
+    if args.dry:
+        for _n, _m, text, _r in files[:2]:
+            print(text)
+        print("%d checked" % len(files))
+        return 0
+    rows, replaced, report = [], [], collections.Counter()
+    for name, members, text, refused in files:
+        with open(os.path.join(args.src, name + ".c"), "w", encoding="utf-8",
+                  newline="\n") as handle:
+            handle.write(text)
+        rows.append("| [`text/%s.c`](text/%s.c) | %s | %s | - "
+                    "| %d | **byte-exact on the disc** |" % (
+                        name, name, kind_of(members),
+                        ", ".join("`0x%X`" % m.address for m in members),
+                        sum(m.size for m in members)))
+        replaced += [m.file for m in members if m.file]
+        for folder, (bad, n) in refused.items():
+            report[folder + " files"] += 1
+            report[folder + " functions refused"] += bad
+            report[folder + " functions"] += n
+    with open(mine_path, "w", encoding="utf-8") as handle:
+        json.dump(sorted(mine | {n for n, *_ in files}), handle, indent=0)
+    with open(os.path.join(args.work, "rows.md"), "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(rows) + "\n")
+    with open(os.path.join(args.work, "replaced.json"), "w", encoding="utf-8") as handle:
+        json.dump(sorted(replaced), handle, indent=0)
+    print("%d written, %d functions, %d of them new; %d files of src/text are replaced "
+          "(replaced.json); controls: %s" % (
+              len(files), sum(len(m) for _n, m, *_ in files),
+              sum(1 for _n, m, *_ in files for x in m if not x.file), len(replaced),
+              dict(report)))
+    return 0
+
+
+# ---------------------------------------------------------------- main
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--work", default=DEFAULT_WORK, help="the work directory")
+    common.add_argument("--from", dest="sources", action="append", default=[],
+                        help="a work directory of the lifter's chain, with matches.json")
+    common.add_argument("--todo", default=lb.DEFAULT_TODO, help="the list tools/todo.py writes")
+    common.add_argument("--disc", default=os.environ.get("RAC6_DISC_ELF", vb.DEFAULT_ELF["disc"]))
+    common.add_argument("--src", default=vb.SRC, help="the directory of the accepted sources")
+    sub.add_parser("drafts", parents=[common])
+    sub.add_parser("pick", parents=[common])
+    write = sub.add_parser("write", parents=[common])
+    write.add_argument("--dry", action="store_true", help="print two files, write nothing")
+    args = parser.parse_args(argv)
+    if args.cmd in ("drafts", "write") and not args.sources:
+        parser.error("give the chain's work directories with --from")
+    os.makedirs(args.work, exist_ok=True)
+    return {"drafts": cmd_drafts, "pick": cmd_pick, "write": cmd_write}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

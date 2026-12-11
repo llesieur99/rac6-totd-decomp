@@ -64,7 +64,9 @@ MAX_VARIANTS = 400
 BITS = ("lt", "gt", "eq", "so")
 # the relation a path's condition gives, by bit and value, and its negation
 RELATIONS = {("lt", True): "<", ("lt", False): ">=", ("gt", True): ">", ("gt", False): "<=",
-             ("eq", True): "==", ("eq", False): "!="}
+             ("eq", True): "==", ("eq", False): "!=",
+             # a float compare whose equal bit a `cror` widened (ppu_lift.lift)
+             ("le", True): "<=", ("ge", True): ">="}
 
 
 # ---------------------------------------------------------------- the blocks
@@ -135,6 +137,8 @@ def branch_info(word: int, at: int):
     if op == 19:
         xo = (word >> 1) & 0x3FF
         if xo == 528:
+            if word == 0x4E800421:
+                return None                   # bctrl: a call through a pointer
             raise Unknown("indirect branch")
         if xo == 16:
             bo, bi = (word >> 21) & 31, (word >> 16) & 31
@@ -755,6 +759,9 @@ class Function:
         self.ends: list[tuple] = []
         self.slots: list[int] = []
         self.base = None
+        # the frame, the arguments whose address is taken, where the
+        # locals end (ppu_lift.Lifted)
+        self.frame, self.homes, self.area_end = None, {}, 0
         info = {loop.n: {"carried": loop.vids, "written": loop.written} for loop in self.loops}
         reach = {loop.n: [] for loop in self.loops}     # (the loop event, the path's rest)
         for p in ps:
@@ -803,6 +810,12 @@ class Function:
         """Keep what a path's lifting finds: the TOC slots, the calls, the
         events of each of its blocks - the same on every path."""
         self.base = lifted.base
+        if lifted.frame is not None:
+            if self.frame not in (None, lifted.frame):
+                raise Unknown("two frames")
+            self.frame = lifted.frame
+            self.homes.update(lifted.homes or {})
+            self.area_end = min(self.area_end, lifted.area_end)
         for s in lifted.slots:
             if s not in self.slots:
                 self.slots.append(s)
@@ -831,6 +844,8 @@ class Function:
             raise Unknown("a loop no path reaches")
         first = snaps[0]
         start = {"regs": {}, "crs": {}, "written": set()}
+        if first.get("frame") is not None:
+            start.update(frame=first["frame"], sp=first["sp"], homes=first["homes"])
         for r, v in first["regs"].items():
             if all(r in sn["regs"] and key(sn["regs"][r]) == key(v) for sn in snaps):
                 start["regs"][r] = v
@@ -1204,6 +1219,7 @@ def struct_fields(events, calls, rets, ptrloads) -> tuple[dict, dict]:
     for c in calls:
         for j in range(c["n"]):
             walk(c["snap"][j])
+        walk(c.get("fnptr"))
     for r in rets:
         walk(r)
     out = {}
@@ -1247,7 +1263,8 @@ def pointer_type(n, ctx) -> str:
     return "struct %s *" % name if name else "char *"
 
 
-def block_lines(events, fn: Function, ctx, ptrloads, ctype, local_mode, state) -> list[str]:
+def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
+                state) -> list[str]:
     """The statements of a block's loads, stores and calls; `state` counts
     the locals across the blocks."""
     body = []
@@ -1270,18 +1287,11 @@ def block_lines(events, fn: Function, ctx, ptrloads, ctype, local_mode, state) -
                 state["q"] += 1
         elif e[0] == "store":
             _, t, b, d, val = e
-            if ppu_lift.struct_of(b, ctx):
-                body.append("%s->f_%x = %s;" % (ppu_lift.base_expr(b, ctx), d,
-                                                ppu_lift.c_expr(val, ctx)))
-            else:
-                body.append("*(%s*)(%s + %#x) = %s;" % (ppu_lift.ptr_name(t),
-                                                         ppu_lift.base_expr(b, ctx), d,
-                                                         ppu_lift.c_expr(val, ctx)))
+            body.append(ppu_lift.store_text(t, b, d, val, ctx))
         elif e[0] == "call":
             i = e[1]
             c = fn.calls[i]
-            args = ", ".join(ppu_lift.c_expr(c["snap"][j], ctx) for j in range(c["n"]))
-            text = "{callee:%X}(%s)" % (c["target"], args)
+            text = ppu_lift.call_text(c, ctype[i], roles, ptrloads, ctype, ctx)
             if ctype[i] != "void":
                 rt = pointer_type(Node("C", i), ctx) if ctype[i] == "char *" else ctype[i]
                 body.append("%sr%d = %s;" % (ppu_lift.ptr_name(rt), i, text))
@@ -1292,11 +1302,13 @@ def block_lines(events, fn: Function, ctx, ptrloads, ctype, local_mode, state) -
 
 def render(fn: Function, plan) -> str | None:
     """One C variant for plan = (arities, ret_kind, local_mode, sides,
-    early, cast, fields, join), or None when the plan makes no sense for
-    the function; `fields` is "struct" when the code names the fields of
-    the structs its pointers point to, "cast" when it casts a pointer plus
-    an offset; `join` sets a variable where the paths that meet before a
-    return disagree on its value, rather than return from each side."""
+    early, cast, fields, join, the stack's choice), or None when the plan
+    makes no sense for the function; `fields` is "struct" when the code
+    names the fields of the structs its pointers point to, "cast" when it
+    casts a pointer plus an offset; `join` sets a variable where the paths
+    that meet before a return disagree on its value, rather than return
+    from each side; the stack's choice is that of `ppu_lift.stack_layout`,
+    None when the function keeps nothing on the stack."""
     try:
         return render_plan(fn, plan)
     except (Unknown, KeyError, AttributeError, StopIteration):
@@ -1343,7 +1355,7 @@ def phi_types(wrappers: list, inner: list, ret_kind, ctx, roles, pl, ctype,
 
 
 def render_plan(fn: Function, plan) -> str | None:
-    arities, ret_kind, local_mode, sides, early, cast, fields, join = plan
+    arities, ret_kind, local_mode, sides, early, cast, fields, join, choice = plan
     items = fn.joined if join else fn.items
     if items is None:
         return None
@@ -1416,6 +1428,14 @@ def render_plan(fn: Function, plan) -> str | None:
         for k, name in names.items():
             dict.__setitem__(ctx.structs, k, name)
         structs_head = struct_text(structs, loaded, names)
+    on_stack = None
+    if choice is not None:
+        on_stack = ppu_lift.stack_layout(events + tests, calls,
+                                         list(rets.values()) + phi_values + loop_values,
+                                         fn.homes, fn.area_end, roles, pl, choice)
+        if on_stack is None:
+            return None
+        ctx.stack = on_stack.stack
     state = {"v": 0, "q": 0}
     rtype = ["void"]
     nulls = [False]
@@ -1564,7 +1584,8 @@ def render_plan(fn: Function, plan) -> str | None:
             if item[0] == "block":
                 b = item[1]
                 evs = [e for e in fn.events.get(b, []) if e[0] != "cond"]
-                out += [pad + s for s in block_lines(evs, fn, ctx, pl, ctype, local_mode, state)]
+                out += [pad + s for s in block_lines(evs, fn, ctx, roles, pl, ctype,
+                                                     local_mode, state)]
             elif item[0] in ("return", "phi"):
                 if not (rets.get(item) is None and item not in phi_items and tail and last):
                     out.append(pad + ret_line(item))
@@ -1658,6 +1679,9 @@ def render_plan(fn: Function, plan) -> str | None:
                 head = head.replace("extern char g_%08X[];" % g,
                                     "extern struct %s g_%08X[];" % (name, g))
     head = structs_head + head
+    if on_stack is not None:
+        head = on_stack.structs + head
+        body = ["    " + d for d in on_stack.decls] + body
     if rtype[0] == "void" and nulls[0]:
         rtype[0] = "int"
     sig = "%s{fn}(%s)" % (ppu_lift.ptr_name(rtype[0]), ", ".join(params) or "void")
@@ -1862,8 +1886,12 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
         rets = [None, "f1"]
     n_if = count_ifs(fn.items)
     side_sets = list(itertools.product((False, True), repeat=n_if))
+    values = [v for c in fn.calls.values() for v in c["snap"].values()]
+    values += [v for _w, _e, regs, _wr in fn.ends for v in regs.values() if v is not None]
+    stack = ppu_lift.choices_of(fn.frame, fn.homes,
+                                [e for evs in fn.events.values() for e in evs], values)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
-               ("cast", "struct"), (False, True) if fn.joined else (False,)]
+               ("cast", "struct"), (False, True) if fn.joined else (False,), stack]
     # the plans with the fewest choices off their first value come first
     plans = []
     for g, group in enumerate((arity_sets, more)):
@@ -1874,8 +1902,9 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     plans.sort(key=lambda p: p[0])
     out, seen = [], set()
     for _rank, arity, idx in plans:
-        ret, sides, early, cast, local_mode, fields, join = (c[i] for c, i in zip(choices, idx))
-        code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join))
+        ret, sides, early, cast, local_mode, fields, join, choice = (
+            c[i] for c, i in zip(choices, idx))
+        code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join, choice))
         if not code:
             continue
         for flags in ppu_lift.FLAG_SETS:
@@ -1885,6 +1914,8 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
             k = "%s|%s|%s|%s|%d|%d|%s|%d" % (
                 ret, ",".join(map(str, arity)), local_mode,
                 "".join("t" if s else "f" for s in sides), early, cast, fields, join)
+            if choice is not None:
+                k += "|%s%s" % ("".join(map(str, choice[0])), "+" if choice[1] else "")
             out.append((k, flags, code))
             if len(out) >= MAX_VARIANTS:
                 return out

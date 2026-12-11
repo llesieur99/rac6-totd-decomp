@@ -243,12 +243,42 @@ keep the link register in `r0`.
 |---|---|
 | frame | a multiple of 0x10, reserved by the function itself |
 | link register | saved in the **caller's** frame, at `0x10(r1)` of the caller's stack pointer - in the function's own frame that is `0x80(r1)` for a 0x70-byte frame |
-| locals | between the stack pointer and the link register's slot |
+| locals | from `0x70(r1)` up, above the link area and the parameter area of the calls the function makes, and below the registers it saves |
 | parameter save area | reserved when the function or one of its callees needs it |
+| an argument whose address is taken | stored in its home in the **caller's** parameter area, `0x30 + 8 * i` above the stack pointer the function finds, in the first word of the doubleword for a 32-bit value |
 
 The retail code saves the link register with `mflr` into a register and
 then stores it; which register it uses is the register allocator's choice,
 and it differs from function to function.
+
+The bodies prove the two last rows: `int v; f(a, b, &v); return v;`
+gives a 0x80-byte frame with `v` at `0x70(r1)`, and `f(&a)` stores `a`
+at `0xA0(r1)` of a 0x70-byte frame, its home, and hands over that
+address.  The compiler places the locals by their sizes, the largest
+first.
+
+## A call through a pointer
+
+A function pointer is the address of the callee's descriptor, the pair
+of words the module descriptor lists for each function: the address of
+its code, then its TOC base.  The compiler calls through it with this
+sequence, and the disc has it at every `bctrl`:
+
+```
+lwz   r0, 0(r9)         ; the code's address, from the descriptor
+std   r2, 0x28(r1)      ; save the caller's TOC base in its save slot
+mtctr r0
+lwz   r2, 4(r9)         ; the callee's TOC base
+bctrl
+ld    r2, 0x28(r1)      ; the caller's TOC base back
+```
+
+Nothing of it is the linker's: the call is not relocated, and the TOC
+restore is the compiler's, not a patch of a `nop`.  A virtual call of
+the C++ code is the same sequence, with the descriptor's address read
+from the object's table of virtual functions.  Written in C as a call
+through a function pointer, cast from the value the code reads, it
+gives the same bytes.
 
 ## The epilogue's two shapes
 

@@ -231,7 +231,11 @@ def main(argv: list[str] | None = None) -> int:
         json.dump(report(items, catalogue("disc"), text_end(), disc_aliases()), handle,
                   separators=(",", ":"))
         handle.write("\n")
-    print("wrote %s" % os.path.relpath(args.report, ROOT).replace(os.sep, "/"))
+    try:
+        shown = os.path.relpath(args.report, ROOT)
+    except ValueError:                  # another drive: no relative path
+        shown = args.report
+    print("wrote %s" % shown.replace(os.sep, "/"))
     return 1 if problems else 0
 
 

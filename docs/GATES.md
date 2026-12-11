@@ -132,9 +132,18 @@ written as `do` ... `while` when its test ends the round (copied, it
 may end each branch of the round), as `while` when the test starts the
 round or when the test before the loop is the loop's own test on the
 values the variables start from, and as `for` when it counts down the
-count register; a `break` or a `return` leaves it.  A loop inside
-another, a call through the count register, a jump table or a value
-read from the stack makes the lifter give up.  The screen compiles each
+count register; a `break` or a `return` leaves it.  The lifter keeps
+the frame: an address the code takes in it starts a local, written as a
+variable, or as a structure when the code reaches more than one field of
+it or the room up to the next is larger (both are tried, in every order
+of up to three locals), and an argument the code stores in its home and
+hands over by address is written `&p0`.  A call through a pointer -
+the descriptor's first word moved to the count register, its second
+into `r2` - is written as a call through a function pointer cast to the
+type the code shows (docs/ABI.md).  A loop inside another, a jump
+through the count register, a jump table, or a value of the stack
+outside the frame's locals and the arguments' homes makes the lifter
+give up.  The screen compiles each
 function in a section of its own, as alone in its file: at `-O2` the
 compiler aligns on eight bytes a label only a branch reaches and the
 head of a loop, the section takes that alignment, and its size is
@@ -176,6 +185,41 @@ the vtable an entry holds moved by four bytes, the callee moved by four
 bytes - and one it measures, the flags without `-frename-registers`;
 `write` writes only the files the gate matched, with the classes they
 need added to `classes.h`.
+
+The functions of one source file have a chain of their own too:
+
+```sh
+python tools/unit_bodies.py drafts --from work/lift --from work/branch
+python tools/verify_bodies.py --disc-only --src work/units/f<k> --tsv work/units/f<k>.tsv
+python tools/unit_bodies.py pick
+python tools/verify_bodies.py --disc-only --src work/units/chosen --tsv work/units/chosen.tsv
+python tools/verify_bodies.py --disc-only --src work/units/controls/<folder> --tsv work/units/controls/<folder>.tsv
+python tools/unit_bodies.py write --from work/lift --from work/branch
+```
+
+A call the compiler knew to bind locally - to a function defined in the
+same file - has no `nop` after it, and a call that ends the function is
+a jump.  The lifter reproduces such a call by declaring the callee
+hidden, and its chain sets the caller aside: the declaration stands
+for the routine's definition in the file.
+[`unit_bodies.py`](../tools/unit_bodies.py) joins the functions the
+lifter's chains match through their calls to a routine of their own
+file, and writes each group in one C file that claims every function by
+symbol, in the order of their addresses; the gate compiles it with
+`-ffunction-sections` and links each function at its address.  A
+function src/text claims alone joins the group with its code, and its
+file is replaced.  A parameter a function hands unchanged to a routine
+of the file takes the type of the routine's parameter: the function's
+own chain did not see it, and a pointer handed on as an integer would be
+extended at the call.  The functions of a file share its flags: the group is
+drafted with each set of flags its functions were matched with, and
+`pick` keeps the first under which the gate matches every function.
+The controls are those of the lifter's chain - the first test's
+relation reversed, the slot moved by one entry, the entries changed, a
+callee moved by four bytes - and the same file without
+`-frename-registers` or without `-fno-strict-aliasing` when it has
+them; `write` writes only the files the gate matched whose controls it
+refused, and lists in `replaced.json` the files their functions leave.
 
 The project holds two builds of the game - the disc, which is the target,
 and the package, the first target (see [TARGET.md](TARGET.md)).  An

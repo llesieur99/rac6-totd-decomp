@@ -49,6 +49,14 @@ LOADS = {"lwz": "unsigned int", "lbz": "unsigned char", "lhz": "unsigned short",
          "lfs": "float", "lfd": "double"}
 STORES = {"stw": "unsigned int", "stb": "unsigned char", "sth": "unsigned short",
           "std": "unsigned long long", "stfs": "float", "stfd": "double"}
+# the same with the address the sum of two registers: `p[i]`
+LOADS_X = {m + "x": t for m, t in LOADS.items() if m != "lwa"}
+LOADS_X["lwax"] = "int"
+STORES_X = {m + "x": t for m, t in STORES.items()}
+# a multiply-add of floats: the product of the first two operands, then the
+# third added or subtracted, and the whole negated for the `n` forms
+FUSED = {"fmadd": ("f+", False), "fmsub": ("f-", False),
+         "fnmadd": ("f+", True), "fnmsub": ("f-", True)}
 # the flags of the build's family, in the order a match is preferred: the
 # plain ones, then with the register-renaming pass (docs/COMPILER.md)
 FLAGS = "-O2 -falign-functions=4"
@@ -66,6 +74,10 @@ NOP_WORD, TOC_RESTORE_WORD = 0x60000000, 0xE8410028
 # how a callee is declared when the compiler knew it bound locally: no nop
 # after its calls, and a call last in the function becomes a jump
 HIDDEN = ' __attribute__((visibility("hidden")))'
+# the stack, counted from r1 as the function finds it: the doubleword where
+# the return address is saved, the home of the first argument, and the
+# fixed area at the bottom of a frame (the link area and the parameter area)
+LR_SAVE, TOC_SAVE, HOME, FIXED = 16, 40, 48, 112
 # the registers a call does not preserve
 VOLATILE = [("r", 0)] + [("r", i) for i in range(4, 13)] + [("f", i) for i in range(0, 14)]
 
@@ -90,7 +102,10 @@ class Node:
     """A value: P argument, F float argument, K constant, L load, A pointer
     plus offset, Z the low 32 bits (clrldi), OP operation, C call result,
     G the address of a global (from the TOC), KF a float constant (from the
-    TOC), V a variable a loop carries from one round to the next."""
+    TOC), V a variable a loop carries from one round to the next; on the
+    stack, SB the frame (the base of a load or a store of a local), SA the
+    address of a local, AP the address of an argument, which lives in its
+    home in the caller's frame."""
     __slots__ = ("kind", "args")
 
     def __init__(self, kind, *args):
@@ -109,6 +124,9 @@ class Lifted(NamedTuple):
     base: int | None
     slots: list
     event_at: list | None = None    # the address of each event's instruction
+    frame: int | None = None        # the size of the frame
+    homes: dict | None = None       # argument -> its type, when its address is taken
+    area_end: int = 0               # where the locals end, below the saved registers
 
 
 def float_literal(bits: int) -> str:
@@ -139,6 +157,15 @@ def parse(text: str) -> tuple[str, list[str]]:
     text = text.split("#")[0].strip()
     parts = text.split(None, 1)
     return parts[0], ([o.strip() for o in parts[1].split(",")] if len(parts) > 1 else [])
+
+
+def cr_bit(s: str) -> tuple[str, str]:
+    """A bit of the condition register as objdump writes it, `4*cr7+eq` or
+    `eq` (of cr0): (field, bit)."""
+    if "+" in s:
+        field, bit = s.split("+")
+        return field.split("*")[1], bit
+    return "cr0", s
 
 
 def reg(s: str) -> tuple[str, int]:
@@ -209,6 +236,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     events, calls = [], []
     event_at = []
     crs = {}
+    merged = {}             # cr -> {bit: "le" or "ge"}: a `cror` of a float compare
     if start is not None:
         regs = dict(start["regs"])
         crs = dict(start["crs"])
@@ -217,13 +245,36 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     saved_at = set()        # the frame offsets that hold a saved register
     slots = []
     base = target.bases.get(address)
+    # The stack: every offset from r1 is counted from r1 as the function
+    # finds it (`at`), so that a save before the frame is made and its
+    # restore after meet.  The locals lie from FIXED above the bottom of
+    # the frame up to the saved registers; an argument whose address is
+    # taken is stored in its home, a doubleword of the caller's parameter
+    # area, from HOME on.
+    frame, sp = None, 0
+    homes = {}
+    if start is not None and start.get("frame") is not None:
+        frame, sp, homes = start["frame"], start["sp"], dict(start["homes"])
+    stack = Node("SB")
+    descriptor = None       # the descriptor of a function called through a pointer
+
+    def at(text):
+        return mem(text)[0] + sp
+
+    def home(e):
+        """The argument whose home is at `e`, or None."""
+        i, rem = divmod(e - HOME, 8)
+        return i if e >= HOME and rem == 0 and i < 8 else None
+
+    def local(e):
+        return frame is not None and FIXED - frame <= e < 0
 
     def get(r):
         if r not in regs:
             raise Unknown("dead register %s%d" % r)
         return regs[r]
 
-    def call(callee, at, tail=False, local=False):
+    def call(callee, at, tail=False, local=False, fnptr=None):
         snap = {i: regs.get(("r", 3 + i)) for i in range(8)}
         lo = max([r[1] - 3 + 1 for r in since if r[0] == "r" and 3 <= r[1] <= 10], default=0)
         hi = lo
@@ -240,6 +291,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         idx = len(calls) if ids is None else ids.setdefault(at, len(ids))
         calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
                       "tail": tail, "local": local or tail, "at": at, "id": idx,
+                      "fnptr": fnptr,
                       "since": sorted(r[1] - 3 for r in since
                                       if r[0] == "r" and 3 <= r[1] <= 10)})
         events.append(("call", idx))
@@ -258,6 +310,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             cr, bit, value = ops
             if cr not in crs:
                 raise Unknown("branch on an unknown condition")
+            bit = merged.get(cr, {}).get(bit, bit)
             events.append(("cond", Node("CMP", *crs[cr]), bit, value == "1"))
             event_at.append(here)
             continue
@@ -267,7 +320,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             loop = loops[int(ops[0])]   # ops[1:] == ["skip"]: around it
             init = {r: regs.get(r) for r in sorted(loop["carried"])}
             snapshot = {"regs": dict(regs), "crs": dict(crs), "written": set(written),
-                        "skip": ops[1:] == ["skip"]}
+                        "skip": ops[1:] == ["skip"], "frame": frame, "sp": sp,
+                        "homes": dict(homes)}
             events.append(("loop", int(ops[0]), init, snapshot))
             event_at.append(here)
             for r in loop["written"]:
@@ -281,12 +335,56 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         if mn == "mtctr":
             regs[("ctr", 0)] = get(reg(ops[0]))
             continue
+        # a call through a pointer: the pointer is the address of the
+        # function's descriptor, whose first word is the code's address and
+        # whose second is the callee's TOC; the caller's TOC is saved in the
+        # link area around the call
+        if mn == "std" and ops[0] == "r2" and frame is not None and sp == -frame \
+                and mem(ops[1]) == (TOC_SAVE, ("r", 1)):
+            continue
+        if mn == "lwz" and ops[0] == "r2" and not ops[1].endswith(("(r1)", "(r2)")):
+            d, b = mem(ops[1])
+            if d != 4:
+                raise Unknown("a load of r2")
+            descriptor = get(b)
+            continue
+        if mn == "bctrl":
+            code = regs.get(("ctr", 0))
+            if descriptor is None or code is None or code.kind != "L" or code.args[2] != 0 \
+                    or code.args[1] is not descriptor:
+                raise Unknown("bctrl")
+            for j in range(len(events) - 1, -1, -1):   # the code's address: the call's own
+                if events[j][0] == "load" and events[j][1] is code:
+                    del events[j], event_at[j]
+                    break
+            # the registers that only lead to the function - the code's
+            # address, the descriptor, the table the descriptor is read
+            # from - are not its arguments
+            chain = {id(code), id(descriptor)}
+            if descriptor.kind == "L":
+                chain.add(id(descriptor.args[1]))
+            since.difference_update({r for r in since if id(regs.get(r)) in chain})
+            call(None, here, fnptr=descriptor)
+            regs.pop(("ctr", 0), None)
+            descriptor = None
+            continue
         if mn in COMPARES:
             if not ops[0].startswith("cr"):
                 ops = ["cr0"] + ops
             a = get(reg(ops[1]))
             b = Node("K", int(ops[2], 0)) if mn.endswith("i") else get(reg(ops[2]))
             crs[ops[0]] = (COMPARES[mn], a, b)
+            merged.pop(ops[0], None)
+            continue
+        if mn == "cror":
+            # `a <= b` and `a >= b` of floats: the equal bit made the union of
+            # itself and the less-than or the greater-than bit
+            (cd, bd), (ca, ba), (cb, bb) = (cr_bit(o) for o in ops)
+            other = {ba, bb} - {"eq"}
+            if not (cd == ca == cb and bd == "eq" and "eq" in (ba, bb) and other <= {"lt", "gt"}
+                    and len(other) == 1 and crs.get(cd, ("",))[0] == "f"):
+                raise Unknown("cror")
+            merged[cd] = {"eq": "le" if other == {"lt"} else "ge"}
             continue
         dot = mn.endswith(".") and mn != "andi."
         if dot:
@@ -305,6 +403,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             raise Unknown("no final blr")
         # the frame
         if mn == "stdu" and ops[1].endswith("(r1)") and ops[0] == "r1":
+            if frame is not None or sp:
+                raise Unknown("a second frame")
+            frame = -mem(ops[1])[0]
+            sp = -frame
             continue
         if mn == "mflr":
             r = reg(ops[0])
@@ -314,24 +416,63 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         if mn in ("mtlr", "nop"):
             continue
         if mn == "addi" and ops[0] == "r1" and ops[1] == "r1":
+            sp += int(ops[2], 0)
             continue
-        if mn in ("std", "stw", "stfd") and ops[1].endswith("(r1)"):
-            r = reg(ops[0])
-            if r == ("r", 0) or r[1] >= 14 or r in saved:
+        if mn == "ld" and ops == ["r1", "0(r1)"]:
+            sp = 0                  # the frame left through its back chain
+            continue
+        if mn == "addi" and ops[1] == "r1":
+            # the address of a local, or of an argument stored in its home
+            e = int(ops[2], 0) + sp
+            i = home(e)
+            if i is not None and i in homes:
+                node = Node("AP", i)
+            elif local(e):
+                node = Node("SA", e)
+            else:
+                raise Unknown("stack address")
+            dst = reg(ops[0])
+            regs[dst] = node
+            written.add(dst)
+            since.add(dst)
+            continue
+        if mn in STORES and ops[1].endswith("(r1)"):
+            r, e = reg(ops[0]), at(ops[1])
+            if mn in ("std", "stw", "stfd") and (
+                    r in saved or (r[1] >= 14 and r not in written) or r == ("r", 0) and
+                    r not in written and e == LR_SAVE):
                 saved.add(r)
-                saved_at.add(mem(ops[1])[0])
+                saved_at.add(e)
                 continue
-            raise Unknown("stack store")
-        if mn in ("ld", "lwz", "lfd") and ops[1].endswith("(r1)"):
-            r = reg(ops[0])
-            if r in (("r", 0), ("r", 2)) or r in saved:
+            val = get(r)
+            i = home(e)
+            if i is not None and i not in homes and val.kind == "P" and val.args[0] == i \
+                    and mn in ("stw", "std"):
+                homes[i] = STORES[mn]       # the argument whose address is taken
                 continue
-            if mem(ops[1])[0] in saved_at:
+            if not (local(e) or i in homes):
+                raise Unknown("stack store")
+            events.append(("store", STORES[mn], stack, e, val))
+            event_at.append(here)
+            continue
+        if mn in LOADS and ops[1].endswith("(r1)"):
+            r, e = reg(ops[0]), at(ops[1])
+            if r == ("r", 2) or r in saved:
+                continue
+            if e in saved_at:
                 # the return address, read back into another register
                 regs.pop(r, None)
                 saved.add(r)
                 continue
-            raise Unknown("stack load")
+            if not (local(e) or home(e) in homes):
+                raise Unknown("stack load")
+            node = Node("L", LOADS[mn], stack, e)
+            events.append(("load", node))
+            event_at.append(here)
+            regs[r] = node
+            written.add(r)
+            since.add(r)
+            continue
         if mn == "bl":
             # the compiler leaves no nop after a call to a function that
             # binds locally
@@ -368,6 +509,16 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         elif mn in STORES:
             d, b = mem(ops[1])
             events.append(("store", STORES[mn], get(b), d, get(reg(ops[0]))))
+            event_at.append(here)
+            continue
+        elif mn in LOADS_X:
+            node = Node("L", LOADS_X[mn], Node("X", get(reg(ops[1])), get(reg(ops[2]))), 0)
+            events.append(("load", node))
+            event_at.append(here)
+            dst = reg(ops[0])
+        elif mn in STORES_X:
+            events.append(("store", STORES_X[mn], Node("X", get(reg(ops[1])), get(reg(ops[2]))),
+                           0, get(reg(ops[0]))))
             event_at.append(here)
             continue
         elif mn == "li":
@@ -413,6 +564,47 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             dst = reg(ops[0])
         elif mn in ("extsw", "extsh", "extsb", "fneg", "fabs", "frsp"):
             node, dst = Node("OP", mn, get(reg(ops[1]))), reg(ops[0])
+        elif mn in ("not", "neg"):
+            node, dst = Node("OP", "~" if mn == "not" else "neg", get(reg(ops[1]))), reg(ops[0])
+        elif mn == "addis":
+            src, imm = get(reg(ops[1])), int(ops[2], 0) << 16
+            if src.kind == "K":
+                node = Node("K", src.args[0] + imm)
+            elif src.kind in ("P", "L", "C", "G"):
+                node = Node("A", src, imm)
+            else:
+                node = Node("OP", "+", src, Node("K", imm))
+            dst = reg(ops[0])
+        elif mn == "subfic":
+            node = Node("OP", "-", Node("K", int(ops[2], 0)), get(reg(ops[1])))
+            dst = reg(ops[0])
+        elif mn == "addze":
+            # after `srawi`, the carry rounds a signed division toward zero
+            src = get(reg(ops[1]))
+            if not (src.kind == "OP" and src.args[0] == ">>s" and src.args[2].kind == "K"):
+                raise Unknown("addze")
+            node, dst = Node("OP", "/", src.args[1], Node("K", 1 << src.args[2].args[0])), \
+                reg(ops[0])
+        elif mn in ("sld", "srd"):
+            node = Node("OP", "<<64" if mn == "sld" else ">>64", get(reg(ops[1])),
+                        get(reg(ops[2])))
+            dst = reg(ops[0])
+        elif mn == "sradi":
+            node = Node("OP", ">>s64", get(reg(ops[1])), Node("K", int(ops[2])))
+            dst = reg(ops[0])
+        elif mn == "rldicl" and ops[2:] == ["32", "32"]:
+            # the high word of a doubleword
+            node, dst = Node("OP", "hi32", get(reg(ops[1]))), reg(ops[0])
+        elif mn == "andc":
+            node = Node("OP", "&", get(reg(ops[1])), Node("OP", "~", get(reg(ops[2]))))
+            dst = reg(ops[0])
+        elif mn.rstrip("s") in FUSED:
+            sym, negated = FUSED[mn.rstrip("s")]
+            a, c, b = (get(reg(o)) for o in ops[1:4])
+            node = Node("OP", sym, Node("OP", "f*", a, c), b)
+            if negated:
+                node = Node("OP", "fneg", node)
+            dst = reg(ops[0])
         elif mn in ("add", "subf", "and", "or", "xor", "mullw", "slw", "srw"):
             a, b = get(reg(ops[1])), get(reg(ops[2]))
             if mn == "subf":
@@ -459,7 +651,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         since.add(dst)
         if mn == "andi." or dot:
             crs["cr0"] = ("w", node, Node("K", 0))
-    return Lifted(address, events, regs, written, calls, base, slots, event_at)
+    area_end = min([e for e in saved_at if e < 0], default=0)
+    return Lifted(address, events, regs, written, calls, base, slots, event_at,
+                  frame, homes, area_end)
 
 
 # ---------------------------------------------------------------- types
@@ -501,6 +695,9 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                 ptrloads.add(n)
         elif k == "A":
             walk(n.args[0], "ptr")
+        elif k == "X":
+            walk(n.args[0], "ptr")
+            walk(n.args[1], "int")
         elif k == "Z":
             walk(n.args[0], "ptr" if n.args[0].kind in ("A", "C") else want)
         elif k in ("G", "KF"):
@@ -514,6 +711,10 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             op = n.args[0]
             if op == "extsw":
                 walk(n.args[1], "int")
+            elif op in ("<<64", ">>64", "hi32", ">>s64"):
+                walk(n.args[1], "long long" if op == ">>s64" else "unsigned long long")
+                if len(n.args) > 2:
+                    walk(n.args[2], "int")
             elif op == "zext":
                 walk(n.args[1], "unsigned char" if n.args[2] == 56 else "unsigned short")
             else:
@@ -537,6 +738,8 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
     for c in calls:
         for j in range(c["n"]):
             walk(c["snap"][j], "int")
+        if c.get("fnptr") is not None:
+            walk(c["fnptr"], "ptr")
     for r in (ret,) + tuple(more_rets):
         if r is not None:
             walk(r, "unsigned long long" if r.kind == "C" else "unsigned int")
@@ -560,10 +763,12 @@ def arg_type(n, roles, ptrloads, ctype):
         return "char *" if n in ptrloads else n.args[0]
     if k == "C":
         return ctype[n.args[0]]
-    if k in ("A", "Z", "G"):
+    if k in ("A", "Z", "G", "X"):
         return "char *"
     if k == "KF":
         return "float"
+    if k in ("SA", "AP"):
+        return roles[(k.lower(), n.args[0])]
     raise Unknown("arg " + k)
 
 
@@ -577,6 +782,9 @@ class Ctx:
         # (ppu_branch.py); None: every access is a cast of the base plus
         # an offset
         self.structs = None
+        # the locals on the stack: offset -> the C of what is there, and
+        # ("sa", offset) -> the C of its address (StackLayout)
+        self.stack = {}
 
 
 def struct_of(b, ctx):
@@ -623,7 +831,15 @@ def c_expr(n, ctx):
         return c_expr(n.args[0], ctx)
     if k == "C":
         return "r%d" % n.args[0]
+    if k == "X":
+        return "(%s + %s)" % (as_bytes(n.args[0], ctx), c_expr(n.args[1], ctx))
+    if k == "SA":
+        return ctx.stack[("sa", n.args[0])]
+    if k == "AP":
+        return "&p%d" % n.args[0]
     op = n.args[0]
+    if op in ("~", "neg"):
+        return "(%s%s)" % ("~" if op == "~" else "-", c_expr(n.args[1], ctx))
     if op == "zext":
         return "(%s)%s" % ("unsigned char" if n.args[2] == 56 else "unsigned short",
                            c_expr(n.args[1], ctx))
@@ -635,6 +851,10 @@ def c_expr(n, ctx):
             c_expr(n.args[1], ctx)
     if op == ">>s":
         return "((int)%s >> %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
+    if op == "hi32":
+        return "(unsigned int)(%s >> 32)" % c_expr(n.args[1], ctx)
+    if op in ("<<64", ">>64", ">>s64"):
+        return "(%s %s %s)" % (c_expr(n.args[1], ctx), op[:2], c_expr(n.args[2], ctx))
     sym = op[1:] if op.startswith("f") and len(op) == 2 else op
     if sym in ("+", "-"):
         return "(%s %s %s)" % (as_bytes(n.args[1], ctx), sym, as_bytes(n.args[2], ctx))
@@ -661,11 +881,41 @@ def load_expr(n, ctx, as_ptr=False, ptype=None):
     """A load as C; `ptype` is the pointer type a loaded pointer is read
     as, `char *` when none is given."""
     t, b, d = n.args
+    if b.kind == "SB":
+        return ctx.stack[d]
     if struct_of(b, ctx):
         return "%s->f_%x" % (base_expr(b, ctx), d)
     if as_ptr or n in ctx.ptrloads:
         t = ptype or "char *"
-    return "*(%sconst *)(%s + %#x)" % (ptr_name(t), base_expr(b, ctx), d)
+    return "*(%sconst *)%s" % (ptr_name(t), address_text(b, d, ctx))
+
+
+def call_text(c, rt, roles, ptrloads, ctype, ctx) -> str:
+    """A call as a C expression: to a callee's placeholder, or through a
+    pointer, cast to the type of the function the code calls."""
+    args = ", ".join(c_expr(c["snap"][j], ctx) for j in range(c["n"]))
+    if c.get("fnptr") is None:
+        return "{callee:%X}(%s)" % (c["target"], args)
+    types = [arg_type(c["snap"][j], roles, ptrloads, ctype) for j in range(c["n"])]
+    return "((%s(*)(%s))%s)(%s)" % (ptr_name(rt), ", ".join(types) or "void",
+                                    c_expr(c["fnptr"], ctx), args)
+
+
+def store_text(t, b, d, val, ctx) -> str:
+    """A store as a C statement."""
+    if b.kind == "SB":
+        return "%s = %s;" % (ctx.stack[d], c_expr(val, ctx))
+    if struct_of(b, ctx):
+        return "%s->f_%x = %s;" % (base_expr(b, ctx), d, c_expr(val, ctx))
+    return "*(%s*)%s = %s;" % (ptr_name(t), address_text(b, d, ctx), c_expr(val, ctx))
+
+
+def address_text(b, d, ctx) -> str:
+    """A base and an offset as an address; an indexed address (`X`) at
+    offset 0 is the sum of its two registers."""
+    if b.kind == "X" and not d:
+        return base_expr(b, ctx)
+    return "(%s + %#x)" % (base_expr(b, ctx), d)
 
 
 def globals_of(events, calls, ret) -> set[int]:
@@ -685,6 +935,7 @@ def globals_of(events, calls, ret) -> set[int]:
     for c in calls:
         for j in range(c.get("n", 0)):
             walk(c["snap"][j])
+        walk(c.get("fnptr"))
     walk(ret)
     return found
 
@@ -764,6 +1015,8 @@ def head_of(events, calls, rets, roles, ptrloads, ctype) -> str | None:
     callee would need two prototypes."""
     protos, local = {}, set()
     for i, c in enumerate(calls):
+        if c.get("fnptr") is not None:
+            continue                    # its type is written at the call
         types = tuple(arg_type(c["snap"][j], roles, ptrloads, ctype) for j in range(c["n"]))
         p = (ctype[i], types)
         if protos.setdefault(c["target"], p) != p:
@@ -786,11 +1039,140 @@ def head_of(events, calls, rets, roles, ptrloads, ctype) -> str | None:
     return head
 
 
+# the size of each type a load or a store gives; a pointer is 32 bits
+SIZES = {"unsigned char": 1, "unsigned short": 2, "short": 2, "unsigned int": 4, "int": 4,
+         "char *": 4, "float": 4, "unsigned long long": 8, "double": 8}
+
+
+def nodes_in(n):
+    if isinstance(n, Node):
+        yield n
+        for a in n.args:
+            yield from nodes_in(a)
+
+
+class StackLayout(NamedTuple):
+    """The locals of a frame as C: the struct definitions, the declarations,
+    and what Ctx.stack maps."""
+    structs: str
+    decls: list
+    stack: dict
+
+
+def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
+                 choice) -> StackLayout | None:
+    """The locals on the stack, from what the code does there: each address
+    it takes starts a local, and the loads and stores from there up to the
+    next one are its fields - one at the start, a scalar; more, a struct.
+    `choice` = (order, padded): the order of the declarations, and whether
+    each local fills the room up to the next one (the callee may use what
+    the code does not show); None when the code makes no sense as locals.
+    The roles get the type of each address the code hands over; an
+    argument whose address is taken becomes a parameter, read and written
+    as itself."""
+    order, padded = choice
+    starts, accesses = set(), []
+    for e in events:
+        if e[0] == "store" and e[2].kind == "SB":
+            accesses.append((e[3], e[1]))
+        for n in (x for a in e[1:] for x in nodes_in(a)):
+            if n.kind == "SA":
+                starts.add(n.args[0])
+            elif n.kind == "L" and n.args[1].kind == "SB":
+                accesses.append((n.args[2], "char *" if n in ptrloads else n.args[0]))
+    for c in calls:
+        for j in range(c.get("n", 0)):
+            starts |= {n.args[0] for n in nodes_in(c["snap"][j]) if n.kind == "SA"}
+    for r in rets:
+        starts |= {n.args[0] for n in nodes_in(r) if n.kind == "SA"}
+    starts = sorted(starts)
+    stack = {}
+    for i, t in (homes or {}).items():
+        roles.setdefault(i, t)
+        param = roles[i] if roles[i] not in ("ptr", "load") else "char *"
+        roles[("ap", i)] = ptr_name(param) + "*"
+        stack[HOME + 8 * i] = "p%d" % i
+    fields = {s: {} for s in starts}
+    for e, t in accesses:
+        if e in stack:
+            continue
+        owner = max((s for s in starts if s <= e), default=None)
+        if owner is None:
+            return None                     # a local whose address is not taken
+        known = fields[owner].setdefault(e - owner, t)
+        if SIZES[known] != SIZES[t]:
+            return None
+        if t == "char *":
+            fields[owner][e - owner] = t
+    bounds = starts[1:] + [area_end]
+    structs, decls = [], []
+    names = {s: "l%d" % k for k, s in enumerate(starts)}
+    for s, end in zip(starts, bounds):
+        f = fields[s]
+        span = end - s
+        size = max((r + SIZES[t] for r, t in f.items()), default=0)
+        if size > span or any(r + SIZES[t] > r2 for (r, t), r2 in
+                                zip(sorted(f.items()), sorted(f)[1:])):
+            return None
+        name = names[s]
+        if not f:
+            if padded and span > 4:
+                decls.append((s, "char %s[%d];" % (name, span)))
+                stack[("sa", s)], roles[("sa", s)] = name, "char *"
+            else:
+                decls.append((s, "unsigned int %s;" % name))
+                stack[("sa", s)], roles[("sa", s)] = "&" + name, "unsigned int *"
+            continue
+        if list(f) == [0] and (not padded or size == span):
+            t = f[0]
+            decls.append((s, "%s%s;" % (ptr_name(t), name)))
+            stack[s], stack[("sa", s)], roles[("sa", s)] = name, "&" + name, ptr_name(t) + "*"
+            continue
+        tag = "{fn}_%s" % name
+        lines, at = [], 0
+        for r, t in sorted(f.items()):
+            if r > at:
+                lines.append("char pad_%x[%d];" % (at, r - at))
+            lines.append("%sf_%x;" % (ptr_name(t), r))
+            stack[s + r] = "%s.f_%x" % (name, r)
+            at = r + SIZES[t]
+        if padded and span > at:
+            lines.append("char pad_%x[%d];" % (at, span - at))
+        structs.append("struct %s {\n%s};\n" % (tag, "".join("    %s\n" % x for x in lines)))
+        decls.append((s, "struct %s %s;" % (tag, name)))
+        stack[("sa", s)], roles[("sa", s)] = "&" + name, "struct %s *" % tag
+    decls = [decls[k][1] for k in order] if len(order) == len(decls) else [d for _s, d in decls]
+    return StackLayout("".join(structs) + ("\n" if structs else ""), decls, stack)
+
+
+def stack_choices(lifted: Lifted) -> list:
+    """The choices `stack_layout` is given: every order of up to three
+    locals, each with and without the room up to the next; [None] when the
+    function keeps nothing on the stack."""
+    values = [v for c in lifted.calls for v in c["snap"].values()] + list(lifted.regs.values())
+    return choices_of(lifted.frame, lifted.homes, lifted.events, values)
+
+
+def choices_of(frame, homes, events, values) -> list:
+    if frame is None:
+        return [None]
+    starts = {n.args[0] for e in events for a in e[1:] for n in nodes_in(a) if n.kind == "SA"}
+    for v in values:
+        starts |= {n.args[0] for n in nodes_in(v) if n.kind == "SA"}
+    if not starts and not homes and not any(e[0] == "store" and e[2].kind == "SB"
+                                            for e in events):
+        return [None]
+    k = len(starts)
+    orders = list(itertools.permutations(range(k))) if k <= 3 else [tuple(range(k))]
+    return [(o, p) for p in (False, True) for o in orders]
+
+
 def render(lifted: Lifted, plan) -> str | None:
     """One C variant for plan = (order per segment, arities, ret_kind,
-    local_mode, layout); None when the plan does not make sense."""
+    local_mode, layout, the stack's choice); None when the plan does not
+    make sense."""
     events, regs, written, calls = lifted.events, lifted.regs, lifted.written, lifted.calls
-    orders, arities, ret_kind, local_mode, layout = plan
+    orders, arities, ret_kind, local_mode, layout, choice = plan
     for c, n in zip(calls, arities):
         c["n"] = n
     ret = regs.get(("r", 3)) if ret_kind == "r3" else regs.get(("f", 1)) if ret_kind == "f1" \
@@ -799,6 +1181,13 @@ def render(lifted: Lifted, plan) -> str | None:
         return None
     roles, ptrloads, ctype = analyse(events, calls, ret)
     ctx = Ctx(ptrloads, ctype)
+    on_stack = None
+    if choice is not None:
+        on_stack = stack_layout(events, calls, [ret], lifted.homes, lifted.area_end, roles,
+                                ptrloads, choice)
+        if on_stack is None:
+            return None
+        ctx.stack = on_stack.stack
     # the segments: the loads and stores before each call, then the call
     segs, cur = [], {"loads": [], "mats": [], "stores": [], "call": None}
     for e in events:
@@ -828,13 +1217,11 @@ def render(lifted: Lifted, plan) -> str | None:
                 nq += 1
         for i in orders[s]:
             _, t, b, d, val = seg["stores"][i]
-            body.append("*(%s*)(%s + %#x) = %s;" % (ptr_name(t), base_expr(b, ctx), d,
-                                                     c_expr(val, ctx)))
+            body.append(store_text(t, b, d, val, ctx))
         if seg["call"] is not None:
             i = seg["call"]
             c = calls[i]
-            args = ", ".join(c_expr(c["snap"][j], ctx) for j in range(c["n"]))
-            text = "{callee:%X}(%s)" % (c["target"], args)
+            text = call_text(c, ctype[i], roles, ptrloads, ctype, ctx)
             if ctype[i] != "void":
                 body.append("%sr%d = %s;" % (ptr_name(ctype[i]), i, text))
             else:
@@ -850,6 +1237,9 @@ def render(lifted: Lifted, plan) -> str | None:
     head = head_of(events, calls, [ret], roles, ptrloads, ctype)
     if head is None:
         return None
+    if on_stack is not None:
+        head = on_stack.structs + head
+        body = on_stack.decls + body
     sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")
     return head + sig + "\n{\n" + "".join("    %s\n" % s for s in body) + "}\n"
 
@@ -894,29 +1284,32 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     has_float = any(r[0] == "f" for r in written) or any(
         e[0] == "store" and e[1] in ("float", "double") for e in events)
     layouts = ("pack", "after") if has_float else ("pack",)
+    choices = stack_choices(lifted)
     out, seen = [], set()
     for group in arity_groups:
         for ret, arity in itertools.product(rets, group):
             for local_mode in ("ptr", "none", "all"):
-                for orders in order_sets:
-                    for layout in layouts:
-                        plan = (orders, arity, ret, local_mode, layout)
-                        try:
-                            code = render(lifted, plan)
-                        except (Unknown, KeyError, AttributeError):
-                            code = None
-                        if not code:
+                for orders, layout, choice in itertools.product(order_sets, layouts, choices):
+                    plan = (orders, arity, ret, local_mode, layout, choice)
+                    try:
+                        code = render(lifted, plan)
+                    except (Unknown, KeyError, AttributeError):
+                        code = None
+                    if not code:
+                        continue
+                    for flags in FLAG_SETS:
+                        if (flags, code) in seen:
                             continue
-                        for flags in FLAG_SETS:
-                            if (flags, code) in seen:
-                                continue
-                            seen.add((flags, code))
-                            key = "%s|%s|%s|%s|%s" % (
-                                ret, ",".join(map(str, arity)), local_mode,
-                                ";".join(",".join(map(str, o)) for o in orders), layout)
-                            out.append((key, flags, code))
-                            if len(out) >= MAX_VARIANTS:
-                                return out
+                        seen.add((flags, code))
+                        key = "%s|%s|%s|%s|%s" % (
+                            ret, ",".join(map(str, arity)), local_mode,
+                            ";".join(",".join(map(str, o)) for o in orders), layout)
+                        if choice is not None:
+                            key += "|%s%s" % ("".join(map(str, choice[0])),
+                                              "+" if choice[1] else "")
+                        out.append((key, flags, code))
+                        if len(out) >= MAX_VARIANTS:
+                            return out
     return out
 
 

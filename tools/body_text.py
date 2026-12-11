@@ -148,6 +148,34 @@ def restyle(code: str) -> str:
 
 
 # ---------------------------------------------------------------- what it does
+def offset(d: int) -> str:
+    """An offset in a field's name: 0x10, or -0x10 below the base."""
+    return "0x%X" % d if d >= 0 else "-0x%X" % -d
+
+
+def listed(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+SAME_VALUE = ("extsw", "extsh", "extsb", "zext", "frsp")
+
+
+def sources(n) -> list:
+    """The values an operation is computed from, through the operations it
+    is made of; the constants left out."""
+    found = []
+
+    def walk(x):
+        if x.kind == "OP" or x.kind == "Z":
+            for a in x.args[1:] if x.kind == "OP" else x.args:
+                if hasattr(a, "kind"):
+                    walk(a)
+        elif x.kind not in ("K", "KF"):
+            found.append(x)
+    walk(n)
+    return found
+
+
 def node_text(n, depth: int = 0) -> str:
     k = n.kind
     if k == "P":
@@ -159,12 +187,17 @@ def node_text(n, depth: int = 0) -> str:
         return "%d" % v if -100 < v < 100 else ("0x%X" % v if v >= 0 else "-0x%X" % -v)
     if k == "L":
         t, base, d = n.args
-        return "%s at 0x%X of %s" % (what(t), d, base_text(base, depth + 1))
+        if base.kind == "SB":
+            return "a local of its frame"
+        return "%s at %s of %s" % (what(t), offset(d), base_text(base, depth + 1))
+    if k in ("SA", "AP"):
+        return "the address of %s" % ("a local of its frame" if k == "SA" else
+                                      "its %s argument" % ORD[n.args[0]])
     if k == "A":
         if n.args[0].kind == "L":
             load = n.args[0]
-            return "the pointer at 0x%X of %s, advanced by 0x%X" % (
-                load.args[2], base_text(load.args[1], depth + 1), n.args[1])
+            return "the pointer at %s of %s, advanced by 0x%X" % (
+                offset(load.args[2]), base_text(load.args[1], depth + 1), n.args[1])
         return "the address 0x%X bytes into %s" % (n.args[1], node_text(n.args[0], depth + 1))
     if k == "Z":
         return node_text(n.args[0], depth)
@@ -176,9 +209,14 @@ def node_text(n, depth: int = 0) -> str:
         return "the float constant %s" % float_literal(n.args[0])[:-1]
     if k == "OP":
         op = n.args[0]
-        if op in ("extsw", "extsh", "extsb", "zext", "frsp"):
+        if op in SAME_VALUE:
             return node_text(n.args[1], depth)
-        return "a value computed from %s" % node_text(n.args[1], depth + 1)
+        texts = []
+        for x in sources(n):
+            t = node_text(x, depth + 1)
+            if t not in texts:
+                texts.append(t)
+        return "a value computed from %s" % listed(texts) if texts else "a value"
     return "a value"
 
 
@@ -187,8 +225,11 @@ def base_text(b, depth: int = 0) -> str:
         return "the object its %s argument points to" % ORD[b.args[0]] if depth == 0 else \
             "its %s argument" % ORD[b.args[0]]
     if b.kind == "L":
-        return "the object pointed to by the pointer at 0x%X of %s" % (
-            b.args[2], base_text(b.args[1], depth + 1))
+        return "the object pointed to by the pointer at %s of %s" % (
+            offset(b.args[2]), base_text(b.args[1], depth + 1))
+    if b.kind == "X":
+        return "the object at the sum of %s and %s" % (
+            node_text(b.args[0], depth + 1), node_text(b.args[1], depth + 1))
     if b.kind == "Z":
         return base_text(b.args[0], depth)
     if b.kind == "A":
@@ -201,7 +242,9 @@ def base_text(b, depth: int = 0) -> str:
 
 
 def store_text(e) -> str:
-    field = "%s at 0x%X of %s" % (what(e[1]), e[3], base_text(e[2]))
+    if e[2].kind == "SB":
+        return "writes %s into a local of its frame" % node_text(e[4])
+    field = "%s at %s of %s" % (what(e[1]), offset(e[3]), base_text(e[2]))
     v = e[4]
     if v.kind == "L":
         return "copies %s to %s" % (node_text(v), field)
@@ -228,6 +271,10 @@ def stores_text(stores) -> str:
         bases.pop() if len(bases) == 1 else "%s objects" % num(len(bases)))
 
 
+# a call through a pointer, as the lifter writes it: ((T (*)(types))f)(...)
+POINTER_CALL = re.compile(r"\(\([^()]*\(\*\)\(([^()]*)\)\)")
+
+
 def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
     """(title, what it does, facts) from the lifted structure."""
     events, regs, calls = lifted.events, lifted.regs, lifted.calls
@@ -247,6 +294,7 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
             cur = []
     segs.append((cur, None))
     if calls and not stores and all(
+            c.get("fnptr") is None and
             re.search(r"^extern .*?\b%s\(void\);$" % re.escape(names[c["target"]]), code, re.M)
             for c in calls):
         called = ["`%s`" % names[c["target"]] for c in calls]
@@ -262,17 +310,24 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
             sentences.append(stores_text(seg_stores))
         if c is None:
             continue
-        callee = names[c["target"]]
-        proto = re.search(r"^extern .*?\b%s\((.*)\);$" % re.escape(callee), code, re.M)
-        n = 0 if proto.group(1) == "void" else proto.group(1).count(",") + 1
+        if c.get("fnptr") is not None:
+            # the type the code casts the pointer to, the calls in their order
+            types = POINTER_CALL.findall(code)[sum(x.get("fnptr") is not None
+                                                   for x in calls[:calls.index(c)])]
+            callee, n = None, 0 if types == "void" else types.count(",") + 1
+        else:
+            callee = names[c["target"]]
+            proto = re.search(r"^extern .*?\b%s\((.*)\);$" % re.escape(callee), code, re.M)
+            n = 0 if proto.group(1) == "void" else proto.group(1).count(",") + 1
         if n == 0:
             args = "nothing"
         else:
             items = [node_text(c["snap"][j]) for j in range(n)]
             args = items[0] if n == 1 else "%s arguments: %s" % (
                 num(n), " and ".join(items) if n == 2 else "; ".join(items[:-1]) + "; and " + items[-1])
-        sentences.append("It%s calls `%s` and passes it %s." % (
-            "" if first_call else " then", callee, args))
+        sentences.append("It%s calls %s and passes it %s." % (
+            "" if first_call else " then", "`%s`" % callee if callee else
+            "the function whose pointer is %s," % node_text(c["fnptr"]), args))
         first_call = False
     if rtype != "void":
         r = regs.get(("f", 1)) if rtype in ("float", "double") and "return" in code \
@@ -283,7 +338,9 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
         sentences.append("It returns at once.")
     # the title
     if calls:
-        if len(calls) == 1:
+        if len(calls) == 1 and calls[0].get("fnptr") is not None:
+            title = "A wrapper: it calls a function through a pointer."
+        elif len(calls) == 1:
             title = "A wrapper: it calls `%s`." % names[calls[0]["target"]]
         else:
             title = "A routine of %s calls." % num(len(calls))
@@ -295,7 +352,9 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
     else:
         title = "A leaf: it writes %s field%s and returns a value." % (
             num(len(stores)), "" if len(stores) == 1 else "s")
-    return title, " ".join(sentences), dict(stores=len(stores), calls=len(calls), rtype=rtype)
+    return title, " ".join(sentences), dict(
+        stores=len(stores), calls=len(calls), rtype=rtype,
+        pointer=sum(c.get("fnptr") is not None for c in calls))
 
 
 # ---------------------------------------------------------------- with branches
@@ -360,9 +419,19 @@ def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
         for x in callees:
             if re.search(r"\b%s\(" % re.escape(x), line) and x not in called:
                 called.append(x)
+        if POINTER_CALL.search(line) and THROUGH not in called:
+            called.append(THROUGH)
         if re.match(r"(\*\(|[\w>()-]+->f_\w+ = )", line) and " = " in line:
             stores += 1
     return tests, called, stores
+
+
+# what a code tree calls through a pointer, among the callees it names
+THROUGH = "a function through a pointer"
+
+
+def callee_text(c: str) -> str:
+    return c if c == THROUGH else "`%s`" % c
 
 
 def side_text(tree: list, callees: list[str]) -> str:
@@ -370,7 +439,7 @@ def side_text(tree: list, callees: list[str]) -> str:
     parts = []
     _t, called, stores = tree_counts([i for i in tree if i[0] == "stmt"], callees)
     if called:
-        parts.append("calls " + " and ".join("`%s`" % c for c in called))
+        parts.append("calls " + " and ".join(callee_text(c) for c in called))
     if stores:
         parts.append("writes %s field%s" % (num(stores), "" if stores == 1 else "s"))
     if any(i[0] == "if" for i in tree):
@@ -444,7 +513,9 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
 
     def flush():
         if plain:
-            sentences.append("It " + side_text(plain, callees) + ".")
+            text = side_text(plain, callees)
+            if text != "does nothing more":     # what it reads, said with its use
+                sentences.append("It " + text + ".")
             plain.clear()
     for item in tree:
         if item[0] == "stmt":
@@ -471,7 +542,7 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
         has = ("a loop" if loops == 1 else "%s loops" % num(loops)) + \
             (" and %s" % has if tests else "")
     if called:
-        names = " and ".join("`%s`" % c for c in called) if len(called) <= 2 else \
+        names = " and ".join(callee_text(c) for c in called) if len(called) <= 2 else \
             "%s functions" % num(len(called))
         title = "A routine with %s: it calls %s." % (has, names)
     elif stores:
@@ -482,7 +553,8 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
     else:
         title = "A leaf with %s." % has
     return title, " ".join(sentences), dict(stores=stores, calls=len(called), rtype=rtype,
-                                             tests=tests, loops=loops)
+                                             tests=tests, loops=loops,
+                                             pointer=int(THROUGH in called))
 
 
 def kind_of(title: str) -> str:
@@ -533,6 +605,38 @@ def package_reason(m: dict, ctx: Context) -> str:
     return ("The pairing of the two builds (docs/TARGET.md) places it at 0x%X by %s; "
             "the package is not run for this source, and a match there is not "
             "claimed" % (m["paired"], how))
+
+
+# a local of the frame, as the lifter declares it (ppu_lift.stack_layout)
+LOCAL = re.compile(r"^    (?:struct \w+ |[\w ]+?\*?\s?)(l\d+)(?:\[\d+\])?;$", re.M)
+
+
+def frame_text(code: str, lifted) -> str:
+    """What the code keeps in its frame - an argument whose address it
+    takes, its locals -, or "" when nothing."""
+    args = sorted({int(x) for x in re.findall(r"&p(\d+)\b", code)})
+    names = LOCAL.findall(code)
+    if not args and not names:
+        return ""
+    size = getattr(lifted, "frame", None)
+    parts = []
+    if args:
+        parts.append("The code takes the address of its %s argument%s: the compiler stores %s "
+                     "in %s home, the doubleword of the caller's parameter area at 48 bytes "
+                     "plus eight for each argument before it, above the stack pointer the "
+                     "function finds, and hands over that address."
+                     % (listed([ORD[i] for i in args]), "s" if len(args) > 1 else "",
+                        "each" if len(args) > 1 else "it", "its"))
+    if names:
+        many = len(names) > 1
+        parts.append("%s %s in the frame%s, above the 112 bytes it starts with - the link "
+                     "area and the parameter area of the calls it makes - and below the "
+                     "registers it saves; the size of the frame is the compiler's, from "
+                     "the locals' sizes." % (
+                         "The locals" if many else "The local",
+                         listed(["`%s`" % n for n in names]) + (" are" if many else " is"),
+                         " of %d bytes" % size if size else ""))
+    return "  ".join(parts)
 
 
 def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
@@ -610,11 +714,19 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         ends = "the extent ends at the return"
     if info["calls"]:
         ext = ("A frame and %s call%s.  The start is in the module descriptor; %s, and every "
-               "byte of it is compared.  %s placed at the address%s "
-               "the disc's own `bl` name%s, and the link step applies the SDK's call rule."
-               % (num(info["calls"]), "" if info["calls"] == 1 else "s", ends,
-                  "The callee is" if one else "The callees are",
-                  "" if one else "es", "s" if one else ""))
+               "byte of it is compared." % (num(info["calls"]), "" if info["calls"] == 1
+                                           else "s", ends))
+        if m["callees"]:
+            ext += ("  %s placed at the address%s the disc's own `bl` name%s, and the link "
+                    "step applies the SDK's call rule."
+                    % ("The callee is" if one else "The callees are",
+                       "" if one else "es", "s" if one else ""))
+        if info.get("pointer"):
+            ext += ("  A call through a pointer owes nothing to the link step: the pointer is "
+                    "the address of the function's descriptor, `bctrl` jumps to the address "
+                    "in its first word with its second in `r2`, the callee's TOC, and the "
+                    "caller's TOC waits in its save slot at `0x28(r1)`, where the compiler "
+                    "stores it before the call and loads it back after (docs/ABI.md).")
         for alias, addr in m["callees"]:
             if addr in ctx.stubs:
                 ext += ("  `%s` is not a function of the game but %s: the call goes through it, "
@@ -637,6 +749,9 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     lines += [" *", " * The extent", " * ----------", " * " + para(ext)]
     if n_slots:
         lines += [" *", " * The TOC", " * -------", " * " + para(toc_text(m, first_toc, ctx))]
+    frame = frame_text(m["code"], lifted)
+    if frame:
+        lines += [" *", " * The frame", " * ---------", " * " + para(frame)]
     # the hypotheses
     hyp = []
     if ALIASING in m["flags"]:
@@ -710,6 +825,13 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    % ("s" if many else "", "Their" if many else "Its",
                       "s are" if many else " is", "each is" if many else "it is",
                       "any" if many else "it", "their" if many else "its", "es" if many else ""))
+    if LOCAL.search(m["code"]):
+        hyp.append("The locals.  Each address the code takes in its frame starts one local, "
+                   "and the loads and stores from there up to the next are its fields; a "
+                   "structure stands for a local with more than one, or for one larger than "
+                   "what the code reaches.  The compiler places the locals by their sizes, so "
+                   "the order of their declarations shows only between locals of one size.  "
+                   "Their types and names are not known.")
     if "KF" in m.get("kinds", []):
         hyp.append("The constants.  `lfs` loads a single-precision float from the TOC; the "
                    "literal is written as a `float`, and the gate compares the entry's bits.")
@@ -717,7 +839,13 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         hyp.append("The order of the stores.  The compiler's scheduler moves stores: the source "
                    "writes them in an order that gives the retail one, which need not be the "
                    "authors' order.")
-    if info["calls"]:
+    if info.get("pointer"):
+        hyp.append("The function a pointer leads to.  Its type is written at the call, from "
+                   "what the code hands over and uses; the code reaches the pointer by the "
+                   "offsets it reads, and the table it is read from - a structure of "
+                   "function pointers, or a C++ class's table of virtual functions - is not "
+                   "named.")
+    if info["calls"] - info.get("pointer", 0):
         hyp.append("The callees' prototypes.  They are read from what the code hands over and "
                    "uses: an argument a callee ignores, or a result nothing uses, does not show; "
                    "`void` is written for a result the code drops.")

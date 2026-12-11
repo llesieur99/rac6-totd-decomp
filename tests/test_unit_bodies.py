@@ -1,0 +1,117 @@
+"""Tests for tools/unit_bodies.py: the groups, the composed file, the
+controls of the flags, and the header the gate reads."""
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+
+import ppu_lift  # noqa: E402
+import unit_bodies as ub  # noqa: E402
+import verify_bodies as vb  # noqa: E402
+
+CALLER = ("extern void {callee:10D10}(char *);\n"
+          "extern void {callee:2000}(int, int)" + ppu_lift.HIDDEN + ";\n\n"
+          "void {fn}(void)\n{\n    {callee:2000}(1, 0xFFFF);\n}\n")
+
+
+class Groups(unittest.TestCase):
+    def test_local_callees(self):
+        self.assertEqual(ub.local_callees(CALLER), [0x2000])
+
+    def test_groups_join_callers_through_their_routines(self):
+        self.assertEqual(ub.groups({1: [2], 3: [2], 5: [6]}), [[1, 2, 3], [5, 6]])
+
+
+class Compose(unittest.TestCase):
+    ROUTINE = ("struct sub_2000_s0;\nstruct sub_2000_s0 {\n    char pad_0[0x10];\n};\n\n"
+               "extern void sub_10D10(char *);\n\n"
+               "void sub_2000(struct sub_2000_s0 *p0, int p1)\n{\n    sub_10D10(0);\n}\n")
+    CALLER = ("extern void sub_10D10(char *);\n"
+              "extern void sub_2000(int, int)" + ppu_lift.HIDDEN + ";\n\n"
+              "void sub_2040(void)\n{\n    sub_2000(1, 2);\n}\n")
+
+    def test_one_file(self):
+        text = ub.compose([("sub_2000", self.ROUTINE), ("sub_2040", self.CALLER)])
+        self.assertNotIn("visibility", text)
+        self.assertEqual(text.count("extern void sub_10D10(char *);"), 1)
+        head = text.split("\n\n")[0].splitlines()
+        self.assertEqual(head[0], "struct sub_2000_s0;")
+        self.assertIn("void sub_2000(struct sub_2000_s0 *p0, int p1);", head)
+        self.assertIn("void sub_2040(void);", head)
+        self.assertLess(text.index("void sub_2000(struct"), text.index("void sub_2040(void)\n{"))
+
+    def test_a_parameter_handed_on_takes_the_routines_type(self):
+        caller = ("extern int sub_2000(int, int)" + ppu_lift.HIDDEN + ";\n\n"
+                  "int sub_2040(int p0, int p1)\n{\n    int r0 = sub_2000(p0, p1);\n"
+                  "    return r0;\n}\n")
+        out = dict(ub.handed_on([("sub_2000", self.ROUTINE), ("sub_2040", caller)]))
+        # the pointer takes the routine's type; the integer keeps its own
+        self.assertIn("int sub_2040(struct sub_2000_s0 *p0, int p1)\n{", out["sub_2040"])
+        self.assertEqual(out["sub_2000"], self.ROUTINE)
+        self.assertEqual(ub.params("int f(char *p0, unsigned int p1)"),
+                         [("char *", "p0"), ("unsigned int", "p1")])
+        self.assertEqual(ub.params("void f(void)"), [])
+
+    def test_no_definition(self):
+        with self.assertRaises(ValueError):
+            ub.definition("sub_9", "extern void sub_9(void);\n")
+
+
+class Text(unittest.TestCase):
+    def member(self, a, name, code, slots=()):
+        return ub.Member(a, name, code, 16, ppu_lift.FLAG_SETS[1], 0x88FF38 if slots else None,
+                         list(slots), [("sub_10D10", 0x10D10)], [])
+
+    def test_the_gate_reads_each_claim(self):
+        ms = [self.member(0x2000, "sub_2000", Compose.ROUTINE, [0x891000]),
+              self.member(0x2040, "sub_2040", Compose.CALLER, [0x891004])]
+        claims = vb.parse_claims("unit_2000.c", ub.draft_text(ms, ppu_lift.FLAG_SETS[1]))
+        self.assertEqual([(c.symbol, c.disc, c.size) for c in claims],
+                         [("sub_2000", 0x2000, 16), ("sub_2040", 0x2040, 16)])
+        self.assertIn(vb.FUNCTION_SECTIONS, claims[0].flags)
+        self.assertEqual(claims[0].slot["disc"], 0x891000)
+        self.assertEqual(list(claims[1].callees), ["sub_10D10"])
+
+    def test_without_flag(self):
+        text = "/*\n * Flags    : -O2 -frename-registers -ffunction-sections\n */\nint x;\n"
+        self.assertEqual(ub.without_flag(text, "-frename-registers"),
+                         "/*\n * Flags    : -O2 -ffunction-sections\n */\nint x;\n")
+        self.assertIsNone(ub.without_flag(text, ppu_lift.ALIASING))
+
+    def test_sections(self):
+        text = ("/*\n * Game\n *\n * A wrapper: it calls `f`.\n *\n * Target   : the disc\n"
+                " *\n * What the code does\n * ------------------\n * It calls `f`\n"
+                " * and passes it 0.\n *\n * The extent\n * ----------\n * A frame.\n */\n")
+        sec = ub.sections(text)
+        self.assertEqual(sec[""], "A wrapper: it calls `f`.")
+        self.assertEqual(sec["What the code does"], "It calls `f` and passes it 0.")
+
+    def test_the_static_objects_of_a_file(self):
+        routine = self.member(0x2000, "sub_2000", "void sub_2000(int p0, int p1)\n{\n"
+                              "    if (p0 == 1 && p1 == 0xFFFF) {\n        sub_10D10(0);\n"
+                              "    }\n}\n")
+        caller = self.member(0x2058, "sub_2058", "void sub_2058(void)\n{\n"
+                             "    sub_2000(1, (unsigned short)-1);\n}\n")
+        self.assertTrue(ub.static_pair([routine, caller]))
+        self.assertEqual(ub.kind_of([routine, caller]),
+                         "the construction of a file's static objects")
+        self.assertFalse(ub.static_pair([caller, routine]))
+        self.assertEqual(ub.kind_of([caller, routine]), "two functions of one source file")
+
+    def test_a_member_kept_in_the_index(self):
+        m = self.member(0x2000, "sub_2000", Compose.ROUTINE, [0x891000])
+        m.file, m.does = "sub_2000.c", "It calls `sub_10D10`."
+        back = ub.Member.from_json(json.loads(json.dumps(m.to_json())))
+        self.assertEqual(back.to_json(), m.to_json())
+        self.assertEqual(back.callees, [("sub_10D10", 0x10D10)])
+
+    def test_differ(self):
+        self.assertEqual(ub.differ(1, 2), "one of its two functions differs")
+        self.assertEqual(ub.differ(2, 2), "both its functions differ")
+        self.assertEqual(ub.differ(3, 3), "each of its functions differs")
+
+
+if __name__ == "__main__":
+    unittest.main()
