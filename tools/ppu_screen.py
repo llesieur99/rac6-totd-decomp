@@ -213,9 +213,11 @@ def failing_functions(err: str) -> set[str]:
     """The functions gcc names in front of its errors."""
     bad, current = set(), None
     for line in err.splitlines():
-        match = re.search(r"In function '(\w+)'", line)
+        match = re.search(r"In function ['‘](\w+)['’]", line)
         if match:
             current = match.group(1)
+        elif "At top level:" in line:
+            current = None
         elif "error:" in line and current:
             bad.add(current)
     return bad
@@ -229,14 +231,14 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
                             % (gcc, " ".join(COMPILE), flags, n, n, n) for n, flags in units)
         subprocess.run(["docker", "run", "--rm", "-v", "%s:/w" % os.path.abspath(run),
                         "-v", "%s:%s:ro" % (os.path.abspath(cell), vb.CELL_IN_IMAGE),
-                        image, "sh", "-c", script], capture_output=True, text=True)
+                        image, "sh", "-c", "export LC_ALL=C; " + script], capture_output=True, text=True)
         return
     gcc = os.path.join(cell, *vb.BIN.split("/"), "ppu-lv2-gcc")
     for n, flags in units:
         with open(os.path.join(run, n + ".err"), "w", encoding="utf-8") as err:
             subprocess.run([gcc] + COMPILE + shlex.split(flags)
                            + ["-o", os.path.join(run, n + ".o"), os.path.join(run, n + ".c")],
-                           stdout=subprocess.DEVNULL, stderr=err)
+                           stdout=subprocess.DEVNULL, stderr=err, env={**os.environ, "LC_ALL": "C"})
 
 
 def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int, int],
@@ -264,8 +266,10 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
             name = "t%d_%d" % (g, b // batch)
             texts[name] = unit_text(items[b:b + batch], name, index)
             units.append((name, flags))
-    pending = list(units)
-    for _attempt in range(4):
+    pending = units
+    compiled = []
+    result = {(address, key): None if detail else False for address, key, _, _ in cands}
+    while pending:
         for name, _flags in pending:
             with open(os.path.join(run, name + ".c"), "w", encoding="utf-8", newline="\n") as h:
                 h.write("\n".join(texts[name].values()))
@@ -273,35 +277,39 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
         failed = []
         for name, flags in pending:
             if os.path.exists(os.path.join(run, name + ".o")):
+                compiled.append(name)
                 continue
             with open(os.path.join(run, name + ".err"), encoding="utf-8") as h:
                 err = h.read()
-            bad = failing_functions(err)
+            parts = texts[name]
+            bad = failing_functions(err).intersection(parts)
             if not bad:
                 raise RuntimeError("unit %s failed: %s" % (name, err[-2000:]))
-            if "internal compiler error" in err:
-                # gcc stops at the first crash: the other variants of the
-                # function would most likely crash it again, one by one
-                crashed = {index[(name, fn)][0] for fn in bad if (name, fn) in index}
-                bad |= {fn for fn in texts[name] if index.get((name, fn), (None,))[0] in crashed}
             for fn in bad:
-                texts[name].pop(fn, None)
-            failed.append((name, flags))
-        if not failed:
-            break
+                del parts[fn]
+            if not parts:
+                continue
+            if "internal compiler error" in err and len(parts) > 1:
+                # GCC stopped early. Keep the surviving variants, including
+                # others of the same retail function, in smaller units.
+                items = list(parts.items())
+                middle = len(items) // 2
+                for suffix, subset in (("a", items[:middle]), ("b", items[middle:])):
+                    child = name + suffix
+                    texts[child] = dict(subset)
+                    for fn, _ in subset:
+                        index[(child, fn)] = index[(name, fn)]
+                    failed.append((child, flags))
+            else:
+                failed.append((name, flags))
         pending = failed
-    result = {}
-    for name, _flags in units:
+    for name in compiled:
         path = os.path.join(run, name + ".o")
-        if not os.path.exists(path):
-            with open(os.path.join(run, name + ".err"), encoding="utf-8") as h:
-                raise RuntimeError("unit %s failed: %s" % (name, h.read()[-2000:]))
         unit_pads, toc1 = {}, {}
         with open(path, "rb") as h:
             funcs = elf_functions(h.read(), unit_pads, toc1)
-        for (n, fn), (a, key) in index.items():
-            if n != name:
-                continue
+        for fn in texts[name]:
+            a, key = index[(name, fn)]
             if fn not in funcs:
                 result[(a, key)] = None if detail else False
                 continue

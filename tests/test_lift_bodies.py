@@ -10,11 +10,13 @@ are made.
 """
 
 import os
+import re
 import struct
 import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 
@@ -722,10 +724,52 @@ class ScreenTest(unittest.TestCase):
         self.assertEqual(index, {("t0_0", "c_10000_0"): (0x10000, "000|k")})
         self.assertIn("sub_10200_10000_0(g_10230000_10000_0);", parts["c_10000_0"])
 
+    def test_failed_variants_do_not_hide_their_siblings(self):
+        # The compiler rejects one definition per invocation. Six bad
+        # variants and a good one all belong to the same retail address.
+        def compile_units(units, run, cell, image):
+            for name, flags in units:
+                prefix = os.path.join(run, name)
+                with open(prefix + ".c", encoding="utf-8") as src:
+                    names = re.findall(r"int (c_\w+)\(void\)", src.read())
+                bad = next((fn for fn in names if not fn.endswith("_6")), None)
+                if bad is None:
+                    with open(prefix + ".o", "wb") as obj:
+                        obj.write(" ".join(names).encode())
+                else:
+                    with open(prefix + ".err", "w", encoding="utf-8") as err:
+                        err.write("In function '%s':\n%s: invalid candidate\n" % (bad, diagnostic))
+
+        def functions(data, pads, toc1):
+            return {name: (b"abcd", []) for name in data.decode().split()}
+
+        elf = SimpleNamespace(read_vaddr=lambda address, size: b"abcd")
+        cands = [(0x10000, str(i), "-O2", "int {fn}(void) { return 1; }") for i in range(7)]
+        for diagnostic in ("error", "internal compiler error"):
+            with self.subTest(diagnostic=diagnostic), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(ppu_screen, "compile_units", compile_units), \
+                    patch.object(ppu_screen, "elf_functions", functions):
+                got = ppu_screen.screen(cands, elf, {0x10000: 4}, tmp, "", None, detail=True)
+                self.assertEqual(got[(0x10000, "6")], (True, b"abcd", []))
+                self.assertTrue(all(got[(0x10000, str(i))] is None for i in range(6)))
+
+    def test_unattributed_compiler_failure_stops_the_screen(self):
+        def compile_units(units, run, cell, image):
+            for name, flags in units:
+                with open(os.path.join(run, name + ".err"), "w", encoding="utf-8") as err:
+                    err.write("compiler unavailable")
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ppu_screen, "compile_units", compile_units):
+            with self.assertRaisesRegex(RuntimeError, "compiler unavailable"):
+                ppu_screen.screen([(0, "k", "-O2", "int {fn}(void);")], None, {}, tmp, "", None)
+
     def test_failing_functions(self):
         err = ("t0_0.c: In function 'c_10000_0':\nt0_0.c:3: error: expected ';'\n"
                "t0_0.c: In function 'c_10000_1':\nt0_0.c:9: warning: unused\n")
         self.assertEqual(ppu_screen.failing_functions(err), {"c_10000_0"})
+        self.assertEqual(ppu_screen.failing_functions(
+            "In function ‘first’:\nwarning: unused\nAt top level:\nerror: bad declaration\n"
+            "In function ‘second’:\nerror: bad expression\n"), {"second"})
 
 
 # ---------------------------------------------------------------- the header
