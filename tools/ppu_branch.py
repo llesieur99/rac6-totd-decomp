@@ -1137,7 +1137,7 @@ class Function:
         if not snaps:
             raise Unknown("a loop no path reaches")
         first = snaps[0]
-        start = {"regs": {}, "crs": {}, "written": set()}
+        start = {"regs": {}, "crs": {}, "cr_bits": {}, "written": set()}
         if first.get("frame") is not None:
             start.update(frame=first["frame"], sp=first["sp"], homes=first["homes"],
                          saved_at=set.intersection(*(sn["saved_at"] for sn in snaps)))
@@ -1145,9 +1145,12 @@ class Function:
             if all(r in sn["regs"] and key(sn["regs"][r]) == key(v) for sn in snaps):
                 start["regs"][r] = v
         for cr, v in first["crs"].items():
-            if all(cr in sn["crs"] and tuple(map(key, sn["crs"][cr][1:])) == tuple(map(key, v[1:]))
+            bits = first.get("cr_bits", {}).get(cr, {})
+            if all(sn.get("cr_bits", {}).get(cr, {}) == bits and cr in sn["crs"]
+                   and tuple(map(key, sn["crs"][cr][1:])) == tuple(map(key, v[1:]))
                    and sn["crs"][cr][0] == v[0] for sn in snaps):
                 start["crs"][cr] = v
+                start["cr_bits"][cr] = bits.copy()
         for sn in snaps:
             start["written"] |= sn["written"]
         if loop.kind == "ctr":

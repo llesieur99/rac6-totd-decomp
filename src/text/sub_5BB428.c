@@ -1,0 +1,95 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A setter with no tests: it writes one field.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x005BB428
+ * Extent   : 0x005BB428 .. 0x005BB460 (56 bytes, 14 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * TOC      : 0x008AFE5C (disc), the base the module descriptor
+ *            gives the function
+ * Slot     : 0x008A8294 (disc), the TOC entry it reads
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on the disc**, the target.  The 56 bytes at
+ *            0x005BB428 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008A8294.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family and linked at the measured address, with its TOC entry
+ * at the slot and the TOC base at the disc's; the code is compared with
+ * the disc's bytes, and so is the entry:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_5BB428.c
+ *     disc: match: 56 bytes at 0x5BB428, and its TOC entries at 0x8A8294
+ *
+ * What the code does
+ * ------------------
+ * It writes one field.
+ *
+ * The extent
+ * ----------
+ * A leaf: no frame and no call, so no call for the link step to rewrite.
+ * The start is in the module descriptor; the extent ends with the last of
+ * its blocks, after the code of every test, and every byte of it is
+ * compared.
+ *
+ * The TOC
+ * -------
+ * The function reads one entry of the TOC, the first time with
+ * `lfs f0,-0x7BC8(r2)`.  The base is the module descriptor's for this
+ * function - one of the disc's three - and the gate checks it; the slot
+ * is the base plus the displacement.  The compiler writes one four-byte
+ * entry (`.tc32`) for the file, the link lays it from the slot, and the
+ * SDK's linker computes the displacements from the base, which it takes
+ * 0x8000 past the start of the output's `.got`.  The bytes of the entry
+ * are compared too: an entry that holds a constant is the constant
+ * itself, so the literal of the source is checked bit for bit.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the leaf's values sit
+ *   in the registers the renaming pass gives them, and the same source
+ *   without the flag fails (docs/COMPILER.md, the link register).
+ * * The types.  The widths of the loads and stores are the code's, and a
+ *   pointer and a 32-bit integer often give the same bytes.
+ *   `struct sub_5BB428_s0` stands for what a pointer points to: only the
+ *   fields the code reaches are written, at their offsets, named by them,
+ *   with padding between them; the rest of the layout is unknown.  The
+ *   code reaches the fields through the structure because the compiler
+ *   then keeps each field's offset in the load or store that uses it, as
+ *   the disc does; a byte pointer plus an offset makes it compute the
+ *   address apart when the code reaches the same field twice.
+ * * The constants.  `lfs` loads a single-precision float from the TOC;
+ *   the literal is written as a `float`, and the gate compares the
+ *   entry's bits.
+ * * The name.  `sub_5BB428` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+struct sub_5BB428_s0;
+struct sub_5BB428_s0 {
+    char pad_0[0x6A];
+    unsigned short f_6a;
+};
+
+void sub_5BB428(struct sub_5BB428_s0 *p0, float f0)
+{
+    p0->f_6a = (((int)(f0 * 1024.0f) & (~((int)(int)(f0 * 1024.0f) >> 0x1F)))
+        + ((0x400 - ((int)(f0 * 1024.0f) & (~((int)(int)(f0 * 1024.0f) >>
+        0x1F)))) & ((int)(0x400 - ((int)(f0 * 1024.0f) & (~((int)(int)(f0 *
+        1024.0f) >> 0x1F)))) >> 0x1F)));
+}

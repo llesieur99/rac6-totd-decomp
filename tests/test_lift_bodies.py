@@ -80,6 +80,20 @@ class FloatLiteralTest(unittest.TestCase):
 
 
 class FoldTest(unittest.TestCase):
+    def test_deep_casts_can_wrap_between_parentheses(self):
+        term = "*(const unsigned int *)(" * 5 + "p0" + ")" * 5
+        line = "    return (" + term + " & 0xff);"
+        lines = body_text.folded(line)
+        self.assertLessEqual(max(map(len, lines)), 79)
+        self.assertEqual("".join("".join(lines).split()), "".join(line.split()))
+
+    def test_operator_inside_a_literal_is_preserved(self):
+        literal = '"the text contains = and && and ( punctuation"'
+        line = "    publish(" + literal + ", value_with_a_long_name + other_value);"
+        lines = body_text.folded(line)
+        self.assertLessEqual(max(map(len, lines)), 79)
+        self.assertIn(literal, " ".join(lines))
+
     def test_a_long_test_keeps_one_indent_when_the_steps_run_out(self):
         d = ["(*(float const *)(q0 + 0x%X) - *(float const *)(q1 + 0x%X))" % (k, k)
              for k in (8, 0, 4)]
@@ -354,6 +368,26 @@ class InstructionsTest(unittest.TestCase):
         truncated = self.returned("clrldi r5,r3,32", "cmpld cr7,r5,r4", "mfocrf r3,1",
                                   "rlwinm r3,r3,29,31,31", "blr")
         self.assertIn("p0 & 0xffffffffULL", truncated)
+
+    def test_a_copied_bit_keeps_the_original_comparison(self):
+        code = self.returned("fcmpu cr7,f1,f2", "crnot 4*cr7+eq,4*cr7+lt",
+                             "li r5,1", "mfocrf r3,1", "rlwinm r3,r3,31,31,31", "blr")
+        # !(a < b) also holds for an unordered pair of floats.
+        self.assertIn("(!(f0 < f1))", code)
+        code = self.returned("cmpwi cr7,r3,7", "li r3,3", "cmpwi cr1,r4,9", "mfocrf r3,1",
+                             "rlwinm r3,r3,31,31,31", "blr")
+        self.assertIn("((int)p0 == (int)7)", code)
+
+    def test_overwritten_comparison_replaces_its_negation(self):
+        code = self.returned("cmpwi cr7,r3,1", "crnot 4*cr7+eq,4*cr7+lt",
+                             "cmpwi cr7,r4,2", "mfocrf r3,1", "rlwinm r3,r3,31,31,31", "blr")
+        self.assertIn("((int)p1 == (int)2)", code)
+        self.assertNotIn("(!", code)
+
+    def test_condition_extraction_does_not_cross_a_store(self):
+        rows = rows_of("cmplw cr7,r3,r4", "stw r5,0(r6)", "mfocrf r3,1",
+                       "rlwinm r3,r3,29,31,31", "blr")
+        self.assertIsNone(codes(rows)[0])
 
     def test_condition_word_requires_the_selected_comparison_bit(self):
         for compare, mask, extract in [

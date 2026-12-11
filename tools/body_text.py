@@ -83,6 +83,14 @@ def bullets(items: list[str]) -> str:
 
 
 # ---------------------------------------------------------------- the code
+QUOTED_TOKEN = re.compile(r""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""")
+
+
+def outside_literals(line: str) -> str:
+    """Keep the column positions of C punctuation outside quoted tokens."""
+    return QUOTED_TOKEN.sub(lambda m: "_" * len(m[0]), line)
+
+
 def fold(line: str, cont: int | None = None) -> list[str]:
     """A code line over 79 characters, folded after its `=` or its commas,
     or before an operator - `&&` or `||` first, a relation last; `cont` is
@@ -90,15 +98,17 @@ def fold(line: str, cont: int | None = None) -> list[str]:
     if len(line) <= 79:
         return [line]
     indent = len(line) - len(line.lstrip())
-    if " = " in line and len(line.split(" = ", 1)[0]) + 2 <= 79:
-        lhs, rhs = line.split(" = ", 1)
+    syntax = outside_literals(line)
+    assign = syntax.find(" = ")
+    if 0 <= assign <= 77:
+        lhs, rhs = line[:assign], line[assign + 3:]
         rest = " " * (indent + 4) + rhs
         if len(rest) <= 79:
             return [lhs + " =", rest]
         return [lhs + " ="] + fold(rest)
-    m = re.match(r"(\s*)(.*?\()(.*)(\);?)$", line)
+    m = re.match(r"(\s*)(.*?\()(.*)(\);?)$", syntax)
     if m and ", " in m.group(3):
-        args = call_args(m.group(3))
+        args = call_args(line[m.start(3):m.end(3)])
         pad = " " * len(m.group(1) + m.group(2))
         out = []
         for i, x in enumerate(args):
@@ -109,20 +119,20 @@ def fold(line: str, cont: int | None = None) -> list[str]:
             if len(pad + x + end) > 79 and re.fullmatch(r'"(?:[^"\\]|\\.)*"', x):
                 pieces = literal_pieces(x, 79 - len(pad), len(end))
             for j, piece in enumerate(pieces):
-                out.append((m.group(1) + m.group(2) if i == j == 0 else pad) + piece
+                out.append((line[:m.end(2)] if i == j == 0 else pad) + piece
                            + (end if j == len(pieces) - 1 else ""))
         if all(len(o) <= 79 for o in out):
             return out
     # break before a binary operator at the lowest depth, nearest the end;
     # at one depth, before `&&` or `||` rather than another operator
     best, depth, relation = None, 0, None
-    for i, ch in enumerate(line):
+    for i, ch in enumerate(syntax):
         if ch == "(":
             depth += 1
         elif ch == ")":
             depth -= 1
         elif ch == " " and indent < i < 79:
-            op = re.match(r" (&&|\|\||==|!=|<=|>=|<|>|\+|-|&|\||\^|<<|>>|\*) ", line[i:])
+            op = re.match(r" (&&|\|\||==|!=|<=|>=|<|>|\+|-|&|\||\^|<<|>>|\*) ", syntax[i:])
             if not op:
                 continue
             if op.group(1) in ("==", "!=", "<=", ">=", "<", ">"):
@@ -188,7 +198,26 @@ def folded(line: str) -> list[str]:
     try:
         return fold(line)
     except ValueError:
-        return fold(line, len(line) - len(line.lstrip()) + 8)
+        indent = len(line) - len(line.lstrip())
+    try:
+        return fold(line, indent + 8)
+    except ValueError:
+        # A deeply nested cast or subexpression may leave no binary
+        # operator on the first line. Only insert whitespace between C
+        # tokens, and use a fixed indent so successive lines keep room.
+        out = []
+        continuation = " " * (indent + 4)
+        while len(line) > 79:
+            syntax = outside_literals(line)
+            start = len(line) - len(line.lstrip())
+            cuts = [i + 1 for i in range(start, min(79, len(line)))
+                    if syntax[i] in " (,"]
+            if not cuts:
+                raise ValueError("cannot fold: %r" % line)
+            cut = cuts[-1]
+            out.append(line[:cut].rstrip())
+            line = continuation + line[cut:].lstrip()
+        return out + [line]
 
 
 def nice_float(m) -> str:

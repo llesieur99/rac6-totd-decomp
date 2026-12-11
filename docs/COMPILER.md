@@ -618,8 +618,10 @@ measured at `-O1`, and the tool applies it at `-O2` only.
 The two 24-byte leaves at `0x7580BC` and `0x79B2DC` compare two floats
 and two signed words, respectively. Each copies the selected condition
 register field with `mfocrf` and extracts the comparison bit as a
-zero-or-one result. The lifter recovers the C comparison when the field
-copy and extraction immediately follow the compare.
+zero-or-one result. The lifter follows the selected comparison bit
+through a same-field `crnot` and through intervening register operations
+that leave its operands' memory untouched. A complement of a floating
+comparison keeps its logical negation, including its result for NaNs.
 
 In the published compiler's `config/rs6000/rs6000.md`, the set-condition
 expanders for these relations are disabled for `PROCESSOR_CELLPPU`.

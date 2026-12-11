@@ -844,6 +844,7 @@ package	disc	alias	role	evidence
 0x0079F678	0x0077423C	sub_79F678	accepted	body-gate
 0x0079F69C	0x00774260	sub_79F69C	accepted	body-gate
 0x0079F6C0	0x00774284	sub_79F6C0	accepted	body-gate
+0x007A0D54	0x00775918	sub_775918	accepted	body-gate
 0x007A1038	0x00775BFC	sub_775BFC	accepted	body-gate
 0x007A1044	0x00775C08	sub_775C08	accepted	body-gate
 0x007A97D8	0x0077E39C	sub_77E39C	accepted	body-gate

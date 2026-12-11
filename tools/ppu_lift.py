@@ -344,7 +344,27 @@ def comparison_bit(mask, register, following):
     field, bit = divmod((int(ops[2]) - 1) % 32, 4)
     if mask != (0x80 >> field) or bit == 3:
         raise Unknown("a condition bit outside the comparison")
-    return "cr%d" % field, ("<", ">", "==")[bit]
+    return "cr%d" % field, ("lt", "gt", "eq")[bit]
+
+
+# These intervening operations cannot change the memory observed by the
+# comparison. Record forms are absent because they also write CR0.
+PREDICATE_GAP = {"li", "lis", "mr", "nop", "ori", "oris", "addi", "clrldi",
+                 "extsw", "crnot", "cror"}
+PREDICATE_RELATIONS = {"lt": "<", "gt": ">", "eq": "==", "le": "<=", "ge": ">="}
+
+
+def preceding_compare(insns, addrs, index, field):
+    """Find the compare whose bit is copied within this straight-line span."""
+    while index > 0 and addrs[index - 1] + 4 == addrs[index]:
+        index -= 1
+        mn, ops = insns[index]
+        if mn in COMPARES:
+            if (ops[0] if ops[0].startswith("cr") else "cr0") == field:
+                return True
+        elif mn not in PREDICATE_GAP:
+            break
+    return False
 
 
 def long_conversions(rows: list) -> list:
@@ -468,10 +488,11 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     events, calls = [], []
     event_at = []
     crs = {}
-    merged = {}             # cr -> {bit: "le" or "ge"}: a `cror` of a float compare
+    merged = {}             # cr -> {bit: (relation of the original compare, inverted)}
     if start is not None:
         regs = dict(start["regs"])
         crs = dict(start["crs"])
+        merged = {cr: bits.copy() for cr, bits in start.get("cr_bits", {}).items()}
         written = set(start["written"])
     saved = set()
     saved_at = set()        # the frame offsets that hold a saved register
@@ -588,6 +609,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         events.append(("call", idx))
         event_at.append(at)
         mark[0] = len(events)
+        for cr in ("cr0", "cr1", "cr5", "cr6", "cr7"):
+            crs.pop(cr, None)
+            merged.pop(cr, None)
         for r in VOLATILE:
             regs.pop(r, None)
         regs[("r", 3)] = Node("C", idx)
@@ -606,8 +630,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             cr, bit, value = ops
             if cr not in crs:
                 raise Unknown("branch on an unknown condition")
-            bit = merged.get(cr, {}).get(bit, bit)
-            events.append(("cond", Node("CMP", *crs[cr]), bit, value == "1"))
+            bit, invert = merged.get(cr, {}).get(bit, (bit, False))
+            events.append(("cond", Node("CMP", *crs[cr]), bit, (value == "1") != invert))
             event_at.append(here)
             continue
         if mn == "?ctr":
@@ -616,6 +640,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             loop = loops[int(ops[0])]   # ops[1:] == ["skip"]: around it
             init = {r: regs.get(r) for r in sorted(loop["carried"])}
             snapshot = {"regs": dict(regs), "crs": dict(crs), "written": set(written),
+                        "cr_bits": {cr: bits.copy() for cr, bits in merged.items()},
                         "skip": ops[1:] == ["skip"], "frame": frame, "sp": sp,
                         "homes": dict(homes), "saved_at": set(saved_at)}
             events.append(("loop", int(ops[0]), init, snapshot))
@@ -626,6 +651,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 regs[r] = Node("V", v)
                 written.add(r)
             crs.clear()
+            merged.clear()
             since.clear()
             continue
         if mn == "mtctr":
@@ -672,6 +698,15 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             crs[ops[0]] = (COMPARES[mn], a, b)
             merged.pop(ops[0], None)
             continue
+        if mn == "crnot":
+            (dest, bit), (src, original) = (cr_bit(o) for o in ops)
+            if (dest != src or bit not in ("lt", "gt", "eq") or original not in ("lt", "gt", "eq")
+                    or src not in crs or not preceding_compare(insns, addrs, k, src)):
+                raise Unknown("crnot")
+            changes = merged.setdefault(dest, {})
+            relation, inverted = changes.get(original, (original, False))
+            changes[bit] = (relation, not inverted)
+            continue
         if mn == "cror":
             # `a <= b` and `a >= b` of floats: the equal bit made the union of
             # itself and the less-than or the greater-than bit
@@ -680,7 +715,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             if not (cd == ca == cb and bd == "eq" and "eq" in (ba, bb) and other <= {"lt", "gt"}
                     and len(other) == 1 and crs.get(cd, ("",))[0] == "f"):
                 raise Unknown("cror")
-            merged[cd] = {"eq": "le" if other == {"lt"} else "ge"}
+            changes = merged.setdefault(cd, {})
+            if ba in changes or bb in changes:
+                raise Unknown("cror of a modified condition bit")
+            changes[bd] = ("le" if other == {"lt"} else "ge", False)
             continue
         dot = mn.endswith(".") and mn != "andi."
         if dot:
@@ -938,17 +976,19 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             event_at.append(here)
             continue
         elif mn == "mfocrf":
-            if k == 0 or k + 1 >= len(insns) or insns[k - 1][0] not in COMPARES:
+            if k + 1 >= len(insns) or here + 4 != addrs[k + 1]:
+                raise Unknown("a condition field without its extraction")
+            field, bit = comparison_bit(int(ops[1], 0), ops[0], insns[k + 1])
+            if not preceding_compare(insns, addrs, k, field):
                 raise Unknown("a condition field without its comparison")
-            field, rel = comparison_bit(int(ops[1], 0), ops[0], insns[k + 1])
-            cmp_ops = insns[k - 1][1]
-            compared = cmp_ops[0] if cmp_ops[0].startswith("cr") else "cr0"
-            if compared != field or addrs[k - 1] + 4 != here or here + 4 != addrs[k + 1]:
-                raise Unknown("a condition field without its comparison")
+            bit, inverted = merged.get(field, {}).get(bit, (bit, False))
+            rel = PREDICATE_RELATIONS[bit]
             kind, left, right = crs[field]
             if kind in ("d", "ld"):
                 left, right = wide_operand(left), wide_operand(right)
             node = Node("OP", "comparison", kind, rel, left, right)
+            if inverted:
+                node = Node("OP", "!", node)
             dst = reg(ops[0])
             insns[k + 1] = ("nop", [])
         elif mn == "li":
@@ -1143,6 +1183,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         since.add(dst)
         if mn == "andi." or dot:
             crs["cr0"] = ("w", node, Node("K", 0))
+            merged.pop("cr0", None)
     if early - set(homes):
         raise Unknown("stack address")
     if any(e[0] == "store" and e[1] == "PAIR" for e in events):
@@ -1713,8 +1754,8 @@ def c_expr(n, ctx):
         name, at = got
         return "%s.%s" % (name, "xyzw"[(at + n.args[1]) // 4])
     op = n.args[0]
-    if op in ("~", "neg"):
-        return "(%s%s)" % ("~" if op == "~" else "-", c_expr(n.args[1], ctx))
+    if op in ("~", "neg", "!"):
+        return "(%s%s)" % ("-" if op == "neg" else op, c_expr(n.args[1], ctx))
     if op == "zext":
         return "(%s)%s" % ("unsigned char" if n.args[2] == 56 else "unsigned short",
                            c_expr(n.args[1], ctx))

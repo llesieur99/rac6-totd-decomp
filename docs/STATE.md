@@ -519,7 +519,10 @@
 > Two further leaves return a condition bit. With POWER4 tuning, one
 > reproduces a floating-point comparison and the other a signed word
 > comparison in both builds ([COMPILER.md](COMPILER.md#condition-field-results)).
-> The project has **7,307 byte-exact bodies** on the disc, 752 of them
+> The lifter also recovers an inverted condition bit and can keep a
+> comparison across intervening register operations. One unsigned
+> comparison using an inverted bit is verified in both builds.
+> The project has **7,351 byte-exact bodies** on the disc, 753 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
