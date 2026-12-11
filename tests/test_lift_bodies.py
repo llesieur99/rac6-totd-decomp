@@ -331,6 +331,23 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn("return (unsigned int)(p0 >> 32);",
                       self.returned("rldicl r3,r3,32,32", "blr"))
 
+    def test_a_carry_return_compares_the_entire_doubleword(self):
+        nonzero = self.returned("addic r0,r3,-1", "subfe r3,r0,r3", "blr")
+        self.assertIn("((unsigned long long)p0 != (unsigned long long)0)", nonzero)
+        zero = self.returned("subfic r0,r3,0", "adde r3,r3,r0", "blr")
+        self.assertIn("((unsigned long long)p0 == (unsigned long long)0)", zero)
+        # A different input, overwritten source or other carry producer
+        # does not establish the same predicate.
+        for rows in [("addic r0,r3,-1", "subfe r3,r0,r4"),
+                     ("subfic r3,r3,0", "adde r3,r3,r3"),
+                     ("subfic r0,r3,1", "adde r3,r0,r3")]:
+            with self.subTest(rows=rows):
+                self.assertIsNone(codes(rows_of(*rows, "blr"))[0])
+
+    def test_xoris_applies_the_immediate_in_the_high_half_of_the_word(self):
+        self.assertIn("(p0 ^ 0x80000000)", self.returned("xoris r3,r3,32768", "blr"))
+        self.assertIn("0x10007", self.returned("li r3,7", "xoris r3,r3,1", "blr"))
+
     def test_integer_division_preserves_the_operand_width(self):
         for insn, ctype in (("divw", "int"), ("divwu", "unsigned int"),
                             ("divd", "long long"), ("divdu", "unsigned long long")):

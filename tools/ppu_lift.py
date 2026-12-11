@@ -1036,20 +1036,20 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 # `or rN,rN,rN`: a hint to the processor, which C does not write
                 raise Unknown("a hint")
             node, dst = get(reg(ops[1])), reg(ops[0])
-        elif mn in ("addi", "ori", "oris", "xori", "andi.", "mulli"):
+        elif mn in ("addi", "ori", "oris", "xori", "xoris", "andi.", "mulli"):
             src = get(reg(ops[1]))
             imm = int(ops[2], 0)
-            if mn == "oris":
+            if mn in ("oris", "xoris"):
                 imm <<= 16
             if src.kind == "K":
                 v = src.args[0]
-                v = {"addi": v + imm, "ori": v | imm, "oris": v | imm, "xori": v ^ imm,
+                v = {"addi": v + imm, "ori": v | imm, "oris": v | imm, "xori": v ^ imm, "xoris": v ^ imm,
                      "andi.": v & imm, "mulli": v * imm}[mn]
                 node = Node("K", v)
             elif mn == "addi" and src.kind in ("P", "L", "C", "G"):
                 node = Node("A", src, imm)
             else:
-                sym = {"addi": "+", "ori": "|", "oris": "|", "xori": "^", "andi.": "&",
+                sym = {"addi": "+", "ori": "|", "oris": "|", "xori": "^", "xoris": "^", "andi.": "&",
                        "mulli": "*"}[mn]
                 node = Node("OP", sym, src, Node("K", imm))
             dst = reg(ops[0])
@@ -1088,6 +1088,25 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         elif mn == "mulhwu" and not dot:
             node = Node("OP", "mulhwu", get(reg(ops[1])), get(reg(ops[2])))
             dst = reg(ops[0])
+        elif mn == "addic" and not dot and int(ops[2], 0) == -1 and ops[0] != ops[1]:
+            if (k + 1 >= len(insns) or addrs[k + 1] != here + 4 or insns[k + 1][0] != "subfe"
+                    or insns[k + 1][1][1:] != ops[:2]):
+                raise Unknown("an unconsumed carry from addic")
+            node, dst = Node("OP", "minus-one64", wide_operand(get(reg(ops[1])))), reg(ops[0])
+        elif mn in ("subfe", "adde") and not dot:
+            if k == 0 or addrs[k - 1] + 4 != here:
+                raise Unknown("an unknown incoming carry")
+            producer, args = insns[k - 1]
+            if (mn == "subfe" and producer == "addic" and int(args[2], 0) == -1
+                    and args[0] != args[1] and ops[1:] == args[:2]):
+                relation = "!="
+            elif (mn == "adde" and producer == "subfic" and int(args[2], 0) == 0
+                    and args[0] != args[1] and set(ops[1:]) == set(args[:2])):
+                relation = "=="
+            else:
+                raise Unknown("an unknown incoming carry")
+            src = wide_operand(get(reg(args[1])))
+            node, dst = Node("OP", "comparison", "ld", relation, src, Node("K", 0)), reg(ops[0])
         elif mn == "subfic":
             node = Node("OP", "-", Node("K", int(ops[2], 0)), get(reg(ops[1])))
             dst = reg(ops[0])
@@ -1707,6 +1726,8 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             elif op == "insert64":
                 walk(n.args[1], "unsigned long long")
                 walk(n.args[2], "unsigned long long")
+            elif op == "minus-one64":
+                walk(n.args[1], "unsigned long long")
             elif op == "register-offset":
                 walk(n.args[1], "unsigned long long")
             elif op == "quotient":
@@ -1928,6 +1949,8 @@ def c_expr(n, ctx):
         ctx.field_statements.extend(lines)
         ctx.local[n] = name + ".word"
         return ctx.local[n]
+    if op == "minus-one64":
+        return "((unsigned long long)%s - 1)" % c_expr(n.args[1], ctx)
     if op in ("global-offset", "register-offset"):
         _, base, offset = n.args
         value = c_expr(base, ctx)
