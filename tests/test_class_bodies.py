@@ -172,6 +172,17 @@ class SurveyTest(unittest.TestCase):
         self.assertNotIn(0xA0100, families)
         self.assertEqual(skipped["the package's placement table places it"], 1)
 
+    def test_a_class_below_one_with_a_file_of_its_own(self):
+        # the middle class's file defines its destructor: classes.h cannot
+        # declare it inline for the class below it; a C file that claims
+        # the root's destructor declares no class
+        families, skipped, _st = cb.survey(self.mem, self.catalogue,
+                                           {0x12000: "text/class_A0200.cpp",
+                                            0x10200: "text/sub_10200.c"}, set())
+        self.assertNotIn(0xA0300, families)
+        self.assertIn(0xA0100, families)
+        self.assertEqual(skipped["a class it derives from has a file of its own"], 1)
+
     def test_another_routine_than_operator_delete(self):
         mem, catalogue = world()
         other = mem.function(0x14000, d1(0x14000, TOC + 0x10))

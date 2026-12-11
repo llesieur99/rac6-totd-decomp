@@ -9,7 +9,11 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            does not place it, and a match in the package is not claimed
+ *            does not place them, and a match in the package is not
+ *            claimed
+ * Symbol   : `_ZN12class_8549B0D1Ev`, the destructor of the complete object
+ * Address  : 0x00452E40
+ * Extent   : 0x00452E40 .. 0x00452E58 (24 bytes, 6 instructions)
  * Symbol   : `_ZN12class_8549B0D0Ev`, the deleting destructor
  * Address  : 0x00452E00
  * Extent   : 0x00452E00 .. 0x00452E40 (64 bytes, 16 instructions)
@@ -25,9 +29,9 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-rtti
  *            -fno-exceptions -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 64 bytes of the
- *            function are reproduced at its address, and the linked TOC
- *            entries hold what the disc's hold at 0x008A59A0.
+ * Result   : **byte-exact on the disc**, the target.  The 88 bytes of the
+ *            two functions are reproduced at their addresses, and the
+ *            linked TOC entries hold what the disc's hold at 0x008A59A0.
  *
  * The proof
  * ---------
@@ -38,6 +42,7 @@
  * bytes, and so are the entries:
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv class_8549B0.cpp
+ *     disc: match: 24 bytes at 0x452E40, and its TOC entries at 0x8A59A0
  *     disc: match: 64 bytes at 0x452E00, and its TOC entries at 0x8A59A0
  *
  * What the code does
@@ -47,8 +52,9 @@
  * `class_853BD8_base`.  The destructor stores `class_853BD8`'s pointer
  * through the object pointer and the root's through a copy of it the
  * compiler zero-extends (`clrldi`), so neither store is dropped.  The
- * form is measured: with two classes between `class_853BD8` and the root,
- * the draft does not match (difference at 0x452E01).
+ * draft with two classes between `class_853BD8` and the root, declared
+ * without a key function matches too: the code does not tell the forms
+ * apart, and the file takes the one with fewer classes.
  *
  * The deleting destructor does the same, then hands the object to
  * `operator delete`, at 0x005A6678, through the stub at 0x002521D8:
@@ -69,10 +75,6 @@
  * 0x008A59A0 holds 0x00841828, 8 bytes past the start of `class_841820`'s
  * vtable; the entry at 0x008A59A4 holds 0x00853BE0, 8 bytes past the
  * start of `class_853BD8`'s vtable.
- *
- * The destructor of the complete object, at 0x00452E40, is not claimed:
- * the next start the catalogue lists is 0x00452EC0, 32 instructions on,
- * and the tool reads a destructor of at most 24.
  *
  * What is still a hypothesis
  * --------------------------

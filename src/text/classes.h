@@ -1374,4 +1374,45 @@ public:
     virtual void method_61B6D0(int, source *);
 };
 
+/* vtable at 0x008568F0; its key function is its first method */
+class class_8568F0 {
+public:
+    virtual ~class_8568F0() {}
+    virtual void method_667218();
+};
+
+/* a base of class_84D3B0, whose own store is dropped */
+class class_84D3B0_base : public class_841820 {
+public:
+    virtual ~class_84D3B0_base() {}
+};
+
+/* vtable at 0x0084D3B0; its key function is its first own method */
+class class_84D3B0 : public class_84D3B0_base {
+public:
+    virtual ~class_84D3B0() {}
+    virtual void method_2E3B40();
+};
+
+/* vtable at 0x00851550; its key function is its first method */
+class class_851550 {
+public:
+    virtual ~class_851550() {}
+    virtual void method_832780();
+};
+
+/* vtable at 0x008569E0; its key function is its first method */
+class class_8569E0 {
+public:
+    virtual ~class_8569E0() {}
+    virtual void method_690798();
+};
+
+/* vtable at 0x008527A8; its key function is its first method */
+class class_8527A8 {
+public:
+    virtual ~class_8527A8() {}
+    virtual void method_429614();
+};
+
 #endif

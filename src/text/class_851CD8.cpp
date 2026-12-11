@@ -9,10 +9,14 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            does not place it, and a match in the package is not claimed
+ *            does not place them, and a match in the package is not
+ *            claimed
  * Symbol   : `_ZN12class_851CD8D1Ev`, the destructor of the complete object
  * Address  : 0x003B32F0
  * Extent   : 0x003B32F0 .. 0x003B32FC (12 bytes, 3 instructions)
+ * Symbol   : `_ZN12class_851CD8D0Ev`, the deleting destructor
+ * Address  : 0x003B3300
+ * Extent   : 0x003B3300 .. 0x003B3334 (52 bytes, 13 instructions)
  * Callee   : `_ZdlPv`, at 0x002521D8 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the functions
@@ -23,9 +27,9 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-rtti
  *            -fno-exceptions -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 12 bytes of the
- *            function are reproduced at its address, and the linked TOC
- *            entry holds what the disc's holds at 0x008A3450.
+ * Result   : **byte-exact on the disc**, the target.  The 64 bytes of the
+ *            two functions are reproduced at their addresses, and the
+ *            linked TOC entry holds what the disc's holds at 0x008A3450.
  *
  * The proof
  * ---------
@@ -37,6 +41,7 @@
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv class_851CD8.cpp
  *     disc: match: 12 bytes at 0x3B32F0, and its TOC entries at 0x8A3450
+ *     disc: match: 52 bytes at 0x3B3300, and its TOC entries at 0x8A3450
  *
  * What the code does
  * ------------------
@@ -67,18 +72,14 @@
  * 0x008A3450 holds 0x00841828, 8 bytes past the start of `class_841820`'s
  * vtable.
  *
- * The deleting destructor, at 0x003B3300, is not claimed: the next start
- * the catalogue lists is 0x003B33A0, 40 instructions on, and the tool
- * reads a destructor of at most 24.
- *
  * What is still a hypothesis
  * --------------------------
- * * The flags.  `-frename-registers` is the flag of the deleting
- *   destructors of the other files.  `-fno-rtti` is the vtables': their
- *   type-information words are zero.  `-fno-exceptions` keeps the file
- *   from naming the exception runtime, which the link does not place; it
- *   is not measured on the code.  `-ffunction-sections` places each
- *   function; it changes no instruction.
+ * * The flags.  `-frename-registers` is measured: without it the
+ *   comparison fails (difference at 0x3B330D).  `-fno-rtti` is the
+ *   vtables': their type-information words are zero.  `-fno-exceptions`
+ *   keeps the file from naming the exception runtime, which the link does
+ *   not place; it is not measured on the code.  `-ffunction-sections`
+ *   places each function; it changes no instruction.
  * * The names.  `class_851CD8` and the other classes are named after the
  *   addresses of their vtables on the disc; a name ending in `_base` or
  *   `_base2` stands for a class only the code's form shows; `method_` and

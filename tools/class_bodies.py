@@ -41,14 +41,20 @@ The steps, in the order they are run (every path below is the default):
   `classes.h`; the gate decides between them.  A class whose vtable
   another destructor stores is set aside: its destructor is inline in
   the others, so its own copies are emitted by the file that holds its
-  key function, which this tool does not write.  So are a class whose
-  two TOC entries do not follow each other (the gate lays a file's
-  entries from one slot), a function the package's placement table
+  key function, which this tool does not write.  So are a class below
+  a class that has a file of its own, which defines its destructor
+  (`classes.h` would declare that one with an inline destructor), a
+  class whose two TOC entries do not follow each other (the gate lays a
+  file's entries from one slot), a function the package's placement table
   places, a call to a base that is not a class of the disc, and a
   deleting destructor that calls another routine than the one most of
-  them call, directly or through a stub: `operator delete`.  A
-  destructor the catalogue does not bound within 24 instructions is not
-  read, and its class's file claims the other one.
+  them call, directly or through a stub: `operator delete`.  The
+  functions are bounded by the starts of the catalogue and those the
+  module descriptor names, as tools/todo.py bounds them; a destructor
+  they do not bound within 24 instructions is not read, and its class's
+  file claims the other one.  With `--complete`, a class whose file
+  this tool wrote claims one of its destructors only is drafted again
+  with both.
 * `pick` keeps, for each class, the form whose draft the gate matched -
   and, for the classes below one middle class, the form most of them
   take, since the middle class is declared once - and writes the files
@@ -60,7 +66,8 @@ The steps, in the order they are run (every path below is the default):
   refused every required control, and writes the files of src/text with
   their header, the classes the files share in `src/text/classes.h`, and
   the rows of src/README.md in `rows.md`.  It does not overwrite a file it
-  did not write itself.
+  did not write itself; with `--complete`, it rewrites the file of a
+  class that claims one destructor, which it wrote before.
 
 Everything but the files of src/text stays in the work directory, which
 git ignores: the drafts name addresses of the game's executable.
@@ -313,6 +320,10 @@ def survey(mem, catalogue: list[int], files: dict[int, str], placed: set[int]):
             reason = "its deleting destructor calls a routine other than operator delete"
         elif sorted(family.slots) != list(range(min(family.slots), min(family.slots) + 4 * len(family.slots), 4)):
             reason = "its TOC entries do not follow each other"
+        elif any(os.path.basename(files.get(a, "")) == name(c) + ".cpp"
+                 for c in family.stores if c != vt for a in found.get(c, ())):
+            # classes.h would declare it with its destructor inline
+            reason = "a class it derives from has a file of its own"
         elif len(family.stores) == 1 and family.stores[0] != vt and family.base_call is None:
             family.forms = ["root", "hidden", "hidden2"]
         elif len(family.stores) == 2 and vt not in family.stores and family.base_call is None:
@@ -662,6 +673,12 @@ def load(args) -> tuple[Memory, dict[int, Family], collections.Counter, list[int
     files = {c.disc: c.file for c in claims if c.disc is not None}
     placed = {disc for _p, (disc, _a, _r, _e) in vb.read_table(vb.TABLE).items() if disc}
     families, skipped, starts = survey(mem, catalogue, files, placed)
+    if getattr(args, "complete", False):
+        # a class whose own file claims one destructor: drafted with both
+        for vt, family in families.items():
+            for d in family.dtors.values():
+                if d.claimed is not None and os.path.basename(d.claimed) == name(vt) + ".cpp":
+                    d.claimed = None
     return mem, families, skipped, starts
 
 
@@ -1112,8 +1129,14 @@ def cmd_write(args) -> int:
     if os.path.exists(mine_path):
         with open(mine_path, encoding="utf-8") as handle:
             mine = set(json.load(handle))
+    def own(vt) -> bool:
+        """A file this tool wrote for the class, which `--complete` rewrites."""
+        with open(os.path.join(args.src, name(vt) + ".cpp"), encoding="utf-8") as handle:
+            text = re.sub(r"\s*\n \* ", " ", handle.read())
+        return "The destructors of the class whose vtable is at 0x%08X" % vt in text
     taken = [name(vt) for vt, _d in files
-             if os.path.exists(os.path.join(args.src, name(vt) + ".cpp")) and name(vt) not in mine]
+             if os.path.exists(os.path.join(args.src, name(vt) + ".cpp")) and name(vt) not in mine
+             and not (args.complete and own(vt))]
     if taken:
         print("error: %d files exist in %s, and this tool did not write them: %s"
               % (len(taken), args.src, ", ".join(taken[:5])), file=sys.stderr)
@@ -1151,6 +1174,8 @@ def main(argv: list[str] | None = None) -> int:
     common.add_argument("--work", default=DEFAULT_WORK, help="the work directory")
     common.add_argument("--disc", default=os.environ.get("RAC6_DISC_ELF", vb.DEFAULT_ELF["disc"]))
     common.add_argument("--src", default=vb.SRC, help="the directory of the accepted sources")
+    common.add_argument("--complete", action="store_true",
+                        help="draft again, and rewrite, the classes whose file claims one destructor")
     steps = parser.add_subparsers(dest="step", required=True)
     steps.add_parser("drafts", parents=[common], help="find the classes, write the drafts")
     steps.add_parser("pick", parents=[common], help="keep the matched forms, write the controls")

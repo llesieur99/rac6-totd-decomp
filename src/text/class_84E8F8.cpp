@@ -9,7 +9,11 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            does not place it, and a match in the package is not claimed
+ *            does not place them, and a match in the package is not
+ *            claimed
+ * Symbol   : `_ZN12class_84E8F8D1Ev`, the destructor of the complete object
+ * Address  : 0x003093E8
+ * Extent   : 0x003093E8 .. 0x00309400 (24 bytes, 6 instructions)
  * Symbol   : `_ZN12class_84E8F8D0Ev`, the deleting destructor
  * Address  : 0x003093A8
  * Extent   : 0x003093A8 .. 0x003093E8 (64 bytes, 16 instructions)
@@ -25,9 +29,9 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-rtti
  *            -fno-exceptions -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 64 bytes of the
- *            function are reproduced at its address, and the linked TOC
- *            entries hold what the disc's hold at 0x008A0354.
+ * Result   : **byte-exact on the disc**, the target.  The 88 bytes of the
+ *            two functions are reproduced at their addresses, and the
+ *            linked TOC entries hold what the disc's hold at 0x008A0354.
  *
  * The proof
  * ---------
@@ -38,18 +42,19 @@
  * bytes, and so are the entries:
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv class_84E8F8.cpp
+ *     disc: match: 24 bytes at 0x3093E8, and its TOC entries at 0x8A0354
  *     disc: match: 64 bytes at 0x3093A8, and its TOC entries at 0x8A0354
  *
  * What the code does
  * ------------------
  * The class derives from `class_84EDF0`, and `class_84EDF0` from
- * `class_841820` through two classes whose stores are dropped,
- * `class_84EDF0_base2` and `class_84EDF0_base`.  The destructor stores
- * `class_84EDF0`'s pointer through the object pointer and the root's
- * through a copy of it the compiler zero-extends (`clrldi`), so neither
- * store is dropped.  The form is measured: with one class between
- * `class_84EDF0` and the root, the draft does not match (difference at
- * 0x3093A9).
+ * `class_841820` through a class whose store is dropped,
+ * `class_84EDF0_base`.  The destructor stores `class_84EDF0`'s pointer
+ * through the object pointer and the root's through a copy of it the
+ * compiler zero-extends (`clrldi`), so neither store is dropped.  The
+ * draft with two classes between `class_84EDF0` and the root, declared
+ * without a key function matches too: the code does not tell the forms
+ * apart, and the file takes the one with fewer classes.
  *
  * The deleting destructor does the same, then hands the object to
  * `operator delete`, at 0x005A6678, through the stub at 0x002521D8:
@@ -70,10 +75,6 @@
  * 0x008A0354 holds 0x00841828, 8 bytes past the start of `class_841820`'s
  * vtable; the entry at 0x008A0358 holds 0x0084EDF8, 8 bytes past the
  * start of `class_84EDF0`'s vtable.
- *
- * The destructor of the complete object, at 0x003093E8, is not claimed:
- * the next start the catalogue lists is 0x00309468, 32 instructions on,
- * and the tool reads a destructor of at most 24.
  *
  * What is still a hypothesis
  * --------------------------

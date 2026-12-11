@@ -9,7 +9,11 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            does not place it, and a match in the package is not claimed
+ *            does not place them, and a match in the package is not
+ *            claimed
+ * Symbol   : `_ZN12class_854510D1Ev`, the destructor of the complete object
+ * Address  : 0x00447A90
+ * Extent   : 0x00447A90 .. 0x00447A9C (12 bytes, 3 instructions)
  * Symbol   : `_ZN12class_854510D0Ev`, the deleting destructor
  * Address  : 0x00447A58
  * Extent   : 0x00447A58 .. 0x00447A8C (52 bytes, 13 instructions)
@@ -23,9 +27,9 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-rtti
  *            -fno-exceptions -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 52 bytes of the
- *            function are reproduced at its address, and the linked TOC
- *            entry holds what the disc's holds at 0x008A5728.
+ * Result   : **byte-exact on the disc**, the target.  The 64 bytes of the
+ *            two functions are reproduced at their addresses, and the
+ *            linked TOC entry holds what the disc's holds at 0x008A5728.
  *
  * The proof
  * ---------
@@ -36,6 +40,7 @@
  * bytes, and so are the entries:
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv class_854510.cpp
+ *     disc: match: 12 bytes at 0x447A90, and its TOC entries at 0x8A5728
  *     disc: match: 52 bytes at 0x447A58, and its TOC entries at 0x8A5728
  *
  * What the code does
@@ -44,7 +49,7 @@
  * `class_854510_base`, whose destructor is inline too.  Nothing else
  * shows that class: its store is dropped like the class's own, and no
  * code reads its vtable.  The form is measured: with the class directly
- * below the root, the draft does not match (difference at 0x447A5D); with
+ * below the root, the draft does not match (difference at 0x447A91); with
  * two classes between them, the draft's code does not fit its extent: its
  * sections overlap at the link.
  *
@@ -66,10 +71,6 @@
  * destructors read the vtable pointer from the TOC: the entry at
  * 0x008A5728 holds 0x00841828, 8 bytes past the start of `class_841820`'s
  * vtable.
- *
- * The destructor of the complete object, at 0x00447A90, is not claimed:
- * the next start the catalogue lists is 0x00447B08, 30 instructions on,
- * and the tool reads a destructor of at most 24.
  *
  * What is still a hypothesis
  * --------------------------

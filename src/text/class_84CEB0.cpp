@@ -9,10 +9,14 @@
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            does not place it, and a match in the package is not claimed
+ *            does not place them, and a match in the package is not
+ *            claimed
  * Symbol   : `_ZN12class_84CEB0D1Ev`, the destructor of the complete object
  * Address  : 0x002DBBD8
  * Extent   : 0x002DBBD8 .. 0x002DBBE4 (12 bytes, 3 instructions)
+ * Symbol   : `_ZN12class_84CEB0D0Ev`, the deleting destructor
+ * Address  : 0x002DBBE8
+ * Extent   : 0x002DBBE8 .. 0x002DBC1C (52 bytes, 13 instructions)
  * Callee   : `_ZdlPv`, at 0x002521D8 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the functions
@@ -23,9 +27,9 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-rtti
  *            -fno-exceptions -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 12 bytes of the
- *            function are reproduced at its address, and the linked TOC
- *            entry holds what the disc's holds at 0x0089F3B8.
+ * Result   : **byte-exact on the disc**, the target.  The 64 bytes of the
+ *            two functions are reproduced at their addresses, and the
+ *            linked TOC entry holds what the disc's holds at 0x0089F3B8.
  *
  * The proof
  * ---------
@@ -37,6 +41,7 @@
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv class_84CEB0.cpp
  *     disc: match: 12 bytes at 0x2DBBD8, and its TOC entries at 0x89F3B8
+ *     disc: match: 52 bytes at 0x2DBBE8, and its TOC entries at 0x89F3B8
  *
  * What the code does
  * ------------------
@@ -45,8 +50,8 @@
  * shows that class: its store is dropped like the class's own, and no
  * code reads its vtable.  The form is measured: with the class directly
  * below the root, the draft does not match (difference at 0x2DBBD9); with
- * two classes between them, the draft does not match (size: the linked
- * body is 24 bytes, the claim says 12).
+ * two classes between them, the draft's code does not fit its extent: its
+ * sections overlap at the link.
  *
  * The deleting destructor does the same, then hands the object to
  * `operator delete`, at 0x005A6678, through the stub at 0x002521D8:
@@ -67,18 +72,14 @@
  * 0x0089F3B8 holds 0x00841828, 8 bytes past the start of `class_841820`'s
  * vtable.
  *
- * The deleting destructor, at 0x002DBBE8, is not claimed: the next start
- * the catalogue lists is 0x002DBC88, 40 instructions on, and the tool
- * reads a destructor of at most 24.
- *
  * What is still a hypothesis
  * --------------------------
- * * The flags.  `-frename-registers` is the flag of the deleting
- *   destructors of the other files.  `-fno-rtti` is the vtables': their
- *   type-information words are zero.  `-fno-exceptions` keeps the file
- *   from naming the exception runtime, which the link does not place; it
- *   is not measured on the code.  `-ffunction-sections` places each
- *   function; it changes no instruction.
+ * * The flags.  `-frename-registers` is measured: without it the
+ *   comparison fails (difference at 0x2DBBF5).  `-fno-rtti` is the
+ *   vtables': their type-information words are zero.  `-fno-exceptions`
+ *   keeps the file from naming the exception runtime, which the link does
+ *   not place; it is not measured on the code.  `-ffunction-sections`
+ *   places each function; it changes no instruction.
  * * The names.  `class_84CEB0` and the other classes are named after the
  *   addresses of their vtables on the disc; a name ending in `_base` or
  *   `_base2` stands for a class only the code's form shows; `method_` and

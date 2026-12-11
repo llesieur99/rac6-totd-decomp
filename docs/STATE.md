@@ -463,9 +463,27 @@
 > deleting destructor (0 of 33; the other destructor calls nothing).
 > The class files already in the tree still match with the classes of
 > their hierarchies declared so, and match as they are: their code does
-> not tell the two declarations apart.  The project has
-> **6,722 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 5,982 are claimed on the disc only.
+> not tell the two declarations apart.  The project had 6,722 bodies on
+> the disc then.
+>
+> **Destructors the module descriptor bounds** (11 December 2026): the
+> class tool sized each destructor with the starts of the catalogue
+> only, and the catalogue lists one start for many short functions that
+> follow each other; a destructor it does not bound within 24
+> instructions is not read.  Bounded, as `tools/todo.py` bounds them,
+> with the starts the module descriptor names too, 137 more classes are
+> read.  A class below one that has a file of its own is set aside:
+> `classes.h` would declare that class with its destructor inline, and
+> its file defines it (8 classes).  The destructors of 136 classes
+> match, both of each class, in the forms the class chain drafts.  41 of
+> those classes had a file that claimed one destructor only, which
+> [`class_bodies.py --complete`](../tools/class_bodies.py) writes again
+> with both: **231 bodies are promoted**, on the disc only.  The
+> controls fail on every file: the TOC slot moved and the vtable an
+> entry holds moved (0 of 272 each), and the callee moved, on each
+> deleting destructor (0 of 136).  The project has
+> **6,953 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 6,213 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
