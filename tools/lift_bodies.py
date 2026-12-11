@@ -29,15 +29,17 @@ The steps, in the order they are run (every path below is the default):
   functions go in chunks; a chunk's result is kept, so a run that stops
   starts again where it was.  The best match of each function - the
   plainest flags, then the first variant - goes to `matches.json`.
-* `drafts` sets aside what this chain does not claim, and says why: a
-  match only at `-O1`; TOC entries that do not follow each other (the gate
+* `drafts` sets aside what this chain does not claim, and says why: TOC
+  entries that do not follow each other (the gate
   lays a file's entries from one slot: entries the code reads in another
   order than the TOC lays them are claimed from the lowest); a global
   outside the writable data (a function's descriptor is written as the
   function, which the header's `Function` line places by its descriptor;
   a string literal is written as the literal, and the header's `Strings`
   line places the file's strings, whose bytes the gate compares); a
-  string or a descriptor the code reads as a structure; a function the
+  string or a descriptor the code reads as a structure; entries of the
+  file's own TOC (`-mminimal-toc`) after its first, which a function
+  alone in a file cannot read where the disc does; a function the
   package table
   places (its claim must name the package, which this chain does not
   measure); a callee declared hidden,
@@ -55,7 +57,7 @@ The steps, in the order they are run (every path below is the default):
   branches, the relation of their first test reversed; and, for the
   functions with strings, one character of a string changed - the same
   code and the same entries, so only the comparison of the strings can
-  refuse it.
+  refuse it; and, for a match at `-O1`, the same source at `-O2`.
 * `write` writes the files of src/text, with their header and
   explanations (`body_text.py`), and the rows of the table of
   src/README.md in `rows.md`.  It does not overwrite a file it did not
@@ -264,13 +266,16 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
             info[(a, k)] = (flags, code, lifted)
             cands.append((a, k, flags, code))
     pads = {}
+    # the retail pointer to the file's own TOC, of a function that reads one
+    file_tocs = {a: lifted.file_toc + ppu_lift.FILE_TOC_REACH
+                 for (a, _k), (_f, _c, lifted) in info.items() if lifted.file_toc is not None}
     result = ppu_screen.screen(cands, elf, sizes, args.work, args.cell, args.docker,
-                               pads=pads) if cands else {}
+                               pads=pads, file_tocs=file_tocs) if cands else {}
     second = second_candidates(info, result)
     if second:
         cands += second
         result.update(ppu_screen.screen(second, elf, sizes, args.work, args.cell, args.docker,
-                                        pads=pads))
+                                        pads=pads, file_tocs=file_tocs))
 
     def rank(a, key):
         return (ppu_lift.ALL_FLAG_SETS.index(info[(a, key)][0]), key)
@@ -424,6 +429,21 @@ def padding(m: dict, rows: list, address: int, size: int, elf) -> int | None:
     return pad
 
 
+def first_entries(m: dict) -> bool:
+    """Whether the entries a match reads of its file's own TOC are the first
+    of it, one after the other - a global's address on four bytes, a float
+    on eight -; true when it reads none.  Alone in a file, a function's
+    displacements count from the first."""
+    if m.get("file_toc") is None:
+        return True
+    at = m["file_toc"]
+    for e, kind in sorted(m["file_slots"]):
+        if e != at:
+            return False
+        at += 8 if kind == "KF" else 4
+    return True
+
+
 def cmd_drafts(args: argparse.Namespace) -> int:
     with open(os.path.join(args.work, "matches.json"), encoding="utf-8") as handle:
         matches = json.load(handle)
@@ -464,10 +484,10 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                 continue
             m = dict(m, code=code, literals={"%X" % g: t.decode() for g, t in texts.items()})
             globs -= set(texts)
-        if m["flags"].startswith("-O1"):
-            why["a match at -O1 only"] += 1
-        elif any(b - s != 4 for s, b in zip(sorted(m["slots"]), sorted(m["slots"])[1:])):
+        if any(b - s != 4 for s, b in zip(sorted(m["slots"]), sorted(m["slots"])[1:])):
             why["TOC entries that do not follow each other"] += 1
+        elif not first_entries(m):
+            why["entries of a file's own TOC after the first"] += 1
         elif a in taken:
             why["already claimed"] += 1
         elif any(not any(lo <= g < hi for lo, hi in writable) for g in globs):
@@ -583,12 +603,16 @@ def controls_of(text: str) -> dict[str, str]:
                                      code, count=1)
         if changed != code:
             out["strings"] = head + sep + changed
+    at_o2 = re.sub(r"^( \* Flags    : -O)1 ", r"\g<1>2 ", head, count=1, flags=re.M)
+    if at_o2 != head:
+        # the level is the file's: the same source at -O2 is refused
+        out["level"] = at_o2 + sep + code
     return out
 
 
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
-    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0}
+    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []

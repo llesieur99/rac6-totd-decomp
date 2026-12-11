@@ -124,7 +124,7 @@ python tools/lift_bodies.py lift --cell <root> --docker <image> --class toc --cl
 python tools/lift_bodies.py drafts
 python tools/verify_bodies.py --disc-only --src work/lift/drafts --tsv work/lift/gate.tsv
 python tools/lift_bodies.py controls
-python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings>
+python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings|level>
 python tools/lift_bodies.py write
 ```
 
@@ -236,8 +236,12 @@ hidden, and its chain sets the caller aside: the declaration stands
 for the routine's definition in the file.
 [`unit_bodies.py`](../tools/unit_bodies.py) joins the functions the
 lifter's chains match through their calls to a routine of their own
-file, and writes each group in one C file that claims every function by
-symbol, in the order of their addresses; the gate compiles it with
+file, and through the file's own TOC they read (`-mminimal-toc`): its
+entries are in the order of their first use, function after function,
+so a function after the first that reads it is matched only with the
+ones before it, which the group takes from the first on, as far as each
+is available.  It writes each group in one C file that claims every
+function by symbol, in the order of their addresses; the gate compiles it with
 `-ffunction-sections` and links each function at its address.  A
 function src/text claims alone joins the group with its code, and its
 file is replaced.  A parameter a function hands unchanged to a routine
@@ -248,9 +252,9 @@ drafted with each set of flags its functions were matched with, and
 `pick` keeps the first under which the gate matches every function.
 The controls are those of the lifter's chain - the first test's
 relation reversed, the slot moved by one entry, the entries changed, a
-callee moved by four bytes - and the same file without
-`-frename-registers` or without `-fno-strict-aliasing` when it has
-them; `write` writes only the files the gate matched whose controls it
+callee moved by four bytes, the file at `-O2` when it is at `-O1` - and
+the same file without `-frename-registers`, `-fno-strict-aliasing`,
+`-ffast-math` or `-mminimal-toc` when it has them; `write` writes only the files the gate matched whose controls it
 refused, and lists in `replaced.json` the files their functions leave.
 
 The project holds two builds of the game - the disc, which is the target,

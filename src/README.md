@@ -4245,15 +4245,27 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_238610.c`](text/unit_238610.c) | the construction of a file's static objects | `0x238610`, `0x238640` | - | 60 | **byte-exact on the disc** |
 | [`text/sub_70E604.c`](text/sub_70E604.c) | an accessor | `0x70E604` | - | 12 | **byte-exact on the disc** |
 | [`text/sub_70E610.c`](text/sub_70E610.c) | an accessor | `0x70E610` | - | 12 | **byte-exact on the disc** |
+| [`text/sub_728970.c`](text/sub_728970.c) | a setter | `0x728970` | - | 24 | **byte-exact on the disc** |
+| [`text/sub_728988.c`](text/sub_728988.c) | a wrapper | `0x728988` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_7390E8.c`](text/sub_7390E8.c) | an accessor | `0x7390E8` | - | 20 | **byte-exact on the disc** |
+| [`text/sub_73EF14.c`](text/sub_73EF14.c) | an accessor | `0x73EF14` | - | 20 | **byte-exact on the disc** |
+| [`text/sub_741D74.c`](text/sub_741D74.c) | a setter | `0x741D74` | - | 24 | **byte-exact on the disc** |
+| [`text/sub_741D8C.c`](text/sub_741D8C.c) | a wrapper | `0x741D8C` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_76F524.c`](text/sub_76F524.c) | an accessor | `0x76F524` | - | 20 | **byte-exact on the disc** |
+| [`text/sub_7A58A0.c`](text/sub_7A58A0.c) | an accessor | `0x7A58A0` | - | 20 | **byte-exact on the disc** |
+| [`text/sub_7AD604.c`](text/sub_7AD604.c) | a setter | `0x7AD604` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_7AD624.c`](text/sub_7AD624.c) | a setter | `0x7AD624` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_7AD644.c`](text/sub_7AD644.c) | a setter | `0x7AD644` | - | 24 | **byte-exact on the disc** |
+| [`text/sub_7AD65C.c`](text/sub_7AD65C.c) | a setter | `0x7AD65C` | - | 24 | **byte-exact on the disc** |
 
-**5,154 byte-exact bodies on the disc, the target; 740 of them matched in
+**5,166 byte-exact bodies on the disc, the target; 740 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, and 47 of
-the twins.  The other 4,414 are claimed on the
+the twins.  The other 4,426 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

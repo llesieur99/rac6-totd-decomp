@@ -25,23 +25,28 @@ The steps, in the order they are run (every path below is the default):
 
 * `drafts` reads the matches of the lifter's chains (each `--from` work
   directory's `matches.json`) and the files of src/text.  The functions
-  are joined by their calls to a routine of their own file; a group is
+  are joined by their calls to a routine of their own file, and by the
+  file's own TOC they read (`-mminimal-toc`): the compiler writes its
+  entries in the order of their first use, function after function, so
+  the functions that read it are joined from the first on, in the order
+  of their addresses, as far as each of them is available; a group is
   drafted when each of its functions is either matched by a chain or
   claimed alone by a C file of src/text, which it then replaces.  A group
   is set aside when a function of it is not available, is claimed in the
-  package or by symbol, is placed by the package's table, matches at
-  `-O1` only, names an address outside the writable data, reads TOC
-  entries that do not follow each other, or when its functions have two
-  TOC bases.  The functions of one file share its flags, so the group is
-  drafted once with each set of flags its functions were matched with,
-  in `f<k>/`, `k` the set's index in `ppu_lift.ALL_FLAG_SETS`.
+  package or by symbol, is placed by the package's table, names an
+  address outside the writable data, reads TOC entries that do not
+  follow each other, has strings or takes a function's address, or when
+  its functions have two TOC bases or two files' own TOCs.  The
+  functions of one file share its flags, so the group is drafted once
+  with each set of flags its functions were matched with, in `f<k>/`,
+  `k` the set's index in `ppu_lift.ALL_FLAG_SETS`.
 * `pick` keeps, for each group, the first set of flags under which the
   gate matches every function, copies that draft to `chosen/`, and writes
   the negative controls: the relation of the first test reversed, the
   slot moved by one entry, the entries' contents changed, a callee moved
-  by four bytes (`lift_bodies.controls_of`), and the same file without
-  `-frename-registers` or without `-fno-strict-aliasing` when its flags
-  have them.
+  by four bytes, at `-O2` for a file at `-O1` (`lift_bodies.controls_of`),
+  and the same file without `-frename-registers`, `-fno-strict-aliasing`,
+  `-ffast-math` or `-mminimal-toc` when its flags have them.
 * `write` checks that the gate matched every function of `chosen/` and
   refused each control file - a control is refused when the gate refuses
   one of its functions, and how many it refuses is printed - and writes
@@ -206,7 +211,7 @@ class Member:
     """One function of a group: from a chain's match or from a file of
     src/text, whose text says what the function does (`does`)."""
     FIELDS = ("address", "name", "code", "size", "flags", "toc", "slots", "callees",
-              "globals", "file", "match", "padding", "does")
+              "globals", "file", "match", "padding", "does", "file_toc")
 
     def __init__(self, address: int, name: str, code: str, size: int, flags: str,
                  toc: int | None, slots: list[int], callees: list[tuple[str, int]],
@@ -216,6 +221,7 @@ class Member:
         self.flags, self.toc, self.slots = flags, toc, slots
         self.callees, self.globals, self.file, self.match = callees, globs, file, match
         self.padding, self.does = padding, does
+        self.file_toc = None    # the start of the file's own TOC it reads
 
     def to_json(self) -> dict:
         return {k: getattr(self, k) for k in self.FIELDS}
@@ -225,6 +231,7 @@ class Member:
         m = cls(d["address"], d["name"], d["code"], d["size"], d["flags"], d["toc"],
                 d["slots"], [tuple(c) for c in d["callees"]], d["globals"])
         m.file, m.match, m.padding, m.does = d["file"], d["match"], d["padding"], d["does"]
+        m.file_toc = d.get("file_toc")
         return m
 
 
@@ -280,14 +287,16 @@ class Inputs:
             globs = sorted(v[0] for k, v in c.callees.items() if k.startswith("g_"))
             with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
                 does = sections(handle.read()).get("What the code does", "")
-            return Member(a, name, code, c.size, flag_text(c.flags), c.toc.get("disc"),
-                          [c.slot["disc"]] if "disc" in c.slot else [], callees, globs,
-                          file=c.file, does=does), ""
+            if c.strings or c.descriptors:
+                return None, "a function with strings or a function's address"
+            member = Member(a, name, code, c.size, flag_text(c.flags), c.toc.get("disc"),
+                            [c.slot["disc"]] if "disc" in c.slot else [], callees, globs,
+                            file=c.file, does=does)
+            member.file_toc = c.file_toc.get("disc")
+            return member, ""
         m = self.matches.get(a)
         if m is None:
             return None, "a routine no chain matched"
-        if m["flags"].startswith("-O1"):
-            return None, "a match at -O1 only"
         if any(b - s != 4 for s, b in zip(m["slots"], m["slots"][1:])):
             return None, "TOC entries that do not follow each other"
         if a in self.table:
@@ -302,8 +311,29 @@ class Inputs:
         if pad is None:
             return None, "a section padding the disc does not have"
         callees = [(self.alias(x), x) for x in ppu_lift.callees(m["code"])]
-        return Member(a, name, code, self.sizes[a] + pad, m["flags"], m["toc"], m["slots"],
-                      callees, globs, match=m, padding=pad), ""
+        member = Member(a, name, code, self.sizes[a] + pad, m["flags"], m["toc"], m["slots"],
+                        callees, globs, match=m, padding=pad)
+        member.file_toc = m.get("file_toc")
+        return member, ""
+
+    def file_runs(self) -> dict[int, list[int]]:
+        """For each file's own TOC, its functions joined from the first on,
+        in the order of their addresses, as far as each is available."""
+        files = collections.defaultdict(list)
+        for k, rows in self.dis.items():
+            start = ppu_lift.file_toc_of(rows, int(k, 16), self.target)
+            if start is not None:
+                files[start].append(int(k, 16))
+        runs = {}
+        for start, fs in files.items():
+            run = []
+            for a in sorted(fs):
+                m, _why = self.member(a)
+                if m is None or m.file_toc != start:
+                    break
+                run.append(a)
+            runs[start] = run
+        return runs
 
 
 def draft_text(members: list[Member], flags: str) -> str:
@@ -321,6 +351,9 @@ def draft_text(members: list[Member], flags: str) -> str:
         lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
     for g in sorted({g for m in members for g in m.globals}):
         lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    start = file_toc_start(members)
+    if start is not None:
+        lines.append(" * File TOC : 0x%08X (disc)" % start)
     lines += [" * Flags    : %s %s" % (flags, vb.FUNCTION_SECTIONS), " */", ""]
     return "\n".join(lines) + "\n" + compose([(m.name, m.code) for m in members])
 
@@ -329,6 +362,11 @@ def file_toc(members: list[Member]) -> tuple[int | None, list[int]]:
     slots = sorted({s for m in members for s in m.slots})
     toc = next((m.toc for m in members if m.slots), None)
     return toc, slots
+
+
+def file_toc_start(members: list[Member]) -> int | None:
+    """The start of the file's own TOC its functions read, or None."""
+    return next((m.file_toc for m in members if m.file_toc is not None), None)
 
 
 def file_callees(members: list[Member], names: set[str]) -> list[tuple[str, int]]:
@@ -369,6 +407,10 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     edges = {a: local_callees(m["code"]) for a, m in inp.matches.items()
              if a not in inp.claimed}
     edges = {a: cs for a, cs in edges.items() if cs}
+    # the functions of a file that keeps its own TOC, each joined to the next
+    for run in inp.file_runs().values():
+        for a, b in zip(run, run[1:]):
+            edges.setdefault(a, []).append(b)
     why, index = collections.Counter(), {}
     for k in range(len(ppu_lift.ALL_FLAG_SETS)):
         lb.clear(os.path.join(args.work, "f%d" % k))
@@ -386,6 +428,9 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             continue
         if len({m.toc for m in members if m.slots}) > 1:
             why["two TOC bases"] += 1
+            continue
+        if len({m.file_toc for m in members if m.file_toc is not None}) > 1:
+            why["two files' own TOCs"] += 1
             continue
         name = unit_name(members)
         sets = sorted({m.flags for m in members}, key=ppu_lift.ALL_FLAG_SETS.index)
@@ -447,7 +492,8 @@ def cmd_pick(args: argparse.Namespace) -> int:
     gates = {k: read_gate(os.path.join(args.work, "f%d.tsv" % k))
              for k in range(len(ppu_lift.ALL_FLAG_SETS))}
     chosen = os.path.join(args.work, "chosen")
-    folders = ("test", "slot", "entries", "other", "rename", "alias")
+    folders = ("test", "slot", "entries", "other", "rename", "alias", "fast", "minimal",
+               "level")
     lb.clear(chosen)
     for f in folders:
         lb.clear(os.path.join(args.work, "controls", f))
@@ -462,7 +508,8 @@ def cmd_pick(args: argparse.Namespace) -> int:
         with open(os.path.join(chosen, name + ".c"), encoding="utf-8") as handle:
             text = handle.read()
         found = lb.controls_of(text)
-        for flag, folder in ((RENAME, "rename"), (ALIASING, "alias"), (FAST, "fast")):
+        for flag, folder in ((RENAME, "rename"), (ALIASING, "alias"), (FAST, "fast"),
+                             (ppu_lift.MINIMAL_TOC, "minimal")):
             other = without_flag(text, flag)
             if other:
                 found[folder] = other
@@ -542,8 +589,13 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
         for c in local_callees(m.match["code"]) if m.match else []:
             callee = next(x.name for x in members if x.address == c)
             calls.append("`%s` calls `%s`" % (m.name, callee))
-    title = ("%s functions of one source file: %s, a routine of its own file."
-             % (body_text.num(len(members)).capitalize(), "; ".join(calls)))
+    start = file_toc_start(members)
+    if calls:
+        title = ("%s functions of one source file: %s, a routine of its own file."
+                 % (body_text.num(len(members)).capitalize(), "; ".join(calls)))
+    else:
+        title = ("%s functions of one source file, which keeps a TOC of its own: "
+                 "they read its first entries." % body_text.num(len(members)).capitalize())
     total = sum(m.size for m in members)
     lines = ["/*", " * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)", " *",
              " * " + W(title, 3), " *",
@@ -566,16 +618,21 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                   % slots[0], " *            reads"]
     for g in sorted({g for m in members for g in m.globals}):
         lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    if start is not None:
+        lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)" % start)
     lines += [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
               " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
               " *            generation",
               " * Flags    : " + W("%s %s" % (flags, vb.FUNCTION_SECTIONS),
                                    len(" * Flags    : "), rest=" *            ")]
     res = ("**byte-exact on the disc**, the target.  The %d bytes of the %s functions are "
-           "reproduced at their addresses%s." % (
+           "reproduced at their addresses%s%s." % (
                total, body_text.num(len(members)),
-               ", and the linked TOC entries hold what the disc's hold from 0x%08X" % slots[0]
-               if slots else ""))
+               (", the linked TOC entry holds what the disc's holds at 0x%08X" if start
+                is not None else ", and the linked TOC entries hold what the disc's hold "
+                "from 0x%08X") % slots[0] if slots else "",
+               " and the linked file's TOC is the disc's bytes at 0x%08X" % start
+               if start is not None else ""))
     lines.append(" * Result   : " + W(res, len(" * Result   : "), rest=" *            "))
     lines += [" *", " * The proof", " * ---------", " * " + body_text.para(
         "The file is compiled once, each function in a section of its own, and linked once "
@@ -587,6 +644,9 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     for m in members:
         lines.append(" *     disc: match: %d bytes at 0x%X%s" % (
             m.size, m.address, ", and its TOC entries at 0x%X" % slots[0] if slots else ""))
+        if start is not None:
+            lines[-1] += ","
+            lines.append(" *       and its file's TOC at 0x%X" % start)
     file_text = ("The call has no `nop` after it, and a call last in a function is a jump: "
                  "the compiler knew that the callee binds locally, which it does for a "
                  "function defined in the same file, and then never leaves the linker a TOC "
@@ -595,6 +655,23 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                  "`-ffunction-sections` puts each in a section of its own, which the gate "
                  "links at its address.  With the routine declared apart, in a file of its "
                  "own, the call is followed by a `nop`, and the function is longer.")
+    if start is not None and not calls:
+        file_text = ("The functions read their entries through a pointer to the file's own "
+                     "TOC (`-mminimal-toc`, docs/ABI.md): the compiler writes the entries in "
+                     "the order of their first use, function after function, and a function's "
+                     "displacements count from the first.  So the functions are written in "
+                     "one file, in the order of their addresses, from the first that reads "
+                     "the file's TOC on, with every one that reads it between them; "
+                     "`-ffunction-sections` puts each in a section of its own, which the gate "
+                     "links at its address.  Written alone, a function after the first reads "
+                     "its entries from the start of the file's TOC, and its displacements are "
+                     "not the disc's.")
+    elif start is not None:
+        file_text += ("  The functions read their entries through a pointer to the file's "
+                      "own TOC (`-mminimal-toc`, docs/ABI.md), whose entries the compiler "
+                      "writes in the order of their first use, function after function: the "
+                      "file holds every function that reads it from the first on, in the "
+                      "order of their addresses.")
     if static_pair(members):
         file_text += ("  The pair is the one GCC writes for the static objects of a file: "
                       "`%s` constructs them when its arguments are 1 and `0xFFFF` - "
@@ -604,7 +681,15 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     lines += [" *", " * What the code does", " * ------------------"]
     lines.append(body_text.bullets(["`%s`.  %s" % (m.name, describe(m, inp)[1])
                                     for m in members]))
-    if slots:
+    if slots and start is not None:
+        lines += [" *", " * The TOC", " * -------", " * " + body_text.para(
+            "The functions read one entry of the TOC, at 0x%08X: the pointer to the file's "
+            "own TOC, 0x8000 past its start.  The compiler writes the file's entries in a "
+            "section of the file's own (`.toc1`), a global's address on four bytes and a "
+            "float on eight, its bits then four bytes of zeros; the link places it at "
+            "0x%08X, the `File TOC` line, and the gate compares the linked bytes of the "
+            "entry and of the file's TOC with the disc's." % (slots[0], start))]
+    elif slots:
         lines += [" *", " * The TOC", " * -------", " * " + body_text.para(
             "The functions read the TOC from the entry at 0x%08X on.  The compiler writes "
             "the entries of a file in the order of their first use, and the link lays them "
@@ -615,6 +700,18 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     if rename:
         hyp.append("The flag.  `-frename-registers` is the file's: the same file without it "
                    "fails (%s)." % differ(*rename))
+    fast = refused.get("fast")
+    if fast:
+        hyp.append("The math.  `-ffast-math` is the file's: the same file without it fails "
+                   "(%s)." % differ(*fast))
+    level = refused.get("level")
+    if level:
+        hyp.append("The level.  `-O1` is the file's: the same file at `-O2` fails (%s)."
+                   % differ(*level))
+    minimal = refused.get("minimal")
+    if minimal:
+        hyp.append("The TOC.  `-mminimal-toc` is the file's: the same file without it fails "
+                   "(%s)." % differ(*minimal))
     alias = refused.get("alias")
     if alias:
         hyp.append("The aliasing rule.  `-fno-strict-aliasing` is the file's: the same file "
@@ -648,7 +745,8 @@ def cmd_write(args: argparse.Namespace) -> int:
         picks = json.load(handle)
     gate = read_gate(os.path.join(args.work, "chosen.tsv"))
     controls = {f: read_gate(os.path.join(args.work, "controls", f + ".tsv"))
-                for f in ("test", "slot", "entries", "other", "rename", "alias")}
+                for f in ("test", "slot", "entries", "other", "rename", "alias", "fast",
+                          "minimal", "level")}
     inp = Inputs(args)
     mine_path = os.path.join(args.work, "written.json")
     mine = set()

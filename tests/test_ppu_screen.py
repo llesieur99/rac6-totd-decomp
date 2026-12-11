@@ -57,3 +57,30 @@ class ElfFunctionsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FileTocTest(unittest.TestCase):
+    """A load through the pointer to the file's own TOC (-mminimal-toc)."""
+
+    class Disc:
+        def __init__(self, words):
+            self.words = words
+
+        def read_vaddr(self, address, n):
+            return b"".join(self.words[address + k].to_bytes(4, "big") for k in range(0, n, 4))
+
+    def test_the_entries_hold_the_same(self):
+        # the unit's .toc1: a global's address at 0, a float at 4
+        toc1 = {"data": bytes(4) + bytes.fromhex("3F80000000000000"),
+                "relocs": {0: ("g_10100000_7280_3", 0)}}
+        pointer = 0x85F0EC
+        disc = self.Disc({pointer - 0x8000 + 8: 0x10100000,
+                          pointer - 0x8000: 0x3F800000, pointer - 0x8000 + 4: 0})
+        lwz_unit, lwz_disc = 0x813E8000, 0x813E8008        # lwz r9,-32768/-32760(r30)
+        self.assertTrue(ppu_screen.same_entry(lwz_unit, lwz_disc, toc1, pointer, disc))
+        lfs_unit, lfs_disc = 0xC01E8004, 0xC01E8000        # lfs f0,-32764/-32768(r30)
+        self.assertTrue(ppu_screen.same_entry(lfs_unit, lfs_disc, toc1, pointer, disc))
+        # another entry, another register, or another base: not the same
+        self.assertFalse(ppu_screen.same_entry(lwz_unit, 0x813E8000, toc1, pointer, disc))
+        self.assertFalse(ppu_screen.same_entry(lwz_unit, 0x815E8008, toc1, pointer, disc))
+        self.assertFalse(ppu_screen.same_entry(0x81298000, 0x81298008, toc1, pointer, disc))

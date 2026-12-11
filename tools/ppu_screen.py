@@ -16,6 +16,11 @@ retail bytes at its address:
   not link;
 * the `nop` after a call matches the TOC restore the link step writes
   there (docs/ABI.md);
+* a load through the pointer to the file's own TOC (`-mminimal-toc`,
+  `r30`) matches when the entry it reads holds what the retail entry
+  holds - the global the assembler relocates it to, or the constant's
+  bytes: the candidates of a unit share one `.toc1`, so their
+  displacements are the unit's, and the gate checks the file's;
 * every other word must be equal, and the length must be the function's.
 
 The callees and the globals of a candidate are renamed after it, so that
@@ -58,13 +63,15 @@ TOC_RESTORE = 0xE8410028
 COMPILE = ["-c", "-nostdinc", "-fno-builtin", "-ffunction-sections"]
 
 
-def elf_functions(data: bytes, pads: dict | None = None
+def elf_functions(data: bytes, pads: dict | None = None, toc1: dict | None = None
                   ) -> dict[str, tuple[bytes, list[tuple[int, int, str]]]]:
     """{symbol name: (bytes, relocations)} for the functions of the `.text`
     sections of a relocatable ELF64 - `.text`, and the `.text.<name>` of
     `-ffunction-sections`; a relocation is (offset in the function, type,
     symbol name).  `pads`, when given, gets the bytes the assembler adds
-    after each function to round its section's size to its alignment."""
+    after each function to round its section's size to its alignment;
+    `toc1`, the file's own TOC (`-mminimal-toc`): its bytes ("data"), and
+    {offset: (symbol name, addend)} of its relocations ("relocs")."""
     shoff = struct.unpack_from(">Q", data, 0x28)[0]
     shentsize, shnum, shstrndx = struct.unpack_from(">3H", data, 0x3A)
     secs = []
@@ -87,7 +94,19 @@ def elf_functions(data: bytes, pads: dict | None = None
         st_name, st_info, _other, st_shndx, st_value, st_size = struct.unpack_from(
             ">IBBHQQ", data, secs[symtab][2] + 24 * k)
         symbols.append((cstr(strs[2] + st_name), st_info, st_shndx, st_value, st_size))
+
+    def symbols_of(r_info):
+        return symbols[r_info >> 32][0]
     relocs = defaultdict(list)
+    if toc1 is not None:
+        own = [i for i in range(shnum) if sname(i) == ".toc1"]
+        toc1["data"] = data[secs[own[0]][2]:secs[own[0]][2] + secs[own[0]][3]] if own else b""
+        toc1["relocs"] = {}
+        for s in secs:
+            if s[1] == 4 and own and s[5] == own[0]:
+                for k in range(s[3] // 24):
+                    r_off, r_info, addend = struct.unpack_from(">QQq", data, s[2] + 24 * k)
+                    toc1["relocs"][r_off] = (symbols_of(r_info), addend)
     for s in secs:
         if s[1] == 4 and s[5] in texts:
             for k in range(s[3] // 24):
@@ -128,25 +147,50 @@ def word_matches(address: int, i: int, w: int, r: int, rel_at: dict) -> bool:
     return w == r or (w == NOP and r == TOC_RESTORE and i - 4 in rel_at)
 
 
+def same_entry(w: int, r: int, toc1: dict, pointer: int, elf: PpuElf) -> bool:
+    """Whether the candidate's load `w` and the retail load `r` read, through
+    the pointer to the file's own TOC (`r30`), entries that hold the same:
+    the global the candidate's entry is relocated to is the address the
+    retail entry holds, or a constant's bytes are the retail's.  `pointer`
+    is the retail pointer, 0x8000 past the start of the file's TOC."""
+    op = w >> 26
+    if op not in (32, 48) or w >> 16 != r >> 16 or (w >> 16) & 31 != 30:
+        return False
+    def disp(x):
+        return (x & 0xFFFF) - ((x & 0x8000) << 1)
+    at, there = disp(w) + 0x8000, pointer + disp(r)
+    if at in toc1["relocs"]:
+        name, addend = toc1["relocs"][at]
+        m = re.match(r"\.?g_([0-9A-F]{8})", name)
+        return bool(m) and addend == 0 and \
+            int(m.group(1), 16) == int.from_bytes(elf.read_vaddr(there, 4), "big")
+    n = 8 if op == 48 else 4
+    return len(toc1["data"]) >= at + n and toc1["data"][at:at + n] == elf.read_vaddr(there, n)
+
+
 def differences(address: int, body: bytes, rel: list[tuple[int, int, str]],
-                retail: bytes) -> list[int]:
+                retail: bytes, entry=None) -> list[int]:
     """The offsets of the words that differ, over the shorter of the two
-    (the lengths are compared apart)."""
+    (the lengths are compared apart).  `entry(w, r)`, when given, tells
+    whether two loads through the pointer to the file's own TOC read the
+    same entry (`same_entry`)."""
     # a TOC16 relocation applies to the instruction's low half-word (+2)
     rel_at = {o & ~3: (t, n) for o, t, n in rel}
     out = []
     for i in range(0, min(len(body), len(retail)) - 3, 4):
         w = int.from_bytes(body[i:i + 4], "big")
         r = int.from_bytes(retail[i:i + 4], "big")
-        if not word_matches(address, i, w, r, rel_at):
+        if not word_matches(address, i, w, r, rel_at) and not (
+                entry is not None and i not in rel_at and entry(w, r)):
             out.append(i)
     return out
 
 
-def compare(address: int, body: bytes, rel: list[tuple[int, int, str]], retail: bytes) -> bool:
+def compare(address: int, body: bytes, rel: list[tuple[int, int, str]], retail: bytes,
+            entry=None) -> bool:
     """True when the object code is the retail code, under the screen's
     rules (see the module's description)."""
-    return len(body) == len(retail) and not differences(address, body, rel, retail)
+    return len(body) == len(retail) and not differences(address, body, rel, retail, entry)
 
 
 def unit_text(chunk: list[tuple[int, str, str, str]], name: str,
@@ -197,15 +241,18 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
 
 def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int, int],
            work: str, cell: str, image: str | None, batch: int = 400,
-           keep: bool = False, detail: bool = False, pads: dict | None = None) -> dict:
+           keep: bool = False, detail: bool = False, pads: dict | None = None,
+           file_tocs: dict | None = None) -> dict:
     """{(address, key): True or False} for every candidate (address, key,
     flags, code): True when its object code is the retail code at the
     address and as long as the function (`sizes`).  With `detail`, the
     value is (that answer, the object code, its relocations), or None when
     the candidate did not compile.  `pads`, when given, gets for each
     candidate the bytes of padding after it in its section (see
-    `elf_functions`).  The units are compiled in a directory of `work`,
-    removed at the end unless `keep`."""
+    `elf_functions`).  `file_tocs` gives, for a function that reads its
+    file's own TOC, the retail pointer to it (`same_entry`).  The units
+    are compiled in a directory of `work`, removed at the end unless
+    `keep`."""
     os.makedirs(work, exist_ok=True)
     run = tempfile.mkdtemp(prefix="screen-", dir=work)
     groups = defaultdict(list)
@@ -249,9 +296,9 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
         if not os.path.exists(path):
             with open(os.path.join(run, name + ".err"), encoding="utf-8") as h:
                 raise RuntimeError("unit %s failed: %s" % (name, h.read()[-2000:]))
-        unit_pads = {}
+        unit_pads, toc1 = {}, {}
         with open(path, "rb") as h:
-            funcs = elf_functions(h.read(), unit_pads)
+            funcs = elf_functions(h.read(), unit_pads, toc1)
         for (n, fn), (a, key) in index.items():
             if n != name:
                 continue
@@ -262,7 +309,11 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
                 pads[(a, key)] = unit_pads[fn]
             body, rel = funcs[fn]
             retail = elf.read_vaddr(a, len(body))
-            ok = len(body) == sizes[a] and compare(a, body, rel, retail)
+            entry = None
+            if file_tocs and a in file_tocs:
+                def entry(w, r, pointer=file_tocs[a]):
+                    return same_entry(w, r, toc1, pointer, elf)
+            ok = len(body) == sizes[a] and compare(a, body, rel, retail, entry)
             result[(a, key)] = (ok, body, rel) if detail else ok
     if not keep:
         shutil.rmtree(run, ignore_errors=True)

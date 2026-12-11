@@ -18,7 +18,7 @@ import textwrap
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ppu_lift import ALIASING, FAST, Lifted, float_literal  # noqa: E402
+from ppu_lift import ALIASING, FAST, MINIMAL_TOC, Lifted, float_literal  # noqa: E402
 
 PASSES = {"hash": "its unique bytes", "hash-order": "its repeated bytes, in address order",
           "order": "its order", "shape": "its shape, the immediates masked",
@@ -876,6 +876,17 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "fast math)." % (FAST, "a `fsel` for a conditional expression"
                                     if "?" in m["code"] else "a square root in line, "
                                     "with no call for the cases it cannot compute"))
+    if m["flags"].startswith("-O1"):
+        hyp.append("The level.  Only `-O1` gives these bytes: the same source at `-O2` "
+                   "fails (docs/COMPILER.md, the optimisation level is a property of the "
+                   "file).")
+    if MINIMAL_TOC in m["flags"]:
+        hyp.append("The TOC.  `%s` is the file's: the code reads its entries through a "
+                   "pointer to the file's own TOC, which only that option writes, and the "
+                   "same source without it fails (docs/COMPILER.md, the minimal TOC).  The "
+                   "entries it reads are the first of the file's TOC, where a file that "
+                   "holds this function alone lays them; what the other functions of the "
+                   "game's file read is not reproduced here." % MINIMAL_TOC)
     structs = sorted(set(re.findall(r"^struct (\w+) \{$", m["code"], re.M)))
     if structs:
         hyp.append("The types.  The widths of the loads and stores are the code's, and a "

@@ -356,8 +356,30 @@
 > their first use in the source.  Of the functions of the disc not yet
 > claimed, 2,685 are kept out by their strings alone, 716 by a constant
 > object of the read-only data and 567 by a function's address.  The
-> project has **5,154 byte-exact bodies** on the disc, 740 of them
-> matched in the package too; the other 4,414 are claimed on the disc
+> project had 5,154 bodies on the disc then.
+>
+> **A file's own TOC** (11 December 2026): 78 files of the disc keep a
+> TOC of their own (`-mminimal-toc`, [ABI.md](ABI.md), a file's own
+> TOC): their functions read one entry of the TOC, a pointer 0x8000 past
+> the start of the file's entries, which the compiler writes in a
+> section of the file's own in the order of their first use.  The lifter
+> reads a load through that pointer as the entry it names and tries
+> those functions with `-mminimal-toc`; the header's `File TOC` line
+> places the file's entries, and the gate compares their bytes with the
+> disc's ([GATES.md](GATES.md)).  A function written alone lays its
+> entries from the start of the file's, so the chain claims those whose
+> entries are the first of the file's, and the unit chain joins the
+> functions of such a file from the first that reads it on.  A match at
+> `-O1` is claimed too, with the same source at `-O2` as a control.
+> **12 bodies are promoted**, on the disc only, eight at `-O2` and four
+> at `-O1`.  The controls fail on every file: the slot moved and the
+> entries changed (0 of 12 each), one character of a string changed (0
+> of 4), the same source at `-O2` (0 of 4) and without `-mminimal-toc`
+> (0 of 12).  What is left among the 889 functions of those files: the
+> entries after the first, which only the functions before them in the
+> file lay, and the functions the first ones of a file wait for.  The
+> project has **5,166 byte-exact bodies** on the disc, 740 of them
+> matched in the package too; the other 4,426 are claimed on the disc
 > only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

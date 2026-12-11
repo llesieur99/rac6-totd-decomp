@@ -85,6 +85,21 @@ ALL_FLAG_SETS += [f + " " + MINIMAL_TOC for f in ALL_FLAG_SETS]
 FILE_TOC_REACH = 0x8000
 
 
+def file_toc_of(rows: list, address: int, target: "Target") -> int | None:
+    """The start of the file's own TOC the function reads, from the rows of
+    its listing, or None when it reads none."""
+    base = target.bases.get(address)
+    if base is None:
+        return None
+    for _w, text in rows:
+        m = re.match(r"lwz r\d+,(-?\d+)\(r2\)(?:\s|$)", text or "")
+        if m:
+            start = target.file_toc(target.entry(base + int(m.group(1))))
+            if start is not None:
+                return start
+    return None
+
+
 def flag_sets(fast: bool, file_toc: bool) -> list[str]:
     """The flag sets a function is tried with: -ffast-math when it has an
     instruction only that option writes, -mminimal-toc when it reads its

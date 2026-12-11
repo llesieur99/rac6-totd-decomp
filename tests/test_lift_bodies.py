@@ -748,6 +748,19 @@ class ChainTest(unittest.TestCase):
                                                       (0x300, "001|k"): False})
         self.assertEqual([f for _a, _k, f, _c in second], [minimal[3]])
 
+    def test_the_level_control(self):
+        text = ("/*\n * Address  : 0x00010000\n * Flags    : -O1 -falign-functions=4\n */\n"
+                "int f(void)\n{\n    return 0;\n}\n")
+        self.assertIn(" * Flags    : -O2 -falign-functions=4\n",
+                      lift_bodies.controls_of(text)["level"])
+        self.assertNotIn("level", lift_bodies.controls_of(text.replace("-O1", "-O2")))
+        # alone in a file, a function reads its file's own TOC from the first entry
+        self.assertTrue(lift_bodies.first_entries({"file_toc": 0x100,
+                                                   "file_slots": [[0x108, "G"], [0x100, "KF"]]}))
+        self.assertFalse(lift_bodies.first_entries({"file_toc": 0x100,
+                                                    "file_slots": [[0x104, "G"]]}))
+        self.assertTrue(lift_bodies.first_entries({"slots": []}))
+
     def test_a_string_literal(self):
         data = b"Config\0\0" + b"Big Monster\0\0\0\0\0" + b"\x01\x02\0\0\0\0\0\0"
         section = SimpleNamespace(addr=0x1000, size=len(data), flags=2, type=1)
