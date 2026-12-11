@@ -6052,15 +6052,23 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_3CD7C0.c`](text/unit_3CD7C0.c) | two functions of one source file | `0x3CD7C0`, `0x3CD968` | - | 332 | **byte-exact on the disc** |
 | [`text/unit_44A638.c`](text/unit_44A638.c) | two functions of one source file | `0x44A638`, `0x44A6D8` | - | 220 | **byte-exact on the disc** |
 | [`text/unit_DFDB8.c`](text/unit_DFDB8.c) | two functions of one source file | `0xDFDB8`, `0xDFE50` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_1DA520.c`](text/sub_1DA520.c) | a routine with one test | `0x1DA520` | - | 268 | **byte-exact on the disc** |
+| [`text/sub_375A88.c`](text/sub_375A88.c) | a routine with one test | `0x375A88` | - | 264 | **byte-exact on the disc** |
+| [`text/sub_6418A8.c`](text/sub_6418A8.c) | an accessor with no tests | `0x6418A8` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_68EFA8.c`](text/sub_68EFA8.c) | an accessor with no tests | `0x68EFA8` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_7E4440.c`](text/sub_7E4440.c) | a setter with no tests | `0x7E4440` | `0x80F878` | 36 | **byte-exact on both** |
+| [`text/sub_7E4468.c`](text/sub_7E4468.c) | a setter with no tests | `0x7E4468` | `0x80F8A0` | 64 | **byte-exact on both** |
+| [`text/sub_7E44C8.c`](text/sub_7E44C8.c) | a setter with no tests | `0x7E44C8` | `0x80F900` | 48 | **byte-exact on both** |
+| [`text/sub_7E4640.c`](text/sub_7E4640.c) | a setter with no tests | `0x7E4640` | `0x80FA78` | 40 | **byte-exact on both** |
 
-**7,361 byte-exact bodies on the disc, the target; 753 of them matched in
+**7,369 byte-exact bodies on the disc, the target; 757 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer and three comparisons.  The other 6,608 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  The other 6,612 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

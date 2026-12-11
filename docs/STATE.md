@@ -525,7 +525,12 @@
 > In the functions of one source file, a caller can pass a byte pointer
 > to a typed callee and still use byte offsets locally. The call uses
 > the callee's type while the caller retains its byte view.
-> The project has **7,361 byte-exact bodies** on the disc, 753 of them
+> The lifter recovers unsigned division by a constant when the high-word
+> product and the shift give the exact quotient for every input word.
+> A rotate-and-insert can be written as a C bit field. A doubleword
+> written again through one of its two words uses a union for those
+> overlapping accesses.
+> The project has **7,369 byte-exact bodies** on the disc, 757 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

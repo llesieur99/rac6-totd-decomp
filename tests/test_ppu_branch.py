@@ -12,6 +12,7 @@ import os
 import sys
 import re
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 
@@ -279,6 +280,18 @@ class PlansTest(unittest.TestCase):
         self.assertEqual(len(sides), 16)
         self.assertEqual([sides[i] for i in range(16)],
                          list(itertools.product((False, True), repeat=4)))
+
+    def test_duplicate_sources_do_not_exhaust_a_large_side_space(self):
+        fn = ppu_branch.Function(GUARD, ADDRESS, FakeTarget())
+        tried = []
+        def duplicate(_fn, plan):
+            tried.append(plan)
+            return "void {fn}(void) { }"
+        with patch.object(ppu_branch, "count_ifs", return_value=70), \
+                patch.object(ppu_branch, "MAX_BARREN", 5), patch.object(ppu_branch, "render", duplicate):
+            found = ppu_branch.variants(fn)
+        self.assertTrue(found)
+        self.assertEqual(len(tried), 6)
 
     def test_the_plans_come_in_the_order_of_their_cost(self):
         # what sorting the whole product would give, without the product

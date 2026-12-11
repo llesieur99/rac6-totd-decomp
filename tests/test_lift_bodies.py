@@ -331,6 +331,60 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn("return (unsigned int)(p0 >> 32);",
                       self.returned("rldicl r3,r3,32,32", "blr"))
 
+    def test_integer_division_preserves_the_operand_width(self):
+        for insn, ctype in (("divw", "int"), ("divwu", "unsigned int"),
+                            ("divd", "long long"), ("divdu", "unsigned long long")):
+            with self.subTest(insn=insn):
+                self.assertIn("((%s)p0 / (%s)p1)" % (ctype, ctype),
+                              self.returned(insn + " r3,r3,r4", "blr"))
+
+    def test_a_reciprocal_is_a_divisor_only_over_the_whole_input_domain(self):
+        word = ppu_lift.Node("P", 0)
+        def product(m):
+            return ppu_lift.Node("OP", "mulhwu", word, ppu_lift.Node("K", m))
+
+        for divisor, shift in ((144, 5), (384, 8)):
+            scale = 1 << (32 + shift)
+            magic = (scale + divisor - 1) // divisor
+            width = (0xffffffff // divisor).bit_length()
+            quotient = ppu_lift.reciprocal_quotient(product(magic), shift, width)
+            self.assertEqual(quotient.args[3].args, (divisor,))
+            for x in (0, 1, divisor - 1, divisor, divisor + 1, 0xfffffffe, 0xffffffff):
+                self.assertEqual(x * magic >> (32 + shift), x // divisor)
+            self.assertIsNone(ppu_lift.reciprocal_quotient(product(magic), shift, width - 1))
+        self.assertIsNone(ppu_lift.reciprocal_quotient(product(0), 1, 32))
+        self.assertIsNone(ppu_lift.reciprocal_quotient(product(0x55555556), 0, 32))
+
+    def test_contiguous_insertions_have_a_big_endian_bit_field_form(self):
+        _, generated = codes(rows_of("li r6,0", "rldimi r6,r4,41,20",
+                                     "std r6,0(r3)", "blr"))
+        union = next(s for s in generated if "union {" in s)
+        self.assertIn("unsigned long long : 20;", union)
+        self.assertIn("unsigned long long value : 3;", union)
+        self.assertIn("unsigned long long : 41;", union)
+        self.assertIn("bits0.word = 0;", union)
+        self.assertIn("bits0.field.value = p1;", union)
+        self.assertIn("= bits0.word;", union)
+        self.assertTrue(any("union {" not in s for s in generated))
+
+    def test_overlapping_stores_use_one_union_view(self):
+        _, generated = codes(rows_of("li r6,0", "rldimi r6,r4,41,20",
+                                     "std r6,0(r3)", "stw r5,4(r3)", "blr"))
+        view = next(s for s in generated if "union packed_word {" in s)
+        self.assertIn("->whole =", view)
+        self.assertIn("->words[1] =", view)
+        _, separate = codes(rows_of("li r6,0", "rldimi r6,r4,41,20",
+                                    "std r6,0(r3)", "stw r5,8(r3)", "blr"))
+        self.assertFalse(any("union packed_word {" in s for s in separate))
+
+    def test_an_insert_preserves_the_bits_outside_its_field(self):
+        _, generated = codes(rows_of("ld r5,0(r3)", "rldimi r5,r4,8,40",
+                                     "std r5,0(r3)", "blr"))
+        regular = next(s for s in generated if "union {" not in s)
+        self.assertIn("0xffffffffff0000ffULL", regular)
+        self.assertIn("0xffff00ULL", regular)
+        self.assertEqual(ppu_lift.doubleword_mask(60, 3), 0xf00000000000000f)
+
     def test_doubleword_fields_keep_the_high_bits(self):
         self.assertIn("((unsigned long long)p0 << 58)",
                       self.returned("rldicr r3,r3,58,5", "blr"))

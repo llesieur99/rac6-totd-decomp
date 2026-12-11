@@ -887,6 +887,10 @@ package	disc	alias	role	evidence
 0x0080F7D8	0x007E43A0	sub_7E43A0	accepted	body-gate
 0x0080F818	0x007E43E0	sub_7E43E0	accepted	body-gate
 0x0080F830	0x007E43F8	sub_7E43F8	accepted	body-gate
+0x0080F878	0x007E4440	sub_7E4440	accepted	body-gate
+0x0080F8A0	0x007E4468	sub_7E4468	accepted	body-gate
+0x0080F900	0x007E44C8	sub_7E44C8	accepted	body-gate
+0x0080FA78	0x007E4640	sub_7E4640	accepted	body-gate
 0x008103E0	0x007E4FA8	sub_7E4FA8	accepted	body-gate
 0x00810400	0x007E4FC8	sub_7E4FC8	accepted	body-gate
 0x008107F8	0x007E53C0	sub_7E53C0	accepted	body-gate

@@ -215,6 +215,28 @@ def field64(src, shift, mask):
     return Node("OP", "field64", src, shift, mask)
 
 
+def doubleword_mask(begin, end):
+    """Inclusive mask in the PowerPC bit numbering, including a wrapped range."""
+    low = WORD64 >> begin
+    high = WORD64 ^ ((1 << (63 - end)) - 1)
+    return low & high if begin <= end else low | high
+
+
+def insert_field64(old, src, shift, begin):
+    """Replace only the bits written by a rotate-and-insert."""
+    if old.kind == "PAIR":
+        hi, lo = old.args
+        if any(n.kind in ("KF", "FW", "SF") for n in (hi, lo)):
+            raise Unknown("a floating field in an integer doubleword")
+        old = Node("OP", "|64", field64(wide_operand(hi), 32, 0xffffffff00000000),
+                   field64(wide_operand(lo), 0, 0xffffffff))
+    mask = doubleword_mask(begin, 63 - shift)
+    src = field64(wide_operand(src), shift, mask)
+    if old.kind == "K" and not (old.args[0] & (WORD64 ^ mask)):
+        return src
+    return Node("OP", "|64", field64(wide_operand(old), 0, WORD64 ^ mask), src)
+
+
 def wide_operand(n):
     """Keep a cleared argument's width when it feeds a packed doubleword."""
     if n.kind == "Z":
@@ -261,6 +283,7 @@ class Lifted(NamedTuple):
     fast: bool = False              # an instruction only -ffast-math writes
     file_toc: int | None = None     # the start of the file's own TOC it reads
     file_slots: list | None = None  # (entry, "G" or "KF") of that TOC it reads, in order
+    has_inserts: bool = False
 
 
 def float_literal(bits: int) -> str:
@@ -485,6 +508,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         regs[("r", 3 + i)] = Node("P", i)
         regs[("f", 1 + i)] = Node("F", i)
     written, since = set(), Since()
+    has_inserts = False
     events, calls = [], []
     event_at = []
     crs = {}
@@ -1046,6 +1070,16 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             else:
                 node = Node("OP", "+", src, Node("K", imm))
             dst = reg(ops[0])
+        elif mn in ("divw", "divwu", "divd", "divdu") and not dot:
+            t = {"divw": "int", "divwu": "unsigned int",
+                 "divd": "long long", "divdu": "unsigned long long"}[mn]
+            a, b = get(reg(ops[1])), get(reg(ops[2]))
+            if mn in ("divd", "divdu"):
+                a, b = wide_operand(a), wide_operand(b)
+            node, dst = Node("OP", "quotient", t, a, b), reg(ops[0])
+        elif mn == "mulhwu" and not dot:
+            node = Node("OP", "mulhwu", get(reg(ops[1])), get(reg(ops[2])))
+            dst = reg(ops[0])
         elif mn == "subfic":
             node = Node("OP", "-", Node("K", int(ops[2], 0)), get(reg(ops[1])))
             dst = reg(ops[0])
@@ -1063,20 +1097,22 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         elif mn == "sradi":
             node = Node("OP", ">>s64", get(reg(ops[1])), Node("K", int(ops[2])))
             dst = reg(ops[0])
-        elif mn == "rldimi" and ops[2:] in (["32", "0"], ["0", "32"]):
-            # a word put in one half of a doubleword: the compiler builds a
-            # struct of four words in two registers this way (`PAIR`, the
-            # high word first), from zero
-            old, src = get(reg(ops[0])), get(reg(ops[1]))
-            if old.kind == "K" and old.args[0] == 0:
-                hi = lo = old
-            elif old.kind == "PAIR":
-                hi, lo = old.args
-            else:
-                raise Unknown("rldimi")
-            word = struct_word(src, target)
-            node = Node("PAIR", word, lo) if ops[2] == "32" else Node("PAIR", hi, word)
+        elif mn == "rldimi" and not dot:
             dst = reg(ops[0])
+            old, src = get(dst), get(reg(ops[1]))
+            if ops[2:] in (["32", "0"], ["0", "32"]) and (
+                    old.kind == "PAIR" or old.kind == "K" and old.args[0] == 0):
+                # Two words of a struct passed in one register.
+                hi, lo = old.args if old.kind == "PAIR" else (old, old)
+                word = struct_word(src, target)
+                node = Node("PAIR", word, lo) if ops[2] == "32" else Node("PAIR", hi, word)
+            else:
+                shift, begin = int(ops[2]), int(ops[3])
+                if begin <= 63 - shift and old.kind != "PAIR":
+                    node = Node("OP", "insert64", old, src, shift, begin)
+                    has_inserts = True
+                else:
+                    node = insert_field64(old, src, shift, begin)
         elif mn == "rldicl" and ops[2:] == ["32", "32"]:
             # the high word of a doubleword
             node, dst = Node("OP", "hi32", get(reg(ops[1]))), reg(ops[0])
@@ -1084,9 +1120,12 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             # a word shifted right and masked, as a doubleword: the compiler
             # zero-extends a word it converts or hands on this way
             k, width = 64 - int(ops[2]), 64 - int(ops[3])
-            node = Node("OP", ">>", get(reg(ops[1])), Node("K", k))
-            if width < 32 - k:
-                node = Node("OP", "&", node, Node("K", (1 << width) - 1))
+            src = get(reg(ops[1]))
+            node = reciprocal_quotient(src, k, width)
+            if node is None:
+                node = Node("OP", ">>", src, Node("K", k))
+                if width < 32 - k:
+                    node = Node("OP", "&", node, Node("K", (1 << width) - 1))
             dst = reg(ops[0])
         elif mn in ("rldic", "rldicr", "rldicl", "rotldi") and not dot:
             shift = int(ops[2])
@@ -1094,12 +1133,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             end = int(ops[3]) if mn == "rldicr" else 63
             if mn == "rldic":
                 end = 63 - shift
-            # PowerPC numbers bits from the high end. A wrapped range
-            # covers both ends of the word.
-            low = WORD64 >> begin
-            high = WORD64 ^ ((1 << (63 - end)) - 1)
-            mask = low & high if begin <= end else low | high
-            node = field64(wide_operand(get(reg(ops[1]))), shift, mask)
+            node = field64(wide_operand(get(reg(ops[1]))), shift, doubleword_mask(begin, end))
             dst = reg(ops[0])
         elif mn == "andc":
             node = Node("OP", "&", get(reg(ops[1])), Node("OP", "~", get(reg(ops[2]))))
@@ -1197,7 +1231,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         raise Unknown("an expression too large to write")
     return Lifted(address, events, regs, written, calls, base, slots, event_at,
                   frame, homes, area_end, fast_of([m for m, _o in insns]),
-                  file_toc[0], file_slots)
+                  file_toc[0], file_slots, has_inserts)
 
 
 # ---------------------------------------------------------------- types
@@ -1209,6 +1243,31 @@ def same_value(a, b) -> bool:
         return not isinstance(a, Node) and not isinstance(b, Node) and a == b
     return a.kind == b.kind and len(a.args) == len(b.args) and \
         all(same_value(x, y) for x, y in zip(a.args, b.args))
+
+
+def reciprocal_quotient(src, shift, width):
+    """Recover (u32)x / d from the high word of x*m followed by a shift.
+
+    If m*d = 2**(32+shift) + e and 0 <= e <= 2**shift, the excess for
+    any unsigned word is strictly less than 1/d. It cannot change the
+    integer quotient, even at the last input before a multiple of d.
+    """
+    if src.kind != "OP" or src.args[0] != "mulhwu":
+        return None
+    a, b = src.args[1:]
+    if a.kind == "K":
+        a, b = b, a
+    if b.kind != "K":
+        return None
+    magic = b.args[0] & 0xffffffff
+    if magic == 0:
+        return None
+    scale = 1 << (32 + shift)
+    d = (scale + magic - 1) // magic
+    if (d > 0xffffffff or magic * d - scale > 1 << shift
+            or (0xffffffff // d).bit_length() > width):
+        return None
+    return Node("OP", "quotient", "unsigned int", a, Node("K", d))
 
 
 def struct_word(n, target: "Target"):
@@ -1601,6 +1660,15 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                         walk(a.args[2], "double")
                     elif isinstance(a, Node):
                         walk(a, "double" if double else "float")
+            elif op == "insert64":
+                walk(n.args[1], "unsigned long long")
+                walk(n.args[2], "unsigned long long")
+            elif op == "quotient":
+                walk(n.args[2], n.args[1])
+                walk(n.args[3], n.args[1])
+            elif op == "mulhwu":
+                walk(n.args[1], "unsigned int")
+                walk(n.args[2], "unsigned int")
             elif op == "comparison":
                 for operand in n.args[3:]:
                     walk(operand, PREDICATE_TYPES[n.args[1]])
@@ -1675,6 +1743,10 @@ def arg_type(n, roles, ptrloads, ctype):
 class Ctx:
     def __init__(self, ptrloads, ctype):
         self.local = {}
+        self.field_statements = None
+        self.field_count = 0
+        self.overlaid_words = []
+        self.used_word_view = False
         self.ptrloads = ptrloads
         self.ctype = ctype
         # base -> the struct it points to, when the code names the fields
@@ -1689,6 +1761,12 @@ class Ctx:
         self.copies = {}
         # the bases of struct stores at an offset (struct_views)
         self.views = []
+
+    def emit(self, body, line):
+        if self.field_statements:
+            body.extend(self.field_statements)
+            self.field_statements.clear()
+        body.append(line)
 
 
 def struct_of(b, ctx):
@@ -1779,6 +1857,31 @@ def c_expr(n, ctx):
         return sel_text(n, ctx)
     if op == ">>s":
         return "((int)%s >> %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
+    if op == "insert64":
+        _, old, value, shift, begin = n.args
+        if ctx.field_statements is None:
+            return c_expr(insert_field64(old, value, shift, begin), ctx)
+        initial, assigned = c_expr(old, ctx), c_expr(value, ctx)
+        name = "bits%d" % ctx.field_count
+        ctx.field_count += 1
+        width = 64 - begin - shift
+        lines = ["union {", "    unsigned long long word;", "    struct {"]
+        if begin:
+            lines.append("        unsigned long long : %d;" % begin)
+        lines.append("        unsigned long long value : %d;" % width)
+        if shift:
+            lines.append("        unsigned long long : %d;" % shift)
+        lines += ["    } field;", "} %s;" % name, "%s.word = %s;" % (name, initial),
+                  "%s.field.value = %s;" % (name, assigned)]
+        ctx.field_statements.extend(lines)
+        ctx.local[n] = name + ".word"
+        return ctx.local[n]
+    if op == "quotient":
+        _, t, a, b = n.args
+        return "((%s)%s / (%s)%s)" % (t, c_expr(a, ctx), t, c_expr(b, ctx))
+    if op == "mulhwu":
+        return "((unsigned int)(((unsigned long long)(unsigned int)%s * (unsigned int)%s) >> 32))" % (
+            c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
     if op == "comparison":
         _, kind, rel, a, b = n.args
         left, right = c_expr(a, ctx), c_expr(b, ctx)
@@ -1843,10 +1946,40 @@ def base_expr(b, ctx):
     return c_expr(b, ctx)
 
 
+WORD_VIEW = ["union packed_word {", "    unsigned long long whole;",
+             "    unsigned int words[2];", "};"]
+
+
+def overlaid_words(events):
+    """Find an eight-byte store also accessed as one of its two words."""
+    stores = [(e[1], e[2], e[3]) for e in events if e[0] == "store"]
+    accesses = stores + [e[1].args for e in events if e[0] == "load"]
+    parts = [(b, d) for t, b, d in accesses if t == "unsigned int"]
+    return [(b, d) for t, b, d in stores if t == "unsigned long long" and b.kind != "SB"
+            and any(off - d in (0, 4) and same_value(b, base) for base, off in parts)]
+
+
+def word_access(t, b, d, ctx):
+    if t not in ("unsigned int", "unsigned long long"):
+        return None
+    for base, start in ctx.overlaid_words:
+        if d - start not in ((0, 4) if t == "unsigned int" else (0,)) or not same_value(b, base):
+            continue
+        address = base_expr(base, ctx) if start == 0 else address_text(base, start, ctx)
+        member = "whole" if t == "unsigned long long" else "words[%d]" % ((d - start) // 4)
+        ctx.used_word_view = True
+        return "((union packed_word *)%s)->%s" % (address, member)
+    return None
+
+
 def load_expr(n, ctx, as_ptr=False, ptype=None):
     """A load as C; `ptype` is the pointer type a loaded pointer is read
     as, `char *` when none is given."""
     t, b, d = n.args
+    if ctx.overlaid_words and not as_ptr and n not in ctx.ptrloads:
+        access = word_access(t, b, d, ctx)
+        if access is not None:
+            return access
     if b.kind == "SB":
         return ctx.stack[d]
     if struct_of(b, ctx):
@@ -1868,6 +2001,10 @@ def call_text(c, rt, roles, ptrloads, ctype, ctx) -> str:
 
 
 def store_text(t, b, d, val, ctx) -> str:
+    if ctx.overlaid_words:
+        access = word_access(t, b, d, ctx)
+        if access is not None:
+            return "%s = %s;" % (access, c_expr(val, ctx))
     """A store as a C statement."""
     if val.kind == "SV" and d and b.kind != "SB" and not struct_of(b, ctx):
         name = next(v[1] for v in ctx.views if same_value(v[0], b))
@@ -2239,7 +2376,7 @@ def choices_of(frame, homes, events, values) -> list:
     return [(o, p) for p in (False, True) for o in orders]
 
 
-def render(lifted: Lifted, plan) -> str | None:
+def render(lifted: Lifted, plan, bitfields=False) -> str | None:
     """One C variant for plan = (order per segment, arities, ret_kind,
     local_mode, layout, the stack's choice); None when the plan does not
     make sense."""
@@ -2275,6 +2412,10 @@ def render(lifted: Lifted, plan) -> str | None:
             cur = {"loads": [], "mats": [], "stores": [], "call": None}
     segs.append(cur)
     body, nv, nq = [], 0, 0
+    if bitfields:
+        ctx.field_statements = []
+        ctx.overlaid_words = overlaid_words(events)
+
     ctx.views = struct_views(events)
     copies = struct_copies([a for e in events for a in e[1:] if isinstance(a, Node)]
                            + [a for c in calls for a, _f in c.get("args", ())] + [ret])
@@ -2284,36 +2425,37 @@ def render(lifted: Lifted, plan) -> str | None:
             # a struct is copied where its first doubleword is loaded
             lines = copy_lines(load, copies, named, ctx)
             if lines is not None:
-                body += lines
+                for line in lines:
+                    ctx.emit(body, line)
                 continue
             if local_mode == "all" or (local_mode == "ptr" and load in ptrloads):
                 t = "char *" if load in ptrloads else load.args[0]
-                body.append("%sv%d = %s;" % (ptr_name(t), nv, load_expr(load, ctx)))
+                ctx.emit(body, "%sv%d = %s;" % (ptr_name(t), nv, load_expr(load, ctx)))
                 ctx.local[load] = "v%d" % nv
                 nv += 1
         for a in seg["mats"]:
             if a not in ctx.local:
-                body.append("char *q%d = %s + %#x;" % (nq, base_expr(a.args[0], ctx), a.args[1]))
+                ctx.emit(body, "char *q%d = %s + %#x;" % (nq, base_expr(a.args[0], ctx), a.args[1]))
                 ctx.local[a] = "q%d" % nq
                 nq += 1
         for i in orders[s]:
             _, t, b, d, val = seg["stores"][i]
-            body.append(store_text(t, b, d, val, ctx))
+            ctx.emit(body, store_text(t, b, d, val, ctx))
         if seg["call"] is not None:
             i = seg["call"]
             c = calls[i]
             text = call_text(c, ctype[i], roles, ptrloads, ctype, ctx)
             if ctype[i] != "void":
-                body.append("%sr%d = %s;" % (ptr_name(ctype[i]), i, text))
+                ctx.emit(body, "%sr%d = %s;" % (ptr_name(ctype[i]), i, text))
             else:
-                body.append(text + ";")
+                ctx.emit(body, text + ";")
     rtype = "void"
     if ret is not None:
         got = return_text(ret, ret_kind, ctx, roles, ptrloads, ctype, written)
         if got is None:
             return None
         rtype, expr = got
-        body.append("return %s;" % expr)
+        ctx.emit(body, "return %s;" % expr)
     params = params_of(roles, layout)
     head = head_of(events, calls, [ret], roles, ptrloads, ctype)
     if head is None:
@@ -2322,6 +2464,8 @@ def render(lifted: Lifted, plan) -> str | None:
         head = on_stack.structs + head
         body = on_stack.decls + body
     head = struct_values_head(events, bool(copies)) + head
+    if ctx.used_word_view:
+        body = WORD_VIEW + body
     sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")
     return head + sig + "\n{\n" + "".join("    %s\n" % s for s in body) + "}\n"
 
@@ -2366,13 +2510,14 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     layouts = ("pack", "after", "high") if has_float else ("pack",)
     choices = stack_choices(lifted)
     out, seen = [], set()
+    field_modes = (False, True) if lifted.has_inserts else (False,)
     for group in arity_groups:
         for ret, arity in itertools.product(rets, group):
             for local_mode in ("ptr", "none", "all"):
-                for orders, layout, choice in itertools.product(order_sets, layouts, choices):
+                for orders, layout, choice, bits in itertools.product(order_sets, layouts, choices, field_modes):
                     plan = (orders, arity, ret, local_mode, layout, choice)
                     try:
-                        code = render(lifted, plan)
+                        code = render(lifted, plan, bitfields=bits)
                     except (Unknown, KeyError, AttributeError):
                         code = None
                     if not code:
@@ -2387,7 +2532,7 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
                         if choice is not None:
                             key += "|%s%s" % ("".join(map(str, choice[0])),
                                               "+" if choice[1] else "")
-                        out.append((key, flags, code))
+                        out.append((key + "|bitfield" if bits else key, flags, code))
                         if len(out) >= MAX_VARIANTS:
                             return out
     return out

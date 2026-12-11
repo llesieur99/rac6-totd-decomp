@@ -821,6 +821,7 @@ class Function:
         # code with one path: lifted here for the fields it names
         # (lift_bodies.py lift --fields)
         self.one_path = len(ps) < 2 and not self.loops
+        self.bitfields = self.one_path and any(t.startswith("rldimi ") for _, t in rows)
         ids: dict[int, int] = {}
         self.calls: dict[int, dict] = {}
         self.events: dict[int, list] = {}     # block -> events
@@ -1586,36 +1587,37 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
             # a struct is copied where its first doubleword is loaded
             lines = ppu_lift.copy_lines(load, state["copies"], state["named"], ctx)
             if lines is not None:
-                body += lines
+                for line in lines:
+                    ctx.emit(body, line)
                 continue
             if (local_mode == "all" or (local_mode == "ptr" and load in ptrloads)) \
                     and load not in ctx.local:
                 t = pointer_type(load, ctx) if load in ptrloads else load.args[0]
-                body.append("%sv%d = %s;" % (ppu_lift.ptr_name(t), state["v"],
+                ctx.emit(body, "%sv%d = %s;" % (ppu_lift.ptr_name(t), state["v"],
                                              ppu_lift.load_expr(load, ctx, ptype=t)))
                 ctx.local[load] = "v%d" % state["v"]
                 state["v"] += 1
         elif e[0] == "set":
-            body.append("x%d = %s;" % (e[1].args[0], ppu_lift.c_expr(e[2], ctx)))
+            ctx.emit(body, "x%d = %s;" % (e[1].args[0], ppu_lift.c_expr(e[2], ctx)))
         elif e[0] == "mat":
             a = e[1]
             if a not in ctx.local:
-                body.append("char *q%d = %s + %#x;" % (state["q"], ppu_lift.as_bytes(a.args[0], ctx),
+                ctx.emit(body, "char *q%d = %s + %#x;" % (state["q"], ppu_lift.as_bytes(a.args[0], ctx),
                                                        a.args[1]))
                 ctx.local[a] = "q%d" % state["q"]
                 state["q"] += 1
         elif e[0] == "store":
             _, t, b, d, val = e
-            body.append(ppu_lift.store_text(t, b, d, val, ctx))
+            ctx.emit(body, ppu_lift.store_text(t, b, d, val, ctx))
         elif e[0] == "call":
             i = e[1]
             c = fn.calls[i]
             text = ppu_lift.call_text(c, ctype[i], roles, ptrloads, ctype, ctx)
             if ctype[i] != "void":
                 rt = pointer_type(Node("C", i), ctx) if ctype[i] == "char *" else ctype[i]
-                body.append("%sr%d = %s;" % (ppu_lift.ptr_name(rt), i, text))
+                ctx.emit(body, "%sr%d = %s;" % (ppu_lift.ptr_name(rt), i, text))
             else:
-                body.append(text + ";")
+                ctx.emit(body, text + ";")
     return body
 
 
@@ -1748,7 +1750,13 @@ def render_plan(fn: Function, plan) -> str | None:
     ctx = ppu_lift.Ctx(pl, ctype)
     ctx.local = Keyed()
     structs_head = ""
-    if fields == "struct":
+    if fields == "packed":
+        if not fn.one_path or any(n.kind == "OP" and n.args[0] == "insert64"
+                                  for r in rets.values() for n in ppu_lift.nodes_in(r)):
+            return None
+        ctx.field_statements = []
+        ctx.overlaid_words = ppu_lift.overlaid_words(events)
+    if fields in ("struct", "packed"):
         structs, loaded = struct_fields(events, calls, list(rets.values()) + phi_values, pl)
         if not structs:
             return None
@@ -2032,6 +2040,8 @@ def render_plan(fn: Function, plan) -> str | None:
     head = ppu_lift.struct_values_head(events, bool(copies)) + head
     if rtype[0] == "void" and nulls[0]:
         rtype[0] = "int"
+    if ctx.used_word_view:
+        body = ["    " + line for line in ppu_lift.WORD_VIEW] + body
     sig = "%s{fn}(%s)" % (ppu_lift.ptr_name(rtype[0]), ", ".join(params) or "void")
     return head + sig + "\n{\n" + "".join(s + "\n" for s in body) + "}\n"
 
@@ -2283,13 +2293,19 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     stack = ppu_lift.choices_of(fn.frame, fn.homes,
                                 [e for evs in fn.events.values() for e in evs], values)
     layouts = ("pack", "after", "high") if any(c["nf"] or c["nfhi"] for c in calls)         else ("pack",)
+    field_modes = ("struct",) if fn.one_path else ("cast", "struct")
+    if fn.bitfields:
+        field_modes += ("packed",)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
-               ("struct",) if fn.one_path else ("cast", "struct"), (False, True) if fn.joined else (False,), stack, layouts]
-    out, seen = [], set()
-    for tried, (arity, idx) in enumerate(ranked_plans((arity_sets, more),
-                                                      [len(c) for c in choices])):
-        if not out and tried == MAX_BARREN:
+               field_modes, (False, True) if fn.joined else (False,), stack, layouts]
+    # Python's len() cannot represent all side masks for 63 or more tests.
+    # ranked_plans consumes integer ranges lazily, so use their full size.
+    sizes = [1 << n_if if c is side_sets else len(c) for c in choices]
+    out, seen, barren = [], set(), 0
+    for arity, idx in ranked_plans((arity_sets, more), sizes):
+        if barren >= MAX_BARREN:
             break
+        barren += 1
         ret, sides, early, cast, local_mode, fields, join, choice, layout = (
             c[i] for c, i in zip(choices, idx))
         code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join, choice,
@@ -2310,6 +2326,7 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
                     continue
                 seen.add((flags, cc))
                 out.append((kk, flags, cc))
+                barren = 0
                 if len(out) >= MAX_VARIANTS:
                     return out
     return out
