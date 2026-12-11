@@ -12,6 +12,7 @@ import os
 import sys
 import re
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
@@ -290,6 +291,26 @@ class BlocksTest(unittest.TestCase):
 
 
 class PlansTest(unittest.TestCase):
+    def test_loop_call_result_declaration_outlives_its_conditional(self):
+        loop = SimpleNamespace(update={1: ppu_branch.Node("C", 0)})
+        body = ["    if (p0) {", "        int r0 = next();", "    } else {",
+                "        break;", "    }", "    x1 = r0;"]
+        lines = ppu_branch.declare_loop_results(body[:], [loop])
+        self.assertEqual(lines, ["    int r0;", "    if (p0) {", "        r0 = next();",
+                                 *body[2:]])
+        body = ["    int r0 = next();", "    x1 = r0;"]
+        self.assertEqual(ppu_branch.declare_loop_results(body[:], [loop]), body)
+
+    def test_high_and_low_displacements_name_one_field(self):
+        base = ppu_branch.Node("G", 0x10000)
+        high = ppu_branch.Node("A", base, 0x20000)
+        self.assertEqual(ppu_branch.ppu_lift.field_location(high, -4), (base, 0x1fffc))
+        narrowed = ppu_branch.Node("Z", high)
+        self.assertEqual(ppu_branch.ppu_lift.field_location(narrowed, 12), (narrowed, 12))
+        load = ppu_branch.Node("L", "unsigned int", high, -4)
+        fields, _ = ppu_branch.struct_fields([("load", load)], [], [], set(), large=True)
+        self.assertEqual(fields[ppu_branch.key(base)][1], {0x1fffc: "unsigned int"})
+
     def test_the_sides_of_the_tests(self):
         sides = ppu_branch.Sides(4)
         self.assertEqual(len(sides), 16)

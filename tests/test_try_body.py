@@ -10,6 +10,8 @@ import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
 
@@ -69,6 +71,41 @@ class ObjdumpTest(unittest.TestCase):
                 "   10214:\t7c 08 02 a6 \tmflr    r0\n")
         self.assertEqual(try_body.parse_objdump(text),
                          {0x10210: "stdu r1,-112(r1)", 0x10214: "mflr r0"})
+
+
+class PackagePlacementTest(unittest.TestCase):
+    @staticmethod
+    def image(address, body):
+        seg = SimpleNamespace(is_load=True, flags=5, offset=0, vaddr=address, filesz=len(body))
+        def read(at, size):
+            return body[at-address:at-address+size]
+        return SimpleNamespace(data=body, program_headers=lambda: [seg], read_vaddr=read)
+
+    def test_unique_alignment_and_displacement(self):
+        pattern = bytes.fromhex("8062000c 4e800020")
+        other = bytes.fromhex("8062fff8 4e800020")
+        elf = self.image(0x8000, b"x" + pattern + b"xxx" + other)
+        self.assertEqual(try_body.unique_body(elf, pattern, 2), 0x800c)
+        self.assertIsNone(try_body.unique_body(elf, pattern, None))
+        self.assertIsNone(try_body.unique_body(self.image(0, pattern + other), pattern, 2))
+        self.assertIsNone(try_body.unique_body(self.image(0, bytes.fromhex("8063fff8 4e800020")), pattern, 2))
+
+    def test_matching_code_requires_descriptor_and_global_evidence(self):
+        # Map a TOC entry after each synthetic text segment.
+        dcode = bytes.fromhex("8062000c 4e800020")
+        pcode = bytes.fromhex("8062fff8 4e800020")
+        disc = self.image(0x1000, dcode + bytes(4) + bytes.fromhex("00004000"))
+        pkg = self.image(0x2000, pcode + bytes(4) + bytes.fromhex("00005000"))
+        claim = try_body.vb.Claim("f.c", 0x1000, 8, [])
+        claim.toc["disc"], claim.slot["disc"] = 0x1000, 0x100c
+        claim.callees["g_00004000"] = (0x4000, None)
+        with patch.object(try_body, "descriptor", side_effect=lambda e: [(0x1000, 0x1000)] if e is disc else [(0x2000, 0x2014)]), \
+                patch.object(try_body, "writable_data", return_value=[(0x4000, 0x6000)]):
+            self.assertEqual(try_body.find_package(claim, disc, pkg),
+                             (0x2000, {"g_00004000": 0x5000}, 0x2014, 0x200c))
+            claim.slot["disc"] += 4
+            with self.assertRaises(try_body.vb.ClaimError):
+                try_body.find_package(claim, disc, pkg)
 
 
 class ClaimTest(unittest.TestCase):

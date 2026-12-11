@@ -32,12 +32,15 @@ package	disc	alias	role	evidence
 0x00025FD0	0x00024B88	sub_24B88	accepted	body-gate
 0x00026008	0x00024BE0	sub_24BE0	accepted	body-gate
 0x000266B0	0x00024C48	sub_24C48	accepted	body-gate
+0x00026DAC	0x00027358	sub_27358	accepted	body-gate
+0x00026EE4	0x00027220	sub_27220	accepted	body-gate
 0x00034F5C	0x00035568	sub_35568	callee	call-site
 0x000357DC	0x000362B8	sub_362B8	callee	call-site
 0x000366EC	0x00036DA8	sub_36DA8	accepted	body-gate
 0x00036720	0x00036D70	sub_36D70	accepted	body-gate
 0x00036754	0x00036D38	sub_36D38	accepted	body-gate
 0x000367B0	0x00036CE8	sub_36CE8	accepted	body-gate
+0x000371F8	0x00036AF0	sub_36AF0	accepted	body-gate
 0x0004DB38	0x0004DB48	sub_4DB48	accepted	body-gate
 0x0006029C	0x0005EB98	sub_5EB98	accepted	body-gate
 0x000602C8	0x0005EBC8	sub_5EBC8	accepted	body-gate
@@ -214,8 +217,15 @@ package	disc	alias	role	evidence
 0x00291B88	0x00277008	sub_277008	accepted	body-gate
 0x00291B90	0x00277010	sub_277010	accepted	body-gate
 0x00291D90	0x00278390	sub_278390	accepted	body-gate
+0x00291DB8	0x0027BAD0	sub_27BAD0	accepted	body-gate
 0x00292414	0x002779D0	sub_2779D0	accepted	body-gate
+0x00293990	0x0027A818	sub_27A818	accepted	body-gate
+0x00293A74	0x0027A638	sub_27A638	accepted	body-gate
+0x00293D0C	0x0027AF90	sub_27AF90	accepted	body-gate
+0x00293D2C	0x0027AFB0	sub_27AFB0	accepted	body-gate
 0x002EA584	0x002D16A0	sub_2D16A0	callee	call-site
+0x002EA684	0x002D1490	sub_2D1490	accepted	body-gate
+0x002EA7DC	0x002D14D0	sub_2D14D0	accepted	body-gate
 0x002F53B4	0x002DB218	sub_2DB218	accepted	body-gate
 0x002FFF08	-	-	parked-member	none
 0x00302C14	-	-	parked-member	none
@@ -272,6 +282,7 @@ package	disc	alias	role	evidence
 0x003C18F4	0x00393E10	sub_393E10	accepted	body-gate
 0x003C18FC	0x00393E18	sub_393E18	accepted	body-gate
 0x003C8A3C	0x0039B8A8	sub_39B8A8	accepted	body-gate
+0x003C8D8C	0x0039BAE0	sub_39BAE0	accepted	body-gate
 0x003CDD2C	0x003A0A48	sub_3A0A48	callee	call-site
 0x003D0F24	0x003A3740	sub_3A3740	accepted	body-gate
 0x003D20AC	0x003A47B0	sub_3A47B0	accepted	body-gate
@@ -556,6 +567,7 @@ package	disc	alias	role	evidence
 0x00662654	0x0063CB98	sub_63CB98	accepted	body-gate
 0x006627F0	0x0063CB70	sub_63CB70	accepted	body-gate
 0x00663BBC	0x0063DA50	sub_63DA50	accepted	body-gate
+0x006677B8	0x006418A8	sub_6418A8	accepted	body-gate
 0x006677D8	0x006418C8	sub_6418C8	accepted	body-gate
 0x006677E4	0x006418D8	sub_6418D8	accepted	body-gate
 0x006677E8	0x00641A60	sub_641A60	accepted	body-gate
@@ -597,6 +609,7 @@ package	disc	alias	role	evidence
 0x006B43A0	0x0068DF98	sub_68DF98	accepted	body-gate
 0x006B43AC	0x0068DF88	sub_68DF88	accepted	body-gate
 0x006B4E64	0x0068E398	sub_68E398	callee	call-site
+0x006B5BE4	0x0068EFA8	sub_68EFA8	accepted	body-gate
 0x006B5C04	0x0068F2F8	sub_68F2F8	accepted	body-gate
 0x006B9610	0x006928C0	sub_6928C0	accepted	body-gate
 0x006BAED4	0x006940B8	sub_6940B8	accepted	body-gate
@@ -683,6 +696,7 @@ package	disc	alias	role	evidence
 0x0071CCA4	0x006F1634	sub_6F1634	callee	call-site
 0x0071CD50	0x006F16E0	sub_6F16E0	callee	call-site
 0x0071DC34	0x006F25C4	sub_6F25C4	accepted	body-gate
+0x0071E250	0x006F2BE0	sub_6F2BE0	accepted	body-gate
 0x0071FF9C	0x006F492C	sub_6F492C	accepted	body-gate
 0x007230F0	0x006F7A80	sub_6F7A80	accepted	body-gate
 0x00724F40	0x006F98D0	sub_6F98D0	accepted	body-gate
@@ -907,6 +921,7 @@ package	disc	alias	role	evidence
 0x008172D8	0x007EBEA0	sub_7EBEA0	accepted	body-gate
 0x008172E0	0x007EBEA8	sub_7EBEA8	accepted	body-gate
 0x00817320	0x007EBEE8	sub_7EBEE8	accepted	body-gate
+0x0081B0F8	0x007EFCC0	sub_7EFCC0	accepted	body-gate
 0x008253C0	0x007F9F88	sub_7F9F88	accepted	body-gate
 0x008253C8	0x007F9F90	sub_7F9F90	accepted	body-gate
 0x0083B914	0x00810478	sub_810478	accepted	body-gate
@@ -944,3 +959,8 @@ package	disc	alias	role	evidence
 0x0086338C	0x00838648	sub_838648	accepted	body-gate
 0x00863408	0x008386C8	sub_8386C8	callee	call-site
 0x00863438	0x008386F8	sub_8386F8	accepted	body-gate
+0x10155940	0x1013FD40	g_1013FD40	global	toc-entry
+0x1020BE70	0x101EFB20	g_101EFB20	global	toc-entry
+0x1066C300	0x1064FC80	g_1064FC80	global	toc-entry
+0x10740ACC	0x10723AE8	g_10723AE8	global	toc-entry
+0x10754D00	0x10738D00	g_10738D00	global	toc-entry

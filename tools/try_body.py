@@ -52,6 +52,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import verify_bodies as vb  # noqa: E402
 from ppu_elf import PpuElf, ElfError  # noqa: E402
 from ppu_modules import descriptor  # noqa: E402
+from lift_bodies import writable_data  # noqa: E402
 from todo import D_FORM  # noqa: E402
 
 # Primary opcodes whose instruction is also named by an extended opcode.
@@ -177,6 +178,83 @@ def first_toc_access(retail: bytes) -> int | None:
     return None
 
 
+def unique_body(elf: PpuElf, body: bytes, displacement: int | None) -> int | None:
+    """Find the one aligned occurrence across executable segments. Only the
+    two displacement bytes of a reviewed TOC instruction may vary."""
+    if not body or len(body) % 4:
+        return None
+    if displacement is not None and not 0 <= displacement <= len(body) - 2:
+        raise ValueError("TOC displacement outside the body")
+    before = body if displacement is None else body[:displacement]
+    after = b"" if displacement is None else body[displacement + 2:]
+    needle, skip = (before, 0) if len(before) >= len(after) else (after, len(body) - len(after))
+    found = None
+    for seg in elf.program_headers():
+        if not seg.is_load or not seg.flags & 1:
+            continue
+        lo, hi = seg.offset, seg.offset + seg.filesz
+        pos = elf.data.find(needle, lo, hi)
+        while pos >= 0:
+            off = pos - skip
+            address = seg.vaddr + off - lo
+            if (lo <= off and off + len(body) <= hi and address % 4 == 0
+                    and elf.data.startswith(before, off)
+                    and elf.data.startswith(after, off + len(body) - len(after))):
+                if found is not None:
+                    return None
+                found = address
+            pos = elf.data.find(needle, pos + 1, hi)
+    return found
+
+
+def find_package(claim: vb.Claim, disc: PpuElf, package: PpuElf):
+    """Find a complete body with no relocations, or one TOC word naming a
+    global. Descriptor starts and both sides of the TOC access are checked
+    before the normal linker and unmasked comparison run."""
+    if claim.symbol or claim.strings or claim.file_toc or claim.descriptors:
+        raise vb.ClaimError("this claim has additional placement requirements")
+    disc_starts = dict(descriptor(disc))
+    db = disc_starts.get(claim.disc)
+    if db is None:
+        raise vb.ClaimError("the disc descriptor does not identify the claimed start")
+    body = disc.read_vaddr(claim.disc, claim.size)
+    gap = None
+    if claim.callees or claim.toc:
+        if len(claim.callees) != 1 or claim.toc.get("disc") != db:
+            raise vb.ClaimError("the claim must have just one global and its TOC base")
+        alias, (data, _) = next(iter(claim.callees.items()))
+        words = [int.from_bytes(body[i:i + 4], "big") for i in range(0, len(body), 4)]
+        refs = [i for i, word in enumerate(words) if word >> 26 in D_FORM and (word >> 16) & 31 == 2]
+        if not alias.startswith("g_") or len(refs) != 1 or words[refs[0]] >> 26 != 32:
+            raise vb.ClaimError("the claim must address the global through a single lwz from r2")
+        gap = refs[0] * 4 + 2
+        slot = db + int.from_bytes(body[gap:gap + 2], "big", signed=True)
+        if claim.slot.get("disc") != slot or int.from_bytes(disc.read_vaddr(slot, 4), "big") != data:
+            raise vb.ClaimError("the disc TOC entry disagrees with the claim")
+    elif first_toc_access(body) is not None:
+        raise vb.ClaimError("the code has a TOC access missing from the claim")
+    if unique_body(disc, body, gap) != claim.disc:
+        raise vb.ClaimError("the disc body is ambiguous")
+    address = unique_body(package, body, gap)
+    package_starts = dict(descriptor(package))
+    base = package_starts.get(address)
+    if address is None or base is None:
+        raise vb.ClaimError("no unique body at a package descriptor start")
+    if claim.package is not None and claim.package != address:
+        raise vb.ClaimError("the package address disagrees with the existing claim")
+    if gap is None:
+        return address, {}, None, None
+    slot = base + int.from_bytes(package.read_vaddr(address + gap, 2), "big", signed=True)
+    value = int.from_bytes(package.read_vaddr(slot, 4), "big")
+    for image, starts, pointer in ((disc, disc_starts, data), (package, package_starts, value)):
+        if not any(lo <= pointer < hi for lo, hi in writable_data(image, set(starts.values()))):
+            raise vb.ClaimError("a TOC slot does not point into writable data")
+    if claim.package is not None and (claim.symbols("package").get(alias) != value
+            or claim.toc.get("package") != base or claim.slot.get("package") != slot):
+        raise vb.ClaimError("the package TOC disagrees with the existing claim")
+    return address, {alias: value}, base, slot
+
+
 def claim_of(path: str, args: argparse.Namespace) -> tuple:
     """(address, size, flags, callees, TOC base, slot) for the build, from
     the header and the command line; the TOC base and the slot are None
@@ -224,6 +302,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("file", help="the source to try")
     parser.add_argument("--build", choices=vb.BUILDS, default="disc", help="default: disc, the target")
+    parser.add_argument("--find-package", action="store_true",
+                        help="find a unique package placement from the disc claim and verify it")
     parser.add_argument("--address", type=lambda s: int(s, 0))
     parser.add_argument("--size", type=lambda s: int(s, 0))
     parser.add_argument("--flags")
@@ -247,8 +327,25 @@ def main(argv: list[str] | None = None) -> int:
         print("error: give the compiler's root with --cell or RAC6_CELL", file=sys.stderr)
         return 2
     try:
+        if args.find_package:
+            if args.callee or any(x is not None for x in (args.address, args.size, args.toc, args.slot)):
+                raise vb.ClaimError("--find-package takes placement information from the two executables")
+            with open(args.file, encoding="utf-8") as handle:
+                claims = vb.parse_claims(os.path.basename(args.file), handle.read())
+            if len(claims) != 1:
+                raise vb.ClaimError("--find-package requires a single function")
+            with open(args.disc, "rb") as handle:
+                disc_image = PpuElf(handle.read(), args.disc)
+            with open(args.package, "rb") as handle:
+                package_image = PpuElf(handle.read(), args.package)
+            args.address, symbols, args.toc, args.slot = find_package(claims[0], disc_image, package_image)
+            args.build, args.callee = "package", list(symbols.items())
+            print("package descriptor start: 0x%X" % args.address)
+            for name, value in symbols.items():
+                print("%s at 0x%X through slot 0x%X, TOC base 0x%X" %
+                      (name, value, args.slot, args.toc))
         address, size, flags, callees, toc, slot = claim_of(args.file, args)
-    except (OSError, vb.ClaimError) as exc:
+    except (OSError, ElfError, vb.ClaimError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
     elf_path = args.disc if args.build == "disc" else args.package

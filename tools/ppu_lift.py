@@ -1796,6 +1796,7 @@ class Ctx:
         self.used_word_view = False
         self.wide_globals = False
         self.wide_registers = False
+        self.large_fields = False
         self.ptrloads = ptrloads
         self.ctype = ctype
         # base -> the struct it points to, when the code names the fields
@@ -2028,6 +2029,16 @@ def word_access(t, b, d, ctx):
     return None
 
 
+def field_location(base, offset):
+    """Rejoin the high displacement in addis with the memory operand's low
+    displacement. A truncation between those operations must stay visible."""
+    if base.kind == "A" and base.args[1] and base.args[1] % 0x10000 == 0:
+        parent, high = base.args
+        if parent.kind in ("P", "L", "C", "G"):
+            return parent, high + offset
+    return base, offset
+
+
 def load_expr(n, ctx, as_ptr=False, ptype=None):
     """A load as C; `ptype` is the pointer type a loaded pointer is read
     as, `char *` when none is given."""
@@ -2038,8 +2049,9 @@ def load_expr(n, ctx, as_ptr=False, ptype=None):
             return access
     if b.kind == "SB":
         return ctx.stack[d]
-    if struct_of(b, ctx):
-        return "%s->f_%x" % (base_expr(b, ctx), d)
+    owner, field = field_location(b, d) if ctx.large_fields else (b, d)
+    if struct_of(owner, ctx):
+        return "%s->f_%x" % (base_expr(owner, ctx), field)
     if as_ptr or n in ctx.ptrloads:
         t = ptype or "char *"
     return "*(%sconst *)%s" % (ptr_name(t), address_text(b, d, ctx))
@@ -2067,8 +2079,9 @@ def store_text(t, b, d, val, ctx) -> str:
         return "((struct %s *)%s)->f_%x = %s;" % (name, base_expr(b, ctx), d, c_expr(val, ctx))
     if b.kind == "SB":
         return "%s = %s;" % (ctx.stack[d], c_expr(val, ctx))
-    if struct_of(b, ctx):
-        return "%s->f_%x = %s;" % (base_expr(b, ctx), d, c_expr(val, ctx))
+    owner, field = field_location(b, d) if ctx.large_fields else (b, d)
+    if struct_of(owner, ctx):
+        return "%s->f_%x = %s;" % (base_expr(owner, ctx), field, c_expr(val, ctx))
     return "*(%s*)%s = %s;" % (ptr_name(t), address_text(b, d, ctx), c_expr(val, ctx))
 
 

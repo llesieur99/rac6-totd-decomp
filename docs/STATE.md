@@ -540,7 +540,11 @@
 > sum of a TOC-loaded address and a displacement. The literal reader
 > distinguishes an offset within a string from a different object in
 > the same read-only section.
-> The project has **7,481 byte-exact bodies** on the disc, 757 of them
+> A large field can be addressed with a high displacement in a register
+> and a low displacement in its load or store. The lifter recovers the
+> combined byte offset. The address table also identifies globals whose
+> TOC entries and referring functions are verified in both builds.
+> The project has **7,550 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

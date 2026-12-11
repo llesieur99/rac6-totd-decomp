@@ -7,31 +7,26 @@
  *            rebuilt PPU ELF
  * Address  : 0x006418A8
  * Extent   : 0x006418A8 .. 0x006418C8 (32 bytes, 8 instructions)
- * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
- *            places it at 0x6677B8 by its shape, the immediates masked,
- *            and the package's TOC base and slot are not measured: a
- *            match in the package is not claimed
- * TOC      : 0x008AFE5C (disc), the base the module descriptor
- *            gives the function
- * Slot     : 0x008A9990 (disc), the TOC entry it reads
- * Global   : `g_10723AE8`, at 0x10723AE8 (disc)
+ * Package  : NPUA80965 v01.00, at 0x006677B8 .. 0x006677D8
+ * TOC      : 0x008AFE5C (disc) and 0x008CB064 (package)
+ * Slot     : 0x008A9990 (disc) and 0x008C5B94 (package)
+ * Global   : `g_10723AE8`, at 0x10723AE8 (disc) and 0x10740ACC (package)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
- * Result   : **byte-exact on the disc**, the target.  The 32 bytes at
- *            0x006418A8 are reproduced, and the linked TOC entry holds
- *            what the disc's holds at 0x008A9990.
+ * Result   : Byte-exact at both placements (32 bytes each).
  *
  * The proof
  * ---------
- * The candidate is compiled with the compiler that produced the retail
- * build's family and linked at the measured address, with its TOC entry
- * at the slot and the TOC base at the disc's; the code is compared with
- * the disc's bytes, and so is the entry:
+ * Each descriptor identifies the entry and its TOC base. The body is
+ * unique in each text segment when the displacement of its TOC load
+ * is omitted for identification. The referenced slot in each build
+ * gives the address of the global. The gate links the source at each
+ * placement and compares all body bytes and TOC entries, including the
+ * displacement used to identify the pair.
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_6418A8.c
- *     disc: match: 32 bytes at 0x6418A8, and its TOC entries at 0x8A9990
+ *     python tools/verify_bodies.py sub_6418A8.c
  *
  * What the code does
  * ------------------

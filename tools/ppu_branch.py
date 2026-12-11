@@ -832,6 +832,7 @@ class Function:
         # (lift_bodies.py lift --fields)
         self.one_path = len(ps) < 2 and not self.loops
         self.bitfields = self.one_path and any(t.startswith("rldimi ") for _, t in rows)
+        self.large_fields = any(t.startswith("addis ") for _, t in rows)
         ids: dict[int, int] = {}
         self.calls: dict[int, dict] = {}
         self.events: dict[int, list] = {}     # block -> events
@@ -1499,7 +1500,7 @@ SIZES = {"unsigned char": 1, "signed char": 1, "unsigned short": 2, "short": 2,
          "unsigned long long": 8, "double": 8}
 
 
-def struct_fields(events, calls, rets, ptrloads) -> tuple[dict, dict]:
+def struct_fields(events, calls, rets, ptrloads, large=False) -> tuple[dict, dict]:
     """The fields the code reads and writes through each base pointer -
     a parameter, a loaded pointer, a call's result or a global: ({base key: (base,
     {offset: type})}, {(base key, offset): the key of the pointer loaded
@@ -1530,6 +1531,8 @@ def struct_fields(events, calls, rets, ptrloads) -> tuple[dict, dict]:
             return
         if n.kind == "L":
             t, b, d = n.args
+            if large:
+                b, d = ppu_lift.field_location(b, d)
             k = note(b, d, "ptr" if n in ptrloads else t)
             if k is not None and n in ptrloads:
                 loaded[(k, d)] = key(n)
@@ -1537,7 +1540,8 @@ def struct_fields(events, calls, rets, ptrloads) -> tuple[dict, dict]:
             walk(a)
     for e in events:
         if e[0] == "store":
-            note(e[2], e[3], e[1])
+            b, d = ppu_lift.field_location(e[2], e[3]) if large else (e[2], e[3])
+            note(b, d, e[1])
         for a in e[1:]:
             walk(a)
     for c in calls:
@@ -1792,8 +1796,10 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
             return None
         ctx.field_statements = []
         ctx.overlaid_words = ppu_lift.overlaid_words(events)
-    if fields in ("struct", "packed"):
-        structs, loaded = struct_fields(events, calls, list(rets.values()) + phi_values, pl)
+    if fields in ("struct", "packed", "large-fields"):
+        ctx.large_fields = fields == "large-fields"
+        structs, loaded = struct_fields(events, calls, list(rets.values()) + phi_values, pl,
+                                       large=ctx.large_fields)
         if not structs:
             return None
         names = {k: "{fn}_s%d" % i
@@ -2045,7 +2051,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
 
     phi_items = {item for item in return_items(items) if item[0] == "phi"
                  and ret_kind is not None}
-    body = prune(emit(items, 1, True))
+    body = prune(declare_loop_results(emit(items, 1, True), fn.loops))
     text = "\n".join(body)
     if any(re.search(r"\bx%d\b" % v, text) for v in fn.unset):
         return None                     # a variable the paths cannot set
@@ -2084,6 +2090,36 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
 
 DEFINES = r"^\s*(?:(?:(?!return\b)[A-Za-z_]\w*\s+)+\**)?%s(?: = (.*)| \+= (.*)| -= (.*)|\+\+|--)?;$"
 CALL = re.compile(r"[A-Za-z_]\w*\s*\(")
+
+
+def declare_loop_results(lines, loops):
+    """Give an escaping call result scope at the loop update. The lifter
+    already requires each path continuing the loop to supply that value.
+    Leave the call itself on precisely the path that performs it."""
+    results = {n.args[0] for loop in loops for value in loop.update.values()
+               for n in ppu_lift.nodes_in(value) if n.kind == "C"}
+    declarations = []
+    for result in sorted(results):
+        name = "r%d" % result
+        uses = re.compile(r"\b%s\b" % name)
+        definition = re.compile(r"^( *)([A-Za-z_][\w {}*]*?[ *])%s = " % name)
+        definitions = [(i, m) for i, line in enumerate(lines) if (m := definition.match(line))]
+        spans = []
+        for i, m in definitions:
+            end = next((j for j in range(i + 1, len(lines))
+                        if len(lines[j]) - len(lines[j].lstrip()) < len(m[1])), len(lines))
+            spans.append((i, end))
+        outside = [i for i, line in enumerate(lines) if uses.search(line)
+                   and not any(lo <= i < hi for lo, hi in spans)]
+        if not outside:
+            continue
+        if (not definitions or outside[0] < definitions[0][0]
+                or len({m[2] for _, m in definitions}) != 1 or any(not re.match(r"^ *x\d+ = ", lines[i]) for i in outside)):
+            raise Unknown("a call result outside its defining path")
+        declarations.append("    %s%s;" % (definitions[0][1][2], name))
+        for i, m in definitions:
+            lines[i] = m[1] + lines[i][m.end(2):]
+    return declarations + lines
 
 
 def prune(lines: list[str]) -> list[str]:
@@ -2332,6 +2368,8 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     field_modes = ("struct",) if fn.one_path else ("cast", "struct")
     if fn.bitfields:
         field_modes += ("packed",)
+    if fn.large_fields:
+        field_modes += ("large-fields",)
     results = [regs.get(("r", 3)) for _, _, regs, _ in fn.ends]
     wide_modes = ppu_lift.offset_modes(calls, results)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),

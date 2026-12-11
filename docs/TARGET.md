@@ -150,24 +150,35 @@ The headers of the 34 files now give the disc's address as the
 ### The table of addresses
 
 [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives the
-disc address of every function the repository's sources name or list:
+disc address of each listed function or global:
 
 | column | meaning |
 |---|---|
 | `package` | the address in the package's build |
 | `disc` | the address in the disc's build, or `-` when no counterpart is identified |
 | `alias` | the alias the sources use, or `-` |
-| `role` | `accepted`, `callee`, `parked`, `parked-member`, `parked-callee` |
+| `role` | `accepted`, `callee`, `parked`, `parked-member`, `parked-callee`, `global` |
 | `evidence` | see below |
 
 | evidence | meaning | rows |
 |---|---|---|
-| `body-gate` | the accepted source matches at both addresses | 757 |
+| `body-gate` | the accepted source matches at both addresses | 772 |
+| `toc-entry` | a global addressed through the verified TOC entries of a paired function | 5 |
 | `call-site` | the callee of a body that matches in both builds, read at the same instruction | 101 (82 callees of the bodies written from source forms or by the lifter, 19 of the other bodies) |
 | `masked-identical` | the same instructions apart from the call displacements, paired uniquely or in order | 22 |
 | `shape` | the same instructions apart from the immediates, unique in each build | 1 |
 | `order` | paired by position between two pairs; the bodies differ | 14 |
 | `none` | no counterpart identified | 50 |
+
+For a body with one global loaded through the TOC, the two descriptor
+entries give the TOC bases. The displacement identifies the slot and the
+slot contains the global address. The search can ignore the displacement
+while identifying a unique body. The subsequent link checks that displacement,
+every other instruction and the bytes of the TOC entry. For example:
+
+```sh
+python tools/try_body.py src/text/sub_6F2BE0.c --find-package
+```
 
 The 166 leaves claimed on the disc only have no
 package address, and no row: their headers say why the pairing does not
