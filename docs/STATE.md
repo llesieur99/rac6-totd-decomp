@@ -550,7 +550,7 @@
 > A shifted XOR immediate applies to the upper half of a word. The lifter
 > also reads the adjacent subtract-with-carry and add-with-carry sequences
 > that reduce a full doubleword to a zero-or-one comparison.
-> The project has **7,563 byte-exact bodies** on the disc, 772 of them
+> The project has **7,564 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

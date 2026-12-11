@@ -66,9 +66,10 @@ def num(n: int) -> str:
 
 def wrap(text: str, first: int, rest: str = " * ", width: int = 74) -> str:
     """Fill `text` for a comment whose first line already has `first`
-    characters; a `code span` is never broken."""
+    characters. Keep a code span together when it fits on a line."""
     lead = " " * first
-    text = re.sub(r"`[^`]*`", lambda m: m.group(0).replace(" ", NBSP), text)
+    available = width - max(first, len(rest))
+    text = re.sub(r"`[^`]*`", lambda m: m[0].replace(" ", NBSP) if len(m[0]) <= available else m[0], text)
     out = textwrap.fill(text, width=width, initial_indent=lead, subsequent_indent=rest,
                         break_on_hyphens=False, break_long_words=False)[first:]
     return out.replace(NBSP, " ")
@@ -123,6 +124,18 @@ def fold(line: str, cont: int | None = None) -> list[str]:
                            + (end if j == len(pieces) - 1 else ""))
         if all(len(o) <= 79 for o in out):
             return out
+    # A single argument, or the last argument on its own continuation
+    # line, has no comma at which to split. Adjacent literals preserve
+    # the compiler's original sequence of bytes.
+    for token in QUOTED_TOKEN.finditer(line):
+        if not token[0].startswith('"') or not re.fullmatch(r"[)\];,]*", line[token.end():]):
+            continue
+        prefix, suffix = line[:token.start()], line[token.end():]
+        room = 79 - len(prefix)
+        if room > len(suffix) + 2 and len(token[0]) + len(suffix) > room:
+            pieces = literal_pieces(token[0], room, len(suffix))
+            return [(prefix if j == 0 else " " * len(prefix)) + part
+                    + (suffix if j == len(pieces) - 1 else "") for j, part in enumerate(pieces)]
     # break before a binary operator at the lowest depth, nearest the end;
     # at one depth, before `&&` or `||` rather than another operator
     best, depth, relation = None, 0, None

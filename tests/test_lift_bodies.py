@@ -110,6 +110,20 @@ class FoldTest(unittest.TestCase):
         short = "    x = (a + b) * " + " + ".join("v%d" % i for i in range(20)) + ";"
         self.assertEqual(body_text.folded(short), body_text.fold(short))
 
+    def test_long_quoted_text_in_the_proof_wraps_at_its_spaces(self):
+        text = 'It passes `"' + ("long words " * 12).rstrip() + '"`.'
+        lines = (" * " + body_text.para(text)).splitlines()
+        self.assertLessEqual(max(map(len, lines)), 79)
+        self.assertEqual(" ".join(line[3:].strip() for line in lines), text)
+
+    def test_single_long_literal_keeps_the_call_and_escaped_ending(self):
+        text = ("one two three " * 9) + r"last\n"
+        lines = body_text.folded('    write_value("' + text + '");')
+        self.assertLessEqual(max(map(len, lines)), 79)
+        self.assertTrue(lines[0].startswith('    write_value("'))
+        self.assertTrue(lines[-1].endswith(r'last\n");'))
+        self.assertEqual("".join(re.findall(r'"([^"]*)"', "\n".join(lines))), text)
+
     def test_a_long_string_goes_on_in_literals_that_follow_each_other(self):
         line = ('        sub_11280(p0, "invalid \'self\' in accessing variable '
                 '\'HeroDamage_Shot2_CriticalSpot\'", 0);')
@@ -1305,6 +1319,12 @@ class ChainTest(unittest.TestCase):
         self.assertFalse(lift_bodies.first_entries({"file_toc": 0x100,
                                                     "file_slots": [[0x104, "G"]]}))
         self.assertTrue(lift_bodies.first_entries({"slots": []}))
+
+    def test_string_control_changes_a_plain_byte_before_an_escape(self):
+        code = r'send("abc123\n");'
+        self.assertEqual(lift_bodies.changed_string(code), r'send("abc122\n");')
+        escaped = r'send("\x41\101\n");'
+        self.assertEqual(lift_bodies.changed_string(escaped), escaped)
 
     def test_string_pool_neighbors_are_not_one_literal(self):
         code = ("extern char g_00001000[];\n"

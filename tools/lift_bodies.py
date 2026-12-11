@@ -618,8 +618,20 @@ REVERSED = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
 FIRST_TEST = re.compile(r"^(\s*(?:if|while|\} while|for) \(.*?) (==|!=|<=|>=|<|>) ", re.M)
 
 
-# the last character of a string literal, when it is a plain one
-STRING_LITERAL = re.compile(r'("(?:[^"\\\n]|\\.)*?)([A-Za-z0-9])"')
+# Consume an entire escape before looking for a plain byte to change.
+STRING_CHARACTER = re.compile(r"\\(?:x[0-9a-fA-F]+|[0-7]{1,3}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8}|.)|[A-Za-z0-9]")
+
+
+def changed_string(code: str) -> str:
+    for literal in body_text.QUOTED_TOKEN.finditer(code):
+        if not literal[0].startswith('"'):
+            continue
+        plain = [m for m in STRING_CHARACTER.finditer(literal[0][1:-1]) if len(m[0]) == 1]
+        if plain:
+            pos = literal.start() + 1 + plain[-1].start()
+            return code[:pos] + chr(ord(code[pos]) ^ 1) + code[pos + 1:]
+    return code
+
 
 def controls_of(text: str) -> dict[str, str]:
     """The negative controls of one draft, by folder."""
@@ -663,8 +675,7 @@ def controls_of(text: str) -> dict[str, str]:
         out["other"] = head + sep + indexed
     if " * Strings  :" in head:
         # the same entries, the same code: only the bytes of a string differ
-        changed = STRING_LITERAL.sub(lambda m: m.group(1) + chr(ord(m.group(2)) ^ 1) + '"',
-                                     code, count=1)
+        changed = changed_string(code)
         if changed != code:
             out["strings"] = head + sep + changed
     for flag, folder in ((ppu_lift.COMPARE_TUNE, "tune"), (ppu_lift.NO_SUM, "nosum")):
