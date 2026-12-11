@@ -577,7 +577,7 @@ def cmd_pick(args: argparse.Namespace) -> int:
              for k in range(len(ppu_lift.ALL_FLAG_SETS))}
     chosen = os.path.join(args.work, "chosen")
     folders = ("test", "slot", "entries", "other", "rename", "alias", "fast", "minimal",
-               "level", "tune")
+               "level", "tune", "nosum")
     lb.clear(chosen)
     for f in folders:
         lb.clear(os.path.join(args.work, "controls", f))
@@ -837,7 +837,7 @@ def cmd_write(args: argparse.Namespace) -> int:
     gate = read_gate(os.path.join(args.work, "chosen.tsv"))
     controls = {f: read_gate(os.path.join(args.work, "controls", f + ".tsv"))
                 for f in ("test", "slot", "entries", "other", "rename", "alias", "fast",
-                          "minimal", "level", "tune")}
+                          "minimal", "level", "tune", "nosum")}
     inp = Inputs(args)
     mine_path = os.path.join(args.work, "written.json")
     mine = set()

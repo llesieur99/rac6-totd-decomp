@@ -630,3 +630,13 @@ Changing only the tuning to `-mtune=power4` gives the 24 retail bytes in
 both builds. The screen tries this tuning for unmatched functions that
 read a condition field. The measurement establishes a reproducing option.
 The options used for the original translation units are unknown.
+
+## Global addresses with an offset
+
+The leaf at `0x599AE0` writes fields reached from one global.
+With `-mno-sum-in-toc`, the TOC contains its base address and the
+compiled instructions apply the field offsets. Removing that option
+makes this source fail the body or TOC comparison. The screen tries it
+on unmatched sources that add a constant to a global address. This
+qualifies the reproducing option for the measured body. The original
+flags for the translation unit are unknown.

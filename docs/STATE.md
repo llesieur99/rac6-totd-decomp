@@ -544,7 +544,10 @@
 > and a low displacement in its load or store. The lifter recovers the
 > combined byte offset. The address table also identifies globals whose
 > TOC entries and referring functions are verified in both builds.
-> The project has **7,550 byte-exact bodies** on the disc, 772 of them
+> The lifter can express an indexed load as an array access when the
+> observed stride equals the element width. Read-only arrays carry an
+> external declaration and their elements remain in the retail data.
+> The project has **7,562 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

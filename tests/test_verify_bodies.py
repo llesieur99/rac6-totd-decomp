@@ -5,6 +5,8 @@ how a claim is read, how the link step rewrites a delay slot, how a body
 is compared and how the claims are checked against the placement table.
 """
 
+import contextlib
+import io
 import os
 import struct
 import sys
@@ -36,6 +38,25 @@ def source(package=True, callee=True, extent="0x006D9344 .. 0x006D9368 (36 bytes
         code = ("\nvoid sub_70F6EC(void);\n\nvoid sub_7049B4(void)\n{\n"
                 "    sub_70F6EC();\n}\n")
     return "\n".join(lines) + "\n" + code
+
+
+class SelectedBuildsTest(unittest.TestCase):
+    def test_only_selected_package_claims_require_a_package_elf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            disc = os.path.join(tmp, "disc.elf")
+            with open(disc, "wb") as f:
+                f.write(b"invalid fixture")
+            for name, package in (("a.c", ""), ("b.c", " * Package  : NPUA80965 v01.00, at 0x20000 .. 0x20004\n")):
+                with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
+                    f.write("/*\n * Address  : 0x10000\n * Extent   : 0x10000 .. 0x10004 (4 bytes)\n"
+                            + package + " * Flags    : -O2\n */\nvoid f(void) {}\n")
+            args = ["--src", tmp, "--cell", tmp, "--docker", "unused", "--disc", disc,
+                    "--package", os.path.join(tmp, "missing")]
+            for selection, needs_package in ((["a.c"], False), (["b.c"], True), (["--disc-only", "b.c"], False)):
+                with self.subTest(selection=selection), contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(vb.main(args + selection), 2)
+                    message = err.getvalue()
+                    self.assertIn("package's executable" if needs_package else "not an ELF", message)
 
 
 class ParseClaimTest(unittest.TestCase):

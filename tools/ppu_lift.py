@@ -87,6 +87,8 @@ COMPARE_FLAG_SETS = [f + " " + COMPARE_TUNE for f in FLAG_SETS[:2]]
 ALL_FLAG_SETS = FLAG_SETS + SECOND_FLAG_SETS + FAST_FLAG_SETS
 ALL_FLAG_SETS += [f + " " + MINIMAL_TOC for f in ALL_FLAG_SETS]
 ALL_FLAG_SETS += COMPARE_FLAG_SETS + [f + " " + MINIMAL_TOC for f in COMPARE_FLAG_SETS]
+NO_SUM = "-mno-sum-in-toc"
+ALL_FLAG_SETS += [f + " " + NO_SUM for f in FLAG_SETS[:2]]
 # the TOC pointer the compiler gives a file's own TOC: 0x8000 past its start
 FILE_TOC_REACH = 0x8000
 
@@ -2556,6 +2558,70 @@ def seg_orders(n: int) -> list[tuple[int, ...]]:
     return out
 
 
+def indexed_table(lifted: Lifted):
+    """A leaf returning one element of an external array. The indexed load
+    supplies the width, its global base and the argument scaled to bytes."""
+    if lifted.calls or not lifted.events or any(e[0] != "load" for e in lifted.events):
+        return None
+    loads = [e[1] for e in lifted.events]
+    value = loads[-1]
+    element, address, displacement = value.args
+    width = {"unsigned char": 1, "unsigned short": 2, "short": 2, "unsigned int": 4,
+             "int": 4, "float": 4, "unsigned long long": 8, "double": 8}.get(element)
+    result = ("f", 1) if element in ("float", "double") else ("r", 3)
+    if not width or lifted.regs.get(result) is not value or displacement or address.kind != "X":
+        return None
+    for base, index in (address.args, address.args[::-1]):
+        signed = index.kind == "OP" and index.args[0] == "extsw"
+        if signed:
+            index = index.args[1]
+        if width > 1:
+            if not (index.kind == "OP" and index.args[0] == "<<" and index.args[2].kind == "K"
+                    and index.args[2].args[0] == width.bit_length() - 1):
+                continue
+            index = index.args[1]
+        if index.kind != "P":
+            continue
+        if base.kind == "Z":
+            base = base.args[0]
+        if base.kind in ("G", "P", "L"):
+            break
+    else:
+        return None
+    i = index.args[0]
+    types = {i: "int" if signed else "unsigned int"}
+    header = ""
+    global_address = None
+    if base.kind == "G" and loads == [value] and base.args[0] % width == 0:
+        global_address = base.args[0]
+        array = "g_%08X" % global_address
+        header = "extern const %s %s[];\n\n" % (element, array)
+    elif base.kind == "P" and loads == [value] and base.args[0] != i:
+        j = base.args[0]
+        types[j] = "const %s *" % element
+        array = "p%d" % j
+    elif base.kind == "L" and loads == [base, value]:
+        t, owner, offset = base.args
+        if owner.kind == "Z":
+            owner = owner.args[0]
+        if (t != "unsigned int" or owner.kind != "P" or owner.args[0] == i
+                or offset < 0 or offset % 4):
+            return None
+        j = owner.args[0]
+        types[j] = "const struct {fn}_source *"
+        header = "struct {fn}_source {\n"
+        if offset:
+            header += "    char pad[0x%X];\n" % offset
+        header += "    const %s *table;\n};\n\n" % element
+        array = "p%d->table" % j
+    else:
+        return None
+    params = [ptr_name(types.get(j, "int")) + "p%d" % j for j in range(max(types) + 1)]
+    code = "%s%s {fn}(%s)\n{\n    return %s[p%d];\n}\n" % (
+        header, element, ", ".join(params), array, i)
+    return global_address, width, code
+
+
 def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     """(key, flags, code) for each variant, every source with each set of
     flags, the plain flags first; at most MAX_VARIANTS."""
@@ -2584,6 +2650,11 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     layouts = ("pack", "after", "high") if has_float else ("pack",)
     choices = stack_choices(lifted)
     out, seen = [], set()
+    table = indexed_table(lifted)
+    if table is not None:
+        for flags in flag_sets(lifted.fast, lifted.file_toc is not None):
+            out.append(("indexed-table", flags, table[2]))
+            seen.add((flags, table[2]))
     field_modes = (False, True) if lifted.has_inserts else (False,)
     wide_modes = offset_modes(calls, [lifted.regs.get(("r", 3))])
     for group in arity_groups:

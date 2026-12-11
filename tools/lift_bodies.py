@@ -39,7 +39,7 @@ The steps, in the order they are run (every path below is the default):
   entries that do not follow each other (the gate
   lays a file's entries from one slot: entries the code reads in another
   order than the TOC lays them are claimed from the lowest); a global
-  outside the writable data (a function's descriptor is written as the
+  outside the writable data, except a typed read-only lookup table (a function's descriptor is written as the
   function, which the header's `Function` line places by its descriptor;
   a string literal is written as the literal, and the header's `Strings`
   line places the file's strings, whose bytes the gate compares); a
@@ -101,7 +101,7 @@ import ppu_disasm  # noqa: E402
 import ppu_lift  # noqa: E402
 import ppu_screen  # noqa: E402
 import ppu_stubs  # noqa: E402
-from ppu_elf import PpuElf  # noqa: E402
+from ppu_elf import PpuElf, SHF_EXECINSTR  # noqa: E402
 
 DEFAULT_WORK = os.path.join(vb.ROOT, "work", "lift")
 DEFAULT_TODO = os.path.join(vb.ROOT, "work", "todo-disc.tsv")
@@ -326,6 +326,8 @@ def second_candidates(info: dict, result: dict, compare_fields=()) -> list[tuple
         options = [("a", ppu_lift.ALIASING)]
         if a in compare_fields:
             options.append(("t", ppu_lift.COMPARE_TUNE))
+        if not minimal and re.search(r"\bg_[0-9A-F]{8} [+-] (?:0x[0-9a-fA-F]+|[1-9][0-9]*)\b", code):
+            options.append(("s", ppu_lift.NO_SUM))
         for prefix, option in options:
             profile = flags + " " + option + (" " + ppu_lift.MINIMAL_TOC if minimal else "")
             info[(a, prefix + key)] = (profile, code, lifted)
@@ -482,6 +484,26 @@ def first_entries(m: dict) -> bool:
     return True
 
 
+def readonly_indexed_table(match, rows, address, target, elf):
+    """Identify an indexed read from an allocated, non-executable constant
+    array. Only the observed element type and address are claimed."""
+    if not match["key"].endswith("|indexed-table"):
+        return None
+    try:
+        candidate = ppu_lift.indexed_table(ppu_lift.lift(rows, address, target))
+    except (ppu_lift.Unknown, ValueError, KeyError, IndexError):
+        return None
+    if candidate is None:
+        return None
+    g, width, code = candidate
+    if g is None or code != match["code"]:
+        return None
+    if any(sh.type == SHT_PROGBITS and sh.flags & SHF_ALLOC and not sh.flags & (SHF_WRITE | SHF_EXECINSTR)
+           and sh.addr <= g and g + width <= sh.addr + sh.size for sh in elf.sections()):
+        return g
+    return None
+
+
 def cmd_drafts(args: argparse.Namespace) -> int:
     with open(os.path.join(args.work, "matches.json"), encoding="utf-8") as handle:
         matches = json.load(handle)
@@ -513,7 +535,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                 continue
             m = dict(m, code=code, functions={"%X" % g: f for g, f in functions.items()})
             globs -= set(functions)
-        texts = {g: literal(elf, g) for g in globs}
+        readonly = readonly_indexed_table(m, dis[k], a, target, elf)
+        texts = {g: literal(elf, g) for g in globs if g != readonly}
         texts = {g: t for g, t in texts.items() if t is not None}
         if texts:
             code = with_literals(m["code"], texts)
@@ -528,7 +551,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             why["entries of a file's own TOC after the first"] += 1
         elif a in taken:
             why["already claimed"] += 1
-        elif any(not any(lo <= g < hi for lo, hi in writable) for g in globs):
+        elif any(g != readonly and not any(lo <= g < hi for lo, hi in writable) for g in globs):
             why["an address outside the writable data segment"] += 1
         elif a in table:
             why["a function the package table places"] += 1
@@ -538,7 +561,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             why["a section padding the disc does not have"] += 1
         else:
             # the entries in the order the TOC lays them
-            keep[a] = dict(m, slots=sorted(m["slots"]))
+            keep[a] = dict(m, slots=sorted(m["slots"]), readonly=readonly)
     out = os.path.join(args.work, "drafts")
     clear(out)
     meta = {}
@@ -572,7 +595,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                           strings=strings, literals={"%X" % g: t for g, t in literals.items()},
                           functions=functions, file_toc=m.get("file_toc"),
                           file_slots=m.get("file_slots", []),
-                          flags=m["flags"], key=m["key"], code=code,
+                          flags=m["flags"], key=m["key"], code=code, readonly=m.get("readonly"),
                           branches=m.get("branches", False))
     with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
         json.dump(meta, handle, indent=1)
@@ -635,16 +658,20 @@ def controls_of(text: str) -> dict[str, str]:
                             count=1)
         if c_head != head or c_code != code:
             out["other"] = c_head + sep + c_code
+    indexed = re.sub(r"(return (?:g_[0-9A-F]{8}|p\d+(?:->table)?)\[p\d+)\];", r"\1 + 1];", code, count=1)
+    if indexed != code:
+        out["other"] = head + sep + indexed
     if " * Strings  :" in head:
         # the same entries, the same code: only the bytes of a string differ
         changed = STRING_LITERAL.sub(lambda m: m.group(1) + chr(ord(m.group(2)) ^ 1) + '"',
                                      code, count=1)
         if changed != code:
             out["strings"] = head + sep + changed
-    tuned = re.sub(r"^( \* Flags    : [^\n]*?) " + re.escape(ppu_lift.COMPARE_TUNE) + r"(?= |$)",
-                   r"\1", head, count=1, flags=re.M)
-    if tuned != head:
-        out["tune"] = tuned + sep + code
+    for flag, folder in ((ppu_lift.COMPARE_TUNE, "tune"), (ppu_lift.NO_SUM, "nosum")):
+        without = re.sub(r"^( \* Flags    : [^\n]*?) " + re.escape(flag) + r"(?= |$)",
+                         r"\1", head, count=1, flags=re.M)
+        if without != head:
+            out[folder] = without + sep + code
     at_o2 = re.sub(r"^( \* Flags    : -O)1 ", r"\g<1>2 ", head, count=1, flags=re.M)
     if at_o2 != head:
         # the level is the file's: the same source at -O2 is refused
@@ -654,7 +681,7 @@ def controls_of(text: str) -> dict[str, str]:
 
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
-    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0}
+    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0, "nosum": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []

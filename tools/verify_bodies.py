@@ -733,14 +733,6 @@ def main(argv: list[str] | None = None) -> int:
         print("error: no %s/ppu-lv2-gcc under --cell (with --docker the compiler runs in the image)"
               % BIN, file=sys.stderr)
         return 2
-    elf_paths = {"disc": args.disc} if args.disc_only else {"disc": args.disc, "package": args.package}
-    for build, path in elf_paths.items():
-        if not os.path.isfile(path):
-            print("error: the %s's executable is not at %s" % (build, path), file=sys.stderr)
-            return 2
-    if args.keep:
-        os.makedirs(args.keep, exist_ok=True)
-
     names = sorted(n for n in os.listdir(args.src) if is_source(n))
     if args.files:
         wanted = {os.path.basename(f) for f in args.files}
@@ -753,6 +745,17 @@ def main(argv: list[str] | None = None) -> int:
     claims, problems = read_claims(args.src, names)
     whole = not args.files and os.path.abspath(args.src) == os.path.abspath(SRC)
     problems += check_table(claims, read_table(TABLE), complete=whole)
+
+    # A disc-only selection has no package placements to link or compare.
+    elf_paths = {"disc": args.disc}
+    if not args.disc_only and any(c.package is not None for c in claims):
+        elf_paths["package"] = args.package
+    for build, path in elf_paths.items():
+        if not os.path.isfile(path):
+            print("error: the %s's executable is not at %s" % (build, path), file=sys.stderr)
+            return 2
+    if args.keep:
+        os.makedirs(args.keep, exist_ok=True)
 
     try:
         stubs = {}

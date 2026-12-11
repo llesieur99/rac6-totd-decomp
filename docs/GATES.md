@@ -318,6 +318,15 @@ and the package, the first target (see [TARGET.md](TARGET.md)).  An
 accepted body passes the body gate **in both**, at its address in each,
 with the same source and the same flags.
 
+### Indexed constant tables
+
+For a leaf that returns an element of a read-only array, the width of the
+indexed load must agree with the scale of the input index. The lifter
+checks the global's alignment and confirms that a complete element lies
+in an allocated, non-executable, read-only section. The C declares the
+array as external. Its address and the compiled access are verified.
+The array's contents remain in the retail image.
+
 ## 2. The placement gate
 
 **Question:** does the body hold at every place the game puts it?

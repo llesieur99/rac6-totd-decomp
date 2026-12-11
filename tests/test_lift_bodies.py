@@ -385,6 +385,33 @@ class InstructionsTest(unittest.TestCase):
         self.assertIn("0xffff00ULL", regular)
         self.assertEqual(ppu_lift.doubleword_mask(60, 3), 0xf00000000000000f)
 
+    def test_external_indexed_read_uses_the_observed_element_stride(self):
+        target = FakeTarget({0x10000: BASE}, {BASE + 4: 0x10200000})
+        rows = rows_of("slwi r5,r4,2", "lwz r9,4(r2)", "extsw r5,r5", "lwzx r3,r9,r5", "blr")
+        lifted, forms = codes(rows, target=target)
+        addr, width, code = ppu_lift.indexed_table(lifted)
+        self.assertEqual((addr, width), (0x10200000, 4))
+        self.assertIn("extern const unsigned int g_10200000[];", code)
+        self.assertIn("return g_10200000[p1];", code)
+        self.assertIn(code, forms)
+        sh = SimpleNamespace(type=1, flags=2, addr=addr, size=4)
+        elf = SimpleNamespace(sections=lambda: [sh])
+        m = {"key": "001|indexed-table", "code": code}
+        self.assertEqual(lift_bodies.readonly_indexed_table(m, rows, 0x10000, target, elf), addr)
+        for sh.flags, sh.size in ((6, 4), (3, 4), (2, 3)):
+            self.assertIsNone(lift_bodies.readonly_indexed_table(m, rows, 0x10000, target, elf))
+        bad, _ = codes(rows_of("slwi r5,r4,1", "lwz r9,4(r2)", "extsw r5,r5",
+                               "lwzx r3,r9,r5", "blr"), target=target)
+        self.assertIsNone(ppu_lift.indexed_table(bad))
+
+    def test_indexed_return_can_load_a_table_from_the_source_object(self):
+        rows = rows_of("lwz r9,12(r3)", "slwi r5,r4,2", "extsw r5,r5", "lwzx r3,r9,r5", "blr")
+        lifted, _ = codes(rows)
+        base, _, code = ppu_lift.indexed_table(lifted)
+        self.assertIsNone(base)
+        self.assertIn("const unsigned int *table;", code)
+        self.assertIn("return p0->table[p1];", code)
+
     def test_global_address_is_widened_before_adding_only_without_a_truncation(self):
         g = ppu_lift.Node("G", 0x80010000)
         offset = ppu_lift.Node("A", g, 32)
@@ -1239,6 +1266,15 @@ class ChainTest(unittest.TestCase):
         text = "/*\n * Flags    : %s -mminimal-toc\n */\n" % tuned[0][1]
         control = lift_bodies.controls_of(text)["tune"]
         self.assertEqual(control, text.replace(" " + ppu_lift.COMPARE_TUNE, ""))
+
+    def test_global_offset_option_is_confined_to_unmatched_sources_with_a_sum(self):
+        flags = ppu_lift.FLAGS
+        info = {(a, "k"): (flags, expr, None) for a, expr in
+                [(1, "g_10001000 + 0x18"), (2, "g_10001000"), (3, "g_10002000 + 4")]}
+        second = lift_bodies.second_candidates(info, {(3, "k"): True})
+        self.assertEqual([a for a, _, f, _ in second if ppu_lift.NO_SUM in f], [1])
+        head = "/*\n * Flags    : %s %s\n */\n" % (flags, ppu_lift.NO_SUM)
+        self.assertEqual(lift_bodies.controls_of(head)["nosum"], head.replace(" " + ppu_lift.NO_SUM, ""))
 
     def test_the_level_control(self):
         text = ("/*\n * Address  : 0x00010000\n * Flags    : -O1 -falign-functions=4\n */\n"
