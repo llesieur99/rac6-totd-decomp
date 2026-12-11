@@ -140,6 +140,19 @@ class Target:
         self.file_tocs = [(sh.addr, sh.addr + sh.size) for sh in elf.sections()
                           if sh.type == 1 and sh.flags & 3 == 3 and sh.addralign == 1
                           and sh.size and any(lo <= sh.addr < hi for lo, hi in segments)]
+        # each routine's arity, measured from its own code (ppu_arity), when
+        # the chain gives the listing; empty, the lifter reads the caller only
+        self.arities: dict[int, int] = {}
+
+    def arity(self, callee: int | None) -> int | None:
+        """The number of arguments the routine at `callee` reads, through a
+        TOC-adjusting stub; None when it is not measured, or reads all eight
+        registers (a variadic routine saves them all)."""
+        if callee is None or not self.arities:
+            return None
+        import ppu_arity
+        n = self.arities.get(ppu_arity.resolve(self.elf, callee))
+        return n if n is not None and n < 8 else None
 
     def entry(self, slot: int) -> int:
         return int.from_bytes(self.elf.read_vaddr(slot, 4), "big")
@@ -367,6 +380,13 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         fewer = [n for n in range(lo - 1, lo - 3, -1) if 0 <= n <= live]
         if lo > live:
             fewer = sorted(set(fewer) | {live}, reverse=True)
+        # the callee's own code says how many it reads: the registers the
+        # caller wrote past them are its temporaries, and a register it did
+        # not write that the callee reads is handed on unchanged
+        known = target.arity(callee)
+        if known is not None and known != lo and known <= live:
+            fewer = [n for n in dict.fromkeys(list(range(lo, hi + 1)) + fewer) if n != known]
+            lo = hi = known
         idx = len(calls) if ids is None else ids.setdefault(at, len(ids))
         calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
                       "tail": tail, "local": local or tail, "at": at, "id": idx,

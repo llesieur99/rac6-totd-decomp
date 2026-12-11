@@ -40,10 +40,13 @@ FUNCTIONS: dict[int, str] = {}
 
 class Context:
     """What the text needs from the build: its stubs, which of them are
-    import stubs, and how many TOC bases its module descriptor gives."""
+    import stubs, how many TOC bases its module descriptor gives, and the
+    number of arguments a routine's own code reads (`ppu_lift.Target.arity`,
+    None when it is not measured)."""
 
-    def __init__(self, stubs: set[int], imports: set[int], bases: int):
+    def __init__(self, stubs: set[int], imports: set[int], bases: int, arity=None):
         self.stubs, self.imports, self.bases = stubs, imports, bases
+        self.arity = arity or (lambda _address: None)
 
 
 def c_text(text: str) -> str:
@@ -384,6 +387,8 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
             if len(stores) <= 4 else "An initialiser: it writes %s fields." % num(len(stores))
     elif rtype != "void" and not stores:
         title = "An accessor: it returns a value it reads or computes."
+    elif not stores:
+        title = "An empty function: it returns at once."
     else:
         title = "A leaf: it writes %s field%s and returns a value." % (
             num(len(stores)), "" if len(stores) == 1 else "s")
@@ -729,7 +734,8 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
              " * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,",
              " *            rebuilt PPU ELF",
              " * Address  : 0x%08X" % a,
-             " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)" % (a, a + size, size, size // 4)]
+             " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instruction%s)"
+             % (a, a + size, size, size // 4, "" if size == 4 else "s")]
     lines.append(" * Package  : not claimed.  " + wrap(package_reason(m, ctx),
                                                      len(" * Package  : not claimed.  "),
                                                      rest=" *            "))
@@ -876,6 +882,7 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "fast math)." % (FAST, "a `fsel` for a conditional expression"
                                     if "?" in m["code"] else "a square root in line, "
                                     "with no call for the cases it cannot compute"))
+    hyp += arity_text(m, lifted, ctx)
     if m["flags"].startswith("-O1"):
         hyp.append("The level.  Only `-O1` gives these bytes: the same source at `-O2` "
                    "fails (docs/COMPILER.md, the optimisation level is a property of the "
@@ -899,6 +906,15 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "offset makes it compute the address apart when the code reaches the same "
                    "field twice." % ("`, `struct ".join(structs), "" if len(structs) > 1
                                      else "s"))
+    elif EMPTY.search(m["code"]):
+        hyp.append("The form and the types.  An empty body shows neither: `void (void)` is "
+                   "written, and a function that takes arguments and ignores them gives the "
+                   "same bytes.  Which function of the sources it is - a method with nothing "
+                   "to do, an empty destructor, a hook - the code does not say.")
+        if m["flags"].startswith("-O2"):
+            hyp.append("The level.  `-O1` gives the same bytes: a function this small does not "
+                       "show the level of its file.  `-O2` is written, the level of most of "
+                       "the accepted bodies.")
     else:
         hyp.append("The types.  The widths of the loads and stores are the code's; `char *` "
                    "is written for the pointers, and a pointer and a 32-bit integer often give "
@@ -987,6 +1003,35 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
               " * flags ever change, the comparison has to be run again before the body",
               " * is counted.", " */", ""]
     return "\n".join(lines), title
+
+
+# a function whose body is empty
+EMPTY = re.compile(r"^void \w+\(void\)\n\{\n\}\n*\Z", re.M)
+
+
+def arity_text(m: dict, lifted, ctx: Context) -> list[str]:
+    """For each callee the code hands fewer arguments than the registers
+    the caller wrote before the call, the measure that says so."""
+    calls = lifted.calls.values() if isinstance(lifted.calls, dict) else lifted.calls
+    written = {}
+    for c in calls:
+        if c.get("target") is not None and c.get("since"):
+            written.setdefault(c["target"], set()).update(c["since"])
+    out = []
+    for alias, address in m["callees"]:
+        decl = re.search(r"^extern [^;]*\b%s\(([^)]*)\);" % re.escape(alias), m["code"], re.M)
+        if not decl or address not in written:
+            continue
+        given = 0 if decl.group(1).strip() in ("", "void") else decl.group(1).count(",") + 1
+        known = ctx.arity(address)
+        past = sorted(i for i in written[address] if i >= given)
+        if known is None or given != known or not past:
+            continue
+        out.append("The arguments of `%s`.  The code hands it %s, as many as its own code "
+                   "reads (docs/ABI.md, a routine's arity); what the caller wrote in %s is its "
+                   "own." % (alias, num(given) if given else "none",
+                             ", ".join("`r%d`" % (3 + i) for i in past)))
+    return out
 
 
 def body_file(name: str, m: dict, lifted: Lifted, first_toc: str | None,

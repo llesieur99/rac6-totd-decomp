@@ -378,9 +378,40 @@
 > (0 of 12).  What is left among the 889 functions of those files: the
 > entries after the first, which only the functions before them in the
 > file lay, and the functions the first ones of a file wait for.  The
-> project has **5,166 byte-exact bodies** on the disc, 740 of them
-> matched in the package too; the other 4,426 are claimed on the disc
-> only.
+> project had 5,166 bodies on the disc then.
+>
+> **Where a function ends, and what a call hands over** (11 December
+> 2026): the module descriptor names 1,774 functions that no method of
+> the catalogue finds, and 1,663 of them fell inside the extent the work
+> list gave the function before them - 643 extents ran over one function
+> or more, which no source can match; six more ran over the linker's
+> stubs.  `tools/todo.py` now ends a function at the next start of the
+> catalogue or of the descriptor, or at the first stub after it
+> ([TARGET.md](TARGET.md)), and lists the descriptor's other functions:
+> 2,404 functions took a new extent.  At a call, the lifter now tries
+> first the number of arguments the callee's own code reads, measured
+> over the listing by `tools/ppu_arity.py` ([ABI.md](ABI.md), a
+> routine's arity): the caller's temporaries in the registers past them
+> are not arguments, and a body says so when the measure decided it.  A
+> routine of a file that a caller hands more arguments than it reads
+> takes them all in the unit chain.  **751 bodies are promoted**, on the
+> disc only: 326 functions alone, and 209 files that join 427 functions
+> of one source file, two of which were claimed alone before.  The
+> controls fail on every body: for the functions alone, the TOC slot
+> moved and the entries changed (0 of 80 each), another constant (0 of
+> 158), the test inverted (0 of 46), one character of a string changed
+> (0 of 2), the same source at `-O2` (0 of 4), without
+> `-frename-registers` (0 of 165), without `-fno-strict-aliasing` (0 of
+> 38) and without `-mminimal-toc` (0 of 2); for the files of several
+> functions, each control fails on at least one function of the file.
+> 87 functions alone, empty functions among them, have nothing a
+> control could change.  Left aside: 15
+> functions that call an empty routine of their file (the compiler
+> drops a call to an empty function it can see, and keeps it only when
+> the routine's body empties late, as a loop over a static array of
+> objects whose constructor does nothing does in C++).  The project has
+> **5,917 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 5,177 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.

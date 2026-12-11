@@ -25,7 +25,9 @@ The steps, in the order they are run (every path below is the default):
   `--branches`, it takes only the functions with a conditional branch,
   and lifts them with `ppu_branch.py`; give it a work directory of its
   own (`--work work/branch`), since the two steps keep the same file
-  names.  The
+  names.  The lifter tries first, for each call, the arity the callee's
+  own code reads (`ppu_arity.py`), measured over the work directory's
+  listing - a callee it does not hold is not measured.  The
   functions go in chunks; a chunk's result is kept, so a run that stops
   starts again where it was.  The best match of each function - the
   plainest flags, then the first variant - goes to `matches.json`.
@@ -89,6 +91,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import verify_bodies as vb  # noqa: E402
 import body_text  # noqa: E402
+import ppu_arity  # noqa: E402
 import ppu_branch  # noqa: E402
 import ppu_disasm  # noqa: E402
 import ppu_lift  # noqa: E402
@@ -227,6 +230,8 @@ def cmd_lift(args: argparse.Namespace) -> int:
     if args.branches:
         chosen = [a for a in chosen if ppu_branch.has_branch(dis["%X" % a])]
         print("%d functions with a conditional branch" % len(chosen), flush=True)
+    # the arity of each routine of the listing, from its own code
+    target.arities = ppu_arity.arities(dis, elf)
     parts = os.path.join(args.work, "screen")
     os.makedirs(parts, exist_ok=True)
     matches, lifted_count = {}, 0
@@ -645,8 +650,9 @@ def cmd_write(args: argparse.Namespace) -> int:
         gate = {r["file"][:-2]: r for r in csv.DictReader(handle, delimiter="\t")}
     elf = load_elf(args.disc)
     target = ppu_lift.Target(elf)
+    target.arities = ppu_arity.arities(dis, elf)
     stubs, imports = stub_sets(elf)
-    ctx = body_text.Context(stubs, imports, len(set(target.bases.values())))
+    ctx = body_text.Context(stubs, imports, len(set(target.bases.values())), target.arity)
     mine_path = os.path.join(args.work, "written.json")
     mine = set()
     if os.path.exists(mine_path):

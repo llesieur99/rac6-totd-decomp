@@ -168,13 +168,49 @@ def handed_on(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
+def ignored(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a routine of the file that a caller hands more
+    arguments than the routine's own code reads taking them all: its
+    definition gains the parameters it ignores, of the types of the
+    caller's declaration, and its code stays the same.  The other
+    parameters must have the types the caller gives them."""
+    protos = {n: definition(n, c) for n, c in members}
+    wanted: dict[str, list[str]] = {}
+    for name, code in members:
+        for found in re.finditer(r"^extern [^;(]*?\b(\w+)\s*\(([^)]*)\)[^;]*;", code, re.M):
+            callee, inner = found.group(1), found.group(2).strip()
+            if callee not in protos or callee == name:
+                continue
+            types = [] if inner in ("", "void") else [t.strip() for t in inner.split(",")]
+            if len(types) > len(wanted.get(callee, [])):
+                wanted[callee] = types
+    out = []
+    for name, code in members:
+        types, own = wanted.get(name), protos[name]
+        have = params(own)
+        if types and len(types) > len(have) and all(
+                t == types[k] for k, (t, _pn) in enumerate(have)):
+            used = set(re.findall(r"\bp\d+\b", code))
+            names = [pn for _t, pn in have]
+            k = 0
+            while len(names) < len(types):
+                if "p%d" % k not in used and "p%d" % k not in names:
+                    names.append("p%d" % k)
+                k += 1
+            inner = ", ".join("%s%s%s" % (t, "" if t.endswith("*") else " ", pn)
+                              for t, pn in zip(types, names))
+            code = code.replace(own, own[:own.index("(") + 1] + inner + ")", 1)
+        out.append((name, code))
+    return out
+
+
 def compose(members: list[tuple[str, str]]) -> str:
     """The code of one file from its functions' codes, (name, code) in the
     order of their addresses: the structures declared first, each callee
     of another file declared once, the routines of the file declared from
     their definitions - without the hidden attribute: they are defined
     here -, then the functions."""
-    members = handed_on(members)
+    members = handed_on(ignored(members))
     names = {n for n, _ in members}
     fwd, decls, bodies = [], [], []
 
@@ -720,6 +756,8 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                "held others too, whose calls to these do not show it.  The order of the "
                "functions in it is their order on the disc.")
     pairs = [(m.name, m.code) for m in members]
+    widened = [n for (n, c), (_n, c2) in zip(pairs, ignored(pairs))
+               if definition(n, c) != definition(n, c2)]
     handed = [n for (n, c), (_n, c2) in zip(pairs, handed_on(pairs))
               if definition(n, c) != definition(n, c2)]
     hyp.append("The types and the prototypes.  The widths of the loads and stores are the "
@@ -728,7 +766,12 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                % ("  A parameter %s hands unchanged to a routine of the file has the type "
                   "of the routine's parameter: as an integer, the compiler would extend it "
                   "at the call, which the disc does not do." % body_text.listed(
-                      ["`%s`" % n for n in handed]) if handed else ""))
+                      ["`%s`" % n for n in handed]) if handed else "")
+               + ("  A routine of the file a caller hands more arguments than it reads - "
+                  "%s - takes them all: a parameter the code does not read changes none of "
+                  "its bytes, and C does not let a call hand more arguments than the "
+                  "definition takes." % body_text.listed(["`%s`" % n for n in widened])
+                  if widened else ""))
     hyp.append("The names.  Each is an alias: it says the place on the disc, the target, "
                "where the function was found.")
     lines += [" *", " * What is still a hypothesis", " * --------------------------",

@@ -38,9 +38,13 @@ def bdnz(at, target):
 
 class FakeTarget:
     bases = {}
+    arities = {}
 
     def entry(self, slot):
         raise KeyError(slot)
+
+    def arity(self, callee):
+        return None
 
 
 def bc(at, target, true, bi):

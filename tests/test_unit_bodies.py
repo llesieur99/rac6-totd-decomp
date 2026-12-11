@@ -54,6 +54,24 @@ class Compose(unittest.TestCase):
                          [("char *", "p0"), ("unsigned int", "p1")])
         self.assertEqual(ub.params("void f(void)"), [])
 
+    def test_a_routine_takes_the_arguments_it_ignores(self):
+        empty = "void sub_3000(void)\n{\n}\n"
+        caller = ("extern void sub_3000(int, unsigned short)" + ppu_lift.HIDDEN + ";\n\n"
+                  "void sub_3008(void)\n{\n    sub_3000(1, (unsigned short)-1);\n}\n")
+        out = dict(ub.ignored([("sub_3000", empty), ("sub_3008", caller)]))
+        self.assertEqual(out["sub_3000"], "void sub_3000(int p0, unsigned short p1)\n{\n}\n")
+        self.assertEqual(out["sub_3008"], caller)
+        text = ub.compose([("sub_3000", empty), ("sub_3008", caller)])
+        self.assertIn("void sub_3000(int p0, unsigned short p1);", text)
+        # a parameter it reads keeps its name, and must have the caller's type
+        one = "int sub_3000(char *p0)\n{\n    return *(int *)p0;\n}\n"
+        two = caller.replace("int, unsigned short", "char *, int").replace(
+            "1, (unsigned short)-1", "0, 2")
+        self.assertIn("int sub_3000(char *p0, int p1)\n",
+                      dict(ub.ignored([("sub_3000", one), ("sub_3008", two)]))["sub_3000"])
+        self.assertEqual(dict(ub.ignored([("sub_3000", one), ("sub_3008", caller)]))["sub_3000"],
+                         one)
+
     def test_no_definition(self):
         with self.assertRaises(ValueError):
             ub.definition("sub_9", "extern void sub_9(void);\n")

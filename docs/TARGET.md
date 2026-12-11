@@ -75,6 +75,22 @@ The methods measured against the disc's descriptor
 
 The methods behave on the disc as they do on the package.
 
+### The functions only the descriptor names
+
+1,774 of the descriptor's addresses are found by no method, so the
+published catalogue does not hold them.  They are functions all the
+same, and 1,663 of them fall inside the extent the catalogue gives the
+function before them - 643 extents that run over one function or more:
+an accessor and the empty function after it, a run of empty functions
+each followed by its alignment `nop`.  A body of such an extent cannot
+match, because no source writes two functions as one.
+[`tools/todo.py`](../tools/todo.py) therefore sizes every function up to
+the next start of the catalogue **or of the descriptor** - or the first
+TOC-adjusting stub the linker put after it, which six extents ran over
+(docs/ABI.md, the stub groups) - and lists the descriptor's other
+functions with the rest: the extent of a claim is still the one its
+gate compares, byte for byte.
+
 ## How the package's work carries over
 
 ### The functions of the two builds, paired

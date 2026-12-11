@@ -110,10 +110,11 @@ Before a source is written as a claim, it is a draft:
 [`tools/try_body.py`](../tools/try_body.py) runs the same compile and
 link on one file and shows every word that differs, classed by what
 changed, and [`tools/todo.py`](../tools/todo.py) sorts the functions no
-source claims yet by the first thing that stands between them and the
-gate (the twin of an accepted body, ready now, a TOC access, a jump
-table, a call to an unknown address, a parked attempt).  Neither of them
-is a gate.
+source claims yet - each up to the next start the catalogue or the
+module descriptor gives (docs/TARGET.md) - by the first thing that
+stands between them and the gate (the twin of an accepted body, ready
+now, a TOC access, a jump table, a call to an unknown address, a parked
+attempt).  Neither of them is a gate.
 
 Drafts in number come from [`tools/lift_bodies.py`](../tools/lift_bodies.py),
 the lifter's chain:

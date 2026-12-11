@@ -349,6 +349,29 @@ free - the first ones, or the last ones - or after them, and the gate
 decides.  An integer register that only holds a value a float argument
 is computed from is no argument.
 
+## A routine's arity
+
+At a call, the registers `r3` to `r10` hold what the caller last wrote
+there, and its own temporaries are among them: a value it stored just
+before the call, a copy it keeps.  The callee's code says how many of
+them are arguments: the argument registers it reads before writing them,
+on some path from its entry, and those it hands unchanged to a routine
+it calls that reads them.  [`tools/ppu_arity.py`](../tools/ppu_arity.py)
+measures that over the listing, to a fixed point over the calls and
+through the TOC-adjusting stubs; a call through a pointer is not
+followed, a routine with a jump table is not measured, and a variadic
+one, which saves all eight registers, says nothing.  Over the 19,806
+routines of the disc's listing, each up to the next start the catalogue
+or the module descriptor gives (docs/TARGET.md), 18 not measured:
+
+| Arguments | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | all eight |
+|---|---|---|---|---|---|---|---|---|---|
+| Routines | 1,855 | 10,568 | 3,761 | 1,402 | 749 | 401 | 217 | 95 | 740 |
+
+The lifter tries the measured arity first and the registers the caller
+wrote after it - an argument the callee never reads is not measured -,
+and the gate decides.
+
 ## A conversion between a float and an integer
 
 The PPU moves no value between the two register files: a conversion goes

@@ -2,10 +2,12 @@
 """What to work on next: the functions of the catalogue, sorted by what
 they need before they can be claimed.
 
-The step "Pick" of the method.  Every function of the build's catalogue
-that no file of src/text claims is read from the retail executable and
-put in one class, by the first thing that stands between it and the body
-gate as it is today:
+The step "Pick" of the method.  Every function of the build's catalogue,
+and every other function the module descriptor names, that no file of
+src/text claims is read from the retail executable up to the next of
+them or to the first stub the linker put after it, and put in one
+class, by the first thing that stands between it and the body gate as
+it is today:
 
 | Class | What it means |
 |---|---|
@@ -16,8 +18,10 @@ gate as it is today:
 | ``unbounded`` | it calls an address that neither the catalogue nor a stub starts |
 | ``parked`` | an attempt at it is parked in nonmatching/ (role ``parked`` in config/package-to-disc.tsv) |
 
-Within a class, the smallest come first.  The list is generated, so it is
-not committed: write it in the private workspace.
+A function the descriptor names and no method of the catalogue finds
+(docs/TARGET.md) still starts a function: without it, the one before
+would run over it.  Within a class, the smallest come first.  The list
+is generated, so it is not committed: write it in the private workspace.
 
     python tools/todo.py [--build disc|package] [--class ready] [--limit 40]
         [--disc ELF] [--package ELF] [--tsv FILE]
@@ -28,6 +32,7 @@ Exit status: 0, or 2 on a usage error.
 from __future__ import annotations
 
 import argparse
+import bisect
 import collections
 import os
 import sys
@@ -36,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import verify_bodies as vb  # noqa: E402
 from ppu_elf import PpuElf, ElfError  # noqa: E402
+from ppu_modules import descriptor  # noqa: E402
 
 CLASSES = ("twin", "ready", "toc", "table", "unbounded", "parked")
 
@@ -108,6 +114,12 @@ def read_catalogue(path: str) -> list[int]:
         return sorted(int(line.split("\t", 1)[0], 16) for line in handle if line.startswith("0x"))
 
 
+def bounded_starts(catalogue: list[int], named: set[int], low: int, high: int) -> list[int]:
+    """The starts that size the functions: the catalogue's, and the other
+    functions the module descriptor names in the segment [low, high)."""
+    return sorted(set(catalogue) | {a for a in named if low <= a < high})
+
+
 def claimed(build: str) -> dict[int, tuple[str, int]]:
     """The addresses src/text claims in the build, with the file and the
     size of each."""
@@ -134,10 +146,13 @@ def parked_addresses(build: str, table: dict) -> set[int]:
 def triage(elf: PpuElf, starts: list[int], files: dict[int, tuple[str, int]], parked: set[int],
            stubs: frozenset[int] = frozenset()) -> list[dict]:
     start_set = set(starts) | set(stubs)
+    # a function also ends where a stub the linker put after it begins
+    bounds = sorted(start_set)
     spans = []
-    for index, address in enumerate(starts):
+    for address in starts:
         segment = elf.segment_for(address)
-        end = starts[index + 1] if index + 1 < len(starts) else segment.vaddr + segment.filesz
+        index = bisect.bisect_right(bounds, address)
+        end = bounds[index] if index < len(bounds) else segment.vaddr + segment.filesz
         end = min(end, segment.vaddr + segment.filesz)
         spans.append((address, end - address))
     accepted = {}
@@ -180,14 +195,18 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ElfError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
-    starts = read_catalogue(vb.CATALOGUES[args.build])
+    catalogue = read_catalogue(vb.CATALOGUES[args.build])
+    segment = elf.segment_for(catalogue[0])
+    starts = bounded_starts(catalogue, {a for a, _module in descriptor(elf)},
+                            segment.vaddr, segment.vaddr + segment.filesz)
     files = claimed(args.build)
-    stubs = vb.stub_set(elf, starts[0])
+    stubs = vb.stub_set(elf, catalogue[0])
     rows = triage(elf, starts, files, parked_addresses(args.build, vb.read_table(vb.TABLE)), stubs)
 
     counts = collections.Counter(r["class"] for r in rows)
-    print("%s: %d functions in the catalogue, %d claimed, %d to do"
-          % (args.build, len(starts), len(files), len(rows)))
+    print("%s: %d functions in the catalogue and %d more the module descriptor names, "
+          "%d claimed, %d to do" % (args.build, len(catalogue), len(starts) - len(catalogue),
+                                    len(files), len(rows)))
     print("   ".join("%s %d" % (kind, counts[kind]) for kind in CLASSES))
     shown = [r for r in rows if not args.kind or r["class"] == args.kind]
     if args.limit:

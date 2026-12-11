@@ -655,8 +655,6 @@ class Function:
     show which variables a round reads and what it leaves in them."""
 
     def __init__(self, rows: list, address: int, target: ppu_lift.Target):
-        # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
-        self.fast = any(t.split()[0] in ppu_lift.FAST_ONLY for _w, t in rows if t)
         try:
             self.build(rows, address, target, True)
         except Unknown:
@@ -664,6 +662,8 @@ class Function:
                 raise
             self.__dict__.clear()
             self.build(rows, address, target, False)
+        # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
+        self.fast = any(t.split()[0] in ppu_lift.FAST_ONLY for _w, t in rows if t)
 
     def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool) -> None:
         """Lift the function.  With `guards_too`, the test that only lets
@@ -1464,6 +1464,9 @@ def render_plan(fn: Function, plan) -> str | None:
         for n in nodes:
             for w in wrappers:
                 if n.kind != "K":
+                    if len(n.args) < 2:
+                        # a value on this path that has not the wrapper the others have
+                        raise Unknown("a variable that depends on the path")
                     n = n.args[1]
             inner.add((key(n), n))
         if len({k for k, _n in inner}) != 1:

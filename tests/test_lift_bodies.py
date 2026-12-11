@@ -34,13 +34,15 @@ FLOAT_08 = 0x3F4CCCCD               # 0.8f
 class FakeTarget:
     """The TOC base of each function and the TOC's entries, in memory."""
 
-    def __init__(self, bases, entries, file_tocs=()):
+    def __init__(self, bases, entries, file_tocs=(), arities=None):
         self.bases, self.entries, self.file_tocs = bases, entries, list(file_tocs)
+        self.arities, self.elf = arities or {}, None
 
     def entry(self, slot):
         return self.entries[slot]
 
     file_toc = ppu_lift.Target.file_toc
+    arity = ppu_lift.Target.arity
 
 
 def bl(at, target):
@@ -606,6 +608,33 @@ class BodyTextTest(unittest.TestCase):
         m.update(slots=[])
         self.assertIn("the package is not run for this source",
                       body_text.package_reason(m, self.ctx))
+
+    def test_the_callee_s_arity(self):
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "li r5,7"), (0, "stw r5,8(r3)"), (bl(a + 20, 0x10200), "bl 0x10200"),
+                (NOP, "nop"), (0, "addi r1,r1,112"), (0, "ld r0,16(r1)"), (0, "mtlr r0"),
+                (BLR, "blr")]
+        # the caller's own registers: the value it stored is in r5
+        _, found = codes(rows, a)
+        self.assertIn("{callee:10200}(p0, p1, 7);", found[0])
+        # the callee reads one: r5 is a temporary of the caller's
+        _, found = codes(rows, a, FakeTarget({}, {}, arities={0x10200: 1}))
+        self.assertIn("{callee:10200}(p0);", found[0])
+        self.assertTrue(any("{callee:10200}(p0, p1, 7);" in c for c in found))
+        # a variadic callee says nothing
+        _, found = codes(rows, a, FakeTarget({}, {}, arities={0x10200: 8}))
+        self.assertIn("{callee:10200}(p0, p1, 7);", found[0])
+        # the text says which registers were the caller's own
+        lifted = ppu_lift.lift(rows, a, FakeTarget({}, {}, arities={0x10200: 1}))
+        m = {"callees": [("sub_10200", 0x10200)],
+             "code": "extern void sub_10200(char *);\n\nvoid sub_10000(char *p0)\n{\n}\n"}
+        ctx = body_text.Context(set(), set(), 3, {0x10200: 1}.get)
+        said = body_text.arity_text(m, lifted, ctx)
+        self.assertEqual(len(said), 1)
+        self.assertIn("hands it one", said[0])
+        self.assertIn("wrote in `r5` is its own", said[0])
+        self.assertEqual(body_text.arity_text(m, lifted, body_text.Context(set(), set(), 3)), [])
 
     def test_a_call_through_an_import_stub(self):
         a = 0x10000
