@@ -205,6 +205,42 @@ class BlocksTest(unittest.TestCase):
                       "        x0 = (p1 | 0x10000);\n    }\n", code)
         self.assertIn("= x0;", code)
 
+    def test_a_load_through_a_variable(self):
+        # the paths load from addresses they disagree on, after they meet:
+        # one load, through the variable; the store reads that load
+        rows = program("lwz r4,16(r3)",
+                       "li r11,0",
+                       "lwz r0,8(r4)",
+                       "cmpwi cr7,r0,761",
+                       ("bne cr7,0x8", lambda at: bc(at, at + 8, False, CR7_EQ)),
+                       "lwz r11,0(r4)",
+                       "lwz r5,16(r11)",
+                       "stw r5,176(r3)",
+                       "blr")
+        fn, found = codes(rows)
+        self.assertEqual(set(fn.phis), {0})
+        self.assertIn("    x0 = 0;\n    if (", found[0])
+        self.assertIn("        x0 = v1;\n    }\n", found[0])
+        self.assertIn("= *(unsigned int const *)(x0 + 0x10);", found[0])
+
+    def test_a_value_set_before_another_if(self):
+        # the paths take the value by the first `if` and meet again before
+        # the second: each sets the variable where the first one parts them
+        rows = program("cmpwi cr7,r4,0",
+                       "li r5,1",
+                       ("beq cr7,0x10", lambda at: bc(at, ADDRESS + 0x10, True, CR7_EQ)),
+                       "li r5,2",
+                       "cmpwi cr6,r6,0",
+                       ("beq cr6,0x1c", lambda at: bc(at, ADDRESS + 0x1c, True, CR6_EQ)),
+                       "stw r6,8(r3)",
+                       "stw r5,4(r3)",
+                       "blr")
+        fn, found = codes(rows)
+        self.assertEqual(set(fn.phis), {0})
+        self.assertIn("    x0 = 1;\n    if (p1 != 0) {\n        x0 = 2;\n    }\n"
+                      "    if (p3 != 0) {\n", found[0])
+        self.assertIn("    *(unsigned int *)(p0 + 0x4) = x0;\n", found[0])
+
     def test_an_argument_that_depends_on_the_path(self):
         rows = program("cmpwi cr7,r4,0",
                        "mflr r0",
@@ -223,6 +259,18 @@ class BlocksTest(unittest.TestCase):
         self.assertEqual(set(fn.phis), {0})
         self.assertTrue(any("x0 = 1;" in c and "x0 = 2;" in c and "{callee:20000}(x0)" in c
                             for c in found))
+
+    def test_sixteen_bytes_copied(self):
+        # `lvx` and `stvx`: an address of two registers, the first r0 for none
+        rows = program("cmpwi cr7,r5,0",
+                       ("beqlr cr7", lambda at: bclr(True, CR7_EQ)),
+                       "lvx v0,r0,r4",
+                       "li r0,16",
+                       "stvx v0,r3,r0",
+                       "blr")
+        _fn, found = codes(rows)
+        self.assertIn("        *(vector unsigned int *)(p0 + 0x10) = "
+                      "*(vector unsigned int const *)(p1 + 0x0);\n", found[0])
 
 
 class PlansTest(unittest.TestCase):
@@ -550,6 +598,46 @@ class LoopsTest(unittest.TestCase):
         fn, found = codes(FIND)
         self.assertTrue(any("            return x2;\n        }\n        x2 += 4;\n    }\n"
                             "    return 0;\n" in c for c in found), found[:1])
+
+    def test_a_variable_set_after_a_loop(self):
+        # one path runs the loop and sets 3 before it, the other sets 7:
+        # the path from the loop sets the variable after it
+        rows = program("cmpwi cr7,r4,0",
+                       "li r5,7",
+                       ("beq cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, CR7_EQ)),
+                       "li r0,5",
+                       "li r5,3",
+                       "mtctr r0",
+                       "stw r4,0(r3)",
+                       ("bdnz 0x18", lambda at: bdnz(at, ADDRESS + 0x18)),
+                       "stw r5,4(r3)",
+                       "blr")
+        fn, found = codes(rows)
+        # numbered after the loop's own variable, the count
+        self.assertEqual(set(fn.phis), {1})
+        self.assertIn("    x1 = 7;\n    if (p1 != 0) {\n", found[0])
+        self.assertIn("        }\n        x1 = 3;\n    }\n"
+                      "    *(unsigned int *)(p0 + 0x4) = x1;\n", found[0])
+
+    def test_a_loop_that_starts_from_a_value_of_the_path(self):
+        # the pointer the loop walks starts four bytes on when p1 is not 0:
+        # the paths set the loop's own variable before it
+        rows = program("cmpwi cr7,r4,0",
+                       "mr r9,r3",
+                       ("beq cr7,0x10", lambda at: bc(at, ADDRESS + 0x10, True, CR7_EQ)),
+                       "addi r9,r3,4",
+                       "li r0,5",
+                       "mtctr r0",
+                       "stw r5,0(r9)",
+                       "addi r9,r9,8",
+                       ("bdnz 0x18", lambda at: bdnz(at, ADDRESS + 0x18)),
+                       "blr")
+        fn, found = codes(rows)
+        self.assertEqual(fn.loops[0].carried, {("r", 9): 1})
+        self.assertEqual(set(fn.phis), {1})
+        self.assertIn("    char *x1;\n    x1 = p0;\n    if (p1 != 0) {\n"
+                      "        x1 = (p0 + 0x4);\n    }\n", found[0])
+        self.assertIn("        *(unsigned int *)(x1 + 0x0) = p2;\n        x1 += 8;\n", found[0])
 
     def test_a_read_before_a_store_is_not_read_again(self):
         # each round reads the next of a list, then clears the field it read

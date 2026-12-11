@@ -140,26 +140,33 @@ strict aliasing rule off ([COMPILER.md](COMPILER.md#aliasing)).  With
 `lift --branches --work work/branch`, the chain takes the functions with
 conditional branches instead, and lifts them with
 [`ppu_branch.py`](../tools/ppu_branch.py): it cuts the function into
-basic blocks, lifts each path from the entry to a return, keeps the
+basic blocks, lifts each path from the entry to a return (up to 32, and
+32 through the body of a loop: `ppu_branch.MAX_PATHS`), keeps the
 function only when every block does the same on every path through it,
 and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a
 value the paths return after they meet.  Where the paths that meet at a
 block disagree on a value it reads - a stored value or its address, a
-side of a test, an argument of a call -, the block reads a variable,
-which each path sets at the end of the block it comes from: set before
-an `if` and again on one side when one path comes straight from the
-test, set on each side otherwise.  Statements both sides of an
-`if` end with are also tried once, after the `if`: the compiler copies a
-small block that runs to a return to the end of each path that reaches
-it, so the copies in the code can stand for one statement in the
-source.  A block the code jumps back
-to is a loop only when the jumps make a cycle: the compiler also puts a
+side of a test, an argument of a call, the address of a load -, the
+block reads a variable, which each path sets at the end of the last
+block before where no path with another value keeps going without
+setting it again: set before an `if` and again on one side when one path
+comes straight from the test, set on each side otherwise, set where an
+earlier `if` parts the paths when they meet again before the block, and
+after the loop on a path that comes from one.  Statements both sides of
+an `if` end with are also tried once, after the `if`: the compiler
+copies a small block that runs to a return to the end of each path that
+reaches it, so the copies in the code can stand for one statement in the
+source.  A block the code jumps back to is a loop only when the jumps
+make a cycle: the compiler also puts a
 rare branch after the return and jumps back from it to where the paths
 meet.  A loop is lifted apart.  The rest of the function sees it as one
 block; the paths of its body, from the block a round starts with, show
 the registers a round hands to the next - the loop's variables -, the
-value each starts from and the value a round leaves in it.  The loop is
+value each starts from and the value a round leaves in it.  A variable
+the paths to the loop start from different values is set on each of
+them before the loop, and one a round sets before it reads it needs no
+value to start from.  The loop is
 written as `do` ... `while` when its test ends the round (copied, it
 may end each branch of the round), as `while` when the test starts the
 round or when the test before the loop is the loop's own test on the
@@ -169,7 +176,14 @@ the frame: an address the code takes in it starts a local, written as a
 variable, or as a structure when the code reaches more than one field of
 it or the room up to the next is larger (both are tried, in every order
 of up to three locals), and an argument the code stores in its home and
-hands over by address is written `&p0`.  A call through a pointer -
+hands over by address is written `&p0` - the compiler may take the
+address before it stores the argument.  An argument of eight bytes the
+code stores in its home and reads a word at a time is a struct the
+caller passed by value, in one register.  A function with no frame
+keeps its locals below the stack pointer, in the 288 bytes the ABI
+leaves it there.  Sixteen bytes `lvx` loads and `stvx` stores, which
+the code only copies, are written as a `vector unsigned int`: the code
+does not show the type of their elements.  A call through a pointer -
 the descriptor's first word moved to the count register, its second
 into `r2` - is written as a call through a function pointer cast to the
 type the code shows (docs/ABI.md).  A float a call takes is in the next

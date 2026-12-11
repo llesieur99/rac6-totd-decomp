@@ -94,6 +94,18 @@ class FoldTest(unittest.TestCase):
         short = "    x = (a + b) * " + " + ".join("v%d" % i for i in range(20)) + ";"
         self.assertEqual(body_text.folded(short), body_text.fold(short))
 
+    def test_a_long_string_goes_on_in_literals_that_follow_each_other(self):
+        line = ('        sub_11280(p0, "invalid \'self\' in accessing variable '
+                '\'HeroDamage_Shot2_CriticalSpot\'", 0);')
+        self.assertEqual(body_text.fold(line), [
+            '        sub_11280(p0,',
+            '                  "invalid \'self\' in accessing variable "',
+            '                  "\'HeroDamage_Shot2_CriticalSpot\'",',
+            '                  0);'])
+        # a comma inside a string or a call does not part the arguments
+        self.assertEqual(body_text.call_args('a, "x, y", f(b, c), "q\\"r, s"'),
+                         ['a', '"x, y"', 'f(b, c)', '"q\\"r, s"'])
+
 
 class LiftTest(unittest.TestCase):
     def test_accessor(self):
@@ -403,6 +415,45 @@ class FrameTest(unittest.TestCase):
         _lifted, cs = codes(rows, a)
         self.assertTrue(any("    l0 = p1;\n" in c and "{callee:10200}(p0, 8, &l0);" in c
                             for c in cs))
+
+    def test_an_address_taken_before_the_home_is_stored(self):
+        a = 0x10000
+        # the compiler hands &p0 over, then stores p0 in its home
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "addi r4,r1,112"),
+                (0, "std r0,144(r1)"), (0, "li r5,2"), (0, "mr r0,r3"),
+                (0, "addi r3,r1,176"), (0, "sth r0,112(r1)"), (0, "sth r0,176(r1)"),
+                (bl(a + 36, 0x10200), "bl 0x10200"), (0, "ld r0,144(r1)"),
+                (0, "lhz r3,112(r1)"), (0, "addi r1,r1,128"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.homes, {0: "unsigned short"})
+        self.assertTrue(any("(unsigned short p0)" in c and "    l0 = p0;\n"
+                            "    {callee:10200}(&p0, &l0, 2);\n    return l0;" in c for c in cs))
+
+    def test_a_struct_passed_by_value(self):
+        a = 0x10000
+        # eight bytes in r4, stored in their home and read a word at a time
+        rows = [(0, "stdu r1,-112(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r4,168(r1)"),
+                (0, "std r0,128(r1)"), (0, "lwz r4,168(r1)"), (0, "lwz r5,172(r1)"),
+                (bl(a + 24, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "ld r0,128(r1)"),
+                (0, "addi r1,r1,112"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.homes, {1: "unsigned long long"})
+        self.assertTrue(any("struct {fn}_p1 {\n    unsigned int f_0;\n    unsigned int f_4;\n};" in c
+                            and "(int p0, struct {fn}_p1 p1)" in c
+                            and "{callee:10200}(p0, p1.f_0, p1.f_4);" in c for c in cs), cs[:1])
+
+    def test_a_home_that_is_never_stored(self):
+        rows = [(0, "stdu r1,-128(r1)"), (0, "addi r3,r1,176"), (0, "lwz r3,0(r3)"),
+                (0, "addi r1,r1,128"), (BLR, "blr")]
+        self.assertIsNone(codes(rows)[0])
+
+    def test_a_local_with_no_frame(self):
+        # below the stack pointer: the area a function with no frame may use
+        rows = rows_of("addi r9,r1,-16", "li r0,1", "clrldi r9,r9,32", "stw r0,-16(r1)",
+                       "lbz r3,0(r9)", "extsb r3,r3", "blr")
+        lifted, cs = codes(rows)
+        self.assertIsNone(lifted.frame)
+        self.assertTrue(any("    l0 = 1;\n" in c and "&l0" in c for c in cs), cs[:1])
 
     def test_the_link_registers_register_reused_for_a_local(self):
         a = 0x10000

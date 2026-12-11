@@ -52,6 +52,9 @@ STORES = {"stw": "unsigned int", "stb": "unsigned char", "sth": "unsigned short"
 # the same with the address the sum of two registers: `p[i]`
 LOADS_X = {m + "x": t for m, t in LOADS.items() if m != "lwa"}
 LOADS_X["lwax"] = "int"
+# sixteen bytes `lvx` loads and `stvx` stores: code that only copies them
+# does not show what they hold
+VECTOR = "vector unsigned int"
 STORES_X = {m + "x": t for m, t in STORES.items()}
 # a multiply-add of floats: the product of the first two operands, then the
 # third added or subtracted, and the whole negated for the `n` forms
@@ -131,8 +134,12 @@ HIDDEN = ' __attribute__((visibility("hidden")))'
 # the return address is saved, the home of the first argument, and the
 # fixed area at the bottom of a frame (the link area and the parameter area)
 LR_SAVE, TOC_SAVE, HOME, FIXED = 16, 40, 48, 112
+# the bytes below the stack pointer a function may use without a frame
+RED_ZONE = 288
+# the stores that put an argument in its home, at its start
+HOME_STORES = ("std", "stw", "sth", "stb")
 # the registers a call does not preserve
-VOLATILE = [("r", 0)] + [("r", i) for i in range(4, 13)] + [("f", i) for i in range(0, 14)]
+VOLATILE = [("r", 0)] + [("r", i) for i in range(4, 13)] + [("f", i) for i in range(0, 14)]     + [("v", i) for i in range(0, 20)]
 
 
 class Unknown(Exception):
@@ -300,6 +307,8 @@ def reg(s: str) -> tuple[str, int]:
         return ("r", int(s[1:]))
     if re.match(r"f\d+$", s):
         return ("f", int(s[1:]))
+    if re.match(r"v\d+$", s):
+        return ("v", int(s[1:]))
     raise Unknown("operand " + s)
 
 
@@ -477,8 +486,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     # area, from HOME on.
     frame, sp = None, 0
     homes = {}
+    early = set()           # arguments whose address is taken before their home is stored
     if start is not None and start.get("frame") is not None:
         frame, sp, homes = start["frame"], start["sp"], dict(start["homes"])
+        saved_at |= start.get("saved_at", set())    # the saves the code before made
     stack = Node("SB")
     descriptor = None       # the descriptor of a function called through a pointer
     mark = [0]              # where the events since the last call start
@@ -508,8 +519,16 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         i, rem = divmod(e - HOME, 8)
         return i if e >= HOME and rem == 0 and i < 8 else None
 
+    def inside(e):
+        """The argument whose home holds the byte at `e`, or None."""
+        return home(e - (e - HOME) % 8) if e >= HOME else None
+
     def local(e):
-        return frame is not None and FIXED - frame <= e < 0
+        # a function with no frame keeps its locals below the stack
+        # pointer, in the area the ABI leaves it there
+        if frame is None:
+            return -RED_ZONE <= e < 0
+        return FIXED - frame <= e < 0
 
     def get(r):
         if r not in regs:
@@ -598,7 +617,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             init = {r: regs.get(r) for r in sorted(loop["carried"])}
             snapshot = {"regs": dict(regs), "crs": dict(crs), "written": set(written),
                         "skip": ops[1:] == ["skip"], "frame": frame, "sp": sp,
-                        "homes": dict(homes)}
+                        "homes": dict(homes), "saved_at": set(saved_at)}
             events.append(("loop", int(ops[0]), init, snapshot))
             event_at.append(here)
             for r in loop["written"]:
@@ -707,6 +726,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             i = home(e)
             if i is not None and i in homes:
                 node = Node("AP", i)
+            elif i is not None and ahead(k, lambda m, o: m in HOME_STORES and o[1].endswith("(r1)")
+                                         and at(o[1]) == e):
+                node = Node("AP", i)        # the home stored just after
+                early.add(i)
             elif local(e):
                 node = Node("SA", e)
             else:
@@ -748,7 +771,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 continue
             i = home(e)
             if i is not None and i not in homes and val.kind == "P" and val.args[0] == i \
-                    and mn in ("stw", "std"):
+                    and mn in HOME_STORES:
                 homes[i] = STORES[mn]       # the argument whose address is taken
                 continue
             if not (local(e) or i in homes):
@@ -792,7 +815,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 written.add(r)
                 since.add(r)
                 continue
-            if not (local(e) or home(e) in homes):
+            if not (local(e) or inside(e) in homes):
                 raise Unknown("stack load")
             node = Node("L", LOADS[mn], stack, e)
             events.append(("load", node))
@@ -834,7 +857,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             continue
         # an entry of the file's own TOC: the address of a global, or a
         # float constant, on a doubleword
-        if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith(")")                 and get(mem(ops[1])[1]).kind == "FT":
+        if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith(")") \
+                and get(mem(ops[1])[1]).kind == "FT":
             d, b = mem(ops[1])
             e = get(b).args[0] + d
             if all(e != x for x, _k in file_slots):
@@ -869,6 +893,18 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             events.append(("store", STORES[mn], get(b), d, val))
             event_at.append(here)
             continue
+        elif mn in ("lvx", "stvx"):
+            # the address is the second register, plus the first unless it
+            # is r0, which reads as zero there
+            b = get(reg(ops[2])) if ops[1] == "r0" else Node("X", get(reg(ops[1])), get(reg(ops[2])))
+            if mn == "stvx":
+                events.append(("store", VECTOR, b, 0, get(reg(ops[0]))))
+                event_at.append(here)
+                continue
+            node = Node("L", VECTOR, b, 0)
+            events.append(("load", node))
+            event_at.append(here)
+            dst = reg(ops[0])
         elif mn in LOADS_X:
             node = Node("L", LOADS_X[mn], Node("X", get(reg(ops[1])), get(reg(ops[2]))), 0)
             events.append(("load", node))
@@ -1107,6 +1143,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         since.add(dst)
         if mn == "andi." or dot:
             crs["cr0"] = ("w", node, Node("K", 0))
+    if early - set(homes):
+        raise Unknown("stack address")
     if any(e[0] == "store" and e[1] == "PAIR" for e in events):
         raise Unknown("a doubleword of two words")
     if any(x.kind == "ROT" for e in events for a in e[1:] for x in nodes_in(a)):
@@ -2054,12 +2092,38 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
     for r in rets:
         starts |= {n.args[0] for n in nodes_in(r) if n.kind == "SA"}
     starts = sorted(starts)
-    stack = {}
+    stack, structs = {}, []
     for i, t in (homes or {}).items():
         roles.setdefault(i, t)
         param = roles[i] if roles[i] not in ("ptr", "load") else "char *"
         roles[("ap", i)] = ptr_name(param) + "*"
         stack[HOME + 8 * i] = "p%d" % i
+        # an argument of eight bytes the code reads part of: a struct the
+        # caller passed by value, in one register
+        h = HOME + 8 * i
+        part = {}
+        for e, t2 in accesses:
+            if h <= e < h + 8 and part.setdefault(e - h, t2) != t2 \
+                    and SIZES[part[e - h]] != SIZES[t2]:
+                return None
+        if not part or list(part) == [0] and SIZES[part[0]] == 8:
+            continue
+        if roles[i] != "unsigned long long" or any(
+                r + SIZES[t2] > r2 for (r, t2), r2 in zip(sorted(part.items()), sorted(part)[1:])) \
+                or max(r + SIZES[t2] for r, t2 in part.items()) > 8:
+            return None
+        tag = "{fn}_p%d" % i
+        lines, at = [], 0
+        for r, t2 in sorted(part.items()):
+            if r > at:
+                lines.append("char pad_%x[%d];" % (at, r - at))
+            lines.append("%sf_%x;" % (ptr_name(t2), r))
+            stack[h + r] = "p%d.f_%x" % (i, r)
+            at = r + SIZES[t2]
+        if at < 8:
+            lines.append("char pad_%x[%d];" % (at, 8 - at))
+        structs.append("struct %s {\n%s};\n" % (tag, "".join("    %s\n" % x for x in lines)))
+        roles[i], roles[("ap", i)] = "struct %s" % tag, "struct %s *" % tag
     fields = {s: {} for s in starts}
     for e, t in accesses:
         if e in stack:
@@ -2073,7 +2137,7 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
         if t == "char *":
             fields[owner][e - owner] = t
     bounds = starts[1:] + [area_end]
-    structs, decls = [], []
+    decls = []
     names = {s: "l%d" % k for k, s in enumerate(starts)}
     for s, end in zip(starts, bounds):
         f = fields[s]
@@ -2123,8 +2187,6 @@ def stack_choices(lifted: Lifted) -> list:
 
 
 def choices_of(frame, homes, events, values) -> list:
-    if frame is None:
-        return [None]
     starts = {n.args[0] for e in events for a in e[1:] for n in nodes_in(a) if n.kind == "SA"}
     for v in values:
         starts |= {n.args[0] for n in nodes_in(v) if n.kind == "SA"}

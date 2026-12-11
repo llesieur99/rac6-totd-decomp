@@ -98,11 +98,19 @@ def fold(line: str, cont: int | None = None) -> list[str]:
         return [lhs + " ="] + fold(rest)
     m = re.match(r"(\s*)(.*?\()(.*)(\);?)$", line)
     if m and ", " in m.group(3):
-        args = m.group(3).split(", ")
-        out = [m.group(1) + m.group(2) + args[0] + ","]
+        args = call_args(m.group(3))
         pad = " " * len(m.group(1) + m.group(2))
-        for i, x in enumerate(args[1:]):
-            out.append(pad + x + ("," if i < len(args) - 2 else m.group(4)))
+        out = []
+        for i, x in enumerate(args):
+            end = "," if i < len(args) - 1 else m.group(4)
+            # a string too long for its line goes on in literals that follow
+            # each other, which C joins: the same bytes
+            pieces = [x]
+            if len(pad + x + end) > 79 and re.fullmatch(r'"(?:[^"\\]|\\.)*"', x):
+                pieces = literal_pieces(x, 79 - len(pad), len(end))
+            for j, piece in enumerate(pieces):
+                out.append((m.group(1) + m.group(2) if i == j == 0 else pad) + piece
+                           + (end if j == len(pieces) - 1 else ""))
         if all(len(o) <= 79 for o in out):
             return out
     # break before a binary operator at the lowest depth, nearest the end;
@@ -134,6 +142,44 @@ def fold(line: str, cont: int | None = None) -> list[str]:
         rest = " " * (indent + 8) + line[i + 1:]
         return [line[:i]] + fold(rest)
     raise ValueError("cannot fold: %r" % line)
+
+
+def call_args(text: str) -> list[str]:
+    """The arguments of a call, split at the commas outside parentheses
+    and string literals."""
+    args, depth, quoted, start, i = [], 0, False, 0, 0
+    while i < len(text):
+        ch = text[i]
+        if quoted:
+            if ch == "\\":
+                i += 1
+            elif ch == '"':
+                quoted = False
+        elif ch == '"':
+            quoted = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif text.startswith(", ", i) and depth == 0:
+            args.append(text[start:i])
+            start = i + 2
+            i += 1
+        i += 1
+    return args + [text[start:]]
+
+
+def literal_pieces(literal: str, width: int, tail: int) -> list[str]:
+    """A string literal cut after its spaces into literals of at most
+    `width` characters, the last one with `tail` more after it."""
+    inner, pieces = literal[1:-1], []
+    while len(inner) + 2 + tail > width:
+        cut = inner.rfind(" ", 0, width - 2)
+        if cut <= 0:
+            raise ValueError("cannot fold: %r" % literal)
+        pieces.append('"%s"' % inner[:cut + 1])
+        inner = inner[cut + 1:]
+    return pieces + ['"%s"' % inner]
 
 
 def folded(line: str) -> list[str]:

@@ -481,9 +481,33 @@
 > with both: **231 bodies are promoted**, on the disc only.  The
 > controls fail on every file: the TOC slot moved and the vtable an
 > entry holds moved (0 of 272 each), and the callee moved, on each
-> deleting destructor (0 of 136).  The project had
-> 6,953 bodies on the disc, 740 of them matched in the
-> package too; the other 6,213 were claimed on the disc only.
+> deleting destructor (0 of 136).  The project had 6,953 bodies on the
+> disc then.
+>
+> **Variables where paths meet, and more of the stack** (11 December
+> 2026): where the paths that meet at a block disagree on a value it
+> reads, the lifter of code with branches also reaches the address of a
+> load: the block loads once, through a variable.  Each path sets the
+> variable at the end of the last block before where no path with
+> another value goes on without setting it again, and a path that comes
+> from a loop sets it after the loop ([GATES.md](GATES.md)).  A loop's
+> variable the paths to the loop start from different values is set on
+> each of them before the loop, and one a round sets before it reads it
+> needs no value to start from.  The lifter follows up to 32 paths
+> through a function.  It also reads sixteen bytes copied with `lvx` and
+> `stvx`, the address of an argument taken before the argument is stored
+> in its home, an argument of eight bytes read a word at a time - a
+> struct passed by value -, the locals of a function with no frame,
+> below the stack pointer, and the saved registers of a function in the
+> paths of its loops.  A string too long for a line of 79 columns goes on
+> in literals that follow each other, which C joins into the same bytes.
+> **342 bodies are promoted**, on the disc only.  The controls fail on
+> every body: the TOC slot moved and the entries changed (0 of 313
+> each), another constant (0 of 28), the test inverted (0 of 342), one
+> character of a string changed (0 of 5), without `-frename-registers`
+> (0 of 338) and without `-fno-strict-aliasing` (0 of 6).  The project
+> had 7,295 bodies on the disc, 740 of them matched in
+> the package too; the other 6,555 are claimed on the disc only.
 >
 > **Packed-word setters** (11 December 2026). Nine leaves write a 64-bit
 > word with a six-bit tag and a 58-bit payload. The payload can also be
@@ -495,7 +519,7 @@
 > Two further leaves return a condition bit. With POWER4 tuning, one
 > reproduces a floating-point comparison and the other a signed word
 > comparison in both builds ([COMPILER.md](COMPILER.md#condition-field-results)).
-> The project has **6,965 byte-exact bodies** on the disc, 752 of them
+> The project has **7,307 byte-exact bodies** on the disc, 752 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

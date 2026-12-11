@@ -30,10 +30,13 @@ it elsewhere than at a return make the module give up.
 A block is written once, so it must say the same thing on every path
 that reaches it.  Where the paths that meet at a block disagree on a
 value it reads (a phi), the block reads a variable instead, which each
-path sets in the block it comes from - the variable a source sets on
-each side of an `if` and reads after it (`Function.merge`); in a
-function with a loop, such a value makes the module give up, as does
-anything else the lifter does not know.
+path sets in the last block before where no other path would keep its
+own value - the variable a source sets on each side of an `if` and
+reads after it (`Function.merge`).  A path
+that comes from a loop sets it after the loop; the loop's own
+variables must still start from one value on every path that reaches
+the loop.  Anything else the lifter does not know makes the module give
+up.
 
 The variants are those of the straight-line lifter - the return, the
 arities of the calls, which loads get a local - and those of the
@@ -42,8 +45,9 @@ returns is written as an early return.  Where both sides of an `if` end
 with the same statements, the compiler may have copied one block to
 the end of each (a small block before a return is copied rather than
 jumped to): a variant writes those statements once, after the `if`
-(`hoisted`), and comes before the one that writes them twice.  They are screened against the
-retail bytes like the straight-line ones (`ppu_screen.py`).
+(`hoisted`), and comes before the one that writes them twice.  They
+are screened against the retail bytes like the straight-line ones
+(`ppu_screen.py`).
 
     python ppu_branch.py <eboot.elf> <disassembly.json> <address> [...]
 
@@ -66,7 +70,10 @@ from ppu_lift import Node, Unknown  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
 
 BLR_WORD = 0x4E800020
-MAX_PATHS = 8
+# the paths followed through a function, or through a loop's body: a
+# function of 32 is lifted in a few milliseconds, its variants written in
+# seconds to a minute
+MAX_PATHS = 32
 MAX_VARIANTS = 400
 # the plans a function renders before it gives up when none gives a
 # source: over 216 functions of the disc that give one, the first came
@@ -832,7 +839,8 @@ class Function:
         # the variables where paths meet: (the value on each path, "r" or "f")
         self.phis: dict[int, tuple[dict, str]] = {}
         self.unset: set[int] = set()    # those no path can set (`merge`)
-        self.collect = [] if not self.loops else None
+        self.bare: set[int] = set()     # loops' variables a round sets first
+        self.collect = []
         for p in ps:
             lifted = ppu_lift.lift(p["rows"], address, target, p["addrs"], end, ids, loops=info)
             self.take(lifted, p)
@@ -849,6 +857,13 @@ class Function:
             self.merge(collect)
         for loop in self.loops:
             self.lift_loop(loop, rows, target, ids, end, reach[loop.n])
+            # a variable of the loop the paths would set, which it does not keep
+            for v in set(loop.vids.values()) - set(loop.carried.values()):
+                if self.phis.pop(v, None) is not None:
+                    self.unset.discard(v)
+                    for b, evs in self.events.items():
+                        self.events[b] = [e for e in evs
+                                          if e[0] != "set" or e[1].args[0] != v]
         if sorted(self.calls) != list(range(len(self.calls))):
             raise Unknown("call ids")
         self.drop_tests()
@@ -920,8 +935,10 @@ class Function:
         Where the paths that meet at a block disagree on a value an event
         of it reads - a stored value, its address, a side of a test, an
         argument of a call -, the event reads a variable (`V`) instead,
-        and each path sets the variable at the end of the block it comes
-        from (a "set" event).  A load of the block whose address the
+        and each path sets the variable (a "set" event) at the end of the
+        last block before that it can: one no path with another value
+        goes through without setting it again after, and after what the
+        value reads.  A load of the block whose address the
         paths disagree on loads through a variable; what the code makes
         of the loaded value afterwards reads that one load.  The paths
         must agree on everything else."""
@@ -934,6 +951,8 @@ class Function:
                     if e[0] == "call":
                         call_at[e[1]] = b
         table: dict = {}
+        # numbered after the loops' variables, which share the names
+        first = 1 + max((v for loop in self.loops for v in loop.vids.values()), default=-1)
         first_use: dict[int, int] = {}
         needed: set[int] = set()        # the variables an event reads
 
@@ -946,7 +965,7 @@ class Function:
                 return Node("Z", unify(b, [(i, n.args[0]) for i, n in values], reg, need))
             k = tuple((i, key(n)) for i, n in values)
             if k not in table:
-                table[k] = len(table)
+                table[k] = first + len(table)
                 self.phis[table[k]] = (dict(values), reg)
                 first_use[table[k]] = b
             if need:
@@ -1013,6 +1032,17 @@ class Function:
                 else:
                     raise Unknown("a value that depends on the path")
             self.events[b] = out
+        # the values the paths start a loop's variables from: the variable
+        # itself, set on each path, when they disagree (`lift_loop`)
+        for b, loop in self.loop_at.items():
+            starts = [(i, e[2]) for i, (p, per, _calls) in enumerate(collect)
+                      for e in per.get(b, []) if e[0] == "loop"]
+            for r, v in sorted(loop.vids.items()):
+                values = [(i, again(regs.get(r), subst[i])) for i, regs in starts]
+                if any(n is None for _i, n in values) or len({key(n) for _i, n in values}) < 2:
+                    continue
+                self.phis[v] = (dict(values), r[0])
+                first_use[v] = b
         # the registers a call may take as arguments, which the paths reach
         # it with different values: a variable only a variant that passes
         # it needs
@@ -1032,24 +1062,62 @@ class Function:
                         continue
                     c[field] = dict(c[field])
                     c[field][j] = unify(b, values, reg, False)
-        # each path sets a variable in the block before the one that first
-        # reads it
+        # each path sets a variable at the end of the last block before the
+        # one that first reads it that every path through it agrees on, and
+        # after what the value reads
+        def late(n, between) -> bool:
+            """Whether n reads a load, a call or a loop of the blocks
+            `between`."""
+            loads, calls, loop = set(), set(), False
+            for b in between:
+                loop = loop or b in self.loop_at
+                for e in self.events.get(b, []):
+                    if e[0] == "load":
+                        loads.add(key(e[1]))
+                    elif e[0] == "call":
+                        calls.add(e[1])
+            return any(m.kind == "C" and m.args[0] in calls or m.kind == "L" and key(m) in loads
+                       or m.kind == "V" and loop for m in ppu_lift.nodes_in(n))
+
         sets: dict[int, dict] = {}
         for v, (values, _reg) in self.phis.items():
-            mine: dict[int, dict] = {}
+            through = {i: collect[i][0]["blocks"] for i in values}
+            value = {i: key(n) for i, n in values.items()}
+            # where each path may set it, the latest first: not in the way
+            # around a loop, which says nothing
+            where = {}
             for i, n in values.items():
-                blocks = collect[i][0]["blocks"]
+                blocks = through[i]
                 k = blocks.index(first_use[v])
-                old = mine.setdefault(blocks[k - 1], {}).get(v) if k else None
-                if k == 0 or old is not None and key(old) != key(n):
-                    if v in needed:
-                        raise Unknown("a variable that depends on the path")
-                    self.unset.add(v)   # a variant that reads it is refused
+                where[i] = [j for j in range(k - 1, -1, -1)
+                            if blocks[j] not in self.skips and not late(n, blocks[j + 1:k])]
+            at = {i: 0 for i in values}     # the place each path takes, in where[i]
+
+            def wrong(i) -> bool:
+                """Whether a path with another value goes through the block
+                path i sets it in and does not set it again after."""
+                b = through[i][where[i][at[i]]]
+                return any(value[o] != value[i] and b in through[o]
+                           and through[o].index(b) >= where[o][at[o]] for o in values)
+
+            ok = all(where.values())
+            while ok:
+                moved = [i for i in values if wrong(i)]
+                for i in moved:
+                    at[i] += 1
+                    ok = ok and at[i] < len(where[i])
+                if not moved:
                     break
-                mine[blocks[k - 1]][v] = n
-            else:
-                for b, vs in mine.items():
-                    sets.setdefault(b, {}).update(vs)
+            if not ok:
+                if v in needed:
+                    raise Unknown("a variable that depends on the path")
+                self.unset.add(v)   # a variant that reads it is refused
+                continue
+            for i, n in values.items():
+                b = through[i][where[i][at[i]]]
+                if b in self.loop_at:
+                    b += 1          # after the loop: a block of its own (`structure`)
+                sets.setdefault(b, {})[v] = n
         for b, vs in sets.items():
             self.events[b] = self.events.get(b, []) + [("set", Node("V", v), n)
                                                        for v, n in sorted(vs.items())]
@@ -1071,7 +1139,8 @@ class Function:
         first = snaps[0]
         start = {"regs": {}, "crs": {}, "written": set()}
         if first.get("frame") is not None:
-            start.update(frame=first["frame"], sp=first["sp"], homes=first["homes"])
+            start.update(frame=first["frame"], sp=first["sp"], homes=first["homes"],
+                         saved_at=set.intersection(*(sn["saved_at"] for sn in snaps)))
         for r, v in first["regs"].items():
             if all(r in sn["regs"] and key(sn["regs"][r]) == key(v) for sn in snaps):
                 start["regs"][r] = v
@@ -1124,6 +1193,11 @@ class Function:
                 values = {key(regs.get(r)): regs.get(r) for _w, e, regs, _wr in ends
                           if e[0] == "back"}
                 inits = {key(e[2].get(r)): e[2].get(r) for e, _rest, _regs in reach}
+                if len(inits) > 1 and v in self.phis and v not in self.unset:
+                    inits = {key(Node("V", v)): Node("V", v)}     # set on each path
+                elif None in inits.values() and v not in loop.first:
+                    # no value to start from: a round sets it before it reads it
+                    inits = {key(Node("V", v)): Node("V", v)}
                 if len(values) != 1 or len(inits) != 1 or None in values.values() \
                         or None in inits.values():
                     raise Unknown("a variable that depends on the path")
@@ -1147,6 +1221,10 @@ class Function:
         for _w, e, regs, _wr in ends:
             if e[0] in ("ret", "condret"):
                 vids_in([regs.get(("r", 3)), regs.get(("f", 1))], loop.first)
+        bare = {v for v in found if key(found[v][0]) == key(Node("V", v)) and v not in self.phis}
+        if bare & loop.first:
+            raise Unknown("a variable that depends on the path")
+        self.bare |= bare
         loop.middle = any(e[0] == "exit" and loop.latches.get(e[1]) is None
                           for _w, e, _r, _wr in ends)
         # the way out of the loop: the variables the code after it reads
@@ -1330,6 +1408,8 @@ class Function:
             if b in self.loop_at:
                 loop = self.loop_at[b]
                 out.append(("loop", loop.n, self.loop_items(loop, split)))
+                if b + 1 in self.events:
+                    out.append(("block", b + 1))      # what the paths set after it
                 b = loop.exit
                 continue
             block = self.blocks[b]
@@ -1650,7 +1730,9 @@ def render_plan(fn: Function, plan) -> str | None:
                             + loop_values)
     for loop in fn.loops:
         for r, v in loop.carried.items():
-            vtypes[v] = var_type(r, v, loop.init[v], roles, ptrloads, ctype)
+            # with no value to start from, the value a round leaves in it
+            start = loop.update[v] if v in fn.bare else loop.init[v]
+            vtypes[v] = var_type(r, v, start, roles, ptrloads, ctype)
             if v in shifted and vtypes[v] == "int":
                 vtypes[v] = "unsigned int"
     for v, (values, reg) in fn.phis.items():
@@ -1724,6 +1806,8 @@ def render_plan(fn: Function, plan) -> str | None:
         if (folded or loop.kind == "top") and loop.cond is not None:
             vids_in(loop.cond[1], first)
         for v in sorted(loop.carried.values()):
+            if key(loop.init[v]) == key(Node("V", v)):
+                continue            # set on each path, declared with the function
             if v not in first and (once or v not in loop.outer):
                 # no round reads the value it starts from, nor the code
                 # after a loop that may not run
@@ -1918,7 +2002,7 @@ def render_plan(fn: Function, plan) -> str | None:
     text = "\n".join(body)
     if any(re.search(r"\bx%d\b" % v, text) for v in fn.unset):
         return None                     # a variable the paths cannot set
-    body = ["    %sx%d;" % (ppu_lift.ptr_name(vtypes[v]), v) for v in sorted(fn.phis)
+    body = ["    %sx%d;" % (ppu_lift.ptr_name(vtypes[v]), v) for v in sorted(set(fn.phis) | fn.bare)
             if re.search(r"\bx%d\b" % v, text)] + body
     params = ppu_lift.params_of(roles, layout)
     for i, text in enumerate(params):
