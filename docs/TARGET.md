@@ -162,7 +162,7 @@ disc address of every function the repository's sources name or list:
 
 | evidence | meaning | rows |
 |---|---|---|
-| `body-gate` | the accepted source matches at both addresses | 740 (34 matched before the change of target, 257 leaves, 402 bodies written from source forms or by the lifter, 47 twins) |
+| `body-gate` | the accepted source matches at both addresses | 749 (34 matched before the change of target, 257 leaves, 402 bodies written from source forms or by the lifter, 47 twins, 9 packed-word setters) |
 | `call-site` | the callee of a body that matches in both builds, read at the same instruction | 101 (82 callees of the bodies written from source forms or by the lifter, 19 of the other bodies) |
 | `masked-identical` | the same instructions apart from the call displacements, paired uniquely or in order | 22 |
 | `shape` | the same instructions apart from the immediates, unique in each build | 1 |
