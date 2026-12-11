@@ -283,7 +283,9 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
                  for (a, _k), (_f, _c, lifted) in info.items() if lifted.file_toc is not None}
     result = ppu_screen.screen(cands, elf, sizes, args.work, args.cell, args.docker,
                                pads=pads, file_tocs=file_tocs) if cands else {}
-    second = second_candidates(info, result)
+    compare_fields = {a for a in chunk if any(text.startswith("mfocrf ")
+                                               for _, text in dis.get("%X" % a, []))}
+    second = second_candidates(info, result, compare_fields)
     if second:
         cands += second
         result.update(ppu_screen.screen(second, elf, sizes, args.work, args.cell, args.docker,
@@ -308,10 +310,11 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
 
 
-def second_candidates(info: dict, result: dict) -> list[tuple[int, str, str, str]]:
+def second_candidates(info: dict, result: dict, compare_fields=()) -> list[tuple[int, str, str, str]]:
     """The variants of the functions none of whose variants matched, again
     with the second flag sets: each `-O2` variant with the strict aliasing
-    rule off.  `info` is updated with them."""
+    rule off, and with POWER4 tuning for a copied condition field.
+    `info` is updated with them."""
     matched = {a for (a, _key), ok in result.items() if ok is True}
     second = []
     for (a, key), (flags, code, lifted) in list(info.items()):
@@ -320,9 +323,13 @@ def second_candidates(info: dict, result: dict) -> list[tuple[int, str, str, str
             flags = flags[:-len(ppu_lift.MINIMAL_TOC) - 1]
         if a in matched or flags not in ppu_lift.FLAG_SETS[:2]:
             continue
-        flags = flags + " " + ppu_lift.ALIASING + (" " + ppu_lift.MINIMAL_TOC if minimal else "")
-        info[(a, "a" + key)] = (flags, code, lifted)
-        second.append((a, "a" + key, flags, code))
+        options = [("a", ppu_lift.ALIASING)]
+        if a in compare_fields:
+            options.append(("t", ppu_lift.COMPARE_TUNE))
+        for prefix, option in options:
+            profile = flags + " " + option + (" " + ppu_lift.MINIMAL_TOC if minimal else "")
+            info[(a, prefix + key)] = (profile, code, lifted)
+            second.append((a, prefix + key, profile, code))
     return second
 
 
@@ -615,6 +622,10 @@ def controls_of(text: str) -> dict[str, str]:
                                      code, count=1)
         if changed != code:
             out["strings"] = head + sep + changed
+    tuned = re.sub(r"^( \* Flags    : [^\n]*?) " + re.escape(ppu_lift.COMPARE_TUNE) + r"(?= |$)",
+                   r"\1", head, count=1, flags=re.M)
+    if tuned != head:
+        out["tune"] = tuned + sep + code
     at_o2 = re.sub(r"^( \* Flags    : -O)1 ", r"\g<1>2 ", head, count=1, flags=re.M)
     if at_o2 != head:
         # the level is the file's: the same source at -O2 is refused
@@ -624,7 +635,7 @@ def controls_of(text: str) -> dict[str, str]:
 
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
-    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0}
+    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []

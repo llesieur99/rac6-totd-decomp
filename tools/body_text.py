@@ -18,7 +18,7 @@ import textwrap
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ppu_lift import ALIASING, FAST, MINIMAL_TOC, Lifted, float_literal  # noqa: E402
+from ppu_lift import ALIASING, COMPARE_TUNE, FAST, MINIMAL_TOC, Lifted, float_literal  # noqa: E402
 
 PASSES = {"hash": "its unique bytes", "hash-order": "its repeated bytes, in address order",
           "order": "its order", "shape": "its shape, the immediates masked",
@@ -885,6 +885,9 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
             hyp.append("The flag.  `-frename-registers` is the file's: the leaf's values sit in "
                        "the registers the renaming pass gives them, and the same source without "
                        "the flag fails (docs/COMPILER.md, the link register).")
+    if COMPARE_TUNE in m["flags"]:
+        hyp.append("The tuning. The compiler reproduces the comparison with POWER4 "
+                   "tuning. The original build options are unknown (docs/COMPILER.md).")
     if FAST in m["flags"]:
         hyp.append("The math.  `%s` is the file's: only that option makes the compiler "
                    "write %s, and the same source without it fails (docs/COMPILER.md, "

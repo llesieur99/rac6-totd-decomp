@@ -611,3 +611,20 @@ it compiles; the extent of a file takes it in.
 `ppu_branch.section_padding` gives the rule, for a match the screen did
 not measure.  The functions measured are all at `-O2`; the rule is not
 measured at `-O1`, and the tool applies it at `-O2` only.
+
+
+## Condition field results
+
+The two 24-byte leaves at `0x7580BC` and `0x79B2DC` compare two floats
+and two signed words, respectively. Each copies the selected condition
+register field with `mfocrf` and extracts the comparison bit as a
+zero-or-one result. The lifter recovers the C comparison when the field
+copy and extraction immediately follow the compare.
+
+In the published compiler's `config/rs6000/rs6000.md`, the set-condition
+expanders for these relations are disabled for `PROCESSOR_CELLPPU`.
+The default tuning produces 32 and 28 bytes for the two lifted sources.
+Changing only the tuning to `-mtune=power4` gives the 24 retail bytes in
+both builds. The screen tries this tuning for unmatched functions that
+read a condition field. The measurement establishes a reproducing option.
+The options used for the original translation units are unknown.

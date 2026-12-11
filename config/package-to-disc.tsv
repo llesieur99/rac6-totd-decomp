@@ -793,6 +793,7 @@ package	disc	alias	role	evidence
 0x007734FC	0x007480C0	sub_7734FC	accepted	body-gate
 0x00773520	0x007480E4	sub_773520	accepted	body-gate
 0x00773544	0x00748108	sub_773544	accepted	body-gate
+0x007834F8	0x007580BC	sub_7580BC	accepted	body-gate
 0x007838F4	0x007584B8	sub_7584B8	accepted	body-gate
 0x00783918	0x007584DC	sub_7584DC	accepted	body-gate
 0x00783B98	0x0075875C	sub_75875C	accepted	body-gate
@@ -858,6 +859,7 @@ package	disc	alias	role	evidence
 0x007C27A8	0x0079736C	sub_79736C	accepted	body-gate
 0x007C27B0	0x00797374	sub_797374	accepted	body-gate
 0x007C581C	0x0079A3E0	sub_7C581C	accepted	body-gate
+0x007C6718	0x0079B2DC	sub_79B2DC	accepted	body-gate
 0x007CBD64	0x007A0928	sub_7A0928	accepted	body-gate
 0x007CBDAC	0x007A0970	sub_7A0970	accepted	body-gate
 0x007CCFD4	0x007A1B98	sub_7A1B98	callee	call-site

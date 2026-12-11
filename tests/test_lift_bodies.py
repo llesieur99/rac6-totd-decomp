@@ -328,6 +328,29 @@ class InstructionsTest(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertFalse(any("return " in code for code in codes(rows_of(text, "blr"))[1]))
 
+    def test_materialized_comparison(self):
+        def result(cmp, mask, shift):
+            return self.returned(cmp, "mfocrf r3,%d" % mask,
+                                 "rlwinm r3,r3,%d,31,31" % shift, "blr")
+
+        self.assertIn("((int)p0 < (int)p1)", result("cmpw cr7,r3,r4", 1, 29))
+        self.assertIn("((unsigned int)p0 == (unsigned int)7)", result("cmplwi r3,7", 128, 3))
+        self.assertIn("((long long)p0 > (long long)p1)", result("cmpd cr2,r3,r4", 32, 10))
+        self.assertIn("(f0 > f1)", result("fcmpu cr7,f1,f2", 1, 30))
+        truncated = self.returned("clrldi r5,r3,32", "cmpld cr7,r5,r4", "mfocrf r3,1",
+                                  "rlwinm r3,r3,29,31,31", "blr")
+        self.assertIn("p0 & 0xffffffffULL", truncated)
+
+    def test_condition_word_requires_the_selected_comparison_bit(self):
+        for compare, mask, extract in [
+                ("cmpw cr6,r3,r4", 1, "rlwinm r3,r3,29,31,31"),
+                ("cmpw cr7,r3,r4", 2, "rlwinm r3,r3,29,31,31"),
+                ("cmpw cr7,r3,r4", 1, "rlwinm r3,r3,0,31,31"),
+                ("cmpw cr7,r3,r4", 1, "rlwinm r3,r3,29,30,31"),
+                ("cmpw cr7,r3,r4", 1, "rlwinm r4,r3,29,31,31")]:
+            with self.subTest(compare=compare, mask=mask, extract=extract):
+                self.assertIsNone(codes(rows_of(compare, "mfocrf r3,%d" % mask, extract, "blr"))[0])
+
     def test_merged_bits_need_a_branch(self):
         lifted, cs = codes(rows_of("fcmpu cr7,f1,f2", "cror 4*cr7+eq,4*cr7+lt,4*cr7+eq",
                                    "mfcr r3", "blr"))
@@ -984,11 +1007,20 @@ class ChainTest(unittest.TestCase):
         # each again with -mminimal-toc, after them: the indices of the
         # others stay
         minimal = [f + " " + ppu_lift.MINIMAL_TOC for f in ppu_lift.ALL_FLAG_SETS[:7]]
-        self.assertEqual(ppu_lift.ALL_FLAG_SETS[7:], minimal)
+        self.assertEqual(ppu_lift.ALL_FLAG_SETS[7:7 + len(minimal)], minimal)
         info = {(0x300, "000|k"): (minimal[0], "c", None), (0x300, "001|k"): (minimal[2], "c", None)}
         second = lift_bodies.second_candidates(info, {(0x300, "000|k"): False,
                                                       (0x300, "001|k"): False})
         self.assertEqual([f for _a, _k, f, _c in second], [minimal[3]])
+
+    def test_compare_tuning_requires_an_unmatched_field_read(self):
+        info = {(a, "k"): (ppu_lift.FLAGS, "code", None) for a in (1, 2, 3)}
+        second = lift_bodies.second_candidates(info, {(1, "k"): True}, {1, 2})
+        tuned = [(a, flags) for a, _, flags, _ in second if ppu_lift.COMPARE_TUNE in flags]
+        self.assertEqual(tuned, [(2, ppu_lift.FLAGS + " " + ppu_lift.COMPARE_TUNE)])
+        text = "/*\n * Flags    : %s -mminimal-toc\n */\n" % tuned[0][1]
+        control = lift_bodies.controls_of(text)["tune"]
+        self.assertEqual(control, text.replace(" " + ppu_lift.COMPARE_TUNE, ""))
 
     def test_the_level_control(self):
         text = ("/*\n * Address  : 0x00010000\n * Flags    : -O1 -falign-functions=4\n */\n"

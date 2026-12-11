@@ -79,8 +79,11 @@ FAST_FLAG_SETS = [FLAGS + " " + FAST, FLAGS + " -frename-registers " + FAST]
 # gives the function points into (docs/ABI.md); a function that reads one
 # is tried with it, and only with it
 MINIMAL_TOC = "-mminimal-toc"
+COMPARE_TUNE = "-mtune=power4"
+COMPARE_FLAG_SETS = [f + " " + COMPARE_TUNE for f in FLAG_SETS[:2]]
 ALL_FLAG_SETS = FLAG_SETS + SECOND_FLAG_SETS + FAST_FLAG_SETS
 ALL_FLAG_SETS += [f + " " + MINIMAL_TOC for f in ALL_FLAG_SETS]
+ALL_FLAG_SETS += COMPARE_FLAG_SETS + [f + " " + MINIMAL_TOC for f in COMPARE_FLAG_SETS]
 # the TOC pointer the compiler gives a file's own TOC: 0x8000 past its start
 FILE_TOC_REACH = 0x8000
 
@@ -315,9 +318,24 @@ def branch_target(word: int, at: int) -> int:
 
 
 # the compares, by mnemonic: the width and the signedness of the comparison
+PREDICATE_TYPES = {"w": "int", "lw": "unsigned int", "d": "long long",
+                 "ld": "unsigned long long", "f": "double"}
 COMPARES = {"cmpwi": "w", "cmpw": "w", "cmplwi": "lw", "cmplw": "lw",
             "cmpdi": "d", "cmpd": "d", "cmpldi": "ld", "cmpld": "ld",
             "fcmpu": "f", "fcmpo": "f"}
+
+
+def comparison_bit(mask, register, following):
+    """The condition field and relation of a one-bit extraction. The rotate
+    must overwrite the field copy so no other use can observe the raw bits."""
+    mn, ops = following
+    if mn != "rlwinm" or ops[:2] != [register, register] or ops[3:] != ["31", "31"]:
+        raise Unknown("a condition field used as a word")
+    # A left rotation puts PowerPC bit (shift - 1) into the low bit.
+    field, bit = divmod((int(ops[2]) - 1) % 32, 4)
+    if mask != (0x80 >> field) or bit == 3:
+        raise Unknown("a condition bit outside the comparison")
+    return "cr%d" % field, ("<", ">", "==")[bit]
 
 
 def long_conversions(rows: list) -> list:
@@ -883,6 +901,20 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                            0, get(reg(ops[0]))))
             event_at.append(here)
             continue
+        elif mn == "mfocrf":
+            if k == 0 or k + 1 >= len(insns) or insns[k - 1][0] not in COMPARES:
+                raise Unknown("a condition field without its comparison")
+            field, rel = comparison_bit(int(ops[1], 0), ops[0], insns[k + 1])
+            cmp_ops = insns[k - 1][1]
+            compared = cmp_ops[0] if cmp_ops[0].startswith("cr") else "cr0"
+            if compared != field or addrs[k - 1] + 4 != here or here + 4 != addrs[k + 1]:
+                raise Unknown("a condition field without its comparison")
+            kind, left, right = crs[field]
+            if kind in ("d", "ld"):
+                left, right = wide_operand(left), wide_operand(right)
+            node = Node("OP", "comparison", kind, rel, left, right)
+            dst = reg(ops[0])
+            insns[k + 1] = ("nop", [])
         elif mn == "li":
             node, dst = Node("K", int(ops[1], 0)), reg(ops[0])
         elif mn == "lis":
@@ -1490,6 +1522,9 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                         walk(a.args[2], "double")
                     elif isinstance(a, Node):
                         walk(a, "double" if double else "float")
+            elif op == "comparison":
+                for operand in n.args[3:]:
+                    walk(operand, PREDICATE_TYPES[n.args[1]])
             elif op in ("field64", "|64"):
                 walk(n.args[1], "unsigned long long")
                 if op == "|64":
@@ -1665,6 +1700,13 @@ def c_expr(n, ctx):
         return sel_text(n, ctx)
     if op == ">>s":
         return "((int)%s >> %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
+    if op == "comparison":
+        _, kind, rel, a, b = n.args
+        left, right = c_expr(a, ctx), c_expr(b, ctx)
+        if kind != "f":
+            t = PREDICATE_TYPES[kind]
+            left, right = "(%s)%s" % (t, left), "(%s)%s" % (t, right)
+        return "(%s %s %s)" % (left, rel, right)
     if op == "|64":
         return "(%s | %s)" % (c_expr(n.args[1], ctx), c_expr(n.args[2], ctx))
     if op == "field64":

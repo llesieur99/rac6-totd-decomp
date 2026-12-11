@@ -492,7 +492,10 @@
 > through TOC-adjusting stubs distinguish the copies (see the source
 > headers). The lifter also recovers a leaf that takes 16 bits from each
 > of four words and packs them into a 64-bit return value.
-> The project has **6,963 byte-exact bodies** on the disc, 750 of them
+> Two further leaves return a condition bit. With POWER4 tuning, one
+> reproduces a floating-point comparison and the other a signed word
+> comparison in both builds ([COMPILER.md](COMPILER.md#condition-field-results)).
+> The project has **6,965 byte-exact bodies** on the disc, 752 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
