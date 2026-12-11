@@ -130,6 +130,50 @@ class TocClaimTest(unittest.TestCase):
         self.assertIn("  .toc 0x88AA84 : { *(.toc) }\n", script)
         self.assertNotIn(".got", vb.linker_script(0x69888, {}))
 
+    def test_the_strings_are_placed(self):
+        claim = vb.parse_claim("x.c", toc_source(glob=" * Strings  : 0x10000768 (disc)"))
+        self.assertEqual(claim.strings, {"disc": 0x10000768})
+        script = vb.linker_script(0x69888, {}, 0x88FF38, 0x88AA84, strings=0x10000768)
+        self.assertIn("  .rodata 0x10000768 : { *(.rodata*) }\n", script)
+        self.assertNotIn(".rodata", vb.linker_script(0x69888, {}, 0x88FF38, 0x88AA84))
+        # a claim of the package gives the package's address too
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(
+                package=True, base=" * TOC      : 0x0088FF38 (disc) and 0x008AB078 (package)",
+                slot=" * Slot     : 0x0088AA84 (disc) and 0x008A5BC4 (package)",
+                glob=" * Strings  : 0x10000768 (disc)"))
+
+    def test_a_function_placed_by_its_descriptor(self):
+        claim = vb.parse_claim("x.c", toc_source(
+            glob=" * Function : `sub_13E10`, at 0x00013E10 (disc), its descriptor at 0x00859FB8"))
+        self.assertEqual(claim.descriptors, {"sub_13E10": (0x13E10, 0x859FB8)})
+        script = vb.linker_script(0x69888, {"sub_13E10": 0x13E10}, descriptors={"sub_13E10": 0x859FB8})
+        # the dot-alias at the code, the plain name at the descriptor
+        self.assertIn("  .sub_13E10 = 0x13E10;\n", script)
+        self.assertIn("  sub_13E10 = 0x859FB8;\n", script)
+        self.assertNotIn("  sub_13E10 = 0x13E10;\n", script)
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(
+                package=True, base=" * TOC      : 0x0088FF38 (disc) and 0x008AB078 (package)",
+                slot=" * Slot     : 0x0088AA84 (disc) and 0x008A5BC4 (package)",
+                glob=" * Function : `sub_13E10`, at 0x00013E10 (disc), its descriptor at 0x00859FB8"))
+
+    def test_a_file_toc_is_placed(self):
+        claim = vb.parse_claim("x.c", toc_source(glob=" * File TOC : 0x008570EC (disc)"))
+        self.assertEqual(claim.file_toc, {"disc": 0x8570EC})
+        script = vb.linker_script(0x69888, {}, 0x88FF38, 0x88AA84, file_toc=0x8570EC)
+        self.assertIn("  .toc1 0x8570EC : { *(.toc1) }\n", script)
+        self.assertNotIn(".toc1", vb.linker_script(0x69888, {}, 0x88FF38, 0x88AA84))
+        # it is reached through the TOC: the slot is given
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(base=None, slot=None,
+                                             glob=" * File TOC : 0x008570EC (disc)"))
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(
+                package=True, base=" * TOC      : 0x0088FF38 (disc) and 0x008AB078 (package)",
+                slot=" * Slot     : 0x0088AA84 (disc) and 0x008A5BC4 (package)",
+                glob=" * File TOC : 0x008570EC (disc)"))
+
     def test_the_entries_are_compared(self):
         self.assertEqual(vb.compare_toc(bytes.fromhex("42970000"), bytes.fromhex("42970000"), 0x88AA84), "")
         self.assertEqual(vb.compare_toc(bytes.fromhex("4297000042970000"), bytes.fromhex("4297000042980000"),

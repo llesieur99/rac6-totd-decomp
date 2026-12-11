@@ -18,7 +18,7 @@ import textwrap
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ppu_lift import ALIASING, Lifted, float_literal  # noqa: E402
+from ppu_lift import ALIASING, FAST, Lifted, float_literal  # noqa: E402
 
 PASSES = {"hash": "its unique bytes", "hash-order": "its repeated bytes, in address order",
           "order": "its order", "shape": "its shape, the immediates masked",
@@ -32,12 +32,24 @@ WIDTH = {"unsigned int": "32-bit", "int": "32-bit", "unsigned char": "byte",
 NBSP = chr(160)
 
 
+# the string literals of the function being written: address -> text; and
+# the functions whose address it takes: descriptor -> name
+LITERALS: dict[int, str] = {}
+FUNCTIONS: dict[int, str] = {}
+
+
 class Context:
     """What the text needs from the build: its stubs, which of them are
     import stubs, and how many TOC bases its module descriptor gives."""
 
     def __init__(self, stubs: set[int], imports: set[int], bases: int):
         self.stubs, self.imports, self.bases = stubs, imports, bases
+
+
+def c_text(text: str) -> str:
+    """A string literal of C, as the code writes it."""
+    escapes = {'"': '\\"', "\\": "\\\\", "\n": "\\n", "\t": "\\t"}
+    return '"' + "".join(escapes.get(c, c) for c in text) + '"'
 
 
 def what(t: str) -> str:
@@ -203,6 +215,10 @@ def node_text(n, depth: int = 0) -> str:
         return node_text(n.args[0], depth)
     if k == "C":
         return "the result of the %s call" % ORD[n.args[0]]
+    if k == "G" and n.args[0] in LITERALS:
+        return "the string `%s`" % c_text(LITERALS[n.args[0]])
+    if k == "G" and n.args[0] in FUNCTIONS:
+        return "the address of the function `%s`" % FUNCTIONS[n.args[0]]
     if k == "G":
         return "the address of the global `g_%08X`" % n.args[0]
     if k == "KF":
@@ -218,6 +234,20 @@ def node_text(n, depth: int = 0) -> str:
                 texts.append(t)
         return "a value computed from %s" % listed(texts) if texts else "a value"
     return "a value"
+
+
+def arg_nodes(c, types: str) -> list:
+    """A call's arguments in the order of its prototype's types: an integer
+    in the register of its slot, a float in the next floating point one
+    (ppu_lift.call_args)."""
+    out, nf = [], 0
+    for k, t in enumerate(x.strip() for x in types.split(",")):
+        if t in ("float", "double"):
+            out.append(c["fsnap"][nf])
+            nf += 1
+        else:
+            out.append(c["snap"][k])
+    return out
 
 
 def base_text(b, depth: int = 0) -> str:
@@ -236,6 +266,10 @@ def base_text(b, depth: int = 0) -> str:
         return "the member 0x%X bytes into %s" % (b.args[1], base_text(b.args[0], depth + 1))
     if b.kind == "C":
         return "the object the %s call returns" % ORD[b.args[0]]
+    if b.kind == "G" and b.args[0] in LITERALS:
+        return "the string `%s`" % c_text(LITERALS[b.args[0]])
+    if b.kind == "G" and b.args[0] in FUNCTIONS:
+        return "the function `%s`" % FUNCTIONS[b.args[0]]
     if b.kind == "G":
         return "the global `g_%08X`" % b.args[0]
     return "an object"
@@ -314,15 +348,16 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
             # the type the code casts the pointer to, the calls in their order
             types = POINTER_CALL.findall(code)[sum(x.get("fnptr") is not None
                                                    for x in calls[:calls.index(c)])]
-            callee, n = None, 0 if types == "void" else types.count(",") + 1
+            callee = None
         else:
             callee = names[c["target"]]
-            proto = re.search(r"^extern .*?\b%s\((.*)\);$" % re.escape(callee), code, re.M)
-            n = 0 if proto.group(1) == "void" else proto.group(1).count(",") + 1
+            types = re.search(r"^extern .*?\b%s\((.*)\);$" % re.escape(callee), code,
+                              re.M).group(1)
+        n = 0 if types == "void" else types.count(",") + 1
         if n == 0:
             args = "nothing"
         else:
-            items = [node_text(c["snap"][j]) for j in range(n)]
+            items = [node_text(x) for x in arg_nodes(c, types)]
             args = items[0] if n == 1 else "%s arguments: %s" % (
                 num(n), " and ".join(items) if n == 2 else "; ".join(items[:-1]) + "; and " + items[-1])
         sentences.append("It%s calls %s and passes it %s." % (
@@ -572,6 +607,8 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
     insn = re.sub(r"(-?\d+)\(r2\)", lambda x: ("-0x%X" % -disp if disp < 0 else "0x%X" % disp)
                   + "(r2)", insn)
     n = len(m["slots"])
+    if m.get("file_toc") is not None:
+        return file_toc_text(m, insn, ctx)
     kinds = []
     if m["globals"]:
         kinds.append("an entry that holds the address of a global is relocated to the global, "
@@ -579,6 +616,18 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
     if "KF" in m.get("kinds", []):
         kinds.append("an entry that holds a constant is the constant itself, so the literal of "
                      "the source is checked bit for bit")
+    if m.get("functions"):
+        kinds.append("an entry that holds the address of a function holds its descriptor's - "
+                     "in C, the function's name - and the link places the name at the "
+                     "descriptor the disc has for it, the `Function` line; the gate checks that "
+                     "this descriptor's first word is the function's code and its second a TOC "
+                     "base")
+    if m.get("literals"):
+        kinds.append("an entry that holds the address of a string is relocated to the literal "
+                     "of the source, which the compiler writes with the file's other strings, "
+                     "each on eight bytes, in the order of their first use; the link places "
+                     "them at 0x%X, the `Strings` line, and the gate compares their bytes with "
+                     "the disc's" % m["strings"])
     return ("The function reads %s, the first time with `%s`.  The base is the module "
             "descriptor's for this function - %s - and the gate checks "
             "it; the slot is the base plus the displacement.  The compiler writes %s four-byte "
@@ -591,6 +640,36 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
                "one" if n == 1 else num(n), "entry" if n == 1 else "entries",
                "it" if n == 1 else "them", "entry" if n == 1 else "entries",
                "; ".join(kinds)))
+
+
+def file_toc_text(m: dict, insn: str, ctx: Context) -> str:
+    """The section on the TOC of a function that reads its file's own TOC
+    (-mminimal-toc); `insn` is the instruction that reads the pointer."""
+    entries = m["file_slots"]
+    n = len(entries)
+    kinds = []
+    if m["globals"]:
+        kinds.append("an entry that holds the address of a global is relocated to the global, "
+                     "which the link places at its disc address")
+    if any(k == "KF" for _e, k in entries):
+        kinds.append("an entry that holds a float constant is the constant itself, its bits "
+                     "and four bytes of zeros, so the literal of the source is checked bit "
+                     "for bit")
+    return ("The function reads one entry of the TOC, with `%s`: the pointer to its file's "
+            "own TOC.  The base is the module descriptor's for this function - %s - and the "
+            "gate checks it; the slot is the base plus the displacement.  With "
+            "-mminimal-toc the compiler writes the file's entries in a section of the "
+            "file's own (`.toc1`), in the order of their first use, a global's address on "
+            "four bytes and a float on eight, and in the TOC one entry for the file, the "
+            "address 0x8000 past their start (`.tc32`).  The code reads %s there, through "
+            "the pointer, from -0x8000 on: they are the first of the file's.  The link "
+            "places the TOC entry at the slot and the file's TOC at 0x%X, the `File TOC` "
+            "line, and the gate compares the bytes of both with the disc's: the pointer "
+            "is the disc's, and %s."
+            % (insn, "the disc's only one" if ctx.bases == 1 else
+               "one of the disc's %s" % num(ctx.bases),
+               "one entry" if n == 1 else "%s entries" % num(n), m["file_toc"],
+               "; ".join(kinds) if kinds else "the entries hold what the disc's hold"))
 
 
 def package_reason(m: dict, ctx: Context) -> str:
@@ -665,15 +744,30 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                       "the first of the %s TOC entries it reads" % num(n_slots))]
     for gaddr in m["globals"]:
         lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (gaddr, gaddr))
+    for fname, fn, desc in m.get("functions", []):
+        lines.append(" * Function : `%s`, at 0x%08X (disc), its descriptor at 0x%08X"
+                     % (fname, fn, desc))
+    if m.get("literals"):
+        lines.append(" * Strings  : 0x%08X (disc), the file's string literals" % m["strings"])
+    if m.get("file_toc") is not None:
+        lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)"
+                     % m["file_toc"])
     lines += [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
               " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
               " *            generation",
               " * Flags    : " + m["flags"]]
     res = "**byte-exact on the disc**, the target.  The %d bytes at 0x%08X are reproduced" % (
         size, a)
-    res += (", and the linked TOC %s what the disc's %s at 0x%08X."
-            % ("entry holds" if n_slots == 1 else "entries hold",
-               "holds" if n_slots == 1 else "hold", m["slots"][0])) if n_slots else "."
+    if n_slots:
+        res += (", %sthe linked TOC %s what the disc's %s at 0x%08X"
+                % ("" if m.get("literals") or m.get("file_toc") is not None else "and ",
+                   "entry holds" if n_slots == 1 else "entries hold",
+                   "holds" if n_slots == 1 else "hold", m["slots"][0]))
+    if m.get("literals"):
+        res += ("%s the linked strings are the disc's bytes at 0x%08X"
+                % ("," if m.get("file_toc") is not None else " and", m["strings"]))
+    res += (" and the linked file's TOC is the disc's bytes at 0x%08X." % m["file_toc"]
+            if m.get("file_toc") is not None else ".")
     lines.append(" * Result   : " + wrap(res, len(" * Result   : "), rest=" *            "))
     lines += [" *", " * The proof", " * ---------"]
     entries = "entry" if n_slots == 1 else "entries"
@@ -706,6 +800,12 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     lines += [" *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name,
               " *     disc: match: %d bytes at 0x%X" % (size, a)
               + (", and its TOC entries at 0x%X" % m["slots"][0] if n_slots else "")]
+    if m.get("literals"):
+        lines[-1] += ","
+        lines.append(" *       and its strings at 0x%X" % m["strings"])
+    if m.get("file_toc") is not None:
+        lines[-1] += ","
+        lines.append(" *       and its file's TOC at 0x%X" % m["file_toc"])
     lines += [" *", " * What the code does", " * ------------------", " * " + para(does)]
     # the extent
     if m.get("branches"):
@@ -770,6 +870,12 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
             hyp.append("The flag.  `-frename-registers` is the file's: the leaf's values sit in "
                        "the registers the renaming pass gives them, and the same source without "
                        "the flag fails (docs/COMPILER.md, the link register).")
+    if FAST in m["flags"]:
+        hyp.append("The math.  `%s` is the file's: only that option makes the compiler "
+                   "write %s, and the same source without it fails (docs/COMPILER.md, "
+                   "fast math)." % (FAST, "a `fsel` for a conditional expression"
+                                    if "?" in m["code"] else "a square root in line, "
+                                    "with no call for the cases it cannot compute"))
     structs = sorted(set(re.findall(r"^struct (\w+) \{$", m["code"], re.M)))
     if structs:
         hyp.append("The types.  The widths of the loads and stores are the code's, and a "
@@ -825,6 +931,12 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    % ("s" if many else "", "Their" if many else "Its",
                       "s are" if many else " is", "each is" if many else "it is",
                       "any" if many else "it", "their" if many else "its", "es" if many else ""))
+    if m.get("functions"):
+        many = len(m["functions"]) > 1
+        hyp.append("The function%s whose address the code takes.  %s type%s not known: "
+                   "`void (void)` is written, and the address of a function is the same "
+                   "whatever its type." % ("s" if many else "", "Their" if many else "Its",
+                                           "s are" if many else " is"))
     if LOCAL.search(m["code"]):
         hyp.append("The locals.  Each address the code takes in its frame starts one local, "
                    "and the loads and stores from there up to the next are its fields; a "
@@ -833,8 +945,9 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "the order of their declarations shows only between locals of one size.  "
                    "Their types and names are not known.")
     if "KF" in m.get("kinds", []):
-        hyp.append("The constants.  `lfs` loads a single-precision float from the TOC; the "
-                   "literal is written as a `float`, and the gate compares the entry's bits.")
+        hyp.append("The constants.  `lfs` loads a single-precision float from the %s; the "
+                   "literal is written as a `float`, and the gate compares the entry's bits."
+                   % ("file's own TOC" if m.get("file_toc") is not None else "TOC"))
     if info["stores"] >= 2:
         hyp.append("The order of the stores.  The compiler's scheduler moves stores: the source "
                    "writes them in an order that gives the retail one, which need not be the "
@@ -868,6 +981,10 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
 def body_file(name: str, m: dict, lifted: Lifted, first_toc: str | None,
               ctx: Context) -> tuple[str, str]:
     """(the file's text, its title); ValueError when a line is over 79."""
+    LITERALS.clear()
+    LITERALS.update({int(g, 16): t for g, t in m.get("literals", {}).items()})
+    FUNCTIONS.clear()
+    FUNCTIONS.update({desc: fname for fname, _fn, desc in m.get("functions", [])})
     text, title = header(name, m, lifted, first_toc, ctx)
     full = text + "\n" + style(m["code"])
     long_lines = [line for line in full.splitlines() if len(line) > 79]

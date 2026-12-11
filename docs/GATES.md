@@ -46,12 +46,34 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
   ([ABI.md](ABI.md#the-stub-groups-and-the-import-stubs)); until 8
   December 2026 it used the table alone;
 * a function that reads the TOC is linked with its TOC entries at the
-  slot its code reads (the header's `Slot` line) and with the TOC base
+  slot its code reads (the header's `Slot` line), the file's entries in
+  the order the compiler writes them from that slot - the lowest of them
+  when the code reads them in another order - and with the TOC base
   (`TOC`) the SDK's linker would give it, the start of the output `.got`
   plus `0x8000`.  The base must be the one the module descriptor gives
   the function, and the slot within its reach; the linked entries are
   compared with the retail ones, and a global the entry holds is placed
   like a callee (`Global`);
+* a function whose address the code takes is the address of its
+  descriptor: the header's `Function` line gives the function's code
+  and the descriptor the disc has for it, the link places the function's
+  name there - and its dot-alias, which a call names, at its code -, and
+  the gate checks that the descriptor's first word is that code and its
+  second a TOC base of the module descriptor (the disc only);
+* a file's string literals are its read-only data: the compiler writes
+  them in the order of their first use, each on eight bytes, the room
+  after it filled with NULs, as the disc has them.  The header's
+  `Strings` line gives the address of the first; the link places the
+  file's read-only data there, so the TOC entries hold the strings'
+  addresses, and the gate compares the linked strings, byte for byte,
+  with the disc's;
+* a file built with `-mminimal-toc` keeps its entries in a TOC of its
+  own (docs/ABI.md), and its one TOC entry is the pointer to them,
+  `0x8000` past their start.  The header's `File TOC` line gives the
+  start; the link places the file's `.toc1` there, so the TOC entry at
+  the slot holds the disc's pointer, and the gate compares the linked
+  entries, byte for byte, with the disc's: the globals' addresses and
+  the float constants;
 * every byte of the extent is compared, and a body of another size
   fails;
 * a C++ file (`.cpp`) claims its functions **by symbol**, since one
@@ -102,7 +124,7 @@ python tools/lift_bodies.py lift --cell <root> --docker <image> --class toc --cl
 python tools/lift_bodies.py drafts
 python tools/verify_bodies.py --disc-only --src work/lift/drafts --tsv work/lift/gate.tsv
 python tools/lift_bodies.py controls
-python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test>
+python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings>
 python tools/lift_bodies.py write
 ```
 
@@ -140,8 +162,15 @@ of up to three locals), and an argument the code stores in its home and
 hands over by address is written `&p0`.  A call through a pointer -
 the descriptor's first word moved to the count register, its second
 into `r2` - is written as a call through a function pointer cast to the
-type the code shows (docs/ABI.md).  A loop inside another, a jump
-through the count register, a jump table, or a value of the stack
+type the code shows (docs/ABI.md).  A float a call takes is in the next
+floating point register and leaves its slot's integer register unused,
+and a float a call returns is in `f1`; a conversion between a float and
+an integer goes through a slot of the stack, which the lifter reads as
+the conversion (docs/ABI.md).  A function with a `fsel` or a square root
+in line is tried with `-ffast-math`, and only with it
+(docs/COMPILER.md, fast math), and a function that reads its file's own
+TOC with `-mminimal-toc` (docs/COMPILER.md, the minimal TOC).  A loop inside another, a jump through
+the count register, a jump table, or another value of the stack
 outside the frame's locals and the arguments' homes makes the lifter
 give up.  The screen compiles each
 function in a section of its own, as alone in its file: at `-O2` the
@@ -154,7 +183,10 @@ screen did not measure).  `drafts` sets aside, with the reason, what
 the chain does not claim, and writes the others as drafts.  The gate
 decides: `controls` writes the negative controls it must refuse on every
 file - for a function with branches, the relation of its first test,
-or of its loop's test, reversed too - and `write` turns only the drafts
+or of its loop's test, reversed too; for a function with strings, one
+character of a string changed, which leaves the code and the TOC entries
+as they are, so that only the comparison of the strings refuses it -
+and `write` turns only the drafts
 it matched into files of src/text, with their header and explanations
 ([`body_text.py`](../tools/body_text.py)), and the rows of the table of
 [src/README.md](../src/README.md).  The decoded instructions and the

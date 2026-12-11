@@ -100,6 +100,14 @@ class Claim:
     # first TOC entry, when the function reads the TOC
     toc: dict[str, int] = field(default_factory=dict)
     slot: dict[str, int] = field(default_factory=dict)
+    # build -> the address of the file's string literals, when it has some
+    strings: dict[str, int] = field(default_factory=dict)
+    # build -> the start of the file's own TOC (-mminimal-toc), when it
+    # keeps one
+    file_toc: dict[str, int] = field(default_factory=dict)
+    # alias -> (code, descriptor): a function whose address the code takes,
+    # placed by its descriptor (the disc only)
+    descriptors: dict[str, tuple[int, int]] = field(default_factory=dict)
     # the function's symbol, when the file claims its functions by symbol
     # (a C++ file: one definition can compile to several functions)
     symbol: str | None = None
@@ -123,6 +131,9 @@ PACKAGE = re.compile(r"^\s*\*\s*Package\s*:\s*[A-Z]{4}\d{5} v\d\d\.\d\d, at (" +
 CALLEE = re.compile(r"^\s*\*\s*(?:Callee|Global)\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
 TOC_BASE = re.compile(r"^\s*\*\s*TOC\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
 TOC_SLOT = re.compile(r"^\s*\*\s*Slot\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+FUNCTION = re.compile(r"^\s*\*\s*Function\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\), its descriptor at (" + HEX + r")", re.M)
+STRINGS = re.compile(r"^\s*\*\s*Strings\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+FILE_TOC = re.compile(r"^\s*\*\s*File TOC\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
 # a TOC displacement is a signed 16-bit offset from the base
 TOC_REACH = 0x8000
 FLAGS = re.compile(r"^\s*\*\s*Flags\s*:\s*(.+?)\s*$", re.M)
@@ -185,9 +196,29 @@ def parse_claim(name: str, text: str) -> Claim:
             raise ClaimError("the TOC base and the slot are not given for the disc")
         if claim.package is not None and "package" not in claim.toc:
             raise ClaimError("the package is claimed, but its TOC base and slot are not given")
+    for alias, code_addr, desc in FUNCTION.findall(head):
+        claim.descriptors[alias] = (int(code_addr, 16), int(desc, 16))
+    if claim.descriptors and claim.package is not None:
+        raise ClaimError("a function placed by its descriptor is placed on the disc only")
+    strings = STRINGS.search(head)
+    if strings:
+        claim.strings["disc"] = int(strings.group(1), 16)
+        if strings.group(2):
+            claim.strings["package"] = int(strings.group(2), 16)
+        if claim.package is not None and "package" not in claim.strings:
+            raise ClaimError("the package is claimed, but its strings' address is not given")
+    file_toc = FILE_TOC.search(head)
+    if file_toc:
+        claim.file_toc["disc"] = int(file_toc.group(1), 16)
+        if file_toc.group(2):
+            claim.file_toc["package"] = int(file_toc.group(2), 16)
+        if claim.package is not None and "package" not in claim.file_toc:
+            raise ClaimError("the package is claimed, but its file's TOC is not placed")
+        if "disc" not in claim.toc:
+            raise ClaimError("a file's own TOC is reached through the TOC: its slot is not given")
     defined = set(DEFINITION.findall(code))
     called = set(CALL.findall(code)) - defined
-    missing = sorted(called - set(claim.callees))
+    missing = sorted(called - set(claim.callees) - set(claim.descriptors))
     if missing:
         raise ClaimError("the code calls %s, which the header does not place" % ", ".join(missing))
     if claim.package is not None:
@@ -258,7 +289,10 @@ def read_claims(src: str, names: list[str] | None = None) -> tuple[list[Claim], 
 # ---------------------------------------------------------------- the link step
 def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
                   slot: int | None = None,
-                  sections: list[tuple[str, int, int]] | None = None) -> str:
+                  sections: list[tuple[str, int, int]] | None = None,
+                  strings: int | None = None,
+                  descriptors: dict[str, int] | None = None,
+                  file_toc: int | None = None) -> str:
     """A minimal script: the body at its address, the callees at theirs.
 
     With `sections` - (symbol, address, size) for each function a file
@@ -266,21 +300,40 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
     address, and the file's other code after the last of them.
 
     GCC 4.1 calls an undefined function through a dot-alias, so each callee
-    is placed under both names.
+    is placed under both names.  A function whose address the code takes
+    is the address of its descriptor, so with `descriptors` its plain name
+    is placed there, and only its dot-alias at its code.
 
     With a TOC base and a slot, the function's TOC entries are placed at
     the slot, and the TOC base is the retail one.  The SDK's linker takes
     the base 0x8000 past the start of the output's .got, so an empty .got
     is placed there; the entries the compiler writes for the file (`.tc32`,
     four bytes each, in the order of their first use) follow one another
-    from the slot."""
+    from the slot.
+
+    With the address of the strings, the file's read-only data - its
+    string literals, which the compiler writes in the order of their
+    first use, each on eight bytes - are placed there.
+
+    With the start of the file's own TOC (-mminimal-toc), its entries are
+    placed there: the compiler writes them in a section of the file's own,
+    `.toc1`, and the one entry it writes in the TOC is the pointer to
+    them, 0x8000 past their start."""
     lines = ["SECTIONS", "{"]
+    descriptors = descriptors or {}
     for name in sorted(symbols):
         lines.append("  .%s = 0x%X;" % (name, symbols[name]))
-        lines.append("  %s = 0x%X;" % (name, symbols[name]))
+        if name not in descriptors:
+            lines.append("  %s = 0x%X;" % (name, symbols[name]))
+    for name in sorted(descriptors):
+        lines.append("  %s = 0x%X;" % (name, descriptors[name]))
     if toc is not None:
         lines.append("  .got 0x%X : { __toc_window = .; }" % (toc - TOC_REACH))
         lines.append("  .toc 0x%X : { *(.toc) }" % slot)
+    if strings is not None:
+        lines.append("  .rodata 0x%X : { *(.rodata*) }" % strings)
+    if file_toc is not None:
+        lines.append("  .toc1 0x%X : { *(.toc1) }" % file_toc)
     if sections:
         for symbol, at, _size in sorted(sections, key=lambda s: s[1]):
             lines.append("  .text.%s 0x%X : { *(.text.%s) }" % (symbol, at, symbol))
@@ -475,7 +528,11 @@ def gate(claims: list[Claim]) -> list[dict]:
             with open(os.path.join(out_dir, script), "w", encoding="utf-8",
                       newline="\n") as handle:
                 handle.write(linker_script(placed[0].address(build), first.symbols(build),
-                                           first.toc.get(build), first.slot.get(build), sections))
+                                           first.toc.get(build), first.slot.get(build), sections,
+                                           first.strings.get(build),
+                                           {a: d for a, (_c, d) in first.descriptors.items()}
+                                           if build == "disc" else None,
+                                           first.file_toc.get(build)))
             links["%s.elf" % build] = script
         source = os.path.join(options["src"], first.file)
         log = ""
@@ -505,6 +562,14 @@ def gate(claims: list[Claim]) -> list[dict]:
                 if outcome.startswith("match:") and build in claim.toc:
                     outcome = check_toc(claim, build, address, linked) or (
                         outcome + ", and its TOC entries at 0x%X" % claim.slot[build])
+                if outcome.startswith("match:") and claim.descriptors and build == "disc":
+                    outcome = check_descriptors(claim) or outcome
+                if outcome.startswith("match:") and build in claim.strings:
+                    outcome = check_strings(claim, build, linked) or (
+                        outcome + ", and its strings at 0x%X" % claim.strings[build])
+                if outcome.startswith("match:") and build in claim.file_toc:
+                    outcome = check_file_toc(claim, build, linked) or (
+                        outcome + ", and its file's TOC at 0x%X" % claim.file_toc[build])
                 result[build + "_result"] = outcome
             if options["keep"] and os.path.exists(linked):
                 stem = os.path.splitext(first.file)[0]
@@ -527,6 +592,57 @@ def check_toc(claim: Claim, build: str, address: int, linked: str) -> str:
         return "TOC: the header gives a slot, the candidate has no TOC entry"
     retail = _WORKER["elf"][build].read_vaddr(entries[0], len(entries[1]))
     return compare_toc(retail, entries[1], entries[0])
+
+
+def check_descriptors(claim: Claim) -> str:
+    """'' when each descriptor the header gives is the function's on the
+    disc: its first word the function's code, its second a TOC base."""
+    elf, bases = _WORKER["elf"]["disc"], set(_WORKER["bases"]["disc"].values())
+    for alias, (code, desc) in sorted(claim.descriptors.items()):
+        words = elf.read_vaddr(desc, 8)
+        if int.from_bytes(words[:4], "big") != code or int.from_bytes(words[4:], "big") not in bases:
+            return ("descriptor: the disc's at 0x%X is not the one of `%s` at 0x%X"
+                    % (desc, alias, code))
+    return ""
+
+
+def check_strings(claim: Claim, build: str, linked: str) -> str:
+    """'' when the file's linked read-only data lie at the claimed address
+    and hold what the retail holds there: the strings, byte for byte."""
+    with open(linked, "rb") as handle:
+        data = handle.read()
+    try:
+        offset, address, size = text_section(data, b".rodata")
+    except ElfError:
+        return "strings: the header gives their address, the candidate has none"
+    if address != claim.strings[build] or not size:
+        return "strings: the header gives their address, the candidate has none"
+    linked_bytes = data[offset:offset + size]
+    retail = _WORKER["elf"][build].read_vaddr(address, size)
+    for index in range(size):
+        if retail[index] != linked_bytes[index]:
+            return ("strings: difference at 0x%X (+%d bytes in)" % (address + index, index))
+    return ""
+
+
+def check_file_toc(claim: Claim, build: str, linked: str) -> str:
+    """'' when the file's own TOC is linked at the claimed address and its
+    entries hold what the retail holds there, byte for byte: the
+    addresses of its globals and its float constants."""
+    with open(linked, "rb") as handle:
+        data = handle.read()
+    try:
+        offset, address, size = text_section(data, b".toc1")
+    except ElfError:
+        address, size = None, 0
+    if address != claim.file_toc[build] or not size:
+        return "file TOC: the header places it, the candidate has none"
+    linked_bytes = data[offset:offset + size]
+    retail = _WORKER["elf"][build].read_vaddr(address, size)
+    for index in range(size):
+        if retail[index] != linked_bytes[index]:
+            return "file TOC: difference at 0x%X (+%d bytes in)" % (address + index, index)
+    return ""
 
 
 def status(value: str) -> str:

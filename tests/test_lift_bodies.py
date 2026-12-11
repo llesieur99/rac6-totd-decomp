@@ -34,11 +34,13 @@ FLOAT_08 = 0x3F4CCCCD               # 0.8f
 class FakeTarget:
     """The TOC base of each function and the TOC's entries, in memory."""
 
-    def __init__(self, bases, entries):
-        self.bases, self.entries = bases, entries
+    def __init__(self, bases, entries, file_tocs=()):
+        self.bases, self.entries, self.file_tocs = bases, entries, list(file_tocs)
 
     def entry(self, slot):
         return self.entries[slot]
+
+    file_toc = ppu_lift.Target.file_toc
 
 
 def bl(at, target):
@@ -101,6 +103,28 @@ class LiftTest(unittest.TestCase):
         lifted, cs = codes(rows_of("lfs f1,16(r2)", "blr"), target=target)
         self.assertEqual(lifted.slots, [BASE + 0x10])
         self.assertIn("float {fn}(void)\n{\n    return 0.8f;\n}\n", cs)
+
+    def test_the_file_toc(self):
+        # the TOC entry is a pointer 0x8000 past the start of the file's own
+        # TOC; the code reads that TOC through it
+        start = 0x856CF0
+        target = FakeTarget({0x10000: BASE},
+                            {BASE - 0x3D28: start + 0x8000, start: FLOAT_08,
+                             start + 8: 0x10100000}, [(start, start + 0x100)])
+        rows = rows_of("std r30,-16(r1)", "lwz r30,-15656(r2)", "lwz r9,-32760(r30)",
+                       "lfs f0,-32768(r30)", "lfs f1,0(r9)", "ld r30,-16(r1)",
+                       "fadds f1,f1,f0", "blr")
+        lifted, cs = codes(rows, target=target)
+        self.assertEqual(lifted.slots, [BASE - 0x3D28])
+        self.assertEqual(lifted.file_toc, start)
+        self.assertEqual(lifted.file_slots, [(start + 8, "G"), (start, "KF")])
+        self.assertTrue(any("g_10100000" in c and "0.8f" in c for c in cs))
+        self.assertEqual(ppu_lift.flag_sets(False, True),
+                         [f + " -mminimal-toc" for f in ppu_lift.FLAG_SETS])
+        # an entry of the TOC outside the files' TOCs is a global's address
+        target.file_tocs = []
+        lifted, cs = codes(rows[:3] + rows[5:6] + [(BLR, "blr")], target=target)
+        self.assertIsNone(lifted.file_toc)
 
     def test_toc_without_a_base_gives_up(self):
         lifted, cs = codes(rows_of("lwz r9,-32760(r2)", "lwz r3,0(r9)", "blr"))
@@ -277,6 +301,89 @@ class FrameTest(unittest.TestCase):
         _lifted, cs = codes(rows, a)
         self.assertTrue(any("    l0 = p1;\n" in c and "{callee:10200}(p0, 8, &l0);" in c
                             for c in cs))
+
+    def test_the_link_registers_register_reused_for_a_local(self):
+        a = 0x10000
+        # r0 held the return address; once the code writes it, a store of
+        # it is a local's, not a save
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,144(r1)"),
+                (0, "li r0,0"), (0, "stw r0,112(r1)"), (0, "addi r4,r1,112"),
+                (bl(a + 24, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "lwz r3,112(r1)"),
+                (0, "ld r0,144(r1)"), (0, "addi r1,r1,128"), (0, "mtlr r0"), (BLR, "blr")]
+        _lifted, cs = codes(rows, a)
+        self.assertTrue(any("    l0 = 0;\n    {callee:10200}(p0, &l0);\n    return l0;" in c
+                            for c in cs))
+
+    def test_a_float_a_call_returns(self):
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "frsp f1,f1"),
+                (0, "addi r1,r1,112"), (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        _lifted, cs = codes(rows, a)
+        # rounded to single precision: the callee returns a double
+        self.assertIn("extern double {callee:10200}(void);\n\nfloat {fn}(void)\n{\n"
+                      "    double r0 = {callee:10200}();\n    return (float)r0;\n}\n", cs)
+
+    CALL = [(0x7C0802A6, "mflr r0"), (0, "stdu r1,-112(r1)"), (0, "std r0,128(r1)"),
+            (bl(0x1000C, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "ld r0,128(r1)"),
+            (0, "addi r1,r1,112"), (0, "mtlr r0"), (BLR, "blr")]
+
+    def test_a_float_argument_takes_a_slot(self):
+        # h(y * 2, 7): the float in f1 takes the first slot, 7 the second
+        _lifted, cs = codes([(0, "fadds f1,f1,f1"), (0, "li r4,7")] + self.CALL, 0x10000 - 8)
+        self.assertTrue(any("extern void {callee:10200}(float, int);" in c
+                            and "{callee:10200}((f0 + f0), 7);" in c for c in cs))
+
+    def test_a_float_argument_after_the_integers(self):
+        _lifted, cs = codes([(0, "fadds f1,f2,f2"), (0, "li r4,1")] + self.CALL, 0x10000 - 8)
+        self.assertTrue(any("{callee:10200}(p0, 1, (f1 + f1));" in c for c in cs))
+
+    def test_a_float_argument_passed_on(self):
+        # h(x, y, 5): the function passes on the float it received
+        _lifted, cs = codes([(0, "li r5,5")] + self.CALL, 0x10000 - 4)
+        self.assertTrue(any("void {fn}(int p0, float f0)\n{\n    {callee:10200}(p0, f0, 5);" in c
+                            for c in cs))
+
+    def returning(self, rows):
+        """The variants that return a value, with their flags."""
+        lifted = ppu_lift.lift(rows_of(*rows), 0x10000, FakeTarget({}, {}))
+        return [(f, c) for _k, f, c in ppu_lift.variants(lifted) if "return" in c]
+
+    def test_a_float_stored_as_an_integer(self):
+        lifted = ppu_lift.lift(rows_of("fctiwz f1,f1", "addi r3,r3,24", "stfiwx f1,0,r3", "blr"),
+                               0x10000, FakeTarget({}, {}))
+        self.assertIn("void {fn}(char *p0, float f0)\n{\n    *(int *)(p0 + 0x18) = (int)f0;\n}\n",
+                      [c for _k, _f, c in ppu_lift.variants(lifted)])
+
+    def test_a_float_converted_through_a_slot(self):
+        # the integer goes through a slot below the stack pointer
+        found = self.returning(["addi r9,r1,-16", "fctiwz f0,f1", "stfiwx f0,0,r9",
+                                "lwz r3,-16(r1)", "extsw r3,r3", "blr"])
+        self.assertIn("int {fn}(float f0)\n{\n    return (int)f0;\n}\n", [c for _f, c in found])
+        found = self.returning(["fctidz f0,f1", "stfd f0,-16(r1)", "ld r3,-16(r1)",
+                                "clrldi r3,r3,32", "blr"])
+        self.assertIn("unsigned int {fn}(float f0)\n{\n    return (unsigned int)f0;\n}\n",
+                      [c for _f, c in found])
+
+    def test_an_integer_converted_to_a_float(self):
+        found = self.returning(["std r3,-16(r1)", "lfd f0,-16(r1)", "fcfid f0,f0",
+                                "frsp f1,f0", "blr"])
+        self.assertIn("float {fn}(unsigned int p0)\n{\n    return (float)p0;\n}\n",
+                      [c for _f, c in found])
+
+    def test_fast_math(self):
+        # a `fsel` is only -ffast-math's, and so is a square root in line; the
+        # difference compared with zero, as the instruction does: written
+        # `f0 >= f1`, the compiler makes a minimum of it, another `fsel`
+        found = self.returning(["fsubs f0,f1,f2", "fsel f1,f0,f2,f1", "blr"])
+        self.assertIn(("-O2 -falign-functions=4 -ffast-math",
+                       "float {fn}(float f0, float f1)\n{\n"
+                       "    return (f0 - f1 >= 0.0f ? f1 : f0);\n}\n"),
+                      found)
+        self.assertTrue(all(ppu_lift.FAST in f for f, _c in found))
+        found = self.returning(["fsqrts f1,f1", "blr"])
+        self.assertIn("float {fn}(float f0)\n{\n    return __builtin_sqrtf(f0);\n}\n",
+                      [c for _f, c in found])
 
     def test_a_stack_address_outside_the_frame_is_unknown(self):
         rows = [(0, "stdu r1,-112(r1)"), (0, "addi r3,r1,8"), (0, "addi r1,r1,112"),
@@ -630,7 +737,52 @@ class ChainTest(unittest.TestCase):
                          [(0x100, "a000|k", ppu_lift.SECOND_FLAG_SETS[0]),
                           (0x100, "a001|k", ppu_lift.SECOND_FLAG_SETS[1])])
         self.assertEqual(info[(0x100, "a001|k")][0], renamed + " " + ppu_lift.ALIASING)
-        self.assertEqual(ppu_lift.ALL_FLAG_SETS[3:], ppu_lift.SECOND_FLAG_SETS)
+        self.assertEqual(ppu_lift.ALL_FLAG_SETS[3:5], ppu_lift.SECOND_FLAG_SETS)
+        self.assertEqual(ppu_lift.ALL_FLAG_SETS[5:7], ppu_lift.FAST_FLAG_SETS)
+        # each again with -mminimal-toc, after them: the indices of the
+        # others stay
+        minimal = [f + " " + ppu_lift.MINIMAL_TOC for f in ppu_lift.ALL_FLAG_SETS[:7]]
+        self.assertEqual(ppu_lift.ALL_FLAG_SETS[7:], minimal)
+        info = {(0x300, "000|k"): (minimal[0], "c", None), (0x300, "001|k"): (minimal[2], "c", None)}
+        second = lift_bodies.second_candidates(info, {(0x300, "000|k"): False,
+                                                      (0x300, "001|k"): False})
+        self.assertEqual([f for _a, _k, f, _c in second], [minimal[3]])
+
+    def test_a_string_literal(self):
+        data = b"Config\0\0" + b"Big Monster\0\0\0\0\0" + b"\x01\x02\0\0\0\0\0\0"
+        section = SimpleNamespace(addr=0x1000, size=len(data), flags=2, type=1)
+        elf = SimpleNamespace(sections=lambda: [section],
+                              read_vaddr=lambda a, n: data[a - 0x1000:a - 0x1000 + n])
+        self.assertEqual(lift_bodies.literal(elf, 0x1000), b"Config")
+        self.assertEqual(lift_bodies.literal(elf, 0x1008), b"Big Monster")
+        # off its eight bytes, not printable, or in a writable section
+        self.assertIsNone(lift_bodies.literal(elf, 0x1001))
+        self.assertIsNone(lift_bodies.literal(elf, 0x1018))
+        section.flags = 3
+        self.assertIsNone(lift_bodies.literal(elf, 0x1000))
+        self.assertEqual(lift_bodies.c_string(b'a "b"\\\n'), '"a \\"b\\"\\\\\\n"')
+        code = "extern char g_00001000[];\n\nchar *f(void)\n{\n    return g_00001000;\n}\n"
+        self.assertEqual(lift_bodies.with_literals(code, {0x1000: b"Config"}),
+                         '\nchar *f(void)\n{\n    return "Config";\n}\n')
+        # a string read as a structure is not taken for one
+        self.assertIsNone(lift_bodies.with_literals(
+            code.replace("extern char", "extern struct s"), {0x1000: b"Config"}))
+
+    def test_a_function_whose_address_is_taken(self):
+        code = "extern char g_00859FB8[];\nvoid f(void)\n{\n    h(g_00859FB8);\n}\n"
+        self.assertEqual(lift_bodies.with_functions(code, {0x859FB8: 0x25198}),
+                         "extern void {callee:25198}(void);\nvoid f(void)\n{\n"
+                         "    h({callee:25198});\n}\n")
+        # a function the code calls keeps its prototype
+        called = ("extern char g_00859FB8[];\nextern int {callee:25198}(int);\n"
+                  "void f(void)\n{\n    h(g_00859FB8, {callee:25198}(1));\n}\n")
+        self.assertEqual(lift_bodies.with_functions(called, {0x859FB8: 0x25198}),
+                         "extern int {callee:25198}(int);\nvoid f(void)\n{\n"
+                         "    h({callee:25198}, {callee:25198}(1));\n}\n")
+        # an entry the code reaches into is not a function's address
+        self.assertIsNone(lift_bodies.with_functions(
+            code.replace("h(g_00859FB8)", "h(*(int *)(g_00859FB8 + -0x8000))"),
+            {0x859FB8: 0x25198}))
 
     def test_writable_data(self):
         segment = lambda vaddr, memsz, flags: SimpleNamespace(  # noqa: E731
@@ -639,8 +791,19 @@ class ChainTest(unittest.TestCase):
             segment(0x10000, 0x1000, 5),                # code
             segment(0x40000, 0x10000, 6),               # writable, holds the TOC
             segment(0x100000, 0x1000, 4),               # read-only data
-            segment(0x200000, 0x8000, 6)])              # writable data
+            segment(0x200000, 0x8000, 6)],              # writable data
+            sections=lambda: [])
         self.assertEqual(lift_bodies.writable_data(elf, {0x48000}), [(0x200000, 0x208000)])
+        # in the TOC's segment, its data section: the compiler's, aligned on
+        # more than eight bytes; not the tables of the linker or the TOC
+        section = lambda addr, size, align: SimpleNamespace(  # noqa: E731
+            addr=addr, size=size, flags=3, addralign=align)
+        elf.sections = lambda: [section(0x40000, 0x100, 4),    # constructors
+                                section(0x40100, 0x2000, 32),  # data
+                                section(0x42100, 0x1000, 4),   # descriptors
+                                section(0x43100, 0x8000, 8)]   # the TOC
+        self.assertEqual(lift_bodies.writable_data(elf, {0x48000}),
+                         [(0x40100, 0x42100), (0x200000, 0x208000)])
 
     def test_tables(self):
         with tempfile.TemporaryDirectory() as tmp:

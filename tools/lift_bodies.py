@@ -31,10 +31,16 @@ The steps, in the order they are run (every path below is the default):
   plainest flags, then the first variant - goes to `matches.json`.
 * `drafts` sets aside what this chain does not claim, and says why: a
   match only at `-O1`; TOC entries that do not follow each other (the gate
-  lays a file's entries from one slot); a global outside the writable
-  data segment (a string literal or a function descriptor is left for
-  later); a function the package table places (its claim must name the
-  package, which this chain does not measure); a callee declared hidden,
+  lays a file's entries from one slot: entries the code reads in another
+  order than the TOC lays them are claimed from the lowest); a global
+  outside the writable data (a function's descriptor is written as the
+  function, which the header's `Function` line places by its descriptor;
+  a string literal is written as the literal, and the header's `Strings`
+  line places the file's strings, whose bytes the gate compares); a
+  string or a descriptor the code reads as a structure; a function the
+  package table
+  places (its claim must name the package, which this chain does not
+  measure); a callee declared hidden,
   which stands for a routine of the function's own file (docs/STATE.md,
   what is left); a function src/text already claims; a function with
   branches whose section the assembler pads (`ppu_branch.section_padding`)
@@ -43,10 +49,13 @@ The steps, in the order they are run (every path below is the default):
 * the gate decides: only a draft it matches on the disc is written.
 * `controls` writes the folders the gate must refuse on every file: the
   slot moved by one entry; every TOC entry's content changed - a global's
-  address by four bytes, a float by one unit in the last place; for
-  the functions without a TOC read, one callee or one field offset moved
-  by four bytes; and, for the functions with branches, the relation of
-  their first test reversed.
+  address by four bytes, a float by one unit in the last place, a
+  function's descriptor and the strings by eight bytes; for the functions without a TOC read, one
+  callee or one field offset moved by four bytes; for the functions with
+  branches, the relation of their first test reversed; and, for the
+  functions with strings, one character of a string changed - the same
+  code and the same entries, so only the comparison of the strings can
+  refuse it.
 * `write` writes the files of src/text, with their header and
   explanations (`body_text.py`), and the rows of the table of
   src/README.md in `rows.md`.  It does not overwrite a file it did not
@@ -89,6 +98,9 @@ DEFAULT_WORK = os.path.join(vb.ROOT, "work", "lift")
 DEFAULT_TODO = os.path.join(vb.ROOT, "work", "todo-disc.tsv")
 PF_W = 2
 NOP_BYTES = struct.pack(">I", ppu_lift.NOP_WORD)
+SHF_WRITE = 1
+SHF_ALLOC = 2
+SHT_PROGBITS = 1
 
 
 # ---------------------------------------------------------------- inputs
@@ -134,13 +146,25 @@ def claimed(src: str) -> set[int]:
 
 
 def writable_data(elf: PpuElf, bases: set[int]) -> list[tuple[int, int]]:
-    """The writable segments that hold no TOC base: where the globals the
-    chain names may lie."""
+    """Where the globals the chain names may lie: the writable segments
+    that hold no TOC base, and in the segment that holds them its data
+    section - the writable section aligned on more than eight bytes, the
+    compiler's.  The others of that segment are the linker's and the
+    loader's tables: the constructors and the destructors, the
+    descriptors, the TOC, the files' own TOCs (`ppu_lift.Target`) and
+    the tables of the imports."""
     out = []
     for ph in elf.program_headers():
         if ph.is_load and ph.flags & PF_W and ph.memsz:
-            if not any(ph.vaddr <= b < ph.vaddr + ph.memsz for b in bases):
-                out.append((ph.vaddr, ph.vaddr + ph.memsz))
+            lo, hi = ph.vaddr, ph.vaddr + ph.memsz
+            if not any(lo <= b < hi for b in bases):
+                out.append((lo, hi))
+                continue
+            for sh in elf.sections():
+                end = sh.addr + sh.size
+                if (lo <= sh.addr < hi and sh.size and sh.flags & SHF_WRITE
+                        and sh.addralign > 8 and not any(sh.addr <= b < end for b in bases)):
+                    out.append((sh.addr, end))
     return out
 
 
@@ -260,6 +284,8 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
         matches["%X" % a] = {"key": key, "flags": flags, "code": code,
                              "toc": lifted.base, "slots": lifted.slots,
                              "padding": pads.get((a, key), 0)}
+        if lifted.file_toc is not None:
+            matches["%X" % a].update(file_toc=lifted.file_toc, file_slots=lifted.file_slots)
         if args.branches:
             matches["%X" % a]["branches"] = True
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
@@ -272,17 +298,87 @@ def second_candidates(info: dict, result: dict) -> list[tuple[int, str, str, str
     matched = {a for (a, _key), ok in result.items() if ok is True}
     second = []
     for (a, key), (flags, code, lifted) in list(info.items()):
+        minimal = flags.endswith(" " + ppu_lift.MINIMAL_TOC)
+        if minimal:
+            flags = flags[:-len(ppu_lift.MINIMAL_TOC) - 1]
         if a in matched or flags not in ppu_lift.FLAG_SETS[:2]:
             continue
-        flags = flags + " " + ppu_lift.ALIASING
+        flags = flags + " " + ppu_lift.ALIASING + (" " + ppu_lift.MINIMAL_TOC if minimal else "")
         info[(a, "a" + key)] = (flags, code, lifted)
         second.append((a, "a" + key, flags, code))
     return second
 
 
 # ---------------------------------------------------------------- drafts
+def literal(elf: PpuElf, address: int) -> bytes | None:
+    """The text of the string literal at `address`, or None.  A literal of
+    the compiler is in a read-only section, on eight bytes - its strings
+    are aligned so, the room after each filled with NULs - and printable
+    up to its NUL; an empty string is not taken for one."""
+    if address % 8:
+        return None
+    section = next((s for s in elf.sections()
+                    if s.addr <= address < s.addr + s.size), None)
+    if (section is None or section.type != SHT_PROGBITS or section.flags & SHF_WRITE
+            or not section.flags & SHF_ALLOC):
+        return None
+    data = elf.read_vaddr(address, min(section.addr + section.size - address, 4096))
+    end = data.find(b"\0")
+    if end < 1 or not all(32 <= c < 127 or c in (9, 10) for c in data[:end]):
+        return None
+    if data[end:end + 8 - end % 8].strip(b"\0"):
+        return None
+    return data[:end]
+
+
+def function_at(elf: PpuElf, bases: set[int], address: int) -> int | None:
+    """The code of the function whose descriptor is at `address`, or None:
+    a descriptor is the code's address, then a TOC base."""
+    try:
+        words = elf.read_vaddr(address, 8)
+    except Exception:  # noqa: BLE001 - an address outside the image
+        return None
+    code, base = int.from_bytes(words[:4], "big"), int.from_bytes(words[4:], "big")
+    return code if base in bases and elf.segment_for(code) is not None else None
+
+
+def with_functions(code: str, functions: dict[int, int]) -> str | None:
+    """The code with each global that is a function's descriptor written as
+    the function, declared unless the code calls it; None when the code
+    reads one as a structure or reaches into it: then the entry is not a
+    function's address."""
+    for g, fn in functions.items():
+        decl = "extern char g_%08X[];\n" % g
+        if decl not in code or re.search(r"\bg_%08X\s*(?:[-+\[]|->)" % g,
+                                         code.replace(decl, "")):
+            return None
+        called = re.search(r"^extern [^\n]*\{callee:%X\}\(" % fn, code, re.M)
+        code = code.replace(decl, "" if called else "extern void {callee:%X}(void);\n" % fn)
+        code = re.sub(r"\bg_%08X\b" % g, "{callee:%X}" % fn, code)
+    return code
+
+
+def c_string(text: bytes) -> str:
+    """A string literal of C for `text`."""
+    escapes = {34: '\\"', 92: "\\\\", 10: "\\n", 9: "\\t"}
+    return '"' + "".join(escapes.get(c, chr(c)) for c in text) + '"'
+
+
+def with_literals(code: str, literals: dict[int, bytes]) -> str | None:
+    """The code with each global that is a string literal written as the
+    literal; None when the code reads one as a structure."""
+    for g, text in literals.items():
+        decl = "extern char g_%08X[];\n" % g
+        if decl not in code:
+            return None
+        code = code.replace(decl, "")
+        code = re.sub(r"\bg_%08X\b" % g, lambda _m, t=text: c_string(t), code)
+    return code
+
+
 def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[str, int]],
-               globs: list[int], code: str) -> str:
+               globs: list[int], code: str, strings: int | None = None,
+               functions: list[tuple[str, int, int]] = ()) -> str:
     lines = ["/*", " * Address  : 0x%08X" % a,
              " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)"
              % (a, a + size, size, size // 4)]
@@ -293,6 +389,13 @@ def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[s
         lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
     for g in globs:
         lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    for name, fn, desc in functions:
+        lines.append(" * Function : `%s`, at 0x%08X (disc), its descriptor at 0x%08X"
+                     % (name, fn, desc))
+    if strings is not None:
+        lines.append(" * Strings  : 0x%08X (disc)" % strings)
+    if m.get("file_toc") is not None:
+        lines.append(" * File TOC : 0x%08X (disc)" % m["file_toc"])
     lines += [" * Flags    : " + m["flags"], " */", ""]
     return "\n".join(lines) + "\n" + code
 
@@ -329,7 +432,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     elf = load_elf(args.disc)
     target = ppu_lift.Target(elf)
     sizes = {int(r["address"], 16): int(r["size"]) for r in read_todo(args.todo)}
-    writable = writable_data(elf, set(target.bases.values()))
+    bases = set(target.bases.values())
+    writable = writable_data(elf, bases)
     table = read_table()
     pairs = read_pairs(args.pairs)
     taken = set() if args.include_claimed else claimed(args.src)
@@ -342,9 +446,27 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     for k, m in sorted(matches.items(), key=lambda kv: int(kv[0], 16)):
         a = int(k, 16)
         globs = {int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", m["code"])}
+        functions = {g: function_at(elf, bases, g) for g in globs}
+        functions = {g: f for g, f in functions.items() if f is not None}
+        if functions:
+            code = with_functions(m["code"], functions)
+            if code is None:
+                why["a function's descriptor read as a structure"] += 1
+                continue
+            m = dict(m, code=code, functions={"%X" % g: f for g, f in functions.items()})
+            globs -= set(functions)
+        texts = {g: literal(elf, g) for g in globs}
+        texts = {g: t for g, t in texts.items() if t is not None}
+        if texts:
+            code = with_literals(m["code"], texts)
+            if code is None:
+                why["a string read as a structure"] += 1
+                continue
+            m = dict(m, code=code, literals={"%X" % g: t.decode() for g, t in texts.items()})
+            globs -= set(texts)
         if m["flags"].startswith("-O1"):
             why["a match at -O1 only"] += 1
-        elif any(b - s != 4 for s, b in zip(m["slots"], m["slots"][1:])):
+        elif any(b - s != 4 for s, b in zip(sorted(m["slots"]), sorted(m["slots"])[1:])):
             why["TOC entries that do not follow each other"] += 1
         elif a in taken:
             why["already claimed"] += 1
@@ -357,27 +479,41 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         elif padding(m, dis["%X" % a], a, sizes[a], elf) is None:
             why["a section padding the disc does not have"] += 1
         else:
-            keep[a] = m
+            # the entries in the order the TOC lays them
+            keep[a] = dict(m, slots=sorted(m["slots"]))
     out = os.path.join(args.work, "drafts")
     clear(out)
     meta = {}
     for a, m in keep.items():
         name = alias(a)
         cs = ppu_lift.callees(m["code"])
+        # a function whose address the code takes and does not call is no callee
+        taken = set(m.get("functions", {}).values())
+        cs = [x for x in cs if x not in taken or m["code"].count("{callee:%X}(" % x) > 1]
         code = m["code"].replace("{fn}", name)
         code = re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: alias(int(x.group(1), 16)), code)
         globs = sorted({int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", code)})
         callee_names = [(alias(x), x) for x in cs]
         pad = padding(m, dis["%X" % a], a, sizes[a], elf)
+        literals = {int(g, 16): t for g, t in m.get("literals", {}).items()}
+        strings = min(literals) if literals else None
+        functions = sorted((alias(f), f, int(g, 16)) for g, f in m.get("functions", {}).items())
         with open(os.path.join(out, name + ".c"), "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(draft_text(name, a, sizes[a] + pad, m, callee_names, globs, code))
+            handle.write(draft_text(name, a, sizes[a] + pad, m, callee_names, globs, code,
+                                    strings, functions))
         rows = dis["%X" % a]
         kinds = sorted({"KF" if t.startswith("lfs") else "G" for _, t in rows
                         if "(r2)" in t and t.startswith(("lfs", "lwz"))})
+        if m.get("file_toc") is not None:
+            # the TOC entry is the pointer to the file's own TOC
+            kinds = sorted({k for _e, k in m["file_slots"]})
         paired = pairs.get(a)
         meta[name] = dict(disc=a, size=sizes[a] + pad, padding=pad, paired=paired[0] if paired else None,
                           pair=paired[1] if paired else None, kinds=kinds,
                           callees=callee_names, globals=globs, toc=m["toc"], slots=m["slots"],
+                          strings=strings, literals={"%X" % g: t for g, t in literals.items()},
+                          functions=functions, file_toc=m.get("file_toc"),
+                          file_slots=m.get("file_slots", []),
                           flags=m["flags"], key=m["key"], code=code,
                           branches=m.get("branches", False))
     with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
@@ -401,6 +537,9 @@ REVERSED = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
 FIRST_TEST = re.compile(r"^(\s*(?:if|while|\} while|for) \(.*?) (==|!=|<=|>=|<|>) ", re.M)
 
 
+# the last character of a string literal, when it is a plain one
+STRING_LITERAL = re.compile(r'("(?:[^"\\\n]|\\.)*?)([A-Za-z0-9])"')
+
 def controls_of(text: str) -> dict[str, str]:
     """The negative controls of one draft, by folder."""
     head, sep, code = text.partition("*/")
@@ -415,6 +554,12 @@ def controls_of(text: str) -> dict[str, str]:
             + sep + code
         b_head = re.sub(r"(\* Global   : `g_[0-9A-F]+`, at 0x)([0-9A-F]+)",
                         lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head)
+        b_head = re.sub(r"(its descriptor at 0x)([0-9A-F]+)",
+                        lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 8), b_head)
+        b_head = re.sub(r"(\* Strings  : 0x)([0-9A-F]+)",
+                        lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 8), b_head)
+        b_head = re.sub(r"(\* File TOC : 0x)([0-9A-F]+)",
+                        lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 8), b_head)
         b_code = FLOAT_LITERAL.sub(ulp, code)
         if b_head != head or b_code != code:
             out["entries"] = b_head + sep + b_code
@@ -432,12 +577,18 @@ def controls_of(text: str) -> dict[str, str]:
                             count=1)
         if c_head != head or c_code != code:
             out["other"] = c_head + sep + c_code
+    if " * Strings  :" in head:
+        # the same entries, the same code: only the bytes of a string differ
+        changed = STRING_LITERAL.sub(lambda m: m.group(1) + chr(ord(m.group(2)) ^ 1) + '"',
+                                     code, count=1)
+        if changed != code:
+            out["strings"] = head + sep + changed
     return out
 
 
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
-    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0}
+    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []

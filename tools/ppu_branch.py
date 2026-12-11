@@ -655,6 +655,8 @@ class Function:
     show which variables a round reads and what it leaves in them."""
 
     def __init__(self, rows: list, address: int, target: ppu_lift.Target):
+        # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
+        self.fast = any(t.split()[0] in ppu_lift.FAST_ONLY for _w, t in rows if t)
         try:
             self.build(rows, address, target, True)
         except Unknown:
@@ -759,6 +761,8 @@ class Function:
         self.ends: list[tuple] = []
         self.slots: list[int] = []
         self.base = None
+        # the file's own TOC and the entries of it the paths read
+        self.file_toc, self.file_slots = None, []
         # the frame, the arguments whose address is taken, where the
         # locals end (ppu_lift.Lifted)
         self.frame, self.homes, self.area_end = None, {}, 0
@@ -810,6 +814,13 @@ class Function:
         """Keep what a path's lifting finds: the TOC slots, the calls, the
         events of each of its blocks - the same on every path."""
         self.base = lifted.base
+        if lifted.file_toc is not None:
+            if self.file_toc not in (None, lifted.file_toc):
+                raise Unknown("two file TOCs")
+            self.file_toc = lifted.file_toc
+        for s in lifted.file_slots or []:
+            if all(s[0] != x for x, _k in self.file_slots):
+                self.file_slots.append(s)
         if lifted.frame is not None:
             if self.frame not in (None, lifted.frame):
                 raise Unknown("two frames")
@@ -1217,8 +1228,8 @@ def struct_fields(events, calls, rets, ptrloads) -> tuple[dict, dict]:
         for a in e[1:]:
             walk(a)
     for c in calls:
-        for j in range(c["n"]):
-            walk(c["snap"][j])
+        for a, _f in c["args"]:
+            walk(a)
         walk(c.get("fnptr"))
     for r in rets:
         walk(r)
@@ -1302,13 +1313,14 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
 
 def render(fn: Function, plan) -> str | None:
     """One C variant for plan = (arities, ret_kind, local_mode, sides,
-    early, cast, fields, join, the stack's choice), or None when the plan
-    makes no sense for the function; `fields` is "struct" when the code
+    early, cast, fields, join, the stack's choice, layout), or None when
+    the plan makes no sense for the function; `fields` is "struct" when the code
     names the fields of the structs its pointers point to, "cast" when it
     casts a pointer plus an offset; `join` sets a variable where the paths
     that meet before a return disagree on its value, rather than return
     from each side; the stack's choice is that of `ppu_lift.stack_layout`,
-    None when the function keeps nothing on the stack."""
+    None when the function keeps nothing on the stack; `layout` places the
+    floats among the arguments, as `ppu_lift.call_args` does."""
     try:
         return render_plan(fn, plan)
     except (Unknown, KeyError, AttributeError, StopIteration):
@@ -1355,13 +1367,13 @@ def phi_types(wrappers: list, inner: list, ret_kind, ctx, roles, pl, ctype,
 
 
 def render_plan(fn: Function, plan) -> str | None:
-    arities, ret_kind, local_mode, sides, early, cast, fields, join, choice = plan
+    arities, ret_kind, local_mode, sides, early, cast, fields, join, choice, layout = plan
     items = fn.joined if join else fn.items
     if items is None:
         return None
     calls = [fn.calls[i] for i in range(len(fn.calls))]
     for c, n in zip(calls, arities):
-        c["n"] = n
+        ppu_lift.set_arity(c, n, layout)
     reg = ("r", 3) if ret_kind == "r3" else ("f", 1)
     rets, phis, phi_values = {}, {}, []
     for item in return_items(items):
@@ -1661,7 +1673,7 @@ def render_plan(fn: Function, plan) -> str | None:
     phi_items = {item for item in return_items(items) if item[0] == "phi"
                  and ret_kind is not None}
     body = prune(emit(items, 1, True))
-    params = ppu_lift.params_of(roles, "pack")
+    params = ppu_lift.params_of(roles, layout)
     for i, text in enumerate(params):
         if text.startswith("char *p"):
             params[i] = pointer_type(Node("P", int(text[7:])), ctx) + text[6:]
@@ -1875,23 +1887,26 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     """(key, flags, code) for each variant, at most MAX_VARIANTS."""
     calls = [fn.calls[i] for i in range(len(fn.calls))]
     arity_sets = list(itertools.islice(itertools.product(
-        *[range(c["arity"][0], c["arity"][1] + 1) for c in calls]), 8))
+        *[ppu_lift.arity_choices(c) for c in calls]), 8))
     more = [a for a in itertools.islice(itertools.product(
-        *[list(range(c["arity"][0], c["arity"][1] + 1)) + c["fewer"] for c in calls]), 64)
+        *[ppu_lift.arity_choices(c, True) for c in calls]), 64)
         if a not in arity_sets][:8]
     rets = [None]
     if ("r", 3) in fn.written:
         rets = [None, "r3"]
     if ("f", 1) in fn.written:
-        rets = [None, "f1"]
+        # a float, or an integer the code converted from one
+        rets = [None, "f1"] + (["r3"] if ("r", 3) in fn.written else [])
     n_if = count_ifs(fn.items)
     side_sets = list(itertools.product((False, True), repeat=n_if))
-    values = [v for c in fn.calls.values() for v in c["snap"].values()]
+    values = [v for c in fn.calls.values() for v in list(c["snap"].values()) +
+              list(c["fsnap"].values())[:c["nf"]]]
     values += [v for _w, _e, regs, _wr in fn.ends for v in regs.values() if v is not None]
     stack = ppu_lift.choices_of(fn.frame, fn.homes,
                                 [e for evs in fn.events.values() for e in evs], values)
+    layouts = ("pack", "after", "high") if any(c["nf"] or c["nfhi"] for c in calls)         else ("pack",)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
-               ("cast", "struct"), (False, True) if fn.joined else (False,), stack]
+               ("cast", "struct"), (False, True) if fn.joined else (False,), stack, layouts]
     # the plans with the fewest choices off their first value come first
     plans = []
     for g, group in enumerate((arity_sets, more)):
@@ -1902,12 +1917,13 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     plans.sort(key=lambda p: p[0])
     out, seen = [], set()
     for _rank, arity, idx in plans:
-        ret, sides, early, cast, local_mode, fields, join, choice = (
+        ret, sides, early, cast, local_mode, fields, join, choice, layout = (
             c[i] for c, i in zip(choices, idx))
-        code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join, choice))
+        code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join, choice,
+                           layout))
         if not code:
             continue
-        for flags in ppu_lift.FLAG_SETS:
+        for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None):
             if (flags, code) in seen:
                 continue
             seen.add((flags, code))
@@ -1916,6 +1932,8 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
                 "".join("t" if s else "f" for s in sides), early, cast, fields, join)
             if choice is not None:
                 k += "|%s%s" % ("".join(map(str, choice[0])), "+" if choice[1] else "")
+            if layout != "pack":
+                k += "|" + layout
             out.append((k, flags, code))
             if len(out) >= MAX_VARIANTS:
                 return out

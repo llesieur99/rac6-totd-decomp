@@ -524,6 +524,58 @@ The lifter's chain tries them only for the functions none of whose
 variants matches with the other sets, so a function it claims with the
 flag fails, with the same source, without it.
 
+## Fast math
+
+Two instructions of the disc come only from `-ffast-math`.  Measured on
+the compiler, each source alone in a file:
+
+| Source | `-O2` | `-O2 -fno-math-errno` | `-O2 -ffast-math` |
+|---|---|---|---|
+| `a >= 0.0f ? b : c` | `fcmpu`, `cror`, a branch | the same | `fsel` |
+| `a > b ? a : b` | `fcmpu`, a branch | the same | `fsubs`, `fsel` |
+| `__builtin_sqrtf(x)` | `fsqrts`, then a call for the cases it cannot compute | `fsqrts` alone | `fsqrts` alone |
+
+`-funsafe-math-optimizations` alone writes no `fsel` either.  1,624
+functions of the disc have a `fsel` or a square root in line, 1,399 a
+`fsel`; their files were built with `-ffast-math`.  The square roots are
+`fsqrt`, of a double, and 1,323 of them go straight into a division of
+floats with no rounding between: the option lets the compiler drop it.
+
+A `fsel` is written in C as the instruction does it: the difference of
+two values compared with zero, `a - b >= 0.0f ? c : d`.  Written
+`a >= b ? c : d`, the comparison is a minimum or a maximum to the
+compiler, which writes its own `fsel`, of the difference the other way
+for a minimum.
+
+### In the lifter
+
+`ppu_lift.FAST_FLAG_SETS` are the two `-O2` sets with `-ffast-math`.  A
+function with a `fsel`, a `fsqrt` or a `fsqrts` is tried with them, and
+only with them; the chain's control is the same source without the flag,
+which the gate must refuse.
+
+## The minimal TOC
+
+`-mminimal-toc` makes the compiler write a file's TOC entries in a
+section of the file's own, `.toc1`, and only one entry in the TOC, the
+pointer to them, which the code loads into `r30` (docs/ABI.md, a file's
+own TOC).  Without the option the same source reads its entries from the
+TOC itself, through `r2`.  78 files of the disc read their entries
+through such a pointer, in the section where the linker gathers the
+files' `.toc1`, aligned on one byte as the compiler writes it: their
+files were built with the option.
+
+### In the lifter
+
+`ppu_lift.Target` takes the writable sections of the TOC's segment
+aligned on one byte for the files' TOCs, and a TOC entry that holds an
+address `0x8000` past a point of them for a file's TOC pointer.  A load
+through the pointer is the global or the float constant its entry holds.
+A function that reads one is tried with the flag sets of
+`ppu_lift.flag_sets`, each with `-mminimal-toc`, and only with them; the
+chain's control is the same source without the flag, which the gate must
+refuse.
+
 ## The alignment of labels
 
 At `-O2` the compiler aligns on **eight** bytes a label that only a

@@ -75,7 +75,7 @@ import verify_bodies as vb  # noqa: E402
 
 DEFAULT_WORK = os.path.join(vb.ROOT, "work", "units")
 HIDDEN_CALLEE = re.compile(r"\{callee:([0-9A-F]+)\}\([^)]*\)" + re.escape(ppu_lift.HIDDEN))
-RENAME, ALIASING = "-frename-registers", ppu_lift.ALIASING
+RENAME, ALIASING, FAST = "-frename-registers", ppu_lift.ALIASING, ppu_lift.FAST
 
 
 # ---------------------------------------------------------------- the groups
@@ -462,7 +462,7 @@ def cmd_pick(args: argparse.Namespace) -> int:
         with open(os.path.join(chosen, name + ".c"), encoding="utf-8") as handle:
             text = handle.read()
         found = lb.controls_of(text)
-        for flag, folder in ((RENAME, "rename"), (ALIASING, "alias")):
+        for flag, folder in ((RENAME, "rename"), (ALIASING, "alias"), (FAST, "fast")):
             other = without_flag(text, flag)
             if other:
                 found[folder] = other

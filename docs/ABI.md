@@ -158,6 +158,54 @@ functions without, so **the flags are not the same everywhere**: the file
 that holds one function was built with the option, and the file that holds
 another was not.  Qualifying the build means qualifying it *file by file*.
 
+### What a TOC entry holds
+
+An entry the code reads with `lwz` holds an address; on the disc it is
+one of four things:
+
+| The address | What it is | In C |
+|---|---|---|
+| in the writable data: the segment at `0x10060000`, and the data section of the TOC's own segment, `0x840B00` to `0x856B18` | a global | the global, declared `extern` |
+| in the descriptors, `0x859408` to `0x887F38`: the code's address, then a TOC base | a function | the function's name |
+| in the read-only data at `0x10000000`, on eight bytes, printable up to a NUL and NULs after it up to the next eight | a string literal | the literal |
+| elsewhere in the read-only data | a constant object | - |
+
+The TOC's segment, from `0x840000`, holds other tables the linker and the
+loader read - the constructors and the destructors, the tables of the
+imports, the files' own TOCs, the descriptors, the TOC itself -; only its
+data section, aligned on 32 bytes, holds the program's globals.  An entry read with
+`lfs` is a float constant itself.  2,856 functions of the disc not
+yet claimed read a string through the TOC, 725 the address of a
+function, 902 a constant object of the read-only data.
+
+### A file's own TOC
+
+78 files of the disc keep a TOC of their own.  Their code reads one entry
+of the TOC, `lwz r30, d(r2)`, and through `r30` the entries of its file,
+at displacements from `-0x8000` on: `lwz` for the address of a global,
+`lfs` for a float constant.  The entries of the 78 files follow one
+another in one section of the TOC's segment, `0x856CF0` to `0x859404`,
+aligned on one byte, and each of those TOC entries is the address
+`0x8000` past the start of its file's entries.
+
+That is the layout of `-mminimal-toc`.  Measured on the compiler, with a
+function that reads two globals and one that returns a float constant:
+
+| | `-O2` | `-O2 -mminimal-toc` |
+|---|---|---|
+| a global | `lwz r9, .LC0@toc(r2)` | `lwz r30, .LCTOC0@toc(r2)`, then `lwz r9, .LC0-.LCTOC1(r30)` |
+| the entries | in the TOC, `.tc32` | in the file's section `.toc1`, without alignment; in the TOC, one entry for the file, `.LCTOC1`, `0x8000` past the start of `.toc1` |
+| a float constant | in the TOC, on four bytes | in `.toc1`, on eight bytes: its bits, then four bytes of zeros |
+
+The entries of `.toc1` are in the order of their first use in the file;
+the function keeps the pointer in `r30`, which it saves and restores.  889
+functions of the disc not yet claimed read their file's TOC; on the disc
+too a float there is on eight bytes, its bits then a zero word.  A
+function's displacements count from the start of its file's entries, so
+a function alone in a file gives the disc's bytes only when its entries
+are the first of its file's, in the order it first uses them: 253 of the
+889 read their file's first entry.
+
 ## The link register's register
 
 The SDK's prologue moves the link register into a general register before
@@ -279,6 +327,44 @@ the C++ code is the same sequence, with the descriptor's address read
 from the object's table of virtual functions.  Written in C as a call
 through a function pointer, cast from the value the code reads, it
 gives the same bytes.
+
+## Floats among the arguments
+
+Each argument takes a doubleword of the parameter area, in the order of
+the prototype; an integer or a pointer goes in the register of its
+doubleword, `r3` for the first.  A `float` or a `double` goes in the next
+floating point register, from `f1`, and **its doubleword's integer
+register stays unused**.  Measured on the compiler:
+
+| Call | Registers |
+|---|---|
+| `h(x, y, 5)`, `y` a float | `r3`, `f1`, `r5` - `r4` is skipped |
+| `h(y * 2.0f, 7)` | `f1`, `r4` |
+| `h(x, 1, 2.5f)` | `r3`, `r4`, `f1` |
+
+A float returned is in `f1`.  So a register `r3 + i` the code does not
+write before a call can be a float's place: the lifter puts the floats
+the code writes, or passes on unchanged, in the slots the integers leave
+free - the first ones, or the last ones - or after them, and the gate
+decides.  An integer register that only holds a value a float argument
+is computed from is no argument.
+
+## A conversion between a float and an integer
+
+The PPU moves no value between the two register files: a conversion goes
+through a doubleword of the stack, in the frame, or below the stack
+pointer in a function without one.
+
+| Source | The code |
+|---|---|
+| `(int)f` | `fctiwz`, `stfiwx` to the slot, `lwz` |
+| `(int)f` stored | `fctiwz`, `stfiwx` to the object |
+| `(unsigned int)f`, `(long long)f` | `fctidz`, `stfd` to the slot, `ld` |
+| `(float)u`, `u` unsigned | `std` to the slot, `lfd`, `fcfid`, `frsp` |
+
+The slot is no local of the source: the lifter reads each pair of store
+and load as the conversion, and a store of a constant read back with
+`lfs` as the float of its bits.
 
 ## The epilogue's two shapes
 
