@@ -1,0 +1,100 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A wrapper: it calls a function through a pointer.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x0068EB30
+ * Extent   : 0x0068EB30 .. 0x0068EB80 (80 bytes, 20 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * TOC      : 0x008AFE5C (disc), the base the module descriptor
+ *            gives the function
+ * Slot     : 0x008AA310 (disc), the TOC entry it reads
+ * Global   : `g_10727030`, at 0x10727030 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on the disc**, the target.  The 80 bytes at
+ *            0x0068EB30 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008AA310.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family and linked at the measured address, with its TOC entry
+ * at the slot and the TOC base at the disc's; the code is compared with
+ * the disc's bytes, and so is the entry:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_68EB30.c
+ *     disc: match: 80 bytes at 0x68EB30, and its TOC entries at 0x8AA310
+ *
+ * What the code does
+ * ------------------
+ * It calls the function whose pointer is the 32-bit field at 0x28 of the
+ * object pointed to by the pointer at 0x0 of the object pointed to by the
+ * pointer at 0x0 of the global `g_10727030`, and passes it two arguments:
+ * the 32-bit field at 0x0 of the global `g_10727030` and its first
+ * argument. It returns the result of the first call.
+ *
+ * The extent
+ * ----------
+ * A frame and one call.  The start is in the module descriptor; the
+ * extent ends at the return, and every byte of it is compared.  A call
+ * through a pointer owes nothing to the link step: the pointer is the
+ * address of the function's descriptor, `bctrl` jumps to the address in
+ * its first word with its second in `r2`, the callee's TOC, and the
+ * caller's TOC waits in its save slot at `0x28(r1)`, where the compiler
+ * stores it before the call and loads it back after (docs/ABI.md).
+ *
+ * The TOC
+ * -------
+ * The function reads one entry of the TOC, the first time with
+ * `lwz r6,-0x5B4C(r2)`.  The base is the module descriptor's for this
+ * function - one of the disc's three - and the gate checks it; the slot
+ * is the base plus the displacement.  The compiler writes one four-byte
+ * entry (`.tc32`) for the file, the link lays it from the slot, and the
+ * SDK's linker computes the displacements from the base, which it takes
+ * 0x8000 past the start of the output's `.got`.  The bytes of the entry
+ * are compared too: an entry that holds the address of a global is
+ * relocated to the global, which the link places at its disc address.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the prologue keeps the
+ *   link register out of `r0`, as the renaming pass does, and the same
+ *   source without the flag fails (docs/COMPILER.md, the link register).
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
+ * * The global.  Its type is not known: it is reached as bytes, and no
+ *   structure is invented for it.  `g_` and the address on the disc make
+ *   its alias.
+ * * The function a pointer leads to.  Its type is written at the call,
+ *   from what the code hands over and uses; the code reaches the pointer
+ *   by the offsets it reads, and the table it is read from - a structure
+ *   of function pointers, or a C++ class's table of virtual functions -
+ *   is not named.
+ * * The name.  `sub_68EB30` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+extern char g_10727030[];
+
+char *sub_68EB30(int p0)
+{
+    char *v0 = *(char *const *)g_10727030;
+    char *v1 = *(char *const *)v0;
+    char *v2 = *(char *const *)(v1 + 0x28);
+    char *r0 = ((char *(*)(char *, int))v2)(v0, p0);
+    return r0;
+}

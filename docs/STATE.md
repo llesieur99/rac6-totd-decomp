@@ -229,9 +229,92 @@
 > (420), a way out of the loop that meets the code after it elsewhere
 > than at a return (326), a value kept on the stack or a TOC use it
 > does not read (269), a loop inside another (246), and instructions it
-> does not read yet.  The project has
-> **4,389 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 3,649 are claimed on the disc only.
+> does not read yet.  The project had 4,389 bodies on the disc then.
+>
+> **The functions of one file** (11 December 2026): run again on the
+> 4,618 functions they lift on the disc, the lifter's chains match 804
+> on the screen, and set aside 375 of them because they call a routine
+> of their own file: the call has no `nop` after it, or ends the
+> function as a jump, which the compiler writes only for a callee it
+> knows to bind locally - one defined in the same file.  A chain of its
+> own, [`tools/unit_bodies.py`](../tools/unit_bodies.py), joins the
+> functions through those calls and writes each group in one C file
+> that claims every function by symbol, compiled once with
+> `-ffunction-sections` and linked with each function at its address
+> ([GATES.md](GATES.md)).  Of 251 groups whose every function a chain
+> matches or src/text claims alone, the gate matches every function of
+> 244 under one set of flags of the family: **488 functions, two in
+> each file, 244 of them new**, on the disc only, 4,176 bytes; the 244
+> others were claimed alone before, with the same code, and their
+> files are replaced.  240 of the files are the pair GCC writes for the
+> static objects of a file: the routine that tests its two arguments
+> against 1 and `0xFFFF` and constructs the objects, and the function
+> that calls it with those two values.  The controls fail on every
+> file: the first test's relation reversed (244 files), the slot moved
+> by one entry and every entry changed (241 files, 482 of 482
+> functions), a callee moved by four bytes (3 files), and the same file
+> without `-frename-registers` (244 files, 248 of 488 functions) or
+> without `-fno-strict-aliasing` (one file).  Seven groups match under
+> no set of flags, and are set aside.
+>
+> **More instructions** (11 December 2026): the lifter reads the indexed
+> loads and stores (`lwzx`, `stwx` and the others: `p[i]`), `not`,
+> `neg`, `addis`, `subfic`, `andc`, the signed division by a power of
+> two (`srawi` then `addze`), the fused multiply-adds of floats, the
+> shifts of doublewords (`sld`, `srd`, `sradi`, and `rldicl` by 32 for
+> the high word), and a float compare whose equal bit a `cror` merges
+> with the less-than or the greater-than bit (`<=` and `>=`).  Of the
+> 1,768 functions on the disc the lifter gave up on for one of them,
+> it now takes 723, and the screen matches 51; 44 are written as
+> drafts, the others set aside for the chain's reasons, and the gate
+> matches all 44.  **40 are promoted**, on the disc only, and one more
+> function with a loop from the chains run again (two others: the gate
+> refuses one, a line of the other's code does not fold within 79
+> columns): 41 files, 2,088 bytes.  Four are set aside for the same
+> reason: expressions on one line - two squared distances, and two
+> masks of sums - that the text does not fold.  The controls
+> fail on every file: the first test's relation reversed (0 of 23), the
+> slot moved and the entries changed (0 of 27 each), a callee or a
+> field offset moved by four bytes (0 of 19), and the same source
+> without `-frename-registers` (0 of 21).  The project had 4,674
+> bodies on the disc then.
+>
+> **The frame, and calls through a pointer** (11 December 2026): the
+> lifter keeps the frame - a local whose address the code takes, written
+> as a variable or a structure, and an argument the code stores in its
+> home and hands over by address, written `&p0` - and reads a call
+> through a pointer: the descriptor's first word moved to the count
+> register, its second into `r2`, the caller's TOC saved at `0x28(r1)`
+> around the `bctrl` ([ABI.md](ABI.md), a call through a pointer).  It
+> is written as a call through a function pointer, cast to the type the
+> code shows; most are the virtual calls of the C++ code, the pointer
+> read from the object's table.  Of the 913 functions without a branch
+> the lifter gave up on for a value of the stack or a use of the TOC
+> register, it now takes 462, and the screen matches 113; 91 are written
+> as drafts, the others set aside for the chain's reasons (14 call a
+> routine of their own file), and the gate matches all 91.  Of the 5,218
+> functions with branches it gave up on for the same reasons or for a
+> branch through the count register, it takes 1,149, and the screen
+> matches 243; 203 are written as drafts (35 call a routine of their own
+> file), the gate matches all 203, and 202 are written (a line of the
+> other's code does not fold within 79 columns).  With them, 14 more
+> groups of the functions of one file match ([GATES.md](GATES.md)): 31
+> functions, 14 of them new, and 17 files written alone are replaced; a
+> parameter a function hands unchanged to a routine of its file takes
+> the type of the routine's parameter, as the disc shows: as an integer,
+> the compiler would extend it at the call.  **307 bodies are
+> promoted**, on the disc only, 39,108 bytes.  The controls fail on every
+> file: the first test's relation reversed (0 of 203), the slot moved and
+> the entries changed (0 of 32 each), a callee or a field offset moved by
+> four bytes (0 of 262), and the same source without
+> `-frename-registers` (0 of 287) or without `-fno-strict-aliasing` (0
+> of 26); each control of the files of one source file's functions
+> refuses at least one of their functions.  What the lifter gives up on
+> among them: a float a call returns (503), a test of a call's result on
+> 64 bits (`cmpdi`), the conversions between floats and integers, and
+> more paths than it follows.  The project has
+> **4,981 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 4,241 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
@@ -385,7 +468,9 @@ then leaves no patch point after the call and turns a call that ends
 the function into a jump.  That declaration reproduces the code of the
 functions the lifter's chain sets aside as calling "a callee of its own
 file" (`tools/lift_bodies.py`), but it stands for the routine's
-definition in the file: they wait for the routine.  The thirteen
+definition in the file.  Since 11 December 2026 such a function and
+its routine are written together, in one file that claims both by
+symbol ([`tools/unit_bodies.py`](../tools/unit_bodies.py)).  The thirteen
 wrappers above and the eight of these families are parked in
 [`nonmatching/text/sub_769954.c`](../nonmatching/text/sub_769954.c) and
 [`nonmatching/text/sub_75F800.c`](../nonmatching/text/sub_75F800.c).
