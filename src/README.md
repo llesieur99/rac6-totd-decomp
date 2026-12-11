@@ -6138,9 +6138,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_6BF210.c`](text/sub_6BF210.c) | a routine of four calls | `0x6BF210` | - | 160 | **byte-exact on the disc** |
 | [`text/sub_6BF2B0.c`](text/sub_6BF2B0.c) | a routine of four calls | `0x6BF2B0` | - | 160 | **byte-exact on the disc** |
 | [`text/sub_7EFCC0.c`](text/sub_7EFCC0.c) | an accessor | `0x7EFCC0` | `0x81B0F8` | 12 | **byte-exact on both** |
-| [`text/sub_DD100.c`](text/sub_DD100.c) | a routine with three tests | `0xDD100` | - | 216 | **byte-exact on the disc** |
-| [`text/sub_F7048.c`](text/sub_F7048.c) | a routine with one test | `0xF7048` | - | 152 | **byte-exact on the disc** |
-| [`text/sub_10D540.c`](text/sub_10D540.c) | a routine with one test | `0x10D540` | - | 152 | **byte-exact on the disc** |
 | [`text/sub_26BB0.c`](text/sub_26BB0.c) | an accessor with no tests | `0x26BB0` | - | 16 | **byte-exact on the disc** |
 | [`text/sub_26BC0.c`](text/sub_26BC0.c) | an accessor with no tests | `0x26BC0` | - | 16 | **byte-exact on the disc** |
 | [`text/sub_26BD0.c`](text/sub_26BD0.c) | a setter with no tests | `0x26BD0` | - | 16 | **byte-exact on the disc** |
@@ -6203,7 +6200,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_39BAF0.c`](text/sub_39BAF0.c) | an accessor with no tests | `0x39BAF0` | - | 16 | **byte-exact on the disc** |
 | [`text/sub_39BB00.c`](text/sub_39BB00.c) | an accessor with no tests | `0x39BB00` | - | 16 | **byte-exact on the disc** |
 | [`text/sub_39BB10.c`](text/sub_39BB10.c) | an accessor with no tests | `0x39BB10` | - | 16 | **byte-exact on the disc** |
-| [`text/sub_49DDF0.c`](text/sub_49DDF0.c) | a setter with one test | `0x49DDF0` | - | 52 | **byte-exact on the disc** |
 | [`text/sub_5CFD58.c`](text/sub_5CFD58.c) | a routine with one test | `0x5CFD58` | - | 76 | **byte-exact on the disc** |
 | [`text/sub_7FC98.c`](text/sub_7FC98.c) | a routine with no tests | `0x7FC98` | - | 92 | **byte-exact on the disc** |
 | [`text/sub_26CF00.c`](text/sub_26CF00.c) | a routine with two tests | `0x26CF00` | - | 192 | **byte-exact on the disc** |
@@ -6224,15 +6220,19 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_7328C4.c`](text/sub_7328C4.c) | an accessor | `0x7328C4` | - | 32 | **byte-exact on the disc** |
 | [`text/sub_2EC580.c`](text/sub_2EC580.c) | a routine with a loop and one test | `0x2EC580` | - | 128 | **byte-exact on the disc** |
 | [`text/sub_6DBDF0.c`](text/sub_6DBDF0.c) | a wrapper | `0x6DBDF0` | - | 40 | **byte-exact on the disc** |
+| [`text/unit_10D540.c`](text/unit_10D540.c) | two functions of one source file | `0x10D540`, `0x10D5D8` | - | 188 | **byte-exact on the disc** |
+| [`text/unit_49DDF0.c`](text/unit_49DDF0.c) | the construction of a file's static objects | `0x49DDF0`, `0x49DE28` | - | 68 | **byte-exact on the disc** |
+| [`text/unit_DD100.c`](text/unit_DD100.c) | two functions of one source file | `0xDD100`, `0xDD1D8` | - | 252 | **byte-exact on the disc** |
+| [`text/unit_F7048.c`](text/unit_F7048.c) | two functions of one source file | `0xF7048`, `0xF70E0` | - | 188 | **byte-exact on the disc** |
 
-**7,564 byte-exact bodies on the disc, the target; 772 of them matched in
+**7,568 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 6,792 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 6,796 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives
