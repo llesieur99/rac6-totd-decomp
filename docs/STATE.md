@@ -490,7 +490,9 @@
 > written as fields of 26 and 32 bits. Four bodies occur once in each
 > executable. For the repeated bodies, incoming direct calls and calls
 > through TOC-adjusting stubs distinguish the copies (see the source
-> headers). The project has **6,962 byte-exact bodies** on the disc, 749 of them
+> headers). The lifter also recovers a leaf that takes 16 bits from each
+> of four words and packs them into a 64-bit return value.
+> The project has **6,963 byte-exact bodies** on the disc, 750 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

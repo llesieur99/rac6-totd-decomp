@@ -893,6 +893,7 @@ package	disc	alias	role	evidence
 0x00812298	0x007E6E60	sub_812298	callee	call-site
 0x00812308	0x007E6ED0	sub_7E6ED0	accepted	body-gate
 0x00812438	0x007E7000	sub_7E7000	accepted	body-gate
+0x00812440	0x007E7008	sub_7E7008	accepted	body-gate
 0x00812EF0	0x007E7AB8	sub_7E7AB8	accepted	body-gate
 0x00812F00	0x007E7AC8	sub_7E7AC8	accepted	body-gate
 0x00813788	0x007E8350	sub_813788	accepted	body-gate
