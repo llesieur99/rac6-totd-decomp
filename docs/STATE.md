@@ -312,9 +312,53 @@
 > refuses at least one of their functions.  What the lifter gives up on
 > among them: a float a call returns (503), a test of a call's result on
 > 64 bits (`cmpdi`), the conversions between floats and integers, and
-> more paths than it follows.  The project has
-> **4,981 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 4,241 are claimed on the disc only.
+> more paths than it follows.  The project had 4,981 bodies on the
+> disc then.
+>
+> **Floats, the TOC's order, strings and functions' addresses** (11
+> December 2026): the lifter reads a float a call returns, in `f1`, and
+> the floats a call takes - each argument takes a doubleword of the
+> parameter area, and a float goes in the next floating point register,
+> leaving its doubleword's integer register unused ([ABI.md](ABI.md),
+> floats among the arguments).  It reads the conversions between floats
+> and integers, which go through a doubleword of the stack, and tries a
+> function with a `fsel` or a square root in line with `-ffast-math`,
+> the only option that writes them ([COMPILER.md](COMPILER.md), fast
+> math); 1,624 functions of the disc have one.  The chain's drafts take
+> four more kinds of function ([ABI.md](ABI.md), what a TOC entry
+> holds): TOC entries the code reads in another order than the TOC lays
+> them, claimed from the lowest; a global of the data section of the
+> TOC's own segment, which the chain had refused with the rest of that
+> segment; a string, written as the literal - the header's `Strings`
+> line places the file's strings, and the gate compares their bytes with
+> the disc's -; and the address of a function, written as its name -
+> the header's `Function` line places the name at the function's
+> descriptor, which the gate checks is the function's
+> ([GATES.md](GATES.md)).  **173 bodies are promoted**, on the disc
+> only: 55 that take or return floats, 25 whose entries the TOC lays in
+> another order, 46 that name a global of that data section, 21 with
+> strings, 23 that take a function's address (seven of them with
+> strings too), two of `-ffast-math`, and a group of the two functions
+> of one file, one of them new, which replaces the file the other was
+> written in alone.  The controls fail on every file: the slot moved
+> (0 of 164) and the entries changed - a global by four bytes, a float
+> by one unit in the last place, a descriptor and the strings by eight
+> bytes - (0 of 164), a callee or a field offset moved by four bytes (0
+> of 23), the first test reversed (0 of 29), one character of a string
+> changed, which leaves the code and the entries as they are (0 of 37,
+> each refused by the comparison of the strings), and the same source
+> without `-frename-registers` (0 of 137), without
+> `-fno-strict-aliasing` (0 of 31) or without `-ffast-math` (0 of 2);
+> the group's controls each refuse one of its functions at least.  What
+> is left among them: the strings a function shares with the other
+> functions of its file, which the disc lays among its own, and those
+> the compiler writes in another order than the disc's - the order of
+> their first use in the source.  Of the functions of the disc not yet
+> claimed, 2,685 are kept out by their strings alone, 716 by a constant
+> object of the read-only data and 567 by a function's address.  The
+> project has **5,154 byte-exact bodies** on the disc, 740 of them
+> matched in the package too; the other 4,414 are claimed on the disc
+> only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
