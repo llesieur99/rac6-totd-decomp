@@ -145,8 +145,10 @@ def branch_info(word: int, at: int):
         if word & 3:
             raise Unknown("absolute or linking conditional branch")
         target = at + ((word & 0xFFFC) ^ 0x8000) - 0x8000
-        if bo & 0x1E == 0x10:
-            return ("ctr", target)            # bdnz: the count register only
+        if bo & 0x14 == 0x10:
+            # The CR is ignored. The prediction hint does not affect the
+            # result; BO[3] selects zero or nonzero after the decrement.
+            return ("ctrz" if bo & 2 else "ctr", target)
         return ("cond", target) + condition(bo, bi)
     if op == 18:
         if word & 2:
@@ -206,7 +208,7 @@ def blocks(rows: list, address: int, loops: bool = False) -> dict[int, Block]:
         at = address + 4 * k
         if b is None:
             continue
-        if b[0] in ("cond", "goto", "ctr"):
+        if b[0] in ("cond", "goto", "ctr", "ctrz"):
             target = b[1]
             if not address <= target < end:
                 if b[0] != "goto":
@@ -225,6 +227,9 @@ def blocks(rows: list, address: int, loops: bool = False) -> dict[int, Block]:
             term, succ = ("fall",), [e if e < end else EXIT]
         elif last[0] in ("cond", "ctr"):
             term, succ = last, [e, last[1]]
+        elif last[0] == "ctrz":
+            # The loop analysis uses successor one for a nonzero count.
+            term, succ = ("ctr", e), [last[1], e]
         elif last[0] == "condret":
             term, succ = last, [e, EXIT]
         elif last[0] == "goto":
@@ -529,7 +534,7 @@ def substitute(n, table: dict, refuse: set):
     return Node(n.kind, *[substitute(a, table, refuse) for a in n.args])
 
 
-def count_bound(n) -> tuple:
+def count_bound(n, positive=False) -> tuple:
     """(the bound, whether it counts as unsigned) of a counted loop that
     the count register `n` starts: a constant, a value, or a value less
     one plus one - what an unsigned bound gives."""
@@ -544,6 +549,9 @@ def count_bound(n) -> tuple:
         if inner.kind == "OP" and inner.args[0] == "+" and inner.args[2].kind == "K" \
                 and inner.args[2].args[0] == -1:
             return inner.args[1], True
+    if (positive and n.kind == "OP" and n.args[0] == ">>s" and n.args[1].kind == "P"
+            and n.args[2].kind == "K" and 0 <= n.args[2].args[0] < 32):
+        return n, False
     if n.kind in ("P", "L", "C"):
         return n, False
     raise Unknown("a count the lifter does not read")
@@ -584,6 +592,8 @@ def paths(bl: dict[int, Block], rows: list, address: int,
             a.append(here)
             out.append({"rows": r, "addrs": a, "blocks": visited, "end": ("ret", b),
                         "ways": dict(ways)})
+        elif term[0] == "ctr":
+            raise Unknown("a count test outside a recovered loop")
         else:
             cr, bit, value = term[-3:]
             for taken in (False, True):
@@ -1157,7 +1167,8 @@ class Function:
         if loop.kind == "ctr":
             if ("ctr", 0) not in start["regs"]:
                 raise Unknown("a count the lifter does not read")
-            loop.count = count_bound(start["regs"][("ctr", 0)])
+            loop.count = count_bound(start["regs"][("ctr", 0)],
+                                     all(sn.get("ctr_positive", False) for sn in snaps))
         for r, v in loop.vids.items():
             start["regs"][r] = Node("V", v)
         ends = []
@@ -1744,16 +1755,16 @@ def render_inputs(fn: Function, items, calls, ret_kind):
 
 def render_plan(fn: Function, plan, prepared=None) -> str | None:
     arities, ret_kind, local_mode, sides, early, cast, fields, join, choice, layout = plan[:10]
-    wide_globals = len(plan) > 10 and plan[10]
+    wide_globals, wide_registers = plan[10] if len(plan) > 10 else (False, False)
     items = fn.joined if join else fn.items
     if items is None:
         return None
     calls = [fn.calls[i] for i in range(len(fn.calls))]
     for c, n in zip(calls, arities):
-        ppu_lift.set_arity(c, n, layout, wide_globals)
+        ppu_lift.set_arity(c, n, layout, wide_globals, wide_registers)
     # Branch orientation, variable placement and field spelling all reuse
     # this analysis. Bound its memory independently of the number of plans.
-    signature = (fn, tuple(arities), ret_kind, join, layout, wide_globals)
+    signature = (fn, tuple(arities), ret_kind, join, layout, wide_globals, wide_registers)
     if prepared is not None and signature in prepared:
         inputs = prepared[signature]
     else:
@@ -1771,7 +1782,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     pl = KeyedSet()
     for n in ptrloads:
         pl.add(n)
-    ctx = ppu_lift.Ctx(pl, ctype)
+    ctx = ppu_lift.Ctx(pl, ctype, roles)
+    ctx.wide_globals, ctx.wide_registers = wide_globals, wide_registers
     ctx.local = Keyed()
     structs_head = ""
     if fields == "packed":
@@ -2320,7 +2332,8 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     field_modes = ("struct",) if fn.one_path else ("cast", "struct")
     if fn.bitfields:
         field_modes += ("packed",)
-    wide_modes = (False, True) if ppu_lift.has_global_offset(calls) else (False,)
+    results = [regs.get(("r", 3)) for _, _, regs, _ in fn.ends]
+    wide_modes = ppu_lift.offset_modes(calls, results)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
                field_modes, (False, True) if fn.joined else (False,), stack, layouts, wide_modes]
     # Python's len() cannot represent all side masks for 63 or more tests.
@@ -2345,7 +2358,9 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
             k += "|%s%s" % ("".join(map(str, choice[0])), "+" if choice[1] else "")
         if layout != "pack":
             k += "|" + layout
-        if wide:
+        if wide[1]:
+            k += "|wide-register"
+        elif wide[0]:
             k += "|wide-global"
         once = hoisted(code)
         for kk, cc in ([(k + "|hoisted", once)] if once else []) + [(k, code)]:

@@ -401,6 +401,25 @@ class InstructionsTest(unittest.TestCase):
         ppu_lift.set_arity(call, 2, "pack")
         self.assertIs(call["args"][0][0], offset)
 
+    def test_wide_offsets_preserve_register_and_pointer_widths(self):
+        base = ppu_lift.Node("P", 0)
+        offset = ppu_lift.Node("A", base, -16)
+        converted = ppu_lift.wide_offset(offset, False, True)
+        scalar = ppu_lift.Ctx(set(), {}, {0: "unsigned long long"})
+        pointer = ppu_lift.Ctx(set(), {}, {0: "char *"})
+        self.assertEqual(ppu_lift.c_expr(converted, scalar), "((unsigned long long)p0 - 0x10)")
+        self.assertEqual(ppu_lift.c_expr(converted, pointer),
+                         "((unsigned long long)(unsigned int)p0 - 0x10)")
+        narrowed = ppu_lift.Node("Z", offset)
+        self.assertIs(ppu_lift.wide_offset(narrowed, True, True), narrowed)
+
+    def test_global_offset_return_has_narrow_and_wide_forms(self):
+        target = FakeTarget({0x10000: 0x90000}, {0x90004: 0x10010000})
+        _, variants = codes(rows_of("lwz r3,4(r2)", "addi r3,r3,16", "blr"), target=target)
+        self.assertTrue(any("unsigned long long {fn}" in c and "(unsigned int)g_10010000" in c
+                            for c in variants))
+        self.assertTrue(any("char *{fn}" in c for c in variants))
+
     def test_doubleword_fields_keep_the_high_bits(self):
         self.assertIn("((unsigned long long)p0 << 58)",
                       self.returned("rldicr r3,r3,58,5", "blr"))
@@ -1233,6 +1252,17 @@ class ChainTest(unittest.TestCase):
         self.assertFalse(lift_bodies.first_entries({"file_toc": 0x100,
                                                     "file_slots": [[0x104, "G"]]}))
         self.assertTrue(lift_bodies.first_entries({"slots": []}))
+
+    def test_string_pool_neighbors_are_not_one_literal(self):
+        code = ("extern char g_00001000[];\n"
+                "void f(void) { take((unsigned long long)(unsigned int)g_00001000 + 32); }")
+        self.assertIsNone(lift_bodies.with_literals(code, {0x1000: b"name"}))
+        inside = code.replace("+ 32", "+ 2")
+        self.assertIn('"name" + 2', lift_bodies.with_literals(inside, {0x1000: b"name"}))
+
+    def test_string_replacement_leaves_string_contents_intact(self):
+        code = 'extern char g_00001000[];\nvoid f(void) { take("g_00001000", g_00001000); }'
+        self.assertIn('take("g_00001000", "value")', lift_bodies.with_literals(code, {0x1000: b"value"}))
 
     def test_a_string_literal(self):
         data = b"Config\0\0" + b"Big Monster\0\0\0\0\0" + b"\x01\x02\0\0\0\0\0\0"

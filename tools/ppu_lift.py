@@ -663,7 +663,13 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         if mn == "?loop":
             loop = loops[int(ops[0])]   # ops[1:] == ["skip"]: around it
             init = {r: regs.get(r) for r in sorted(loop["carried"])}
+            counter = regs.get(("ctr", 0))
+            positive = any(e[0] == "cond" and e[2:] == ("gt", True)
+                           and e[1].args[0] == "w" and e[1].args[1] is counter
+                           and e[1].args[2].kind == "K" and e[1].args[2].args[0] == 0
+                           for e in events) if counter is not None else False
             snapshot = {"regs": dict(regs), "crs": dict(crs), "written": set(written),
+                        "ctr_positive": positive,
                         "cr_bits": {cr: bits.copy() for cr, bits in merged.items()},
                         "skip": ops[1:] == ["skip"], "frame": frame, "sp": sp,
                         "homes": dict(homes), "saved_at": set(saved_at)}
@@ -1550,19 +1556,41 @@ def global_offset(n):
     return n is not None and n.kind == "A" and n.args[0].kind == "G" and n.args[1] != 0
 
 
-def has_global_offset(calls):
-    return any(global_offset(n) for c in calls for n in c["snap"].values())
+def has_global_offset(calls, returns=()):
+    return (any(global_offset(n) for n in returns)
+            or any(global_offset(n) for c in calls for n in c["snap"].values()))
 
 
-def set_arity(c, n, layout, wide_globals=False) -> None:
+def offset_modes(calls, returns):
+    returns = list(returns)
+    values = returns + [v for c in calls for v in c["snap"].values()]
+    globals_used = has_global_offset(calls, returns)
+    modes = [(False, False)]
+    if globals_used:
+        modes.append((True, False))
+    if any(n is not None and n.kind == "A" and n.args[0].kind in ("P", "L", "C")
+           and n.args[1] != 0 for n in values):
+        modes.append((globals_used, True))
+    return modes
+
+
+def wide_offset(n, globals_used, registers):
+    if globals_used and global_offset(n):
+        return Node("OP", "global-offset", *n.args)
+    if (registers and n is not None and n.kind == "A" and n.args[0].kind in ("P", "L", "C")
+            and n.args[1] != 0):
+        return Node("OP", "register-offset", *n.args)
+    return n
+
+
+def set_arity(c, n, layout, wide_globals=False, wide_registers=False) -> None:
     """Give a call the arity of a plan."""
     c["n"], c["nfn"] = n if isinstance(n, tuple) else (n, c.get("nf", 0))
     args = call_args(c, layout)
-    if wide_globals:
-        # The TOC supplies a zero-extended address. If the sum reaches
-        # the call without narrowing, it may be a doubleword argument.
-        args = [(Node("OP", "global-offset", *a.args) if not f and global_offset(a) else a, f)
-                for a, f in args]
+    if wide_globals or wide_registers:
+        # A sum reaching the call without truncation can be a doubleword
+        # argument even when the callee subsequently uses it as an address.
+        args = [(a if f else wide_offset(a, wide_globals, wide_registers), f) for a, f in args]
     c["args"] = args
 
 
@@ -1677,6 +1705,8 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             elif op == "insert64":
                 walk(n.args[1], "unsigned long long")
                 walk(n.args[2], "unsigned long long")
+            elif op == "register-offset":
+                walk(n.args[1], "unsigned long long")
             elif op == "quotient":
                 walk(n.args[2], n.args[1])
                 walk(n.args[3], n.args[1])
@@ -1738,7 +1768,7 @@ def arg_type(n, roles, ptrloads, ctype):
     if k == "V":
         t = roles.get(("v", n.args[0]), "int")
         return "char *" if t in ("ptr", "load") else t
-    if k == "OP" and n.args[0] == "global-offset":
+    if k == "OP" and n.args[0] in ("global-offset", "register-offset"):
         return "unsigned long long"
     if k == "K" or k == "OP":
         return "int"
@@ -1757,12 +1787,15 @@ def arg_type(n, roles, ptrloads, ctype):
 
 # ---------------------------------------------------------------- C text
 class Ctx:
-    def __init__(self, ptrloads, ctype):
+    def __init__(self, ptrloads, ctype, roles=None):
+        self.roles = roles or {}
         self.local = {}
         self.field_statements = None
         self.field_count = 0
         self.overlaid_words = []
         self.used_word_view = False
+        self.wide_globals = False
+        self.wide_registers = False
         self.ptrloads = ptrloads
         self.ctype = ctype
         # base -> the struct it points to, when the code names the fields
@@ -1892,10 +1925,13 @@ def c_expr(n, ctx):
         ctx.field_statements.extend(lines)
         ctx.local[n] = name + ".word"
         return ctx.local[n]
-    if op == "global-offset":
+    if op in ("global-offset", "register-offset"):
         _, base, offset = n.args
-        return "((unsigned long long)(unsigned int)%s %s %s)" % (
-            c_expr(base, ctx), "+" if offset >= 0 else "-", const(abs(offset)))
+        value = c_expr(base, ctx)
+        if op == "global-offset" or arg_type(base, ctx.roles, ctx.ptrloads, ctx.ctype).endswith("*"):
+            value = "(unsigned int)" + value
+        return "((unsigned long long)%s %s %s)" % (
+            value, "+" if offset >= 0 else "-", const(abs(offset)))
     if op == "quotient":
         _, t, a, b = n.args
         return "((%s)%s / (%s)%s)" % (t, c_expr(a, ctx), t, c_expr(b, ctx))
@@ -2098,6 +2134,10 @@ def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
         expr = c_expr(r, ctx)
     elif r.kind == "K":
         rtype, expr = "int", c_expr(r, ctx)
+    elif r.kind == "A" and (ctx.wide_globals or ctx.wide_registers):
+        value = wide_offset(r, ctx.wide_globals, ctx.wide_registers)
+        rtype = "char *" if value is r else "unsigned long long"
+        expr = c_expr(value, ctx)
     elif r.kind in ("G", "A"):
         rtype, expr = "char *", c_expr(r, ctx)
     elif r.kind == "V":
@@ -2396,20 +2436,21 @@ def choices_of(frame, homes, events, values) -> list:
     return [(o, p) for p in (False, True) for o in orders]
 
 
-def render(lifted: Lifted, plan, bitfields=False, wide_globals=False) -> str | None:
+def render(lifted: Lifted, plan, bitfields=False, wide_globals=False, wide_registers=False) -> str | None:
     """One C variant for plan = (order per segment, arities, ret_kind,
     local_mode, layout, the stack's choice); None when the plan does not
     make sense."""
     events, regs, written, calls = lifted.events, lifted.regs, lifted.written, lifted.calls
     orders, arities, ret_kind, local_mode, layout, choice = plan
     for c, n in zip(calls, arities):
-        set_arity(c, n, layout, wide_globals)
+        set_arity(c, n, layout, wide_globals, wide_registers)
     ret = regs.get(("r", 3)) if ret_kind == "r3" else regs.get(("f", 1)) if ret_kind == "f1" \
         else None
     if ret_kind and ret is None:
         return None
     roles, ptrloads, ctype = analyse(events, calls, ret)
-    ctx = Ctx(ptrloads, ctype)
+    ctx = Ctx(ptrloads, ctype, roles)
+    ctx.wide_globals, ctx.wide_registers = wide_globals, wide_registers
     on_stack = None
     if choice is not None:
         on_stack = stack_layout(events, calls, [ret], lifted.homes, lifted.area_end, roles,
@@ -2531,15 +2572,15 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     choices = stack_choices(lifted)
     out, seen = [], set()
     field_modes = (False, True) if lifted.has_inserts else (False,)
-    wide_modes = (False, True) if has_global_offset(calls) else (False,)
+    wide_modes = offset_modes(calls, [lifted.regs.get(("r", 3))])
     for group in arity_groups:
         for ret, arity in itertools.product(rets, group):
             for local_mode in ("ptr", "none", "all"):
-                for orders, layout, choice, bits, wide in itertools.product(
+                for orders, layout, choice, bits, (wide, registers) in itertools.product(
                         order_sets, layouts, choices, field_modes, wide_modes):
                     plan = (orders, arity, ret, local_mode, layout, choice)
                     try:
-                        code = render(lifted, plan, bitfields=bits, wide_globals=wide)
+                        code = render(lifted, plan, bitfields=bits, wide_globals=wide, wide_registers=registers)
                     except (Unknown, KeyError, AttributeError):
                         code = None
                     if not code:
@@ -2554,7 +2595,9 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
                         if choice is not None:
                             key += "|%s%s" % ("".join(map(str, choice[0])),
                                               "+" if choice[1] else "")
-                        if wide:
+                        if registers:
+                            key += "|wide-register"
+                        elif wide:
                             key += "|wide-global"
                         out.append((key + "|bitfield" if bits else key, flags, code))
                         if len(out) >= MAX_VARIANTS:

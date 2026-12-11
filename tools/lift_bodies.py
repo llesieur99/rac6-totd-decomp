@@ -391,13 +391,32 @@ def c_string(text: bytes) -> str:
 def with_literals(code: str, literals: dict[int, bytes]) -> str | None:
     """The code with each global that is a string literal written as the
     literal; None when the code reads one as a structure."""
+    replacements = {}
     for g, text in literals.items():
-        decl = "extern char g_%08X[];\n" % g
+        symbol = "g_%08X" % g
+        decl = "extern char %s[];\n" % symbol
         if decl not in code:
             return None
         code = code.replace(decl, "")
-        code = re.sub(r"\bg_%08X\b" % g, lambda _m, t=text: c_string(t), code)
-    return code
+        replacements[symbol] = text
+    # A TOC entry can point at the first string in a pool. Its literal
+    # does not hold later strings. Keep the original spelling inside quotes.
+    parts, start = [], 0
+    syntax = body_text.outside_literals(code)
+    for match in re.finditer(r"\bg_[0-9A-F]{8}\b", syntax):
+        text = replacements.get(match[0])
+        if text is None:
+            continue
+        after = syntax[match.end():]
+        arithmetic = re.match(r"\s*([+-])\s*", after)
+        if arithmetic:
+            amount = re.match(r"(0[xX][0-9a-fA-F]+|0|[1-9][0-9]*)\b", after[arithmetic.end():])
+            if amount is None or not 0 <= int(arithmetic[1] + amount[1], 0) <= len(text):
+                return None
+        parts.extend((code[start:match.start()], c_string(text)))
+        start = match.end()
+    parts.append(code[start:])
+    return "".join(parts)
 
 
 def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[str, int]],
@@ -499,7 +518,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         if texts:
             code = with_literals(m["code"], texts)
             if code is None:
-                why["a string read as a structure"] += 1
+                why["a reference outside a single string literal"] += 1
                 continue
             m = dict(m, code=code, literals={"%X" % g: t.decode() for g, t in texts.items()})
             globs -= set(texts)

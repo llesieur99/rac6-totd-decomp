@@ -535,7 +535,12 @@
 > The compiler then loads the base address from the TOC and adds the offset
 > in a register. A same-file wrapper consisting of one branch forwards the
 > target's arguments and return value.
-> The project has **7,422 byte-exact bodies** on the disc, 757 of them
+> The same distinction applies to a returned address and an offset
+> passed from an input register. Eight leaves return the full-width
+> sum of a TOC-loaded address and a displacement. The literal reader
+> distinguishes an offset within a string from a different object in
+> the same read-only section.
+> The project has **7,481 byte-exact bodies** on the disc, 757 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

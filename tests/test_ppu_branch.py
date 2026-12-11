@@ -113,6 +113,21 @@ CHOICE = program("cmpwi cr7,r3,0",
 
 
 class BlocksTest(unittest.TestCase):
+    def test_count_zero_exits_and_prediction_hints(self):
+        for bo in (16, 17, 24, 25):
+            self.assertEqual(ppu_branch.branch_info(0x40000008 | (bo << 21), ADDRESS),
+                             ("ctr", ADDRESS + 8))
+        rows = [(0x40000008 | (18 << 21), "bdz next"), (BLR, "blr"), (BLR, "blr")]
+        block = ppu_branch.blocks(rows, ADDRESS, loops=True)[ADDRESS]
+        self.assertEqual(block.term, ("ctr", ADDRESS + 4))
+        self.assertEqual(block.succ, [ADDRESS + 8, ADDRESS + 4])
+
+    def test_signed_shifted_count_needs_a_positive_entry_guard(self):
+        node = ppu_branch.Node("OP", ">>s", ppu_branch.Node("P", 0), ppu_branch.Node("K", 4))
+        self.assertEqual(ppu_branch.count_bound(node, positive=True), (node, False))
+        with self.assertRaises(ppu_branch.Unknown):
+            ppu_branch.count_bound(node)
+
     def test_has_branch(self):
         self.assertTrue(ppu_branch.has_branch(GUARD))
         self.assertTrue(ppu_branch.has_branch(EARLY))
