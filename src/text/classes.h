@@ -1227,4 +1227,151 @@ public:
     virtual void method_636E28();
 };
 
+/* a base of class_84B200, with a key function, whose own store is dropped */
+class class_84B200_base2 : public class_8562F0 {
+public:
+    virtual ~class_84B200_base2() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84B200, with a key function, whose own store is dropped */
+class class_84B200_base : public class_84B200_base2 {
+public:
+    virtual ~class_84B200_base() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* vtable at 0x0084B200; its key function is its first own method */
+class class_84B200 : public class_84B200_base {
+public:
+    virtual ~class_84B200() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84AFF0, with a key function, whose own store is dropped */
+class class_84AFF0_base2 : public class_8562F0 {
+public:
+    virtual ~class_84AFF0_base2() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84AFF0, with a key function, whose own store is dropped */
+class class_84AFF0_base : public class_84AFF0_base2 {
+public:
+    virtual ~class_84AFF0_base() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* vtable at 0x0084AFF0; its key function is its first own method */
+class class_84AFF0 : public class_84AFF0_base {
+public:
+    virtual ~class_84AFF0() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84A6C8, with a key function, whose own store is dropped */
+class class_84A6C8_base2 : public class_8562F0 {
+public:
+    virtual ~class_84A6C8_base2() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84A6C8, with a key function, whose own store is dropped */
+class class_84A6C8_base : public class_84A6C8_base2 {
+public:
+    virtual ~class_84A6C8_base() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* vtable at 0x0084A6C8; its key function is its first own method */
+class class_84A6C8 : public class_84A6C8_base {
+public:
+    virtual ~class_84A6C8() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84A8A8, with a key function, whose own store is dropped */
+class class_84A8A8_base2 : public class_8562F0 {
+public:
+    virtual ~class_84A8A8_base2() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84A8A8, with a key function, whose own store is dropped */
+class class_84A8A8_base : public class_84A8A8_base2 {
+public:
+    virtual ~class_84A8A8_base() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* vtable at 0x0084A8A8; its key function is its first own method */
+class class_84A8A8 : public class_84A8A8_base {
+public:
+    virtual ~class_84A8A8() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84B110, with a key function, whose own store is dropped */
+class class_84B110_base2 : public class_8562F0 {
+public:
+    virtual ~class_84B110_base2() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84B110, with a key function, whose own store is dropped */
+class class_84B110_base : public class_84B110_base2 {
+public:
+    virtual ~class_84B110_base() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* vtable at 0x0084B110; its key function is its first own method */
+class class_84B110 : public class_84B110_base {
+public:
+    virtual ~class_84B110() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84B2C0, with a key function, whose own store is dropped */
+class class_84B2C0_base2 : public class_8562F0 {
+public:
+    virtual ~class_84B2C0_base2() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84B2C0, with a key function, whose own store is dropped */
+class class_84B2C0_base : public class_84B2C0_base2 {
+public:
+    virtual ~class_84B2C0_base() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* vtable at 0x0084B2C0; its key function is its first own method */
+class class_84B2C0 : public class_84B2C0_base {
+public:
+    virtual ~class_84B2C0() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84B590, with a key function, whose own store is dropped */
+class class_84B590_base2 : public class_8562F0 {
+public:
+    virtual ~class_84B590_base2() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* a base of class_84B590, with a key function, whose own store is dropped */
+class class_84B590_base : public class_84B590_base2 {
+public:
+    virtual ~class_84B590_base() {}
+    virtual void method_61B6D0(int, source *);
+};
+
+/* vtable at 0x0084B590; its key function is its first own method */
+class class_84B590 : public class_84B590_base {
+public:
+    virtual ~class_84B590() {}
+    virtual void method_61B6D0(int, source *);
+};
+
 #endif

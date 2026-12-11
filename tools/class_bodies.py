@@ -28,7 +28,13 @@ The steps, in the order they are run (every path below is the default):
     and `hidden2`);
   - two pointers, a root's and a middle class's: the class derives from
     the middle class, which derives from the root through one or two
-    classes whose stores are dropped (forms `middle` and `middle2`);
+    classes whose stores are dropped (forms `middle` and `middle2`).
+    Those classes are declared with inline destructors only, or with a
+    key function too, an override of the root's first method (forms
+    `middle_keyed` and `middle2_keyed`): then the file emits neither
+    their vtables nor their destructors, and so writes its TOC entries in
+    the order the class's own destructors name them - the middle class's
+    first;
   - its own pointer: the class is a root (form `own`), or it calls the
     destructor of a base that is not inline (form `call`).
   Each form is a draft of its own, with the shared classes in
@@ -84,9 +90,16 @@ DEFAULT_WORK = os.path.join(vb.ROOT, "work", "classes")
 HEADER = "classes.h"
 FLAGS = "-O2 -falign-functions=4 -frename-registers -fno-rtti -fno-exceptions -ffunction-sections"
 RENAME = "-frename-registers"
-FORMS = ("root", "hidden", "hidden2", "middle", "middle2", "own", "call")
+FORMS = ("root", "hidden", "hidden2", "middle", "middle2", "middle_keyed", "middle2_keyed",
+         "own", "call")
 # the classes whose own stores the compiler drops, between a root and what is below it
-DROPPED = {"root": 0, "hidden": 1, "hidden2": 2, "middle": 1, "middle2": 2}
+DROPPED = {"root": 0, "hidden": 1, "hidden2": 2, "middle": 1, "middle2": 2,
+           "middle_keyed": 1, "middle2_keyed": 2}
+# the forms below a middle class; in the keyed ones, the classes whose stores
+# are dropped are declared with a key function (Model.dropped)
+MIDDLE = ("middle", "middle2", "middle_keyed", "middle2_keyed")
+KEYED = ("middle_keyed", "middle2_keyed")
+DROPPED_CLASS = re.compile(r"_base\d*$")
 NUMBERS = {1: "one", 2: "two"}
 CONTROLS = ("slot", "entries", "callee", "rename")
 REQUIRED = ("slot", "entries", "callee")    # the gate must refuse these; rename is measured
@@ -303,7 +316,7 @@ def survey(mem, catalogue: list[int], files: dict[int, str], placed: set[int]):
         elif len(family.stores) == 1 and family.stores[0] != vt and family.base_call is None:
             family.forms = ["root", "hidden", "hidden2"]
         elif len(family.stores) == 2 and vt not in family.stores and family.base_call is None:
-            family.forms = ["middle", "middle2"]
+            family.forms = list(MIDDLE)
         elif family.stores == [vt] and family.base_call is None:
             family.forms = ["own"]
         elif family.stores == [vt] and family.base_call in by_d1 and by_d1[family.base_call] != vt:
@@ -445,22 +458,36 @@ class Model:
                       {m: 0 for m, _p in key}))
         return cls
 
-    def dropped(self, top: str, cls: str, count: int) -> str:
+    def dropped(self, top: str, cls: str, count: int, key: list | None = None) -> str:
         """Declare the classes between `top` and `cls` whose stores are
-        dropped; returns the one `cls` derives from."""
+        dropped; returns the one `cls` derives from.  With `key`, each is
+        declared with that method, an override of the root's, as its key
+        function: its vtable and its destructors are then another file's."""
         base = top
+        comment = "a base of %s%s, whose own store is dropped" % (
+            cls, ", with a key function" if key else "")
         for k in range(count, 0, -1):
             here = dropped_name(cls, k)
-            self.add(Decl(here, base, class_text(
-                here, base, True, [], "a base of %s, whose own store is dropped" % cls), []))
+            self.add(Decl(here, base, class_text(here, base, True, key or [], comment), key or []))
             base = here
         return base
 
-    def middle(self, root_vt: int, vt: int, count: int) -> str:
+    def middle(self, root_vt: int, vt: int, count: int, keyed: bool = False) -> str | None:
+        """The middle class at `vt` below the root at `root_vt`, with the
+        `count` classes between them whose stores are dropped, keyed or
+        not (`dropped`); None when the form cannot be drafted: keyed, with
+        a root that has no method to override, or with one of those
+        classes declared already the other way."""
         root = self.root(root_vt)
         cls = name(vt)
-        base = self.dropped(root, cls, count)
         rms = self.decl(root).methods
+        if keyed and not rms:
+            return None
+        for k in range(1, count + 1):
+            known = self.existing.get(dropped_name(cls, k))
+            if known is not None and bool(known.methods) != keyed:
+                return None
+        base = self.dropped(root, cls, count, rms[:1] if keyed else None)
         own = methods(self.mem, vt, self.starts)
         theirs = methods(self.mem, root_vt, self.starts)
         first = next((i for i, d in enumerate(own) if i >= len(theirs) or theirs[i] != d), None)
@@ -496,7 +523,7 @@ class Model:
         root = chain[-1]
         root_methods = [m for m, _p in self.decl(root).methods]
         for c in chain:
-            if c.endswith("_base") or not (c in self.existing or c in self.new):
+            if DROPPED_CLASS.search(c) or not (c in self.existing or c in self.new):
                 continue
             vt = int(c.split("_")[1], 16)
             decl = self.decl(c)
@@ -527,7 +554,7 @@ class Draft:
     callees: list
 
 
-def draft(model: Model, family: Family, form: str) -> Draft:
+def draft(model: Model, family: Family, form: str) -> Draft | None:
     vt = family.vtable
     cls = name(vt)
     callees = [("_ZdlPv", family.delete)]
@@ -536,9 +563,11 @@ def draft(model: Model, family: Family, form: str) -> Draft:
         globals_ = [(vtable_symbol(root), family.stores[0])] + model.globals(root)
         above, base = dropped_text(root, cls, DROPPED[form])
         text = above + class_text(cls, base, False, [], "")
-    elif form in ("middle", "middle2"):
+    elif form in MIDDLE:
         a, m = family.stores
-        mid = model.middle(a, m, DROPPED[form])
+        mid = model.middle(a, m, DROPPED[form], form in KEYED)
+        if mid is None:
+            return None
         globals_ = [(vtable_symbol(name(a)), a), (vtable_symbol(mid), m)] + model.globals(mid)
         text = class_text(cls, mid, False, [], "")
     elif form == "own":
@@ -623,7 +652,12 @@ def clear(folder: str) -> None:
 def load(args) -> tuple[Memory, dict[int, Family], collections.Counter, list[int]]:
     with open(args.disc, "rb") as handle:
         mem = Memory(PpuElf(handle.read(), args.disc))
+    # the starts that size the functions: the catalogue's and the module
+    # descriptor's, as tools/todo.py takes them
     catalogue = todo.read_catalogue(vb.CATALOGUES["disc"])
+    segment = mem.elf.segment_for(catalogue[0])
+    catalogue = todo.bounded_starts(catalogue, set(mem.toc), segment.vaddr,
+                                    segment.vaddr + segment.filesz)
     claims, _problems = vb.read_claims(args.src)
     files = {c.disc: c.file for c in claims if c.disc is not None}
     placed = {disc for _p, (disc, _a, _r, _e) in vb.read_table(vb.TABLE).items() if disc}
@@ -659,6 +693,8 @@ def cmd_drafts(args) -> int:
         for vt, family in sorted(families.items()):
             if form in family.forms:
                 d = draft(model, family, form)
+                if d is None:
+                    continue
                 write_text(os.path.join(folder, name(vt) + ".cpp"), draft_file(family, d))
                 counts[form] += 1
         write_text(os.path.join(folder, HEADER), model.header(existing_text))
@@ -737,11 +773,11 @@ def picks_and_model(args):
     # one declaration per middle class: keep the form most of its classes take
     votes = collections.defaultdict(collections.Counter)
     for vt, (form, _o) in picks.items():
-        if form in ("middle", "middle2"):
+        if form in MIDDLE:
             votes[families[vt].stores[1]][form] += 1
     for vt in list(picks):
         form = picks[vt][0]
-        if form in ("middle", "middle2"):
+        if form in MIDDLE:
             best = votes[families[vt].stores[1]].most_common(1)[0][0]
             if form != best:
                 del picks[vt]
@@ -814,7 +850,7 @@ def describe(mem, family: Family, form: str, model: Model) -> str:
         return ("the destructor of the complete object stores the vtable pointer of the class's "
                 "root, `%s`, and the deleting destructor does the same and frees the object"
                 % name(family.stores[0]))
-    if form in ("middle", "middle2"):
+    if form in MIDDLE:
         return ("the destructor of the complete object stores two vtable pointers, its base's, "
                 "`%s`, and the root's, `%s`; the deleting destructor does the same and frees "
                 "the object" % (name(family.stores[1]), name(family.stores[0])))
@@ -856,6 +892,9 @@ def form_text(family: Family, form: str, others: dict[str, str]) -> list[str]:
             what = ("with the class directly below the root" if n == 0 else
                     "with one class %s" % between if n == 1 else
                     "with %s classes %s" % (NUMBERS[n], between))
+            if other in MIDDLE:
+                what += (", declared with a key function" if other in KEYED else
+                         ", declared without a key function")
             if failure == "match":
                 too.append(what)
             else:
@@ -877,7 +916,7 @@ def form_text(family: Family, form: str, others: dict[str, str]) -> list[str]:
                         "that class" if count == 1 else "those classes",
                         "its store is" if count == 1 else "their stores are",
                         "its vtable" if count == 1 else "their vtables") + tail)
-    if form in ("middle", "middle2"):
+    if form in MIDDLE:
         a, m = name(family.stores[0]), name(family.stores[1])
         return para("The class derives from `%s`, and `%s` from `%s` through %s whose store%s "
                     "dropped, %s.  The destructor stores `%s`'s pointer through the object "
@@ -913,7 +952,19 @@ def key_text(family: Family, form: str, model: Model) -> str:
         parts.append("`%s` has no virtual function but its destructors, so no key function: "
                      "the file emits its vtable and its destructors too, as every file that "
                      "needs them does, and claims neither; the linker keeps one copy" % root)
-    if form in ("middle", "middle2"):
+    if form in KEYED:
+        count = DROPPED[form]
+        parts.append("%s %s declared with a key function too, an override of `%s`'s first "
+                     "method: the destructors read the TOC entry of `%s`'s vtable pointer "
+                     "before the root's, and the compiler writes a file's TOC entries in the "
+                     "order its functions first name them; a destructor of %s emitted in the "
+                     "file would name the root's first, so %s and %s destructors are another "
+                     "file's" % (names(name(family.stores[1]), count),
+                                 "is" if count == 1 else "are", root, name(family.stores[1]),
+                                 "that class" if count == 1 else "those classes",
+                                 "its vtable" if count == 1 else "their vtables",
+                                 "its" if count == 1 else "their"))
+    if form in MIDDLE:
         mid = name(family.stores[1])
         if model.decl(mid).methods:
             parts.append("`%s` is declared with one, its first method of its own, and its "

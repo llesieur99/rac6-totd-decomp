@@ -191,13 +191,38 @@ class BlocksTest(unittest.TestCase):
         self.assertTrue(any("{callee:20000}(" in c for c in found))
 
     def test_a_value_that_depends_on_the_path(self):
+        # a variable: set before the test, set again on one side, read after
         rows = program("cmpwi cr7,r4,0",
                        "li r0,0",
                        ("blt cr7,0xc", lambda at: bc(at, ADDRESS + 0x10, True, 4 * 7)),
                        "oris r0,r4,1",
                        "stw r0,0(r3)",
                        "blr")
-        self.assertEqual(codes(rows), (None, []))
+        fn, found = codes(rows)
+        self.assertEqual(set(fn.phis), {0})
+        code = found[0]
+        self.assertIn("    unsigned int x0;\n    x0 = 0;\n    if (p1 >= 0) {\n"
+                      "        x0 = (p1 | 0x10000);\n    }\n", code)
+        self.assertIn("= x0;", code)
+
+    def test_an_argument_that_depends_on_the_path(self):
+        rows = program("cmpwi cr7,r4,0",
+                       "mflr r0",
+                       "stdu r1,-112(r1)",
+                       "std r0,128(r1)",
+                       "li r3,1",
+                       ("beq cr7,0x8", lambda at: bc(at, at + 8, True, CR7_EQ)),
+                       "li r3,2",
+                       ("bl 0x20000", lambda at: 0x48000001 | ((0x20000 - at) & 0x03FFFFFC)),
+                       "nop",
+                       "ld r0,128(r1)",
+                       "addi r1,r1,112",
+                       "mtlr r0",
+                       "blr")
+        fn, found = codes(rows)
+        self.assertEqual(set(fn.phis), {0})
+        self.assertTrue(any("x0 = 1;" in c and "x0 = 2;" in c and "{callee:20000}(x0)" in c
+                            for c in found))
 
 
 class PlansTest(unittest.TestCase):
@@ -628,6 +653,52 @@ class LoopsTest(unittest.TestCase):
                        ("bne cr6,0x8", lambda at: bc(at, ADDRESS + 8, False, CR6_EQ)),
                        "blr")
         self.assertEqual(codes(rows), (None, []))
+
+
+class Hoisted(unittest.TestCase):
+    """The statements both sides of an `if` end with, written once."""
+
+    CODE = "\n".join([
+        "int {fn}(int p0)",
+        "{",
+        "    int r0 = {callee:100}(p0);",
+        "    if (r0 == 0) {",
+        "        {callee:200}(p0);",
+        "        {callee:300}(p0, r0);",
+        "    } else {",
+        "        if (p0 != 0) {",
+        "            {callee:400}(p0);",
+        "        }",
+        "        {callee:300}(p0, r0);",
+        "    }",
+        "    return 1;",
+        "}"])
+
+    def test_the_shared_tail_follows_the_if(self):
+        lines = ppu_branch.hoisted(self.CODE).split("\n")
+        self.assertEqual(lines[3:12], [
+            "    if (r0 == 0) {",
+            "        {callee:200}(p0);",
+            "    } else {",
+            "        if (p0 != 0) {",
+            "            {callee:400}(p0);",
+            "        }",
+            "    }",
+            "    {callee:300}(p0, r0);",
+            "    return 1;"])
+
+    def test_an_empty_side_drops_the_else(self):
+        code = self.CODE.replace("        if (p0 != 0) {\n            {callee:400}(p0);\n"
+                                 "        }\n", "")
+        self.assertIn("        {callee:200}(p0);\n    }\n    {callee:300}(p0, r0);",
+                      ppu_branch.hoisted(code))
+
+    def test_nothing_to_hoist(self):
+        self.assertIsNone(ppu_branch.hoisted(self.CODE.replace("(p0, r0);\n    } else",
+                                                               "(r0);\n    } else")))
+        # the first side would be left empty: the other order writes it
+        code = self.CODE.replace("        {callee:200}(p0);\n", "", 1)
+        self.assertIsNone(ppu_branch.hoisted(code))
 
 
 if __name__ == "__main__":

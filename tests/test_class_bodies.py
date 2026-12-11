@@ -154,7 +154,7 @@ class SurveyTest(unittest.TestCase):
         self.assertEqual(sorted(leaf.dtors), ["D0", "D1"])
         self.assertEqual(leaf.dtors["D1"].size, 12)
         pair = self.families[0xA0300]
-        self.assertEqual(pair.forms, ["middle", "middle2"])
+        self.assertEqual(pair.forms, ["middle", "middle2", "middle_keyed", "middle2_keyed"])
         self.assertEqual(pair.stores, [0xA0000, 0xA0200])
         self.assertEqual(pair.slots, [TOC + 0x20, TOC + 0x24])
 
@@ -265,6 +265,23 @@ class DraftTest(unittest.TestCase):
                       model.new["class_A0200_base2"].text)
         self.assertIn("class class_A0200_base : public class_A0200_base2 {",
                       model.new["class_A0200_base"].text)
+
+    def test_the_dropped_classes_keyed(self):
+        # declared with a key function, an override of the root's first
+        # method, the classes between emit neither their vtables nor their
+        # destructors in the file, and are given no global
+        model = self.model(EXISTING)
+        d = cb.draft(model, self.families[0xA0300], "middle2_keyed")
+        for cls in ("class_A0200_base2", "class_A0200_base"):
+            text = model.new[cls].text
+            self.assertIn("    virtual ~%s() {}" % cls, text)
+            self.assertIn("    virtual void method_10100(int, source *);", text)
+            self.assertIn("with a key function, whose own store is dropped", text)
+        self.assertFalse([g for g in d.globals if "_base" in g[0]])
+        # declared already without one: the keyed form is not drafted
+        existing = EXISTING.replace("#endif", "class class_A0200_base : public class_A0000 {\n"
+                                    "public:\n    virtual ~class_A0200_base() {}\n};\n\n#endif")
+        self.assertIsNone(cb.draft(self.model(existing), self.families[0xA0300], "middle_keyed"))
 
     def test_the_root_is_first_whatever_the_load_order(self):
         mem, catalogue = world()

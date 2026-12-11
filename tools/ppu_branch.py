@@ -28,14 +28,21 @@ entered in the middle and a way out of a loop that meets the code after
 it elsewhere than at a return make the module give up.
 
 A block is written once, so it must say the same thing on every path
-that reaches it: a value that depends on the way the code came (a phi)
-makes the module give up on the function, as does anything else the
-lifter does not know.
+that reaches it.  Where the paths that meet at a block disagree on a
+value it reads (a phi), the block reads a variable instead, which each
+path sets in the block it comes from - the variable a source sets on
+each side of an `if` and reads after it (`Function.merge`); in a
+function with a loop, such a value makes the module give up, as does
+anything else the lifter does not know.
 
 The variants are those of the straight-line lifter - the return, the
 arities of the calls, which loads get a local - and those of the
 branches: which side of each `if` comes first, and whether a side that
-returns is written as an early return.  They are screened against the
+returns is written as an early return.  Where both sides of an `if` end
+with the same statements, the compiler may have copied one block to
+the end of each (a small block before a return is copied rather than
+jumped to): a variant writes those statements once, after the `if`
+(`hoisted`), and comes before the one that writes them twice.  They are screened against the
 retail bytes like the straight-line ones (`ppu_screen.py`).
 
     python ppu_branch.py <eboot.elf> <disassembly.json> <address> [...]
@@ -822,6 +829,10 @@ class Function:
         self.frame, self.homes, self.area_end = None, {}, 0
         info = {loop.n: {"carried": loop.vids, "written": loop.written} for loop in self.loops}
         reach = {loop.n: [] for loop in self.loops}     # (the loop event, the path's rest)
+        # the variables where paths meet: (the value on each path, "r" or "f")
+        self.phis: dict[int, tuple[dict, str]] = {}
+        self.unset: set[int] = set()    # those no path can set (`merge`)
+        self.collect = [] if not self.loops else None
         for p in ps:
             lifted = ppu_lift.lift(p["rows"], address, target, p["addrs"], end, ids, loops=info)
             self.take(lifted, p)
@@ -833,6 +844,9 @@ class Function:
             for i, e in enumerate(lifted.events):
                 if e[0] == "loop":
                     reach[e[1]].append((e, lifted.events[i + 1:], regs))
+        if self.collect is not None:
+            collect, self.collect = self.collect, None
+            self.merge(collect)
         for loop in self.loops:
             self.lift_loop(loop, rows, target, ids, end, reach[loop.n])
         if sorted(self.calls) != list(range(len(self.calls))):
@@ -890,6 +904,9 @@ class Function:
         for e, at in zip(lifted.events, lifted.event_at):
             b = max(s for s in p["blocks"] if s <= at)
             per_block.setdefault(b, []).append(e)
+        if self.collect is not None:
+            self.collect.append((p, per_block, {c["id"]: c for c in lifted.calls}))
+            return
         for b in p["blocks"]:
             evs = per_block.get(b, [])
             if b in self.events:
@@ -897,6 +914,150 @@ class Function:
                     raise Unknown("a value that depends on the path")
             else:
                 self.events[b] = evs
+
+    def merge(self, collect: list) -> None:
+        """The events of each block, from every path through it (`take`).
+        Where the paths that meet at a block disagree on a value an event
+        of it reads - a stored value, its address, a side of a test, an
+        argument of a call -, the event reads a variable (`V`) instead,
+        and each path sets the variable at the end of the block it comes
+        from (a "set" event).  A load of the block whose address the
+        paths disagree on loads through a variable; what the code makes
+        of the loaded value afterwards reads that one load.  The paths
+        must agree on everything else."""
+        order, by_block, call_at = {}, {}, {}
+        for i, (p, per, _calls) in enumerate(collect):
+            for n, b in enumerate(p["blocks"]):
+                order[b] = min(order.get(b, n), n)
+                by_block.setdefault(b, []).append((i, per.get(b, [])))
+                for e in per.get(b, []):
+                    if e[0] == "call":
+                        call_at[e[1]] = b
+        table: dict = {}
+        first_use: dict[int, int] = {}
+        needed: set[int] = set()        # the variables an event reads
+
+        def unify(b, values, reg, need=True):
+            """One node for the values each path has, (path, node)."""
+            if len({key(n) for _i, n in values}) == 1:
+                return values[0][1]
+            if all(isinstance(n, Node) and n.kind == "Z" for _i, n in values):
+                # the low 32 bits of a pointer are taken where it is used
+                return Node("Z", unify(b, [(i, n.args[0]) for i, n in values], reg, need))
+            k = tuple((i, key(n)) for i, n in values)
+            if k not in table:
+                table[k] = len(table)
+                self.phis[table[k]] = (dict(values), reg)
+                first_use[table[k]] = b
+            if need:
+                needed.add(table[k])
+            return Node("V", table[k])
+
+        # path -> a load of a path, by its key -> the load the paths share
+        subst: list[dict] = [{} for _c in collect]
+
+        def again(n, m):
+            """n with the loads `m` maps replaced."""
+            if not isinstance(n, Node) or not m:
+                return n
+            got = m.get(key(n))
+            if got is not None:
+                return got
+            args = tuple(again(a, m) for a in n.args)
+            return n if all(a is b for a, b in zip(args, n.args)) else Node(n.kind, *args)
+
+        for b in sorted(by_block, key=lambda b: (order[b], b)):
+            lst = [(i, [tuple(again(a, subst[i]) for a in e) for e in evs])
+                   for i, evs in by_block[b]]
+            if len({tuple(event_key(e) for e in evs) for _i, evs in lst}) == 1:
+                self.events[b] = lst[0][1]
+                continue
+            # an address one path keeps in a register and another does not
+            common = set.intersection(*[{key(e[1]) for e in evs if e[0] == "mat"}
+                                        for _i, evs in lst])
+            lst = [(i, [e for e in evs if e[0] != "mat" or key(e[1]) in common])
+                   for i, evs in lst]
+            if len({len(evs) for _i, evs in lst}) != 1:
+                raise Unknown("a value that depends on the path")
+            out = []
+            for j in range(len(lst[0][1])):
+                col = [(i, tuple(again(a, subst[i]) for a in evs[j])) for i, evs in lst]
+                e0 = col[0][1]
+                if len({event_key(e) for _i, e in col}) == 1:
+                    out.append(e0)
+                    continue
+                if any(e[0] != e0[0] or len(e) != len(e0) for _i, e in col):
+                    raise Unknown("a value that depends on the path")
+                if e0[0] == "cond":
+                    if len({(e[1].args[0], e[2]) for _i, e in col}) != 1:
+                        raise Unknown("a value that depends on the path")
+                    sides = [unify(b, [(i, e[1].args[k]) for i, e in col], "r") for k in (1, 2)]
+                    out.append(("cond", Node("CMP", e0[1].args[0], *sides)) + tuple(e0[2:]))
+                elif e0[0] == "load":
+                    loads = [(i, e[1]) for i, e in col]
+                    if any(n.kind != "L" for _i, n in loads) \
+                            or len({(n.args[0], n.args[2]) for _i, n in loads}) != 1:
+                        raise Unknown("a value that depends on the path")
+                    one = Node("L", e0[1].args[0], unify(b, [(i, n.args[1]) for i, n in loads], "r"),
+                               e0[1].args[2], *e0[1].args[3:])
+                    for i, n in loads:
+                        subst[i][key(n)] = one
+                    out.append(("load", one) + tuple(e0[2:]))
+                elif e0[0] == "store":
+                    if len({(e[1], e[3]) for _i, e in col}) != 1:
+                        raise Unknown("a value that depends on the path")
+                    base = unify(b, [(i, e[2]) for i, e in col], "r")
+                    value = unify(b, [(i, e[4]) for i, e in col],
+                                  "f" if e0[1] in ("float", "double") else "r")
+                    out.append(("store", e0[1], base, e0[3], value) + tuple(e0[5:]))
+                else:
+                    raise Unknown("a value that depends on the path")
+            self.events[b] = out
+        # the registers a call may take as arguments, which the paths reach
+        # it with different values: a variable only a variant that passes
+        # it needs
+        for cid, b in call_at.items():
+            mine = [(i, calls[cid]) for i, (_p, _per, calls) in enumerate(collect)
+                    if cid in calls]
+            for i, cc in mine:
+                for field in ("snap", "fsnap"):
+                    if subst[i] and cc.get(field):
+                        cc[field] = {j: again(v, subst[i]) for j, v in cc[field].items()}
+            c = self.calls[cid]
+            for field, reg, count in (("snap", "r", c["arity"][1]), ("fsnap", "f", c["nf"])):
+                for j in sorted(c.get(field, {}))[:count]:
+                    values = [(i, cc[field].get(j)) for i, cc in mine]
+                    if any(v is None for _i, v in values) \
+                            or len({key(v) for _i, v in values}) == 1:
+                        continue
+                    c[field] = dict(c[field])
+                    c[field][j] = unify(b, values, reg, False)
+        # each path sets a variable in the block before the one that first
+        # reads it
+        sets: dict[int, dict] = {}
+        for v, (values, _reg) in self.phis.items():
+            mine: dict[int, dict] = {}
+            for i, n in values.items():
+                blocks = collect[i][0]["blocks"]
+                k = blocks.index(first_use[v])
+                old = mine.setdefault(blocks[k - 1], {}).get(v) if k else None
+                if k == 0 or old is not None and key(old) != key(n):
+                    if v in needed:
+                        raise Unknown("a variable that depends on the path")
+                    self.unset.add(v)   # a variant that reads it is refused
+                    break
+                mine[blocks[k - 1]][v] = n
+            else:
+                for b, vs in mine.items():
+                    sets.setdefault(b, {}).update(vs)
+        for b, vs in sets.items():
+            self.events[b] = self.events.get(b, []) + [("set", Node("V", v), n)
+                                                       for v, n in sorted(vs.items())]
+        # what the paths return reads the loads they share
+        for i, m in enumerate(subst):
+            if m:
+                w, e, regs, wr = self.ends[i]
+                self.ends[i] = (w, e, {r: again(v, m) for r, v in regs.items()}, wr)
 
     def lift_loop(self, loop: Loop, rows: list, target: ppu_lift.Target, ids: dict, end: int,
                   reach: list) -> None:
@@ -1351,6 +1512,8 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
                                              ppu_lift.load_expr(load, ctx, ptype=t)))
                 ctx.local[load] = "v%d" % state["v"]
                 state["v"] += 1
+        elif e[0] == "set":
+            body.append("x%d = %s;" % (e[1].args[0], ppu_lift.c_expr(e[2], ctx)))
         elif e[0] == "mat":
             a = e[1]
             if a not in ctx.local:
@@ -1467,6 +1630,9 @@ def render_plan(fn: Function, plan) -> str | None:
     roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
                                               [r for r in rets.values()] + phi_values)
     extra = []
+    for v, (values, reg) in fn.phis.items():
+        want = "float" if reg == "f" else "ptr" if roles.get(("v", v)) == "char *" else "int"
+        extra += [(n, want) for n in values.values()]
     for loop in fn.loops:
         for v in loop.init:
             want = "ptr" if roles.get(("v", v)) == "char *" else "int"
@@ -1487,6 +1653,10 @@ def render_plan(fn: Function, plan) -> str | None:
             vtypes[v] = var_type(r, v, loop.init[v], roles, ptrloads, ctype)
             if v in shifted and vtypes[v] == "int":
                 vtypes[v] = "unsigned int"
+    for v, (values, reg) in fn.phis.items():
+        vtypes[v] = var_type((reg, 0), v, next(iter(values.values())), roles, ptrloads, ctype)
+        if v in shifted and vtypes[v] == "int":
+            vtypes[v] = "unsigned int"
     pl = KeyedSet()
     for n in ptrloads:
         pl.add(n)
@@ -1745,6 +1915,11 @@ def render_plan(fn: Function, plan) -> str | None:
     phi_items = {item for item in return_items(items) if item[0] == "phi"
                  and ret_kind is not None}
     body = prune(emit(items, 1, True))
+    text = "\n".join(body)
+    if any(re.search(r"\bx%d\b" % v, text) for v in fn.unset):
+        return None                     # a variable the paths cannot set
+    body = ["    %sx%d;" % (ppu_lift.ptr_name(vtypes[v]), v) for v in sorted(fn.phis)
+            if re.search(r"\bx%d\b" % v, text)] + body
     params = ppu_lift.params_of(roles, layout)
     for i, text in enumerate(params):
         if text.startswith("char *p"):
@@ -2034,21 +2209,76 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
                            layout))
         if not code:
             continue
-        for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None):
-            if (flags, code) in seen:
-                continue
-            seen.add((flags, code))
-            k = "%s|%s|%s|%s|%d|%d|%s|%d" % (
-                ret, ",".join(map(str, arity)), local_mode,
-                "".join("t" if s else "f" for s in sides), early, cast, fields, join)
-            if choice is not None:
-                k += "|%s%s" % ("".join(map(str, choice[0])), "+" if choice[1] else "")
-            if layout != "pack":
-                k += "|" + layout
-            out.append((k, flags, code))
-            if len(out) >= MAX_VARIANTS:
-                return out
+        k = "%s|%s|%s|%s|%d|%d|%s|%d" % (
+            ret, ",".join(map(str, arity)), local_mode,
+            "".join("t" if s else "f" for s in sides), early, cast, fields, join)
+        if choice is not None:
+            k += "|%s%s" % ("".join(map(str, choice[0])), "+" if choice[1] else "")
+        if layout != "pack":
+            k += "|" + layout
+        once = hoisted(code)
+        for kk, cc in ([(k + "|hoisted", once)] if once else []) + [(k, code)]:
+            for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None):
+                if (flags, cc) in seen:
+                    continue
+                seen.add((flags, cc))
+                out.append((kk, flags, cc))
+                if len(out) >= MAX_VARIANTS:
+                    return out
     return out
+
+
+STATEMENT = re.compile(r"( *)if \(.*\) \{$")
+
+
+def statements(lines: list[str], indent: int) -> list[list[str]]:
+    """The statements of a side whose lines are indented by `indent`, each
+    with the lines of the blocks it opens."""
+    out: list[list[str]] = []
+    for line in lines:
+        depth = len(line) - len(line.lstrip())
+        if depth == indent and not line.lstrip().startswith("}") or not out:
+            out.append([line])
+        else:
+            out[-1].append(line)
+    return out
+
+
+def hoisted(code: str) -> str | None:
+    """The code with the statements both sides of an `if` end with written
+    once, after the `if`; None when no `if` has such statements, or when
+    the first side would be left empty (the variant that puts the other
+    side first writes it)."""
+    lines = code.split("\n")
+    changed = False
+    i = 0
+    while i < len(lines):
+        m = STATEMENT.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        pad = m.group(1)
+        marks = [j for j in range(i + 1, len(lines))
+                 if len(lines[j]) - len(lines[j].lstrip()) <= len(pad) and lines[j].strip()]
+        if len(marks) < 2 or lines[marks[0]] != pad + "} else {" or lines[marks[1]] != pad + "}":
+            i += 1
+            continue
+        e, c = marks[0], marks[1]
+        then = statements(lines[i + 1:e], len(pad) + 4)
+        other = statements(lines[e + 1:c], len(pad) + 4)
+        k = 0
+        while k < min(len(then), len(other)) and then[-1 - k] == other[-1 - k]:
+            k += 1
+        if k == 0 or k == len(then):
+            i += 1
+            continue
+        tail = [line[4:] for st in then[len(then) - k:] for line in st]
+        body = [line for st in then[:len(then) - k] for line in st]
+        rest = [line for st in other[:len(other) - k] for line in st]
+        lines[i + 1:c + 1] = body + ([pad + "} else {"] + rest if rest else []) + \
+            [pad + "}"] + tail
+        changed = True
+    return "\n".join(lines) if changed else None
 
 
 def lift_variants(rows: list, address: int,

@@ -144,7 +144,16 @@ basic blocks, lifts each path from the entry to a return, keeps the
 function only when every block does the same on every path through it,
 and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a
-value the paths return after they meet.  A block the code jumps back
+value the paths return after they meet.  Where the paths that meet at a
+block disagree on a value it reads - a stored value or its address, a
+side of a test, an argument of a call -, the block reads a variable,
+which each path sets at the end of the block it comes from: set before
+an `if` and again on one side when one path comes straight from the
+test, set on each side otherwise.  Statements both sides of an
+`if` end with are also tried once, after the `if`: the compiler copies a
+small block that runs to a return to the end of each path that reaches
+it, so the copies in the code can stand for one statement in the
+source.  A block the code jumps back
 to is a loop only when the jumps make a cycle: the compiler also puts a
 rare branch after the return and jumps back from it to where the paths
 meet.  A loop is lifted apart.  The rest of the function sees it as one
@@ -240,7 +249,11 @@ one, and the vtable pointers a destructor stores say where the class
 sits - below a root whose destructor is inline, below a middle class, or
 alone.  Each class is drafted in every form of hierarchy its code can
 come from, with the classes the drafts share in `classes.h`, and the
-gate decides between the forms.  `pick` keeps the matched form and
+gate decides between the forms.  Below a middle class, the classes whose
+stores are dropped are declared with inline destructors only, or with a
+key function too: the compiler writes a file's TOC entries in the order
+its functions first name them, and a destructor of such a class emitted
+in the file names the root's vtable before the middle class's.  `pick` keeps the matched form and
 writes the controls the gate must refuse - the slot moved by one entry,
 the vtable an entry holds moved by four bytes, the callee moved by four
 bytes - and one it measures, the flags without `-frename-registers`;

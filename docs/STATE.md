@@ -442,9 +442,30 @@
 > `-ffast-math`, match without it too, and are claimed without it
 > ([COMPILER.md](COMPILER.md), fast math).  The lifters, run again on
 > 300 functions without a branch and 200 with branches that matched
-> before, match them all.  The project has
-> **6,656 byte-exact bodies** on the disc, 740 of them matched in the
-> package too; the other 5,916 are claimed on the disc only.
+> before, match them all.  The project had 6,656 bodies on the disc
+> then.
+>
+> **Bases declared with a key function** (11 December 2026): the
+> destructors of a class below a middle class store two vtable pointers,
+> the middle class's and the root's, read from two TOC entries.  The
+> compiler writes a file's entries in the order its functions first name
+> them; a class whose destructor is inline and that has no key function
+> has its vtable and its destructors emitted in every file that needs
+> them, and those destructors name the root's vtable first.  On the
+> disc, the middle class's entry comes first: the classes between the
+> middle class and the root, whose stores are dropped, have a key
+> function in another file.  Declared so,
+> [`class_bodies.py`](../tools/class_bodies.py) drafts the destructors
+> of 33 classes that match, the destructor of the complete object and
+> the deleting one each: **66 bodies are promoted**, on the disc only.
+> The controls fail on every file: the TOC slot moved and the vtable an
+> entry holds moved (0 of 66 each), and the callee moved, on each
+> deleting destructor (0 of 33; the other destructor calls nothing).
+> The class files already in the tree still match with the classes of
+> their hierarchies declared so, and match as they are: their code does
+> not tell the two declarations apart.  The project has
+> **6,722 byte-exact bodies** on the disc, 740 of them matched in the
+> package too; the other 5,982 are claimed on the disc only.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
