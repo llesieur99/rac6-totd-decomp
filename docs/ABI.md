@@ -294,6 +294,7 @@ keep the link register in `r0`.
 | locals | from `0x70(r1)` up, above the link area and the parameter area of the calls the function makes, and below the registers it saves |
 | parameter save area | reserved when the function or one of its callees needs it |
 | an argument whose address is taken | stored in its home in the **caller's** parameter area, `0x30 + 8 * i` above the stack pointer the function finds, in the first word of the doubleword for a 32-bit value |
+| an argument past the eighth integer one | a doubleword of the parameter area of the call, `0x70 + 8 * (i - 8)` above the caller's stack pointer, stored before the call |
 
 The retail code saves the link register with `mflr` into a register and
 then stores it; which register it uses is the register allocator's choice,
@@ -379,6 +380,15 @@ parameter a routine never reads is still in its prototype.  Read in
 the order of the instructions, without following the branches, the
 listing has 2,378 calls that hand such a register past the arity of
 their callee, in 1,654 of the functions the project has still to match.
+
+A callee of more than eight integer arguments takes the ninth and the
+next ones on the stack: the caller sets all eight registers and stores
+the others, a doubleword each, from `0x70(r1)` up, which is why its
+frame is larger (see "The frame").  The lifter reads a call that sets
+`r10` as such a call when the code stored a doubleword at `0x70(r1)`
+since the call before it, and takes the doublewords stored after it,
+one by one, as the next arguments.  A slot the code reads, or whose
+address it takes, is a local, not an argument.
 
 ## A conversion between a float and an integer
 

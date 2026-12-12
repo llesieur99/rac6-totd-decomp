@@ -920,7 +920,19 @@
 > them the path of a source file on the machine that built the game,
 > which the repository does not take.  The unit picker now writes the
 > control that changes a byte of a string, as the lifter's chain does.
-> The project has **8,562 byte-exact bodies** on the disc, 772 of them
+>
+> **Arguments on the stack** (12 December 2026): a callee of more than
+> eight integer arguments takes the others on the stack, a doubleword
+> each from `0x70(r1)` of the caller's frame.  The lifter read those
+> stores as locals; it now reads them as the call's arguments
+> ([ABI.md](ABI.md), a routine's arity).  Of the 1,257 open functions
+> that store at `0x70(r1)` before a call that sets `r10`, 109 have such a
+> call, and 34 of them match: 31 routines that construct a C++ file's
+> objects with one call of up to 31 arguments, promoted with the 31
+> functions that run them, and 3 others, 2 of them promoted alone: **64
+> bodies are promoted**, on the disc only
+> ([COMPILER.md](COMPILER.md), arguments on the stack).
+> The project has **8,626 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

@@ -1,0 +1,173 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * Two functions of one source file: `sub_471188` calls `sub_471050`, a
+ * routine of its own file.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Package  : not claimed.  The package is not run for these sources, and
+ *            a match there is not claimed
+ * Symbol   : `sub_471050`
+ * Address  : 0x00471050
+ * Extent   : 0x00471050 .. 0x00471188 (312 bytes, 78 instructions)
+ * Symbol   : `sub_471188`
+ * Address  : 0x00471188
+ * Extent   : 0x00471188 .. 0x00471198 (16 bytes, 4 instructions)
+ * Callee   : `sub_251398`, at 0x00251398 (disc)
+ * Callee   : `sub_466798`, at 0x00466798 (disc)
+ * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ *            gives the functions
+ * Slot     : 0x008A612C (disc), the first of the TOC entries the file
+ *            reads
+ * Global   : `g_101BC2B8`, at 0x101BC2B8 (disc)
+ * Global   : `g_10369A80`, at 0x10369A80 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ *            -ffunction-sections
+ * Result   : **byte-exact on the disc**, the target.  The 328 bytes of
+ *            the two functions are reproduced at their addresses, and the
+ *            linked TOC entries hold what the disc's hold from
+ *            0x008A612C.
+ *
+ * The proof
+ * ---------
+ * The file is compiled once, each function in a section of its own, and
+ * linked once with each claimed function's section at its address, the
+ * callees and the globals at theirs, the TOC entries from the slot and
+ * the TOC base at the disc's; each function is compared with the disc's
+ * bytes, and so are the entries:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_471050.c
+ *     disc: match: 312 bytes at 0x471050, and its TOC entries at 0x8A612C
+ *     disc: match: 16 bytes at 0x471188, and its TOC entries at 0x8A612C
+ *
+ * The file
+ * --------
+ * The call has no `nop` after it, and a call last in a function is a
+ * jump: the compiler knew that the callee binds locally, which it does
+ * for a function defined in the same file, and then never leaves the
+ * linker a TOC to restore.  So the functions are written in one file, in
+ * the order of their addresses, each routine declared before the first
+ * function that calls it; `-ffunction-sections` puts each in a section of
+ * its own, which the gate links at its address.  With the routine
+ * declared apart, in a file of its own, the call is followed by a `nop`,
+ * and the function is longer.
+ *
+ * What the code does
+ * ------------------
+ * * `sub_471050`.  It tests `p0 == 1 && p1 == 0xFFFF`: when it holds, it
+ *   calls `sub_251398` and `sub_466798`.
+ * * `sub_471188`.  It calls `sub_471050` and passes it two arguments: 1
+ *   and -1.
+ *
+ * The TOC
+ * -------
+ * The functions read the TOC from the entry at 0x008A612C on.  The
+ * compiler writes the entries of a file in the order of their first use,
+ * and the link lays them one after the other from the slot; the disc's
+ * entries follow each other the same way, and each one holds the address
+ * of what the code names.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the same file without
+ *   it fails (one of its two functions differs).
+ * * The file.  It holds the functions that show they share it; the game's
+ *   file held others too, whose calls to these do not show it.  The order
+ *   of the functions in it is their order on the disc.
+ * * The types and the prototypes.  The widths of the loads and stores are
+ *   the code's, and a pointer and a 32-bit integer often give the same
+ *   bytes; the callees' prototypes are read from what the code hands over
+ *   and uses.
+ * * The names.  Each is an alias: it says the place on the disc, the
+ *   target, where the function was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the bodies
+ * are counted.
+ */
+
+extern char g_101BC2B8[];
+extern char g_10369A80[];
+extern void sub_251398(unsigned long long);
+extern void sub_466798(unsigned long long,
+                       int,
+                       unsigned long long,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int,
+                       int);
+void sub_471050(int p0, int p1);
+void sub_471188(void);
+
+void sub_471050(int p0, int p1)
+{
+    if (p0 == 1 && p1 == 0xFFFF) {
+        sub_251398(((unsigned long long)(unsigned int)g_10369A80));
+        sub_466798(((unsigned long long)(unsigned int)g_10369A80 + 8),
+                   0xE,
+                   ((unsigned long long)(unsigned int)g_101BC2B8),
+                   0x2C,
+                   1,
+                   0x38,
+                   1,
+                   0x29A,
+                   0,
+                   0x4000,
+                   6,
+                   0x55,
+                   0,
+                   0x71,
+                   0x9F,
+                   0x596,
+                   0x1BC,
+                   0x640,
+                   0x640,
+                   0xB9,
+                   0xBA,
+                   1,
+                   4,
+                   -1,
+                   -1,
+                   -1,
+                   0,
+                   0,
+                   -1,
+                   -1,
+                   -1);
+    }
+}
+
+void sub_471188(void)
+{
+    sub_471050(1, (unsigned short)-1);
+}

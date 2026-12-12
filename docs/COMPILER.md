@@ -869,3 +869,15 @@ alone often reach that limit.
 Of the 13, 8 name an address outside the writable data segment, and the
 chain sets them aside: 7 hand over a small value a TOC entry holds, such
 as 0x3420, and one reads the read-only data segment.
+
+### Arguments on the stack
+
+31 of the other routines construct their object with one call of more
+than eight arguments, up to 31: the routine sets the eight registers and
+stores the others in the parameter area of the call, a doubleword each
+from `0x70(r1)` up ([ABI.md](ABI.md), a routine's arity).  The lifter
+read those stores as locals the call did not use; it now reads them as
+the call's arguments, and the 31 routines match.  Of the accepted
+functions, the change can touch only a call that sets `r10` after a
+store at `0x70(r1)`: 12 have one, and the published lifter and the
+changed one give the promoted variant of the same 4 of them.

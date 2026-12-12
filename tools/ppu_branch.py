@@ -1073,7 +1073,7 @@ class Function:
                     if subst[i] and cc.get(field):
                         cc[field] = {j: again(v, subst[i]) for j, v in cc[field].items()}
             c = self.calls[cid]
-            for field, reg, count in (("snap", "r", c["arity"][1]), ("fsnap", "f", c["nf"])):
+            for field, reg, count in (("snap", "r", min(c["arity"][1], 8)), ("fsnap", "f", c["nf"])):
                 for j in sorted(c.get(field, {}))[:count]:
                     values = [(i, cc[field].get(j)) for i, cc in mine]
                     if any(v is None for _i, v in values) \
@@ -1351,6 +1351,8 @@ class Function:
                     walk(e[1].args[1])
                     walk(e[1].args[2])
         for c in self.calls.values():
+            if c.get("stacked"):
+                continue            # the arguments the stack holds fix the count
             kept = [j for j in c["since"]
                     if key(c["snap"][j]) not in tested or j in c.get("unread", ())]
             lo = max(kept, default=-1) + 1

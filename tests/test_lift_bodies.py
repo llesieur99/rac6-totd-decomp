@@ -628,6 +628,28 @@ class FrameTest(unittest.TestCase):
         self.assertIn("    char pad_4[12];\n", padded[0])
         self.assertIn("return l0.f_0;", padded[0])
 
+    @staticmethod
+    def ten_arguments(after=()):
+        a = 0x10000
+        rows = [(0, "stdu r1,-144(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,160(r1)")] + \
+            [(0, "li r%d,%d" % (3 + i, i + 1)) for i in range(8)] + \
+            [(0, "li r0,9"), (0, "std r0,112(r1)"), (0, "li r11,10"), (0, "std r11,120(r1)"),
+             (bl(a + 4 * 15, 0x10200), "bl 0x10200"), (NOP, "nop")] + list(after) + \
+            [(0, "ld r0,160(r1)"), (0, "addi r1,r1,144"), (0, "mtlr r0"), (BLR, "blr")]
+        return codes(rows, a)
+
+    def test_the_arguments_past_the_eighth_are_on_the_stack(self):
+        # the ninth and tenth are the doublewords the code stores from
+        # 112 bytes above the stack pointer, before a call that sets r10
+        lifted, cs = self.ten_arguments()
+        self.assertEqual(lifted.calls[0]["arity"], (10, 10))
+        self.assertTrue(any("{callee:10200}(1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa);" in c and " l0" not in c
+                            for c in cs))
+
+    def test_a_slot_the_code_reads_back_is_a_local(self):
+        lifted, _cs = self.ten_arguments([(0, "ld r3,112(r1)")])
+        self.assertEqual(lifted.calls[0]["arity"], (8, 8))
+
     def test_a_local_the_code_writes(self):
         a = 0x10000
         rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "stw r4,112(r1)"),

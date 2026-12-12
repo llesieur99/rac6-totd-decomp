@@ -577,6 +577,14 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         rows = long_conversions(rows)
     insns = [parse(t) for _, t in rows]
     words = [w for w, _ in rows]
+    # the offsets from r1 whose address the code takes, or that it reads:
+    # a local's, not an argument's the stack hands a callee
+    touched = set()
+    for mn, ops in insns:
+        if mn == "addi" and len(ops) == 3 and ops[1] == "r1":
+            touched.add(int(ops[2], 0))
+        elif mn in LOADS and len(ops) == 2 and ops[1].endswith("(r1)"):
+            touched.add(int(ops[1].split("(")[0], 0))
     if addrs is None:
         addrs = [address + 4 * k for k in range(len(rows))]
     if end is None:
@@ -704,11 +712,30 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         if known is not None and known != lo and known <= live:
             fewer = [n for n in dict.fromkeys(list(range(lo, hi + 1)) + fewer) if n != known]
             lo = hi = known
+        # Past the eighth, the arguments are in the parameter area of the
+        # stack, a doubleword each from FIXED above the stack pointer, where
+        # the code stored them since the last call: they are the call's,
+        # not stores to locals
+        stacked = []
+        if lo == 8 and frame is not None:
+            stores = {ev[3]: i for i, ev in enumerate(events[mark[0]:], mark[0])
+                      if ev[0] == "store" and ev[1] == STORES["std"] and ev[2] is stack}
+            while FIXED + 8 * len(stacked) + sp in stores and not any(
+                    FIXED + 8 * len(stacked) <= t < FIXED + 8 * len(stacked) + 8 for t in touched):
+                stacked.append(stores[FIXED + 8 * len(stacked) + sp])
+        if stacked:
+            for j, i in enumerate(stacked):
+                snap[8 + j] = events[i][4]
+                ints.append(8 + j)
+            lo = hi = 8 + len(stacked)
+            fewer = []
+            for i in sorted(stacked, reverse=True):
+                del events[i], event_at[i]
         idx = len(calls) if ids is None else ids.setdefault(at, len(ids))
         calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
                       "tail": tail, "local": local or tail, "at": at, "id": idx,
                       "fnptr": fnptr, "fsnap": fsnap, "nf": nf, "nfhi": nfhi,
-                      "since": sorted(ints), "unread": unread})
+                      "since": sorted(ints), "unread": unread, "stacked": len(stacked)})
         events.append(("call", idx))
         event_at.append(at)
         mark[0] = len(events)
