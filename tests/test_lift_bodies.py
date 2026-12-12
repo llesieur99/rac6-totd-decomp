@@ -189,6 +189,30 @@ class LiftTest(unittest.TestCase):
         lifted, cs = codes(rows[:3] + rows[5:6] + [(BLR, "blr")], target=target)
         self.assertIsNone(lifted.file_toc)
 
+    def test_the_room_the_minimal_toc_keeps(self):
+        # -mminimal-toc counts r30 and r31 in the save area of a frame that
+        # saves no lower GPR: 16 bytes no save and no local needs
+        call = ["mflr r0", "std r0,144(r1)", "bl 0x10", "nop", "ld r0,144(r1)",
+                "addi r1,r1,128", "mtlr r0", "blr"]
+        self.assertTrue(ppu_lift.toc_room(["stdu r1,-128(r1)"] + call))
+        self.assertEqual(ppu_lift.flag_sets(False, False, True),
+                         [f + " -mminimal-toc" for f in ppu_lift.FLAG_SETS])
+        # the frame the plain compiler makes
+        self.assertFalse(ppu_lift.toc_room(["stdu r1,-112(r1)", "mflr r0", "std r0,128(r1)",
+                                            "bl 0x10", "nop", "ld r0,128(r1)",
+                                            "addi r1,r1,112", "mtlr r0", "blr"]))
+        # r31 saved: its doubleword and the room round to the same frame
+        self.assertFalse(ppu_lift.toc_room(["stdu r1,-128(r1)", "std r31,120(r1)"] + call))
+        # r30 saved: the room is its own save
+        self.assertFalse(ppu_lift.toc_room(["stdu r1,-144(r1)", "std r30,128(r1)",
+                                            "std r31,136(r1)"] + call))
+        # a local, whose area the code does not tell, and its address
+        self.assertFalse(ppu_lift.toc_room(["stdu r1,-128(r1)", "stw r3,112(r1)"] + call))
+        self.assertFalse(ppu_lift.toc_room(["stdu r1,-128(r1)", "addi r4,r1,112"] + call))
+        # no call: no parameter area, another frame
+        self.assertFalse(ppu_lift.toc_room(["stdu r1,-128(r1)", "addi r1,r1,128", "blr"]))
+        self.assertEqual(ppu_lift.flag_sets(False, False), ppu_lift.FLAG_SETS)
+
     def test_toc_without_a_base_gives_up(self):
         lifted, cs = codes(rows_of("lwz r9,-32760(r2)", "lwz r3,0(r9)", "blr"))
         self.assertIsNone(lifted)

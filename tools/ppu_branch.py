@@ -741,6 +741,8 @@ class Function:
             self.build(rows, address, target, False)
         # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
         self.fast = ppu_lift.fast_of([t for _w, t in rows])
+        # the room -mminimal-toc keeps in the frame (ppu_lift.toc_room)
+        self.room = ppu_lift.toc_room([t for _w, t in rows])
 
     def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool) -> None:
         """Lift the function.  With `guards_too`, the test that only lets
@@ -2496,7 +2498,7 @@ def variants(fn: Function, every: bool = False) -> list[tuple[str, str, str]]:
                                       for _b, ps in sorted(order.items()))
         once = hoisted(code)
         for kk, cc in ([(k + "|hoisted", once)] if once else []) + [(k, code)]:
-            for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None):
+            for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None, fn.room):
                 if (flags, cc) in seen:
                     continue
                 seen.add((flags, cc))

@@ -1095,7 +1095,13 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "them in that order - another function of the game's file, or the "
                    "compiler's order of their first use - is not known, and the gate places "
                    "each at its slot.")
-    if MINIMAL_TOC in m["flags"]:
+    if MINIMAL_TOC in m["flags"] and m.get("file_toc") is None:
+        hyp.append("The frame.  `%s` is the file's: the compiler keeps room in every frame "
+                   "for r30, the pointer to the file's own TOC, and r31, whether the "
+                   "function saves them or not, and this function's frame is 16 bytes "
+                   "bigger than its saves need; the same source without it fails "
+                   "(docs/COMPILER.md, the minimal TOC)." % MINIMAL_TOC)
+    elif MINIMAL_TOC in m["flags"]:
         hyp.append("The TOC.  `%s` is the file's: the code reads its entries through a "
                    "pointer to the file's own TOC, which only that option writes, and the "
                    "same source without it fails (docs/COMPILER.md, the minimal TOC).  The "

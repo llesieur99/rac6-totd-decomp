@@ -582,6 +582,28 @@ A function that reads one is tried with the flag sets of
 chain's control is the same source without the flag, which the gate must
 refuse.
 
+### The room it keeps in a frame
+
+The option leaves a mark on the frames of a file even where no function
+reads the file's TOC.  `rs6000_stack_info` assumes, under
+`TARGET_MINIMAL_TOC`, that the function will have to save `r30`, the
+register of the pointer, even if it looks as though it will not: when
+the first GPR the function saves is above `r30`, it counts `r30` and
+`r31` in the save area all the same.  A function that saves no GPR, or
+only `r31`, gets 16 bytes more than its saves need, and the code is
+otherwise the same.  A function that only calls another one has a frame
+of 128 bytes instead of 112, with the link register at 144 instead of
+128; a function that saves `r31` alone keeps its frame of 128 bytes,
+the room and the save rounding to the same size.
+
+`ppu_lift.toc_room` reads that room: the function makes a call, keeps
+no local on the stack - the size of a local's area would explain the
+same frame -, saves no GPR below `r31`, and its frame is the fixed area,
+its FPR saves and the 16 bytes, rounded to 16, which is more than it
+needs without them.  Such a function is tried with the `-mminimal-toc`
+sets only, and the control is again the source without the flag.  No
+accepted body compiled without the option has such a frame.
+
 ## The alignment of labels
 
 At `-O2` the compiler aligns on **eight** bytes a label that only a

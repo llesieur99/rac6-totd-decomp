@@ -838,7 +838,26 @@
 > bytes, and the flags without `-frename-registers` or
 > `-fno-strict-aliasing`.  The 14 files claim 40 functions, 16 of them
 > claimed alone before.  **31 bodies are promoted**, on the disc only.
-> The project has **8,453 byte-exact bodies** on the disc, 772 of them
+> The project had 8,453 bodies on the disc then.
+>
+> **The room the minimal TOC keeps in a frame** (12 December 2026):
+> under `-mminimal-toc` the compiler assumes it will save `r30`, the
+> pointer to the file's own TOC, and counts `r30` and `r31` in the save
+> area of a function that saves no lower GPR, whether it uses them or
+> not.  Such a frame is 16 bytes bigger than its saves need, and the
+> code is otherwise the same ([COMPILER.md](COMPILER.md), the room it
+> keeps in a frame).  The lifter reads that room in a frame without
+> locals (`ppu_lift.toc_room`) and tries those functions with the
+> `-mminimal-toc` sets only; no accepted body compiled without the
+> option has such a frame.  125 functions no file claims have one: 31
+> of the 109 without a branch match, 7 of them calling a routine of
+> their own file, and 2 of the 16 with branches.  The gate refuses each
+> of the 26 others with all its controls: the same source without the
+> option, the first test reversed, a callee moved by four bytes, and at
+> `-O2` for a file at `-O1`.  The 150 functions with locals whose frame
+> could hold the same room match none with the option.  **26 bodies are
+> promoted**, on the disc only.
+> The project has **8,479 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

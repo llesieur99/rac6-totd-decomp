@@ -126,12 +126,71 @@ def fast_of(texts) -> str | None:
     return "sqrt" if mns & {"fsqrt", "fsqrts"} else None
 
 
-def flag_sets(fast, file_toc: bool) -> list[str]:
+# the room -mminimal-toc keeps in a frame: the compiler assumes it saves r30,
+# the pointer to the file's own TOC, whether the function uses it or not, and
+# counts r30 and r31 in the save area when the function saves no lower GPR
+# (rs6000_stack_info, docs/COMPILER.md)
+TOC_ROOM = 16
+# the bytes a load or a store of the stack reads or writes
+STACK_SIZES = {"std": 8, "ld": 8, "stfd": 8, "lfd": 8, "stw": 4, "lwz": 4, "lwa": 4,
+               "stfs": 4, "lfs": 4, "sth": 2, "lhz": 2, "lha": 2, "stb": 1, "lbz": 1,
+               "stvx": 16, "lvx": 16, "stfiwx": 4}
+
+
+def toc_room(texts) -> bool:
+    """True when the frame of the function holds the room -mminimal-toc
+    keeps for r30 and r31: the function makes a call, keeps no local on the
+    stack, saves no GPR below r31, and its frame is TOC_ROOM bytes bigger
+    than the fixed area and the registers it saves need."""
+    texts = [(t or "").split(" #")[0] for t in texts]
+    frame = next((int(m.group(1)) for m in (re.match(r"stdu r1,-(\d+)\(r1\)$", t) for t in texts)
+                  if m), None)
+    if frame is None or not any(t.split()[:1] in (["bl"], ["bctrl"]) for t in texts):
+        return False
+    accesses = []               # (mnemonic, register, offset in the frame)
+    inside = False              # the code runs in the frame
+    for t in texts:
+        parts = t.split(None, 1)
+        if not parts:
+            continue
+        mn, ops = parts[0], parts[1] if len(parts) > 1 else ""
+        if mn == "stdu" and ops.startswith("r1,"):
+            inside = True
+        elif (mn == "addi" and ops.startswith("r1,r1,")) or (mn == "ld" and ops == "r1,0(r1)"):
+            inside = False
+        elif mn in ("blr", "b"):
+            inside = True       # the code after a way out is another path, in the frame
+        elif mn == "addi" and re.match(r"r\d+,r1,", ops):
+            if FIXED <= int(ops.split(",")[2], 0) + (0 if inside else frame) < frame:
+                return False    # a local whose size the code does not tell
+        else:
+            m = re.match(r"([rfv]?\d+),(-?\d+)\(r1\)$", ops)
+            if m and mn in STACK_SIZES:
+                accesses.append((mn, m.group(1), int(m.group(2)) + (0 if inside else frame)))
+    # the saved registers, at the top of the frame: the FPRs, then the GPRs below
+    fprs = {int(r[1:]) for mn, r, o in accesses
+            if mn == "stfd" and r[0] == "f" and 14 <= int(r[1:]) and o == frame - 8 * (32 - int(r[1:]))}
+    fp_size = 8 * (32 - min(fprs, default=32))
+    gprs = {int(r[1:]) for mn, r, o in accesses
+            if mn == "std" and r[0] == "r" and 14 <= int(r[1:])
+            and o == frame - fp_size - 8 * (32 - int(r[1:]))}
+    if min(gprs, default=32) <= 30:
+        return False
+    gp_size = 8 * (32 - min(gprs, default=32))
+    if any(FIXED <= o < frame - fp_size - gp_size for _mn, _r, o in accesses):
+        return False            # a local: the code does not tell how big its area is
+    plain = (FIXED + fp_size + gp_size + 15) // 16 * 16
+    room = (FIXED + fp_size + TOC_ROOM + 15) // 16 * 16
+    return frame == room and room > plain
+
+
+def flag_sets(fast, file_toc: bool, room: bool = False) -> list[str]:
     """The flag sets a function is tried with: -ffast-math when it has an
     instruction only that option writes (fast_of), the plain ones first
-    for a square root; -mminimal-toc when it reads its file's own TOC."""
+    for a square root; -mminimal-toc when it reads its file's own TOC, or
+    when its frame holds the room that option keeps (toc_room)."""
     sets = FLAG_SETS + FAST_FLAG_SETS if fast == "sqrt" else FAST_FLAG_SETS if fast         else FLAG_SETS
-    return [f + " " + MINIMAL_TOC for f in sets] if file_toc else sets
+    return [f + " " + MINIMAL_TOC for f in sets] if file_toc or room else sets
 MAX_VARIANTS = 400
 # what follows a call to a function the compiler does not know: a nop, which
 # the linker makes the restore of the TOC pointer when the callee needs it
@@ -293,6 +352,7 @@ class Lifted(NamedTuple):
     file_toc: int | None = None     # the start of the file's own TOC it reads
     file_slots: list | None = None  # (entry, "G", "KF" or "KD") of that TOC it reads, in order
     has_inserts: bool = False
+    room: bool = False              # the frame holds the room -mminimal-toc keeps (toc_room)
 
 
 def float_literal(bits: int) -> str:
@@ -1289,7 +1349,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         raise Unknown("an expression too large to write")
     return Lifted(address, events, regs, written, calls, base, slots, event_at,
                   frame, homes, area_end, fast_of([m for m, _o in insns]),
-                  file_toc[0], file_slots, has_inserts)
+                  file_toc[0], file_slots, has_inserts,
+                  start is None and toc_room([t for _w, t in rows]))
 
 
 # ---------------------------------------------------------------- types
@@ -2993,7 +3054,7 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
     out, seen = [], set()
     table = indexed_table(lifted)
     if table is not None:
-        for flags in flag_sets(lifted.fast, lifted.file_toc is not None):
+        for flags in flag_sets(lifted.fast, lifted.file_toc is not None, lifted.room):
             out.append(("indexed-table", flags, table[2]))
             seen.add((flags, table[2]))
     field_modes = (False, True) if lifted.has_inserts else (False,)
@@ -3010,7 +3071,7 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
                         code = None
                     if not code:
                         continue
-                    for flags in flag_sets(lifted.fast, lifted.file_toc is not None):
+                    for flags in flag_sets(lifted.fast, lifted.file_toc is not None, lifted.room):
                         if (flags, code) in seen:
                             continue
                         seen.add((flags, code))
