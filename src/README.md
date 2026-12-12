@@ -3179,7 +3179,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/class_856860.cpp`](text/class_856860.cpp) | the destructors of a class (C++) | `0x661E48`, `0x661E58` | - | 64 | **byte-exact on the disc** |
 | [`text/class_8568A8.cpp`](text/class_8568A8.cpp) | the destructors of a class (C++) | `0x662460`, `0x662470` | - | 64 | **byte-exact on the disc** |
 | [`text/class_856990.cpp`](text/class_856990.cpp) | the destructors of a class (C++) | `0x690478`, `0x690440` | - | 64 | **byte-exact on the disc** |
-| [`text/sub_16D78.c`](text/sub_16D78.c) | a routine with one test | `0x16D78` | - | 80 | **byte-exact on the disc** |
 | [`text/sub_1A210.c`](text/sub_1A210.c) | an accessor with one test | `0x1A210` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_1C5C8.c`](text/sub_1C5C8.c) | a routine with one test | `0x1C5C8` | - | 88 | **byte-exact on the disc** |
 | [`text/sub_1C9B0.c`](text/sub_1C9B0.c) | a routine with one test | `0x1C9B0` | - | 88 | **byte-exact on the disc** |
@@ -4776,7 +4775,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_7C09C4.c`](text/unit_7C09C4.c) | two functions of one source file | `0x7C09C4`, `0x7C09EC` | - | 56 | **byte-exact on the disc** |
 | [`text/unit_7C3324.c`](text/unit_7C3324.c) | two functions of one source file | `0x7C3324`, `0x7C3354` | - | 64 | **byte-exact on the disc** |
 | [`text/unit_7CFD80.c`](text/unit_7CFD80.c) | two functions of one source file | `0x7CFD80`, `0x7CFDA8` | - | 56 | **byte-exact on the disc** |
-| [`text/sub_16DC8.c`](text/sub_16DC8.c) | a routine with one test | `0x16DC8` | - | 112 | **byte-exact on the disc** |
 | [`text/sub_17A70.c`](text/sub_17A70.c) | a routine with one test | `0x17A70` | - | 112 | **byte-exact on the disc** |
 | [`text/sub_2B7F0.c`](text/sub_2B7F0.c) | a routine with one test | `0x2B7F0` | - | 144 | **byte-exact on the disc** |
 | [`text/sub_2B990.c`](text/sub_2B990.c) | a routine with one test | `0x2B990` | - | 168 | **byte-exact on the disc** |
@@ -6845,7 +6843,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_4322F8.c`](text/sub_4322F8.c) | a setter with no tests | `0x4322F8` | - | 44 | **byte-exact on the disc** |
 | [`text/sub_439FC8.c`](text/sub_439FC8.c) | a setter with no tests | `0x439FC8` | - | 52 | **byte-exact on the disc** |
 | [`text/sub_454620.c`](text/sub_454620.c) | a setter with no tests | `0x454620` | - | 36 | **byte-exact on the disc** |
-| [`text/sub_455090.c`](text/sub_455090.c) | a setter with no tests | `0x455090` | - | 36 | **byte-exact on the disc** |
 | [`text/sub_4EEBE0.c`](text/sub_4EEBE0.c) | a setter with no tests | `0x4EEBE0` | - | 44 | **byte-exact on the disc** |
 | [`text/sub_4F8078.c`](text/sub_4F8078.c) | a setter with no tests | `0x4F8078` | - | 20 | **byte-exact on the disc** |
 | [`text/sub_5BD4C0.c`](text/sub_5BD4C0.c) | a setter with no tests | `0x5BD4C0` | - | 48 | **byte-exact on the disc** |
@@ -6874,7 +6871,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_45DEE0.c`](text/unit_45DEE0.c) | two functions of one source file | `0x45DEE0`, `0x45F060` | - | 252 | **byte-exact on the disc** |
 | [`text/sub_3DDF0.c`](text/sub_3DDF0.c) | a setter with no tests | `0x3DDF0` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_62890.c`](text/sub_62890.c) | a routine with no tests | `0x62890` | - | 144 | **byte-exact on the disc** |
-| [`text/sub_721B0.c`](text/sub_721B0.c) | a routine with no tests | `0x721B0` | - | 92 | **byte-exact on the disc** |
 | [`text/sub_C36A0.c`](text/sub_C36A0.c) | a routine with no tests | `0xC36A0` | - | 112 | **byte-exact on the disc** |
 | [`text/sub_C4178.c`](text/sub_C4178.c) | a routine with no tests | `0xC4178` | - | 112 | **byte-exact on the disc** |
 | [`text/sub_D6948.c`](text/sub_D6948.c) | a routine with no tests | `0xD6948` | - | 100 | **byte-exact on the disc** |
@@ -6924,15 +6920,20 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_5A0C08.c`](text/sub_5A0C08.c) | a setter with no tests | `0x5A0C08` | - | 100 | **byte-exact on the disc** |
 | [`text/sub_2E69B0.c`](text/sub_2E69B0.c) | a routine with two tests | `0x2E69B0` | - | 160 | **byte-exact on the disc** |
 | [`text/sub_366E30.c`](text/sub_366E30.c) | a routine with one test | `0x366E30` | - | 68 | **byte-exact on the disc** |
+| [`text/unit_16D78.c`](text/unit_16D78.c) | two functions of one source file | `0x16D78`, `0x17118` | - | 204 | **byte-exact on the disc** |
+| [`text/unit_16DC8.c`](text/unit_16DC8.c) | two functions of one source file | `0x16DC8`, `0x17198` | - | 272 | **byte-exact on the disc** |
+| [`text/unit_455090.c`](text/unit_455090.c) | two functions of one source file | `0x455090`, `0x455108` | - | 60 | **byte-exact on the disc** |
+| [`text/unit_721B0.c`](text/unit_721B0.c) | two functions of one source file | `0x721B0`, `0x72298` | - | 196 | **byte-exact on the disc** |
+| [`text/sub_372310.c`](text/sub_372310.c) | a routine with no tests | `0x372310` | - | 72 | **byte-exact on the disc** |
 
-**8,361 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,366 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,589 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,594 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

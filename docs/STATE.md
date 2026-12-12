@@ -766,9 +766,26 @@
 > moved (0 of 7 each), the other controls (0 of 43), the flags without
 > `-frename-registers` (0 of 20) or without `-fno-strict-aliasing` (0
 > of 10), and the stores in the code's order (0 of 2).  **52 bodies are
-> promoted**, on the disc only.  The project has
-> **8,361 byte-exact bodies** on the disc, 772 of them matched in the
-> package too.
+> promoted**, on the disc only.  The project had 8,361 bodies on the
+> disc then.
+>
+> **A record a callee fills** (12 December 2026): the copy of a record
+> of 16 bytes may read the stack, where a callee handed the address of a
+> local filled it ([COMPILER.md](COMPILER.md), a record copied whole);
+> the lifter now writes that local as a `struct {fn}_ivec4` the call
+> fills, then assigned.  The 294 functions with such a copy that no file
+> claims were screened again: 5 more match, and 4 of them call a
+> routine of their own file.  The unit chain joins them to their
+> routines, and with the other matches set aside for that reason it
+> drafts 26 files; for 4 a set of flags reproduces every function.  The
+> gate refuses each file with its controls - the record without its
+> alignment, the slots and the entries moved, the first test reversed,
+> a callee moved by four bytes, and the flags without
+> `-frename-registers` or `-fno-strict-aliasing` - and the one function
+> written alone with its own.  The 4 files claim 8 functions, 4 of them
+> claimed alone before: **5 bodies are promoted**, on the disc only.
+> The project has **8,366 byte-exact bodies** on the disc, 772 of them
+> matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
