@@ -696,3 +696,55 @@ copies the address in the other order, and without the return it does
 not copy it at all.  `ppu_lift.record_return` gives, for the code that
 fills a record at its first argument last and returns that argument, the
 function that returns the record.
+
+## An element of an array member
+
+A function that adds a sign-extended 32-bit index to a base - `extsw`
+of the scaled index, then `add` or an indexed load or store - and keeps
+a displacement in the access reads or writes the element of an array
+that is a member of a structure, or of a global object.  GCC computes
+the address of such an element in 64 bits: the base, the index extended
+to 64 bits, and the displacement.  For a pointer plus an integer it
+computes the sum on 32 bits, the width of a pointer, and extends it
+again (`clrldi`), which the disc does not do.
+
+### What differs
+
+The leaf at `0x495010` stores `0x2ffff` at `p0 + (long)(p1 * 4)`:
+`rlwinm`, `lis`, `extsw`, `ori`, `stwx`.  `p0[p1] = 0x2ffff` with
+`p0` an `unsigned int *` gives `add` and `clrldi`, then `stw`; the same
+store to `p0->a[p1]`, `a` an array member of the structure `p0` points
+to, reproduces the 24 bytes at `-O2 -frename-registers`.
+
+GCC splits the offset of a member in two: the part that is a multiple of
+16 goes with the index, inside the extension, and the rest stays in the
+displacement.  The array at offset `0xc`, indexed by `p1 + 12`, gives
+`base + (long)(p1 * 4 + 48) + 12` (`0x5BB2B8`); an array at `0x230` of
+the structure a loaded pointer points to, indexed by `p1`, gives
+`base + (long)(p1 * 4 + 560)` with no displacement (`0x4664E8`).  A
+displacement of 16 or more takes two members: `0x662C50` reads
+`base + (long)(p1 * 4 + 16) + 20`, which the array at 8 of a structure
+at 12, indexed by `p1 + 4`, reproduces, and one member at 20 does not.
+For a global, the array is a member of the global object, declared as
+the structure: GCC then adds the index first and the base second, as
+`0x35EB18` does; through a pointer cast to the structure it adds them in
+the other order.  `0x7B418` keeps `0xd80` as the displacement beside
+`(long)(p0 * 4)`, which no member gives; it is not reproduced.
+
+### In the lifter
+
+`ppu_lift.index_access` writes an access at a sign-extended index as
+the element of an array member, `((struct {fn}_a0 *)base)->a[i + k]`,
+and `ppu_lift.index_layout` chooses the offsets that give the disc's
+split.  The chain's control reaches the same element through a pointer:
+the base as a byte pointer plus the array's offset, cast to a pointer to
+the element and indexed, `((T *)((char *)base + 0xc))[i]`.  The gate
+refuses it on each of the 55 functions the lifter writes so.  The
+array's address plus the index, `(0 + s->a)[i]`, is no such control: it
+gives the disc's bytes for 15 of them, the array decayed to its first
+element keeping the element's form.  An index the code only extends, with neither scale nor
+constant, is an unsigned value converted to `int`: GCC knows that an
+`int` argument is extended already and does not extend it again.  The
+leaf at `0x2F9AF8` extends its argument and reads the byte at 8 of a
+global plus it; an `unsigned int` argument converted to `int` as the
+index reproduces it, and an `int` one does not extend.

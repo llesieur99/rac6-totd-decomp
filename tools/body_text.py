@@ -541,6 +541,11 @@ def inner_lines(lines: list[str], i: int) -> tuple[list[str], int]:
     return out, i
 
 
+# a store to an element of an array member, as the lifter writes it
+ELEMENT_STORE = re.compile(r"(\(\(struct \w+ \*\).*?\)->|g_[0-9A-F]{8}\.)(s\.)?a\[[^;]*\]"
+                           r"(\.f_\w+)? = ")
+
+
 def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
     """(tests, the callees called in order, stores) of a code tree; the
     test of a loop is not counted."""
@@ -560,6 +565,8 @@ def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
             called.append(THROUGH)
         if re.match(r"(\*\(|[\w>()-]+->f_\w+ = )", line) and " = " in line:
             stores += 1
+        elif ELEMENT_STORE.match(line):
+            stores += 1     # an element of an array member: a field of what holds it
     return tests, called, stores
 
 
@@ -1114,6 +1121,19 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                        "does; a function that takes the address as an argument of its own "
                        "and returns it gives other bytes (docs/COMPILER.md, a record copied "
                        "whole)." % record)
+    arrays = [s for s in structs if re.fullmatch(r"\w+_a\d+", s)]
+    if arrays:
+        structs = [s for s in structs if s not in arrays]
+        hyp.append("The arrays.  The code adds a sign-extended index to a base and keeps a "
+                   "displacement in the access: the element of an array member, which GCC "
+                   "adds to its base in 64 bits, where a pointer plus an integer is summed on "
+                   "32 bits and extended again (`clrldi`).  `struct %s` stand%s for what "
+                   "holds the array: GCC keeps the part of a member's offset that is a "
+                   "multiple of 16 with the index and the rest in the displacement, so the "
+                   "offsets are chosen to give the disc's split (docs/COMPILER.md, an element "
+                   "of an array member); the array's length, and the layout around it, are "
+                   "not known, and `[1]` is written." % ("`, `struct ".join(arrays),
+                                                          "" if len(arrays) > 1 else "s"))
     if structs:
         hyp.append("The types.  The widths of the loads and stores are the code's, and a "
                    "pointer and a 32-bit integer often give the same bytes.  `struct %s` "

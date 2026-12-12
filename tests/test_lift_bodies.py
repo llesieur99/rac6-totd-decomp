@@ -41,7 +41,7 @@ class FakeTarget:
         self.bases, self.entries, self.file_tocs = bases, entries, list(file_tocs)
         self.arities, self.elf = arities or {}, None
 
-    def entry(self, slot):
+    def entry(self, slot, size=4):
         return self.entries[slot]
 
     file_toc = ppu_lift.Target.file_toc
@@ -1436,6 +1436,66 @@ class ChainTest(unittest.TestCase):
         rows = rows_of("std r2,40(r1)", "lwz r9,-32760(r2)", "blr")
         self.assertEqual(lift_bodies.first_toc_text(rows), "lwz r9,-32760(r2)")
         self.assertIsNone(lift_bodies.first_toc_text(rows_of("blr")))
+
+
+class DoubleConstantTest(unittest.TestCase):
+    def test_a_double_the_toc_holds(self):
+        # lfd from a TOC slot: the eight bytes there are the constant
+        _lifted, cs = codes(rows_of("lfd f0,8(r2)", "stfd f0,16(r3)", "blr"),
+                            target=FakeTarget({0x10000: 0x8000}, {0x8008: 0x3FF8000000000000}))
+        self.assertIn("    *(double *)(p0 + 0x10) = 1.5;\n", cs[0])
+        self.assertEqual(ppu_lift.double_literal(0x3FB999999999999A), "0.1")
+
+
+class ArrayMemberTest(unittest.TestCase):
+    def test_a_store_at_an_extended_index_is_an_element(self):
+        # p0 + (long)(p1 * 4): stwx with the extsw of the scaled index
+        _lifted, cs = codes(rows_of("rlwinm r6,r4,2,0,29", "lis r5,2", "extsw r4,r6",
+                                    "ori r0,r5,65535", "stwx r0,r3,r4", "blr"))
+        self.assertIn("struct {fn}_a0 {\n    unsigned int a[1];\n};\n\n"
+                      "void {fn}(char *p0, int p1)\n{\n"
+                      "    ((struct {fn}_a0 *)p0)->a[p1] = 0x2ffff;\n}\n", cs)
+
+    def test_the_offset_splits_at_sixteen(self):
+        # base + (long)(p1 * 4 + 48) + 12: an array at 12, index p1 + 12
+        _lifted, cs = codes(rows_of("rlwinm r5,r4,2,0,29", "addi r0,r5,48", "extsw r4,r0",
+                                    "add r3,r3,r4", "stfs f1,12(r3)", "blr"))
+        self.assertTrue(any("    char pad_0[0xc];\n    float a[1];\n" in c and
+                            "((struct {fn}_a0 *)p0)->a[p1 + 12] = f0;" in c for c in cs), cs[:1])
+        # a displacement of 20: two members, 12 and 8
+        self.assertEqual(ppu_lift.index_layout(4, 4, 16, 20), (0, (12, 8), 0, 4))
+        # 0xd80 beside the index: no member gives it
+        self.assertIsNone(ppu_lift.index_layout(4, 4, 0, 0xd80))
+
+    def test_a_global_holds_its_array(self):
+        _lifted, cs = codes(rows_of("rlwinm r5,r3,4,0,27", "lwz r0,8(r2)", "extsw r4,r5",
+                                    "add r3,r4,r0", "lwz r3,12(r3)", "blr"),
+                            target=FakeTarget({0x10000: 0x8000}, {0x8008: 0x10026654}))
+        self.assertTrue(any("extern struct {fn}_a1 g_10026654;" in c and
+                            "g_10026654.a[p0].f_0" in c for c in cs), cs[:1])
+
+    def test_the_control_reaches_the_element_through_a_pointer(self):
+        code = ("struct {fn}_a0 {\n    float a[1];\n};\n\nvoid {fn}(char *p0, int p1, float f0)\n"
+                "{\n    ((struct {fn}_a0 *)p0)->a[p1 + 12] = f0;\n    g_10026654.s.a[p1] = f0;\n}\n")
+        self.assertEqual(lift_bodies.as_pointer_index(code).split("{\n")[-1],
+                         "    ((float *)(char *)p0)[p1 + 12] = f0;\n"
+                         "    g_10026654.s.a[p1] = f0;\n}\n")
+        code = ("struct {fn}_a0 {\n    char pad_0[0xc];\n    float a[1];\n};\n"
+                "struct {fn}_a1 {\n    char pad_0[0x4];\n    struct {fn}_a0 s;\n};\n\n"
+                "extern struct {fn}_a1 g_10026654;\n\nvoid {fn}(char *p0, int p1, float f0)\n"
+                "{\n    ((struct {fn}_a0 *)(p0 + 0x4))->a[p1 + 12] = f0;\n"
+                "    g_10026654.s.a[p1] = f0;\n}\n")
+        self.assertEqual(lift_bodies.as_pointer_index(code).split("{\n")[-1],
+                         "    ((float *)((char *)(p0 + 0x4) + 0xc))[p1 + 12] = f0;\n"
+                         "    ((float *)((char *)&g_10026654 + 0x10))[p1] = f0;\n}\n")
+        self.assertIn("index", lift_bodies.controls_of("/* x */\n" + code))
+
+    def test_an_index_only_extended_is_unsigned(self):
+        # an `int` argument is extended already: the code extends an
+        # unsigned one converted to `int`
+        _lifted, cs = codes(rows_of("extsw r4,r4", "add r3,r3,r4", "lbz r3,8(r3)", "blr"))
+        self.assertTrue(any("(char *p0, unsigned int p1)" in c and
+                            "((struct {fn}_a0 *)p0)->a[(int)p1]" in c for c in cs), cs[:1])
 
 
 class RecordCopyTest(unittest.TestCase):

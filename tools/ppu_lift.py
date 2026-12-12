@@ -178,8 +178,8 @@ class Target:
         n = self.arities.get(ppu_arity.resolve(self.elf, callee))
         return n if n is not None and n < 8 else None
 
-    def entry(self, slot: int) -> int:
-        return int.from_bytes(self.elf.read_vaddr(slot, 4), "big")
+    def entry(self, slot: int, size: int = 4) -> int:
+        return int.from_bytes(self.elf.read_vaddr(slot, size), "big")
 
     def file_toc(self, value: int) -> int | None:
         """The start of the file's own TOC the TOC pointer `value` points
@@ -285,7 +285,7 @@ class Lifted(NamedTuple):
     area_end: int = 0               # where the locals end, below the saved registers
     fast: bool = False              # an instruction only -ffast-math writes
     file_toc: int | None = None     # the start of the file's own TOC it reads
-    file_slots: list | None = None  # (entry, "G" or "KF") of that TOC it reads, in order
+    file_slots: list | None = None  # (entry, "G", "KF" or "KD") of that TOC it reads, in order
     has_inserts: bool = False
 
 
@@ -311,6 +311,15 @@ def float_literal(bits: int) -> str:
     if "." not in s and "e" not in s:
         s += ".0"
     return s + "f"
+
+
+def double_literal(bits: int) -> str:
+    """The shortest C literal of a double-precision value."""
+    value = struct.unpack(">d", bits.to_bytes(8, "big"))[0]
+    if value != value or value in (float("inf"), float("-inf")):
+        raise Unknown("double not finite")
+    s = repr(value)
+    return s if "." in s or "e" in s else s + ".0"
 
 
 def parse(text: str) -> tuple[str, list[str]]:
@@ -904,8 +913,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             call(branch_target(w, here), here,
                  local=words[k + 1] not in (NOP_WORD, TOC_RESTORE_WORD))
             continue
-        # the TOC: the address of a global, or a float constant
-        if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith("(r2)"):
+        # the TOC: the address of a global, or a float or double constant
+        if mn in ("lwz", "lfs", "lfd") and len(ops) == 2 and ops[1].endswith("(r2)"):
             if base is None:
                 raise Unknown("no TOC base")
             d, _ = mem(ops[1])
@@ -921,6 +930,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 node = Node("FT", target.entry(slot))
             elif mn == "lwz":
                 node = Node("G", target.entry(slot))
+            elif mn == "lfd":
+                node = Node("KD", target.entry(slot, 8))
+                double_literal(node.args[0])
             else:
                 node = Node("KF", target.entry(slot))
                 float_literal(node.args[0])
@@ -931,14 +943,17 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             continue
         # an entry of the file's own TOC: the address of a global, or a
         # float constant, on a doubleword
-        if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith(")") \
+        if mn in ("lwz", "lfs", "lfd") and len(ops) == 2 and ops[1].endswith(")") \
                 and get(mem(ops[1])[1]).kind == "FT":
             d, b = mem(ops[1])
             e = get(b).args[0] + d
             if all(e != x for x, _k in file_slots):
-                file_slots.append((e, "G" if mn == "lwz" else "KF"))
+                file_slots.append((e, {"lwz": "G", "lfs": "KF", "lfd": "KD"}[mn]))
             if mn == "lwz":
                 node = Node("G", target.entry(e))
+            elif mn == "lfd":
+                node = Node("KD", target.entry(e, 8))
+                double_literal(node.args[0])
             else:
                 node = Node("KF", target.entry(e))
                 float_literal(node.args[0])
@@ -1809,7 +1824,7 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             walk(n.args[1], "int")
         elif k == "Z":
             walk(n.args[0], "ptr" if n.args[0].kind in ("A", "C") else want)
-        elif k in ("G", "KF"):
+        elif k in ("G", "KF", "KD"):
             pass
         elif k == "SV":
             for w, t in zip(n.args, struct_kinds(n)):
@@ -1823,6 +1838,15 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             t = "char *" if want == "ptr" else want
             if ctype.get(i) in (None, "int"):
                 ctype[i] = t
+        elif k == "OP" and want == "ptr" and index_parts(n) is not None:
+            # a base plus a sign-extended index: the element of an array
+            base, i, scale, c = index_parts(n)
+            walk(base, "ptr")
+            if scale == 1 and not c:
+                # only extended: an unsigned value converted to `int`
+                walk(i, "unsigned int")
+            else:
+                walk(next(a for a in n.args[1:] if a is not base), "int")
         elif k == "OP":
             op = n.args[0]
             if op == "extsw":
@@ -1922,6 +1946,8 @@ def arg_type(n, roles, ptrloads, ctype):
         return "char *"
     if k == "KF":
         return "float"
+    if k == "KD":
+        return "double"
     if k in ("SA", "AP"):
         return roles[(k.lower(), n.args[0])]
     raise Unknown("arg " + k)
@@ -1953,6 +1979,9 @@ class Ctx:
         self.copies = {}
         # the bases of struct stores at an offset (struct_views)
         self.views = []
+        # the structs of the array members an access at an index names,
+        # (name, fields) in order (index_access); None: no array members
+        self.arrays = []
 
     def emit(self, body, line):
         if self.field_statements:
@@ -1997,6 +2026,8 @@ def c_expr(n, ctx):
         return "g_%08X" % n.args[0]
     if k == "KF":
         return float_literal(n.args[0])
+    if k == "KD":
+        return double_literal(n.args[0])
     if k == "L":
         return load_expr(n, ctx)
     if k == "A":
@@ -2193,10 +2224,14 @@ def load_expr(n, ctx, as_ptr=False, ptype=None):
             return access
     if b.kind == "SB":
         return ctx.stack[d]
+    pointer = as_ptr or n in ctx.ptrloads
+    indexed = index_access(t, b, d, ctx, (ptype or "char *") if pointer else None)
+    if indexed is not None:
+        return indexed
     owner, field = field_location(b, d) if ctx.large_fields else (b, d)
     if struct_of(owner, ctx):
         return "%s->f_%x" % (base_expr(owner, ctx), field)
-    if as_ptr or n in ctx.ptrloads:
+    if pointer:
         t = ptype or "char *"
     return "*(%sconst *)%s" % (ptr_name(t), address_text(b, d, ctx))
 
@@ -2223,10 +2258,167 @@ def store_text(t, b, d, val, ctx) -> str:
         return "((struct %s *)%s)->f_%x = %s;" % (name, base_expr(b, ctx), d, c_expr(val, ctx))
     if b.kind == "SB":
         return "%s = %s;" % (ctx.stack[d], c_expr(val, ctx))
+    indexed = index_access(t, b, d, ctx)
+    if indexed is not None:
+        return "%s = %s;" % (indexed, c_expr(val, ctx))
     owner, field = field_location(b, d) if ctx.large_fields else (b, d)
     if struct_of(owner, ctx):
         return "%s->f_%x = %s;" % (base_expr(owner, ctx), field, c_expr(val, ctx))
     return "*(%s*)%s = %s;" % (ptr_name(t), address_text(b, d, ctx), c_expr(val, ctx))
+
+
+def index_parts(b):
+    """For an address that adds a sign-extended 32-bit index to a base -
+    `base + (long)(i * S + C)`, the `extsw` of the index - (base, i, S, C);
+    None for any other."""
+    if b.kind == "X":
+        pair = b.args
+    elif b.kind == "OP" and b.args[0] == "+":
+        pair = b.args[1:]
+    else:
+        return None
+    for base, index in (pair, pair[::-1]):
+        if isinstance(index, Node) and index.kind == "OP" and index.args[0] == "extsw" \
+                and isinstance(base, Node) and not (base.kind == "OP" and base.args[0] == "extsw"):
+            break
+    else:
+        return None
+    i, c = index.args[1], 0
+    if i.kind == "OP" and i.args[0] == "+" and i.args[2].kind == "K":
+        i, c = i.args[1], i.args[2].args[0]
+    elif i.kind == "A":
+        i, c = i.args[0], i.args[1]
+    scale = 1
+    if i.kind == "OP" and i.args[0] == "<<" and i.args[2].kind == "K":
+        i, scale = i.args[1], 1 << i.args[2].args[0]
+    elif i.kind == "OP" and i.args[0] == "*" and i.args[2].kind == "K" and i.args[2].args[0] > 0:
+        i, scale = i.args[1], i.args[2].args[0]
+    return base, i, scale, c
+
+
+def index_layout(width: int, scale: int, c: int, d: int):
+    """How an array member reproduces an access of `width` bytes at
+    `base + (long)(i * scale + c) + d`: GCC keeps the part of a field's
+    offset that is a multiple of 16 with the index, inside the extension,
+    and the rest - below 16 - as the displacement.  (e, levels, q, k): the
+    field `e` of an element of `scale` bytes (0: the element is the
+    value), the remainders below 16 of the members that lead to the
+    array (one or two), the multiple of 16 of the array's offset, and the
+    constant of the index; None when no layout gives the access."""
+    if scale % width or c % min(width, 16) or d < 0:
+        return None
+    best = None
+    for e in range(0, scale - width + 1, width) if scale > width else (0,):
+        r = d - e % 16
+        if r < 0 or r % width:
+            continue
+        if r < 16:
+            levels = (r,)
+        elif r <= 30:
+            first = min(15 - 15 % width, r - width)
+            levels = (first, r - first)
+            if any(x < 0 or x >= 16 or x % width for x in levels):
+                continue
+        else:
+            continue
+        rest = c - 16 * (e // 16)
+        for q in range(0, max(0, rest) // 16 + 1):
+            if (rest - 16 * q) % scale == 0:
+                found = (len(levels), q, e, levels, (rest - 16 * q) // scale)
+                if best is None or found < best:
+                    best = found
+                break
+    if best is None:
+        return None
+    _n, q, e, levels, k = best
+    return e, levels, q, k
+
+
+def index_access(t, b, d, ctx, element_type=None) -> str | None:
+    """An access at a sign-extended index as the element of an array
+    member: `((struct a *)base)->a[i + k]`.  The array is a member, not a
+    pointer the code indexes, because GCC adds the index to the base in
+    64 bits for the element of an array, and computes the sum on 32 bits
+    and extends it (`clrldi`) for a pointer plus an integer
+    (docs/COMPILER.md, an element of an array member); None for any other
+    access."""
+    if b in ctx.local or ctx.arrays is None:
+        return None
+    parts = index_parts(b)
+    width = SIZES.get(t)
+    if parts is None or not width:
+        return None
+    base, i, scale, c = parts
+    layout = index_layout(width, scale, c, d)
+    if layout is None:
+        return None
+    e, levels, q, k = layout
+
+    def named(text):
+        for name, known in ctx.arrays:
+            if known == text:
+                return name
+        name = "{fn}_a%d" % len(ctx.arrays)
+        ctx.arrays.append((name, text))
+        return name
+    element, field = element_type or t, ""
+    if scale > width:
+        lines = (["char pad_0[0x%x];" % e] if e else []) + ["%sf_%x;" % (ptr_name(element), e)]
+        if scale - e - width:
+            lines.append("char pad_%x[0x%x];" % (e + width, scale - e - width))
+        element = "struct " + named("".join("    %s\n" % x for x in lines))
+        field = ".f_%x" % e
+    inner = "    %sa[1];\n" % ptr_name(element)
+    if len(levels) == 2:
+        if levels[1]:
+            inner = "    char pad_0[0x%x];\n" % levels[1] + inner
+        inner = "    char pad_0[0x%x];\n    struct %s s;\n" % (16 * q + levels[0], named(inner)) \
+            if 16 * q + levels[0] else "    struct %s s;\n" % named(inner)
+        member = "s.a"
+    else:
+        at = 16 * q + levels[0]
+        if at:
+            inner = "    char pad_0[0x%x];\n" % at + inner
+        member = "a"
+    outer = named(inner)
+    index = c_expr(i, ctx)
+    if scale == 1 and not c:
+        # an index the code only extends: an `int` argument or result is
+        # extended already, so the value is an unsigned one converted
+        index = "(int)%s" % index
+    elif k:
+        index = "%s %s %d" % (index, "+" if k > 0 else "-", abs(k))
+    if base.kind == "G":
+        # a global: the array is a member of the global itself, which
+        # finish_arrays declares as the struct
+        return "(*(struct %s *)g_%08X).%s[%s]%s" % (outer, base.args[0], member, index, field)
+    return "((struct %s *)%s)->%s[%s]%s" % (outer, base_expr(base, ctx), member, index, field)
+
+
+GLOBAL_ARRAY = re.compile(r"\(\*\(struct (\{fn\}_a\d+) \*\)(g_[0-9A-F]{8})\)\.")
+
+
+def finish_arrays(text: str) -> str:
+    """The function's text with each global an access at an index casts
+    to a struct declared as that struct, when the code names it no other
+    way: GCC adds the index to the address of an object before its base,
+    as the disc does, and the base first for a pointer it is cast to."""
+    for sym in sorted({m.group(2) for m in GLOBAL_ARRAY.finditer(text)}):
+        names = {m.group(1) for m in GLOBAL_ARRAY.finditer(text) if m.group(2) == sym}
+        decl = "extern char %s[];" % sym
+        rest = GLOBAL_ARRAY.sub("", text).replace(decl, "")
+        if len(names) == 1 and text.count(decl) == 1 and not re.search(r"\b%s\b" % sym, rest):
+            text = text.replace(decl, "extern struct %s %s;" % (names.pop(), sym))
+            text = GLOBAL_ARRAY.sub(lambda m: m.group(2) + "." if m.group(2) == sym else m.group(0),
+                                    text)
+    return text
+
+
+def arrays_head(ctx) -> str:
+    """The structs of the array members the accesses at an index name."""
+    if not ctx.arrays:
+        return ""
+    return "".join("struct %s {\n%s};\n" % (name, text) for name, text in ctx.arrays) + "\n"
 
 
 def address_text(b, d, ctx) -> str:
@@ -2682,11 +2874,11 @@ def render(lifted: Lifted, plan, bitfields=False, wide_globals=False, wide_regis
     if on_stack is not None:
         head = on_stack.structs + head
         body = on_stack.decls + body
-    head = struct_values_head(events, bool(copies)) + head
+    head = struct_values_head(events, bool(copies)) + arrays_head(ctx) + head
     if ctx.used_word_view:
         body = WORD_VIEW + body
     sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")
-    return head + sig + "\n{\n" + "".join("    %s\n" % s for s in body) + "}\n"
+    return finish_arrays(head + sig + "\n{\n" + "".join("    %s\n" % s for s in body) + "}\n")
 
 
 def seg_orders(n: int) -> list[tuple[int, ...]]:

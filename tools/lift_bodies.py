@@ -69,7 +69,11 @@ The steps, in the order they are run (every path below is the default):
   branches, the relation of their first test reversed; and, for the
   functions with strings, one character of a string changed - the same
   code and the same entries, so only the comparison of the strings can
-  refuse it; and, for a match at `-O1`, the same source at `-O2`.
+  refuse it; for a match at `-O1`, the same source at `-O2`; for a
+  record copied whole, the record without its alignment; and, for an
+  element of an array member, the element reached through a pointer: the
+  base as a byte pointer plus the array's offset, cast to a pointer to
+  the element and indexed.
 * `write` writes the files of src/text, with their header and
   explanations (`body_text.py`), and the rows of the table of
   src/README.md in `rows.md`.  It does not overwrite a file it did not
@@ -496,7 +500,7 @@ def first_entries(m: dict) -> bool:
     for e, kind in sorted(m["file_slots"]):
         if e != at:
             return False
-        at += 8 if kind == "KF" else 4
+        at += 8 if kind in ("KF", "KD") else 4
     return True
 
 
@@ -607,8 +611,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             handle.write(draft_text(name, a, sizes[a] + pad, m, callee_names, globs, code,
                                     strings, functions))
         rows = dis["%X" % a]
-        kinds = sorted({"KF" if t.startswith("lfs") else "G" for _, t in rows
-                        if "(r2)" in t and t.startswith(("lfs", "lwz"))})
+        kinds = sorted({"KF" if t.startswith("lfs") else "KD" if t.startswith("lfd") else "G"
+                        for _, t in rows if "(r2)" in t and t.startswith(("lfs", "lfd", "lwz"))})
         if m.get("file_toc") is not None:
             # the TOC entry is the pointer to the file's own TOC
             kinds = sorted({k for _e, k in m["file_slots"]})
@@ -658,6 +662,92 @@ def changed_string(code: str) -> str:
     return code
 
 
+STRUCT_DEFINITION = re.compile(r"^struct (\S+) \{\n(.*?)^\};", re.M | re.S)
+STRUCT_OBJECT = re.compile(r"^extern struct (\S+) (g_[0-9A-F]{8});$", re.M)
+
+
+def members(code: str) -> dict[str, dict[str, tuple[int, str]]]:
+    """struct -> member -> (offset, type) of the structs the lifter writes
+    for the arrays: padding, then the array `a` or the struct `s`."""
+    out = {}
+    for m in STRUCT_DEFINITION.finditer(code):
+        at, fields = 0, {}
+        for line in m.group(2).splitlines():
+            line = line.strip().rstrip(";")
+            pad = re.fullmatch(r"char pad_\w+\[0x([0-9a-fA-F]+)\]", line)
+            if pad:
+                at += int(pad.group(1), 16)
+                continue
+            field = re.fullmatch(r"(.*?)\s*\b(\w+)(\[1\])?", line)
+            if field:
+                fields[field.group(2)] = (at, field.group(1))
+        out[m.group(1)] = fields
+    return out
+
+
+def closing(code: str, at: int) -> int:
+    """The index of the bracket that closes the one at `at`."""
+    pairs = {"(": ")", "[": "]"}
+    stack = []
+    for i in range(at, len(code)):
+        if code[i] in pairs:
+            stack.append(pairs[code[i]])
+        elif stack and code[i] == stack[-1]:
+            stack.pop()
+            if not stack:
+                return i
+    raise ValueError("unbalanced")
+
+
+def as_pointer_index(code: str) -> str:
+    """The code with each element of an array member reached through a
+    pointer instead: the base as a byte pointer plus the array's offset,
+    cast to a pointer to the element and indexed - a pointer plus an
+    integer, which GCC sums on 32 bits and extends again
+    (docs/COMPILER.md, an element of an array member).  The code as it is
+    when an access is not one the lifter writes."""
+    layout = members(code)
+    objects = {sym: name for name, sym in STRUCT_OBJECT.findall(code)}
+    access = re.compile(r"\(\(struct (\S+) \*\)|\b(g_[0-9A-F]{8})\.(?=(?:s\.)?a\[)")
+    out, at = [], 0
+    for m in access.finditer(code):
+        if m.start() < at:
+            continue
+        if m.group(1):
+            name = m.group(1)
+            group_end = closing(code, m.start())
+            base = "(char *)%s" % code[m.end():group_end]
+            rest = group_end + 1
+            if not code.startswith("->", rest):
+                continue
+            rest += 2
+        else:
+            name = objects.get(m.group(2))
+            base = "(char *)&%s" % m.group(2)
+            rest = m.end()
+        fields = layout.get(name)
+        if not fields:
+            continue
+        offset = 0
+        if code.startswith("s.a[", rest) and "s" in fields:
+            outer_at, inner = fields["s"]
+            inner_fields = layout.get(inner.replace("struct ", "", 1))
+            if not inner_fields or "a" not in inner_fields:
+                continue
+            offset, element = outer_at + inner_fields["a"][0], inner_fields["a"][1]
+            rest += 2
+        elif code.startswith("a[", rest) and "a" in fields:
+            offset, element = fields["a"]
+        else:
+            continue
+        index_end = closing(code, rest + 1)
+        index = code[rest + 2:index_end]
+        address = "(%s + 0x%x)" % (base, offset) if offset else base
+        out.append(code[at:m.start()] + "((%s *)%s)[%s]" % (element, address, index))
+        at = index_end + 1
+    return "".join(out) + code[at:]
+
+
 def controls_of(text: str) -> dict[str, str]:
     """The negative controls of one draft, by folder."""
     head, sep, code = text.partition("*/")
@@ -669,6 +759,11 @@ def controls_of(text: str) -> dict[str, str]:
     if "_ivec4 {" in code:
         # a record copied whole: without its alignment it is no 128-bit value
         out["record"] = head + sep + code.replace("} __attribute__((aligned(16)));", "};")
+    if re.search(r"^struct \{fn\}_a\d+ \{$|^struct \w+_a\d+ \{$", code, re.M):
+        # an element of an array member: through a pointer plus an integer
+        pointer = as_pointer_index(code)
+        if pointer != code:
+            out["index"] = head + sep + pointer
     if " * Slot     :" in head or " * Slots    :" in head:
         out["slot"] = re.sub(r"(\* Slot     : 0x)([0-9A-F]+)",
                              lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head) \
@@ -726,7 +821,7 @@ def controls_of(text: str) -> dict[str, str]:
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
     counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0,
-              "nosum": 0, "record": 0}
+              "nosum": 0, "record": 0, "index": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []

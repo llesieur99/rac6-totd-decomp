@@ -142,7 +142,7 @@ python tools/lift_bodies.py lift --cell <root> --docker <image> --class toc --cl
 python tools/lift_bodies.py drafts
 python tools/verify_bodies.py --disc-only --src work/lift/drafts --tsv work/lift/gate.tsv
 python tools/lift_bodies.py controls
-python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings|level|record>
+python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings|level|record|index>
 python tools/lift_bodies.py write
 ```
 
@@ -265,7 +265,11 @@ character of a string changed, which leaves the code and the TOC entries
 as they are, so that only the comparison of the strings refuses it;
 for a function that copies a record of 16 bytes whole, the record
 without its alignment on 16 ([COMPILER.md](COMPILER.md), a record
-copied whole) - and `write` turns only the drafts
+copied whole); for an element of an array member, the element reached
+through a pointer, the base as a byte pointer plus the array's offset
+cast to a pointer to the element and indexed
+([COMPILER.md](COMPILER.md), an element of an array member) - and
+`write` turns only the drafts
 it matched into files of src/text, with their header and explanations
 ([`body_text.py`](../tools/body_text.py)), and the rows of the table of
 [src/README.md](../src/README.md).  The decoded instructions and the

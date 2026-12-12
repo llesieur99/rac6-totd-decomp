@@ -522,7 +522,7 @@ def unzext(n):
 def substitute(n, table: dict, refuse: set):
     """The value with each part whose key `table` holds replaced by its
     entry; Unknown when it reads a variable of `refuse`."""
-    if not isinstance(n, Node) or n.kind in ("K", "KF"):
+    if not isinstance(n, Node) or n.kind in ("K", "KF", "KD"):
         return n                        # a constant is no variable's
     k = key(n)
     if k in table:
@@ -2167,13 +2167,13 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     if on_stack is not None:
         head = on_stack.structs + head
         body = ["    " + d for d in on_stack.decls] + body
-    head = ppu_lift.struct_values_head(events, bool(copies)) + head
+    head = ppu_lift.struct_values_head(events, bool(copies)) + ppu_lift.arrays_head(ctx) + head
     if rtype[0] == "void" and nulls[0]:
         rtype[0] = "int"
     if ctx.used_word_view:
         body = ["    " + line for line in ppu_lift.WORD_VIEW] + body
     sig = "%s{fn}(%s)" % (ppu_lift.ptr_name(rtype[0]), ", ".join(params) or "void")
-    return head + sig + "\n{\n" + "".join(s + "\n" for s in body) + "}\n"
+    return ppu_lift.finish_arrays(head + sig + "\n{\n" + "".join(s + "\n" for s in body) + "}\n")
 
 
 DEFINES = r"^\s*(?:(?:(?!return\b)[A-Za-z_]\w*\s+)+\**)?%s(?: = (.*)| \+= (.*)| -= (.*)|\+\+|--)?;$"

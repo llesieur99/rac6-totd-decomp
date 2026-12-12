@@ -784,7 +784,32 @@
 > `-frename-registers` or `-fno-strict-aliasing` - and the one function
 > written alone with its own.  The 4 files claim 8 functions, 4 of them
 > claimed alone before: **5 bodies are promoted**, on the disc only.
-> The project has **8,366 byte-exact bodies** on the disc, 772 of them
+> The project had 8,366 bodies on the disc then.
+>
+> **An element of an array member** (12 December 2026): a function that
+> adds a sign-extended index to a base, and keeps a displacement in the
+> access, reads or writes the element of an array that is a member of a
+> structure or of a global object.  GCC adds such an index to its base
+> in 64 bits, where a pointer plus an integer is summed on 32 bits and
+> extended again; and it keeps the part of the member's offset that is a
+> multiple of 16 with the index, the rest in the displacement
+> ([COMPILER.md](COMPILER.md), an element of an array member).  The
+> lifter now writes such an access as the element of an array member,
+> with the offsets that give the disc's split, and a global as the
+> object that holds the array.  Of the functions no file claims, 710 that
+> the lifter reads have such an index, 154 of them without a branch:
+> 37 of those match, and 39 of the 556 with branches.  Set aside are 16
+> that call a routine of their own file, 3 that reach an address outside
+> the writable data segment and 2 the package table places.  The gate
+> refuses each of the 55 others with all its controls: the element
+> reached through a pointer - the base as a byte pointer plus the array's
+> offset, cast and indexed, the new control - the slots and the entries
+> moved, the first test reversed, a callee or a field moved by four
+> bytes, and the flags without `-frename-registers` or
+> `-fno-strict-aliasing`.  The unit chain joins one of them to the
+> function after it in one file of two.  **56 bodies are promoted**, on
+> the disc only.
+> The project has **8,422 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
