@@ -4833,7 +4833,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_1FDCC8.c`](text/sub_1FDCC8.c) | a routine with one test | `0x1FDCC8` | - | 120 | **byte-exact on the disc** |
 | [`text/sub_1FEA50.c`](text/sub_1FEA50.c) | a routine with one test | `0x1FEA50` | - | 96 | **byte-exact on the disc** |
 | [`text/sub_20C818.c`](text/sub_20C818.c) | a routine with one test | `0x20C818` | - | 92 | **byte-exact on the disc** |
-| [`text/sub_20CFD0.c`](text/sub_20CFD0.c) | a routine with five tests | `0x20CFD0` | - | 376 | **byte-exact on the disc** |
 | [`text/sub_20DEB0.c`](text/sub_20DEB0.c) | a routine with one test | `0x20DEB0` | - | 124 | **byte-exact on the disc** |
 | [`text/sub_2116B8.c`](text/sub_2116B8.c) | a routine with one test | `0x2116B8` | - | 96 | **byte-exact on the disc** |
 | [`text/sub_21A298.c`](text/sub_21A298.c) | a routine with one test | `0x21A298` | - | 96 | **byte-exact on the disc** |
@@ -6067,7 +6066,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_274D78.c`](text/sub_274D78.c) | a routine of three calls | `0x274D78` | - | 76 | **byte-exact on the disc** |
 | [`text/sub_35F490.c`](text/sub_35F490.c) | a wrapper | `0x35F490` | - | 44 | **byte-exact on the disc** |
 | [`text/sub_398CC0.c`](text/sub_398CC0.c) | a wrapper | `0x398CC0` | - | 44 | **byte-exact on the disc** |
-| [`text/sub_463190.c`](text/sub_463190.c) | a wrapper | `0x463190` | - | 52 | **byte-exact on the disc** |
 | [`text/sub_4632D8.c`](text/sub_4632D8.c) | a wrapper | `0x4632D8` | - | 48 | **byte-exact on the disc** |
 | [`text/sub_48BF00.c`](text/sub_48BF00.c) | a routine with one test | `0x48BF00` | - | 56 | **byte-exact on the disc** |
 | [`text/sub_5954F8.c`](text/sub_5954F8.c) | a wrapper | `0x5954F8` | - | 44 | **byte-exact on the disc** |
@@ -6224,15 +6222,31 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_49DDF0.c`](text/unit_49DDF0.c) | the construction of a file's static objects | `0x49DDF0`, `0x49DE28` | - | 68 | **byte-exact on the disc** |
 | [`text/unit_DD100.c`](text/unit_DD100.c) | two functions of one source file | `0xDD100`, `0xDD1D8` | - | 252 | **byte-exact on the disc** |
 | [`text/unit_F7048.c`](text/unit_F7048.c) | two functions of one source file | `0xF7048`, `0xF70E0` | - | 188 | **byte-exact on the disc** |
+| [`text/sub_6778C8.c`](text/sub_6778C8.c) | a routine of two calls | `0x6778C8` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_67F760.c`](text/sub_67F760.c) | a routine of five calls | `0x67F760` | - | 132 | **byte-exact on the disc** |
+| [`text/sub_459118.c`](text/sub_459118.c) | a routine of two calls | `0x459118` | - | 132 | **byte-exact on the disc** |
+| [`text/sub_677918.c`](text/sub_677918.c) | a routine of two calls | `0x677918` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_6784A0.c`](text/sub_6784A0.c) | a routine of four calls | `0x6784A0` | - | 116 | **byte-exact on the disc** |
+| [`text/sub_C6840.c`](text/sub_C6840.c) | a wrapper | `0xC6840` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_4591A0.c`](text/sub_4591A0.c) | a routine of two calls | `0x4591A0` | - | 132 | **byte-exact on the disc** |
+| [`text/sub_677968.c`](text/sub_677968.c) | a routine of two calls | `0x677968` | - | 72 | **byte-exact on the disc** |
+| [`text/sub_678120.c`](text/sub_678120.c) | a routine of four calls | `0x678120` | - | 116 | **byte-exact on the disc** |
+| [`text/sub_6859B0.c`](text/sub_6859B0.c) | a leaf | `0x6859B0` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_263D70.c`](text/sub_263D70.c) | a wrapper | `0x263D70` | - | 72 | **byte-exact on the disc** |
+| [`text/sub_5EF538.c`](text/sub_5EF538.c) | a setter | `0x5EF538` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_678238.c`](text/sub_678238.c) | a routine of four calls | `0x678238` | - | 116 | **byte-exact on the disc** |
+| [`text/sub_61C390.c`](text/sub_61C390.c) | a wrapper | `0x61C390` | - | 56 | **byte-exact on the disc** |
+| [`text/unit_20CFD0.c`](text/unit_20CFD0.c) | two functions of one source file | `0x20CFD0`, `0x20D190` | - | 444 | **byte-exact on the disc** |
+| [`text/unit_463190.c`](text/unit_463190.c) | 20 functions of one source file | `0x463190`, `0x4631C8`, `0x4631F8`, `0x463220`, `0x463248`, `0x4632B0`, `0x463BB0`, `0x463BF8`, `0x463C28`, `0x463C70`, `0x463CB8`, `0x463D00`, `0x463D48`, `0x463D90`, `0x463E28`, `0x463E70`, `0x463EC0`, `0x463F08`, `0x463F50`, `0x463F98` | - | 1240 | **byte-exact on the disc** |
 
-**7,568 byte-exact bodies on the disc, the target; 772 of them matched in
+**7,602 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 6,796 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 6,830 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

@@ -550,8 +550,31 @@
 > A shifted XOR immediate applies to the upper half of a word. The lifter
 > also reads the adjacent subtract-with-carry and add-with-carry sequences
 > that reduce a full doubleword to a zero-or-one comparison.
-> The project has **7,568 byte-exact bodies** on the disc, 772 of them
-> matched in the package too.
+> The project had 7,568 bodies on the disc then.
+>
+> **Straight functions screened again** (11 December 2026): the 3,442
+> functions without a branch that the lifter reads and no file claims
+> are screened again, with the current lifter and with the screen that
+> keeps compiling the other variants of a unit after the compiler
+> rejects one or stops on it.  687 match in the screen.  Most of them
+> cannot be written alone: 536 call a routine of their own file - the
+> call has no `nop`, or is a jump - and
+> [`unit_bodies.py`](../tools/unit_bodies.py) writes such a caller only
+> with the routine it calls, which no chain matches for most of them;
+> 124 read TOC entries that do not follow each other, a file's own TOC
+> past its first entry, a reference outside a single string literal, or
+> an address outside the writable data.  Of the 27 drafted alone, the
+> gate matches 14; two groups of one file join 20 more with two
+> functions src/text claimed alone (`unit_20CFD0.c`, `unit_463190.c`).
+> **34 bodies are promoted**, on the disc only.  The controls fail on
+> every body: the TOC slot moved and the entries changed (0 of 5 each),
+> another constant (0 of 9) and without `-frename-registers` (0 of 14);
+> the gate refuses each control of the two files on one function at
+> least: the slot, the entries and without `-frename-registers` (both
+> files each), the test reversed and without `-fno-strict-aliasing` (the
+> one file with each).  The project has
+> **7,602 byte-exact bodies** on the disc, 772 of them matched in the
+> package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
 > Earlier stages below are preserved; the reconciliation identifies superseded next steps.
