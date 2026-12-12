@@ -712,8 +712,23 @@
 > **54 bodies are promoted**, on the disc only.  The gate refuses on
 > every file the slots moved and the vtable an entry holds moved (0 of
 > 54 each), and the callee moved, on each deleting destructor (0 of 27).
-> The project has
-> **8,238 byte-exact bodies** on the disc, 772 of them matched in the
+> The project had 8,238 bodies on the disc then.
+>
+> **The straight functions screened again** (12 December 2026): the
+> 2,999 functions without a branch that the lifter lifts and no file
+> claims were screened again with the lifter as it is now; the earlier
+> screens of many of them ran before its recent changes.  214 match.
+> The drafts keep 76: the others call a routine of their own file, sit
+> in the package's table, or read entries of a file's own TOC after the
+> first.  The gate matches 69 and refuses 7 on a displacement; one of
+> the 69 has no control and is held.  The gate refuses on every file
+> the slots moved and the entries moved (0 of 62 each), the flags
+> without `-frename-registers` (0 of 54) or without
+> `-fno-strict-aliasing` (0 of 20), the other controls (0 of 7), and
+> the stores in the order the code gives them (0 of 33).
+> **68 bodies are promoted**, on the disc only; 45 of them place their
+> TOC entries each at its slot.  The project has
+> **8,306 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

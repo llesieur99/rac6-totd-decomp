@@ -71,6 +71,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -457,7 +458,7 @@ class Inputs:
             if c.strings or c.descriptors:
                 return None, "a function with strings or a function's address"
             member = Member(a, name, code, c.size, flag_text(c.flags), c.toc.get("disc"),
-                            self.read_slots(a, c.toc["disc"]) if "disc" in c.slot else [],
+                            self.read_slots(a, c.size, c.toc["disc"]) if "disc" in c.slot else [],
                             callees, globs, file=c.file, does=does)
             member.file_toc = c.file_toc.get("disc")
             return member, ""
@@ -481,14 +482,15 @@ class Inputs:
         member.file_toc = m.get("file_toc")
         return member, ""
 
-    def read_slots(self, a: int, toc: int) -> list[int]:
-        """The slots of the TOC entries the code at `a` reads, in the order
-        the code first reads them."""
+    def read_slots(self, a: int, size: int, toc: int) -> list[int]:
+        """The slots of the TOC entries the code at `a` reads (`lwz` or
+        `lfs` from r2), in the order the code first reads them.  The words
+        are the disc's: a claimed function need not be in a listing."""
         out = []
-        for _w, text in self.dis["%X" % a]:
-            mn, ops = ppu_lift.parse(text)
-            if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith("(r2)"):
-                slot = toc + ppu_lift.mem(ops[1])[0]
+        code = self.elf.read_vaddr(a, size)
+        for (word,) in struct.iter_unpack(">I", code[:size - size % 4]):
+            if word >> 26 in (32, 48) and (word >> 16) & 31 == 2:
+                slot = toc + (word & 0xFFFF) - ((word & 0x8000) << 1)
                 if slot not in out:
                     out.append(slot)
         return out

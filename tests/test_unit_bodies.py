@@ -188,6 +188,15 @@ class Text(unittest.TestCase):
         self.assertTrue(ub.entries_apart(ms))
         self.assertTrue(ub.entries_gapped(ms))
 
+    def test_the_slots_a_claimed_function_reads_come_from_its_words(self):
+        # lwz r11,-32460(r2); lfs f1,8(r2); lwz r0,8(r3); lwz r9,-32460(r2);
+        # stw r11,0(r3); blr: the entries from r2 in the order of first use
+        words = [0x81628134, 0xC0220008, 0x80030008, 0x81228134, 0x91630000, 0x4E800020]
+        code = b"".join(w.to_bytes(4, "big") for w in words)
+        inputs = SimpleNamespace(elf=SimpleNamespace(read_vaddr=lambda a, n: code[:n]))
+        self.assertEqual(ub.Inputs.read_slots(inputs, 0x2000, len(code), 0x898000),
+                         [0x898000 - 32460, 0x898008])
+
     def test_without_flag(self):
         text = "/*\n * Flags    : -O2 -frename-registers -ffunction-sections\n */\nint x;\n"
         self.assertEqual(ub.without_flag(text, "-frename-registers"),
