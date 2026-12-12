@@ -112,6 +112,67 @@ class Compose(unittest.TestCase):
         self.assertEqual(dict(ub.ignored([("sub_3000", one), ("sub_3008", caller)]))["sub_3000"],
                          one)
 
+    def test_an_ignored_argument_takes_its_register(self):
+        # a pointer before the float the routine reads: f1 stays its float
+        routine = "float sub_3000(float f0)\n{\n    return f0 * 2.0f;\n}\n"
+        caller = ("extern float sub_3000(char *, float)" + ppu_lift.HIDDEN + ";\n\n"
+                  "void sub_3008(char *p0)\n{\n    sub_3000(p0, 1.0f);\n}\n")
+        self.assertIn("float sub_3000(char *p0, float f0)\n",
+                      dict(ub.ignored([("sub_3000", routine), ("sub_3008", caller)]))["sub_3000"])
+        # a pointer stands for a pointer of another view, and keeps its type
+        routine = "int sub_3000(const char *object)\n{\n    return *(int *)object;\n}\n"
+        caller = caller.replace("float sub_3000(char *, float)", "char *sub_3000(char *, int)")
+        self.assertIn("int sub_3000(const char *object, int p0)\n",
+                      dict(ub.ignored([("sub_3000", routine), ("sub_3008", caller)]))["sub_3000"])
+        self.assertEqual(ub.registers(["char *", "float", "int", "double"]),
+                         ["r3", "f1", "r5", "f2"])
+
+    def test_a_routine_takes_the_pointer_its_callers_hand(self):
+        routine = ("char *sub_3000(char *p0)\n{\n"
+                   "    return *(char **)(*(const unsigned int *)p0 + 4);\n}\n")
+        caller = ("extern char *sub_3000(unsigned int *)" + ppu_lift.HIDDEN + ";\n\n"
+                  "void sub_3008(unsigned int p0)\n{\n    sub_3000(&p0);\n}\n")
+        out = dict(ub.viewed([("sub_3000", routine), ("sub_3008", caller)]))
+        self.assertIn("char *sub_3000(unsigned int *p0)\n{", out["sub_3000"])
+        self.assertEqual(out["sub_3008"], caller)
+        # read as it is, not through a cast, the parameter keeps its type
+        bare = routine.replace("*(const unsigned int *)p0 + 4", "p0 + 4")
+        self.assertEqual(dict(ub.viewed([("sub_3000", bare), ("sub_3008", caller)]))["sub_3000"],
+                         bare)
+        # two callers that view it differently leave it too
+        other = caller.replace("unsigned int *", "short *").replace("sub_3008", "sub_3010")
+        self.assertEqual(dict(ub.viewed([("sub_3000", routine), ("sub_3008", caller),
+                                         ("sub_3010", other)]))["sub_3000"], routine)
+
+    def test_a_global_two_functions_view_is_declared_once(self):
+        one = ("struct sub_1_s0;\nstruct sub_1_s0 {\n    char pad_0[0x10];\n    float f_10;\n};\n\n"
+               "extern struct sub_1_s0 g_10000000[];\n\n"
+               "float sub_1(void)\n{\n    return g_10000000->f_10;\n}\n")
+        two = one.replace("sub_1", "sub_2").replace("0x10];\n    float f_10", "0x8];\n"
+                                                    "    unsigned int f_8").replace(
+            "float sub_2(void)\n{\n    return g_10000000->f_10", "unsigned int sub_2(void)\n"
+            "{\n    return g_10000000->f_8")
+        out = dict(ub.shared_objects([("sub_1", one), ("sub_2", two)]))
+        self.assertIn("struct sub_1_s0 {\n    char pad_0[0x8];\n    unsigned int f_8;\n"
+                      "    char pad_c[0x4];\n    float f_10;\n};\n", out["sub_1"])
+        self.assertNotIn("sub_2_s0", out["sub_2"])
+        self.assertIn("extern struct sub_1_s0 g_10000000[];", out["sub_2"])
+        self.assertIn("return g_10000000->f_8;", out["sub_2"])
+        # members that overlap leave both codes as they are
+        wide = two.replace("unsigned int f_8", "double f_8")
+        wide = wide.replace("0x8];\n    double f_8", "0xc];\n    double f_c").replace(
+            "->f_8", "->f_c")
+        self.assertEqual(ub.shared_objects([("sub_1", one), ("sub_2", wide)]),
+                         [("sub_1", one), ("sub_2", wide)])
+
+    def test_a_prototype_over_several_lines_is_read_on_one(self):
+        code = ("struct s;\nvoid sub_1(struct s *p0,\n           float f0)\n"
+                "{\n    *(float *)p0 = f0;\n}\n")
+        one = ub.one_line("sub_1", code)
+        self.assertIn("void sub_1(struct s *p0, float f0)\n{", one)
+        self.assertEqual(ub.definition("sub_1", one), "void sub_1(struct s *p0, float f0)")
+        self.assertEqual(ub.one_line("sub_2", code), code)
+
     def test_a_register_the_caller_does_not_set_holds_its_parameter(self):
         routine = ("void sub_1000(char *p0, int p1, int p2)\n{\n"
                    "    *(int *)(p0 + 4) = p2;\n}\n")
@@ -202,6 +263,42 @@ class Text(unittest.TestCase):
         self.assertEqual(ub.without_flag(text, "-frename-registers"),
                          "/*\n * Flags    : -O2 -ffunction-sections\n */\nint x;\n")
         self.assertIsNone(ub.without_flag(text, ppu_lift.ALIASING))
+
+    def test_the_functions_apart_are_tried_last_and_controlled(self):
+        import contextlib
+        import io
+        import shutil
+        import tempfile
+        work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, work)
+        quiet = contextlib.redirect_stdout(io.StringIO())
+        draft = "/*\n * Flags    : %s\n */\nint sub_1(void)\n{\n    return 1;\n}\n"
+        flags = ppu_lift.ALL_FLAG_SETS[1]
+        for d, text in (("f1", draft % flags), ("u1", draft % (flags + " " + ub.NO_UNIT))):
+            os.makedirs(os.path.join(work, d))
+            with open(os.path.join(work, d, "unit_1.c"), "w") as handle:
+                handle.write(text)
+
+        def gate(d, result):
+            with open(os.path.join(work, d + ".tsv"), "w") as handle:
+                handle.write("file\tdisc\tdisc_result\nunit_1.c\t0x1\t%s\n" % result)
+        with open(os.path.join(work, "index.json"), "w") as handle:
+            json.dump({"unit_1": {"members": [{}], "sets": [1], "replaces": []}}, handle)
+        gate("f1", "difference at 0x1")
+        gate("u1", "match: 8 bytes at 0x1")
+        with quiet:
+            self.assertEqual(ub.cmd_pick(SimpleNamespace(work=work)), 0)
+        with open(os.path.join(work, "picks.json")) as handle:
+            self.assertTrue(json.load(handle)["unit_1"]["apart"])
+        with open(os.path.join(work, "controls", "unit", "unit_1.c")) as handle:
+            self.assertEqual(handle.read(), draft % flags)
+        # matched as it is, the file is kept so, and has no such control
+        gate("f1", "match: 8 bytes at 0x1")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ub.cmd_pick(SimpleNamespace(work=work)), 0)
+        with open(os.path.join(work, "picks.json")) as handle:
+            self.assertFalse(json.load(handle)["unit_1"]["apart"])
+        self.assertFalse(os.path.exists(os.path.join(work, "controls", "unit", "unit_1.c")))
 
     def test_sections(self):
         text = ("/*\n * Game\n *\n * A wrapper: it calls `f`.\n *\n * Target   : the disc\n"

@@ -310,6 +310,7 @@ The functions of one source file have a chain of their own too:
 ```sh
 python tools/unit_bodies.py drafts --from work/lift --from work/branch
 python tools/verify_bodies.py --disc-only --src work/units/f<k> --tsv work/units/f<k>.tsv
+python tools/verify_bodies.py --disc-only --src work/units/u<k> --tsv work/units/u<k>.tsv
 python tools/unit_bodies.py pick
 python tools/verify_bodies.py --disc-only --src work/units/chosen --tsv work/units/chosen.tsv
 python tools/verify_bodies.py --disc-only --src work/units/controls/<folder> --tsv work/units/controls/<folder>.tsv
@@ -337,15 +338,21 @@ own chain did not see it, and a pointer handed on as an integer would be
 extended at the call.  A register a routine of the file reads and the
 function does not set before the call holds the function's own
 parameter, unchanged: the call names it, and the function takes it
-when its own chain had not seen it.  The functions of a file share its flags: the group is
-drafted with each set of flags its functions were matched with, and
-`pick` keeps the first under which the gate matches every function.
-The controls are those of the lifter's chain - the first test's
-relation reversed, the slot moved by one entry, the entries changed, a
-callee moved by four bytes, the file at `-O2` when it is at `-O1` - and
-the same file without `-frename-registers`, `-fno-strict-aliasing`,
-`-ffast-math` or `-mminimal-toc` when it has them; `write` writes only the files the gate matched whose controls it
-refused, and lists in `replaced.json` the files their functions leave.
+when its own chain had not seen it.  A routine a caller hands more
+arguments than its code reads takes them all, each parameter it reads
+keeping its register.  The functions of a file share its flags: the
+group is drafted with each set of flags its functions were matched
+with, in `f<k>/`, and with each of them plus `-fno-unit-at-a-time`, in
+`u<k>/` ([COMPILER.md](COMPILER.md#the-functions-of-a-file-one-after-the-other));
+`pick` keeps the first under which the gate matches every function,
+the sets of `f<k>/` first.  The controls are those of the lifter's
+chain - the first test's relation reversed, the slot moved by one
+entry, the entries changed, a callee moved by four bytes, the file at
+`-O2` when it is at `-O1` - and the same file without
+`-frename-registers`, `-fno-strict-aliasing`, `-ffast-math`,
+`-mminimal-toc` or `-fno-unit-at-a-time` when it has them; `write`
+writes only the files the gate matched whose controls it refused, and
+lists in `replaced.json` the files their functions leave.
 
 A C++ file that defines objects with a constructor has two functions
 GCC writes for it: a routine that constructs them when its arguments are

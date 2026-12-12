@@ -742,9 +742,55 @@ the element and indexed, `((T *)((char *)base + 0xc))[i]`.  The gate
 refuses it on each of the 55 functions the lifter writes so.  The
 array's address plus the index, `(0 + s->a)[i]`, is no such control: it
 gives the disc's bytes for 15 of them, the array decayed to its first
-element keeping the element's form.  An index the code only extends, with neither scale nor
-constant, is an unsigned value converted to `int`: GCC knows that an
-`int` argument is extended already and does not extend it again.  The
-leaf at `0x2F9AF8` extends its argument and reads the byte at 8 of a
-global plus it; an `unsigned int` argument converted to `int` as the
-index reproduces it, and an `int` one does not extend.
+element keeping the element's form.
+
+An index the code only extends, with neither scale nor constant, is an
+unsigned value converted to `int`: GCC knows that an `int` argument is
+extended already and does not extend it again.  The leaf at `0x2F9AF8`
+extends its argument and reads the byte at 8 of a global plus it; an
+`unsigned int` argument converted to `int` as the index reproduces it,
+and an `int` one does not extend.
+
+## The functions of a file one after the other
+
+At `-O2` the compiler reads a C file whole before it compiles any of its
+functions (`-funit-at-a-time`), and learns from a routine's code what it
+does: that it only reads memory, for one.  It then treats a call to the
+routine as a read: a load after the call may move before it, and a call
+whose value is not used is dropped.  `-fno-unit-at-a-time` compiles the
+functions one after the other, in the order the file defines them, and
+a call is only what the routine's declaration says.  The C++ front end
+of the compiler always reads a file whole (`cp/lex.c` sets the mode), so
+the option changes only the C files.
+
+### What differs
+
+`0x1026E0` calls `0x102600`, a routine of its own file that returns a
+pointer it reads from its argument's object, then reads the word at
+`0x10` of its own argument.  Its chain, which declares the routine
+hidden, matches the 116 bytes: the load comes after the `bl`.  The two
+functions in one file at `-O2 -frename-registers` move the load before
+the call, and the comparison fails at the first instruction; with
+`-fno-unit-at-a-time` added the file matches.  `0x15D3F0` calls the
+routine `0x15D138`, which returns a word of its argument's object, and
+does not use the value: in one file the call is dropped and the function
+is 52 bytes long, and with the option it keeps the call and its 96
+bytes.
+
+| Run | Flags | Result |
+|---|---|---|
+| every accepted C file of several functions (548 files, 1,132 functions) | its own, plus `-fno-unit-at-a-time` | 1,132 match |
+| the files of several functions the composer drafted (22) | the sets of their chains | 2 match every function |
+| the same files | the same sets, plus `-fno-unit-at-a-time` | 11 match every function |
+
+The option loses none of the accepted files and none of the drafted
+ones, and nine files match only with it.  Whether the build gave it to
+each C file is not known; a file of one function does not show it.
+
+### In the units
+
+[`unit_bodies.py`](../tools/unit_bodies.py) drafts each group with the
+sets of its chains, then with each of them plus `-fno-unit-at-a-time`
+(`ppu_lift.NO_UNIT`), and keeps the option only for a file that matches
+with it and not without: its control is the same file without the
+option, which the gate refuses.

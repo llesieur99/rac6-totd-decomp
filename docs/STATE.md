@@ -809,7 +809,36 @@
 > `-fno-strict-aliasing`.  The unit chain joins one of them to the
 > function after it in one file of two.  **56 bodies are promoted**, on
 > the disc only.
-> The project has **8,422 byte-exact bodies** on the disc, 772 of them
+> The project had 8,422 bodies on the disc then.
+>
+> **The functions of a file one after the other** (12 December 2026): at
+> `-O2` the compiler reads a C file whole and learns from a routine's
+> code that it only reads memory; a load after a call to it may then
+> move before the call, and a call whose value is not used is dropped.
+> The disc keeps both, as `-fno-unit-at-a-time` does
+> ([COMPILER.md](COMPILER.md), the functions of a file one after the
+> other).  Every accepted C file of several functions, 548 files and
+> 1,132 functions, still matches with the option added.  The unit chain
+> now drafts each file with the sets of its chains, then with the option
+> added, and keeps the option only where the file needs it; it also
+> reads a routine's prototype written over several lines, and gives a
+> routine the arguments it ignores at their registers, a pointer standing
+> for a pointer of another type.  The 3,326 functions without a branch
+> no file claims were screened again: 183 match, 132 of them calling a
+> routine of their own file.  The gate refuses each of the 7 written
+> alone with all its controls.  Of the 22 files the unit chain drafts, 2
+> match every function with the sets of their chains and 9 more only
+> with the option.  Three more match once a routine's pointer parameter
+> takes the type its callers hand it, which its code reads only through
+> a cast - converted at the call, the pointer is extended again - and
+> once a global two functions view through two structs is declared as
+> one struct with the members of both.  The gate refuses each of the 14
+> with its controls - the same file without the option, the slots and
+> the entries moved, the first test reversed, a callee moved by four
+> bytes, and the flags without `-frename-registers` or
+> `-fno-strict-aliasing`.  The 14 files claim 40 functions, 16 of them
+> claimed alone before.  **31 bodies are promoted**, on the disc only.
+> The project has **8,453 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

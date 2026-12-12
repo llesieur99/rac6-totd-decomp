@@ -88,6 +88,12 @@ COMPARE_FLAG_SETS = [f + " " + COMPARE_TUNE for f in FLAG_SETS[:2]]
 ALL_FLAG_SETS = FLAG_SETS + SECOND_FLAG_SETS + FAST_FLAG_SETS
 ALL_FLAG_SETS += [f + " " + MINIMAL_TOC for f in ALL_FLAG_SETS]
 ALL_FLAG_SETS += COMPARE_FLAG_SETS + [f + " " + MINIMAL_TOC for f in COMPARE_FLAG_SETS]
+# -fno-unit-at-a-time: the compiler sees a file's functions one after the
+# other, as the lifter's chain sees a routine of the file it declares; it
+# does not learn that a routine only reads memory, and keeps the loads of
+# its caller after the call (docs/COMPILER.md).  The files of several
+# functions are tried with it after the sets above, and only then
+NO_UNIT = "-fno-unit-at-a-time"
 NO_SUM = "-mno-sum-in-toc"
 ALL_FLAG_SETS += [f + " " + NO_SUM for f in FLAG_SETS[:2]]
 # the TOC pointer the compiler gives a file's own TOC: 0x8000 past its start

@@ -15,7 +15,7 @@ The steps, in the order they are run (every path below is the default):
 
     python tools/unit_bodies.py drafts --from work/lift --from work/branch
     python tools/verify_bodies.py --disc-only --src work/units/f<k> \\
-        --tsv work/units/f<k>.tsv                   (for each set it lists)
+        --tsv work/units/f<k>.tsv           (f<k> and u<k>, for each set it lists)
     python tools/unit_bodies.py pick
     python tools/verify_bodies.py --disc-only --src work/units/chosen \\
         --tsv work/units/chosen.tsv
@@ -42,14 +42,20 @@ The steps, in the order they are run (every path below is the default):
   which the gate places each entry at; not with a file's own TOC).  The
   functions of one file share its flags, so the group is drafted once
   with each set of flags its functions were matched with, in `f<k>/`,
-  `k` the set's index in `ppu_lift.ALL_FLAG_SETS`.
+  `k` the set's index in `ppu_lift.ALL_FLAG_SETS`, and once more with
+  `-fno-unit-at-a-time` added, in `u<k>/`: the compiler then sees the
+  functions one after the other, as each chain saw the routine it
+  declared, and does not use what it learns of a routine's code - that
+  it only reads memory, so that its caller may read before the call.
 * `pick` keeps, for each group, the first set of flags under which the
-  gate matches every function, copies that draft to `chosen/`, and writes
+  gate matches every function, the sets of `f<k>/` before those of
+  `u<k>/`, copies that draft to `chosen/`, and writes
   the negative controls: the relation of the first test reversed, the
   slot moved by one entry, the entries' contents changed, a callee moved
   by four bytes, at `-O2` for a file at `-O1` (`lift_bodies.controls_of`),
   and the same file without `-frename-registers`, `-fno-strict-aliasing`,
-  `-ffast-math` or `-mminimal-toc` when its flags have them.
+  `-ffast-math`, `-mminimal-toc` or `-fno-unit-at-a-time` when its flags
+  have them.
 * `write` checks that the gate matched every function of `chosen/` and
   refused each control file - a control is refused when the gate refuses
   one of its functions, and how many it refuses is printed - and writes
@@ -85,6 +91,10 @@ import verify_bodies as vb  # noqa: E402
 DEFAULT_WORK = os.path.join(vb.ROOT, "work", "units")
 HIDDEN_CALLEE = re.compile(r"\{callee:([0-9A-F]+)\}\([^)]*\)" + re.escape(ppu_lift.HIDDEN))
 RENAME, ALIASING, FAST = "-frename-registers", ppu_lift.ALIASING, ppu_lift.FAST
+NO_UNIT = ppu_lift.NO_UNIT
+# the folders of the negative controls, each a change the gate must refuse
+FOLDERS = ("test", "slot", "entries", "other", "rename", "alias", "fast", "minimal",
+           "level", "tune", "nosum", "record", "index", "unit")
 
 
 # ---------------------------------------------------------------- the groups
@@ -119,6 +129,15 @@ def groups(edges: dict[int, list[int]]) -> list[list[int]]:
 DEFINITION = r"^([A-Za-z_][^\n;{}=]*?\b%s\s*\([^)]*\))\s*\{"
 # the first function a file defines, by its name
 DEFINED = r"^[A-Za-z_][^\n;{}=]*?\b(\w+)\s*\([^)]*\)\s*\{"
+
+
+def one_line(name: str, code: str) -> str:
+    """The code with the prototype of the function `name` it defines on
+    one line, as `definition` gives it and the other steps find it."""
+    found = re.search(DEFINITION % re.escape(name), code, re.M)
+    if not found:
+        return code
+    return code[:found.start(1)] + " ".join(found.group(1).split()) + code[found.end(1):]
 
 
 def definition(name: str, code: str) -> str:
@@ -287,12 +306,148 @@ def filled(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
+# a global the lifter declares as an object of one of its structs
+STRUCT_ARRAY = re.compile(r"^extern struct (\w+) (g_[0-9A-F]{8})\[\];$", re.M)
+STRUCT_FIELD = re.compile(r"(?:char pad_[0-9a-fA-F]+\[0x[0-9a-fA-F]+\]"
+                          r"|[\w ]+?\s*\*?\s*\bf_[0-9a-fA-F]+);")
+
+
+def struct_fields(code: str, name: str) -> dict[int, tuple[str, str]] | None:
+    """offset -> (type, member) of a struct the lifter writes: its
+    members after their padding, or None when it is of another form."""
+    found = re.search(r"^struct %s \{\n(.*?)^\};\n" % re.escape(name), code, re.M | re.S)
+    if not found:
+        return None
+    lines = [x.strip() for x in found.group(1).splitlines() if x.strip()]
+    if not all(STRUCT_FIELD.fullmatch(x) for x in lines):
+        return None
+    fields = lb.members(found.group(0)).get(name, {})
+    return {at: (" ".join(ty.split()), member) for member, (at, ty) in fields.items()}
+
+
+def size_of(ty: str) -> int | None:
+    return 4 if ty.endswith("*") else ppu_lift.SIZES.get(ty)
+
+
+def struct_text(name: str, fields: dict[int, tuple[str, str]]) -> str:
+    text, at = "struct %s {\n" % name, 0
+    for off in sorted(fields):
+        ty, member = fields[off]
+        if off > at:
+            text += "    char pad_%x[0x%x];\n" % (at, off - at)
+        text += "    %s%s%s;\n" % (ty, "" if ty.endswith("*") else " ", member)
+        at = off + size_of(ty)
+    return text + "};\n"
+
+
+def shared_objects(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a global two functions declare as objects of two
+    structs declared once: the struct of the first takes the members of
+    the second's, at their offsets, and the second names it - C does not
+    let one file declare an object with two types.  The codes as they
+    are when the members overlap or the structs are of another form."""
+    codes = [list(x) for x in members]
+    first: dict[str, tuple[int, str]] = {}
+    for i in range(len(codes)):
+        for name, g in STRUCT_ARRAY.findall(codes[i][1]):
+            if g not in first:
+                first[g] = (i, name)
+                continue
+            j, kept = first[g]
+            if kept == name:
+                continue
+            a, b = struct_fields(codes[j][1], kept), struct_fields(codes[i][1], name)
+            if a is None or b is None:
+                continue
+            both = dict(a)
+            if any(both.setdefault(off, f) != f for off, f in b.items()):
+                continue
+            ends = [(off, off + (size_of(ty) or 0)) for off, (ty, _m) in sorted(both.items())]
+            if any(size_of(ty) is None for ty, _m in both.values()) or any(
+                    e > nxt for (_o, e), (nxt, _e) in zip(ends, ends[1:])):
+                continue
+            codes[j][1] = re.sub(r"^struct %s \{\n.*?^\};\n" % re.escape(kept),
+                                 lambda _m: struct_text(kept, both), codes[j][1],
+                                 count=1, flags=re.M | re.S)
+            code = re.sub(r"^struct %s \{\n.*?^\};\n" % re.escape(name), "", codes[i][1],
+                          count=1, flags=re.M | re.S)
+            code = re.sub(r"^struct %s;\n" % re.escape(name), "", code, flags=re.M)
+            codes[i][1] = re.sub(r"\b%s\b" % re.escape(name), kept, code)
+    return [tuple(x) for x in codes]
+
+
+EXTERN_CALL = re.compile(r"^extern [^;(]*?\b(\w+)\s*\(([^)]*)\)[^;]*;", re.M)
+# a parameter read through a cast to a pointer type
+CAST_USE = r"\([^()]*\*\s*\)\s*%s\b"
+
+
+def viewed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a routine's pointer parameter of the pointer type
+    its callers' declarations give it, when they all give the same one
+    and the routine reads the parameter only through a cast.  A pointer
+    converted to another pointer type at the call costs instructions -
+    the compiler extends it again - where a caller that hands its
+    pointer over as the routine takes it has none."""
+    protos = {n: definition(n, c) for n, c in members}
+    given: dict[str, dict[int, set[str]]] = collections.defaultdict(
+        lambda: collections.defaultdict(set))
+    for name, code in members:
+        for found in EXTERN_CALL.finditer(code):
+            callee, inner = found.group(1), found.group(2).strip()
+            if callee not in protos or callee == name or inner in ("", "void"):
+                continue
+            for k, t in enumerate(inner.split(",")):
+                given[callee][k].add(" ".join(t.split()))
+    out = []
+    for name, code in members:
+        own = protos[name]
+        head, _, body = code.partition(own)
+        layout, changed = [], False
+        for k, (t, pn) in enumerate(params(own)):
+            want = given[name][k] if name in given else set()
+            view = next(iter(want)) if len(want) == 1 else None
+            uses = len(re.findall(r"\b%s\b" % pn, body))
+            if view and view.endswith("*") and t.endswith("*") \
+                    and view != " ".join(t.split()) \
+                    and uses and uses == len(re.findall(CAST_USE % pn, body)):
+                t, changed = view, True
+            layout.append((t, pn))
+        if changed:
+            inner = ", ".join("%s%s%s" % (t, "" if t.endswith("*") else " ", pn)
+                              for t, pn in layout)
+            code = head + own[:own.index("(") + 1] + inner + ")" + body
+        out.append((name, code))
+    return out
+
+
+def registers(types: list[str]) -> list[str]:
+    """The register of each parameter of these types: the k-th takes the
+    doubleword k of the arguments, r3 on, and a float takes the next
+    floating register, f1 on, in place of its doubleword's."""
+    out, floats = [], 0
+    for k, t in enumerate(types):
+        if is_float(t):
+            floats += 1
+            out.append("f%d" % floats)
+        else:
+            out.append("r%d" % (3 + k))
+    return out
+
+
+def same_view(have: str, want: str) -> bool:
+    """Whether a parameter of type `have` may stand for an argument the
+    caller declares `want`: the same type, or a pointer for a pointer."""
+    have, want = " ".join(have.split()), " ".join(want.split())
+    return have == want or (have.endswith("*") and want.endswith("*"))
+
+
 def ignored(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """The codes with a routine of the file that a caller hands more
     arguments than the routine's own code reads taking them all: its
     definition gains the parameters it ignores, of the types of the
-    caller's declaration, and its code stays the same.  The other
-    parameters must have the types the caller gives them."""
+    caller's declaration, and its code stays the same.  Each parameter
+    it reads keeps its register, and must have the type the caller gives
+    its argument there, or be a pointer where the caller hands one."""
     protos = {n: definition(n, c) for n, c in members}
     wanted: dict[str, list[str]] = {}
     for name, code in members:
@@ -307,17 +462,23 @@ def ignored(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     for name, code in members:
         types, own = wanted.get(name), protos[name]
         have = params(own)
-        if types and len(types) > len(have) and all(
-                t == types[k] for k, (t, _pn) in enumerate(have)):
+        if not types or len(types) <= len(have):
+            out.append((name, code))
+            continue
+        # each parameter it reads, at the caller's argument of its register
+        at = {r: k for k, r in enumerate(registers(types))}
+        place = {}
+        for (t, pn), r in zip(have, registers([t for t, _pn in have])):
+            k = at.get(r)
+            if k is None or k in place or not same_view(t, types[k]):
+                break
+            place[k] = (t, pn)
+        else:
             used = set(re.findall(r"\bp\d+\b", code))
-            names = [pn for _t, pn in have]
-            k = 0
-            while len(names) < len(types):
-                if "p%d" % k not in used and "p%d" % k not in names:
-                    names.append("p%d" % k)
-                k += 1
+            fresh = (n for n in ("p%d" % i for i in range(64)) if n not in used)
+            layout = [place.get(k) or (t, next(fresh)) for k, t in enumerate(types)]
             inner = ", ".join("%s%s%s" % (t, "" if t.endswith("*") else " ", pn)
-                              for t, pn in zip(types, names))
+                              for t, pn in layout)
             code = code.replace(own, own[:own.index("(") + 1] + inner + ")", 1)
         out.append((name, code))
     return out
@@ -329,7 +490,7 @@ def compose(members: list[tuple[str, str]]) -> str:
     of another file declared once, the routines of the file declared from
     their definitions - without the hidden attribute: they are defined
     here -, then the functions."""
-    members = handed_on(filled(ignored(members)))
+    members = handed_on(filled(ignored(viewed(shared_objects(members)))))
     names = {n for n, _ in members}
     fwd, decls, bodies = [], [], []
 
@@ -450,6 +611,7 @@ class Inputs:
             if not found:
                 return None, "a file whose definition the tool does not read"
             name = found.group(1)
+            code = one_line(name, code)
             callees = sorted(((k, v[0]) for k, v in c.callees.items()
                               if not k.startswith("g_")), key=lambda kv: kv[1])
             globs = sorted(v[0] for k, v in c.callees.items() if k.startswith("g_"))
@@ -645,6 +807,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     why, index = collections.Counter(), {}
     for k in range(len(ppu_lift.ALL_FLAG_SETS)):
         lb.clear(os.path.join(args.work, "f%d" % k))
+        lb.clear(os.path.join(args.work, "u%d" % k))
     for group in groups(edges):
         members, reasons = [], []
         for a in group:
@@ -673,12 +836,14 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             k = ppu_lift.ALL_FLAG_SETS.index(flags)
             try:
                 text = draft_text(members, flags)
+                apart = draft_text(members, flags + " " + NO_UNIT)
             except ValueError:
                 why["a definition the tool does not read"] += 1
                 break
-            with open(os.path.join(args.work, "f%d" % k, name + ".c"), "w",
-                      encoding="utf-8", newline="\n") as handle:
-                handle.write(text)
+            for d, draft in (("f", text), ("u", apart)):
+                with open(os.path.join(args.work, "%s%d" % (d, k), name + ".c"), "w",
+                          encoding="utf-8", newline="\n") as handle:
+                    handle.write(draft)
         else:
             index[name] = {"members": [m.to_json() for m in members],
                            "sets": [ppu_lift.ALL_FLAG_SETS.index(f) for f in sets],
@@ -690,9 +855,9 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     print("%d groups drafted, %d functions, %d of them claimed alone now; %s"
           % (len(index), sum(len(u["members"]) for u in index.values()),
              sum(len(u["replaces"]) for u in index.values()), dict(why)))
-    for k in used:
+    for d in ["f%d" % k for k in used] + ["u%d" % k for k in used]:
         print("next: python tools/verify_bodies.py --disc-only --src %s --tsv %s"
-              % (os.path.join(args.work, "f%d" % k), os.path.join(args.work, "f%d.tsv" % k)))
+              % (os.path.join(args.work, d), os.path.join(args.work, d + ".tsv")))
     return 0 if index else 1
 
 
@@ -724,27 +889,27 @@ def without_flag(text: str, flag: str) -> str | None:
 def cmd_pick(args: argparse.Namespace) -> int:
     with open(os.path.join(args.work, "index.json"), encoding="utf-8") as handle:
         index = json.load(handle)
-    gates = {k: read_gate(os.path.join(args.work, "f%d.tsv" % k))
-             for k in range(len(ppu_lift.ALL_FLAG_SETS))}
+    gates = {(d, k): read_gate(os.path.join(args.work, "%s%d.tsv" % (d, k)))
+             for d in "fu" for k in range(len(ppu_lift.ALL_FLAG_SETS))}
     chosen = os.path.join(args.work, "chosen")
-    folders = ("test", "slot", "entries", "other", "rename", "alias", "fast", "minimal",
-               "level", "tune", "nosum", "record", "index")
     lb.clear(chosen)
-    for f in folders:
+    for f in FOLDERS:
         lb.clear(os.path.join(args.work, "controls", f))
     picks, counts = {}, collections.Counter()
     for name, u in sorted(index.items()):
-        k = next((k for k in u["sets"]
-                  if all_match(gates[k].get(name + ".c", []), len(u["members"]))), None)
+        # each set as it is, then each with the file's functions seen apart
+        d, k = next(((d, k) for d in "fu" for k in u["sets"]
+                     if all_match(gates[d, k].get(name + ".c", []), len(u["members"]))),
+                    (None, None))
         if k is None:
             counts["no set of flags matches every function"] += 1
             continue
-        shutil.copy(os.path.join(args.work, "f%d" % k, name + ".c"), chosen)
+        shutil.copy(os.path.join(args.work, "%s%d" % (d, k), name + ".c"), chosen)
         with open(os.path.join(chosen, name + ".c"), encoding="utf-8") as handle:
             text = handle.read()
         found = lb.controls_of(text)
         for flag, folder in ((RENAME, "rename"), (ALIASING, "alias"), (FAST, "fast"),
-                             (ppu_lift.MINIMAL_TOC, "minimal")):
+                             (ppu_lift.MINIMAL_TOC, "minimal"), (NO_UNIT, "unit")):
             other = without_flag(text, flag)
             if other:
                 found[folder] = other
@@ -753,7 +918,7 @@ def cmd_pick(args: argparse.Namespace) -> int:
                       encoding="utf-8", newline="\n") as handle:
                 handle.write(control)
             counts[folder] += 1
-        picks[name] = dict(u, set=k)
+        picks[name] = dict(u, set=k, apart=d == "u")
     with open(os.path.join(args.work, "picks.json"), "w", encoding="utf-8") as handle:
         json.dump(picks, handle, indent=1)
     print("%d groups chosen; controls: %s" % (len(picks), dict(counts)))
@@ -991,6 +1156,14 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     if alias:
         hyp.append("The aliasing rule.  `-fno-strict-aliasing` is the file's: the same file "
                    "without it fails (%s)." % differ(*alias))
+    unit = refused.get("unit")
+    if unit:
+        hyp.append("The functions one after the other.  `-fno-unit-at-a-time` is the "
+                   "file's: the compiler then compiles each function of the file in turn and "
+                   "does not use what it learns of a routine's code; the same file without it "
+                   "fails (%s): there the compiler knows that a routine only reads memory, "
+                   "and its caller reads before the call what the disc reads after it."
+                   % differ(*unit))
     hyp.append("The file.  It holds the functions that show they share it; the game's file "
                "held others too, whose calls to these do not show it.  The order of the "
                "functions in it is their order on the disc.%s" % (
@@ -1002,8 +1175,17 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                    "function of the game's file, or the compiler's order of their first use "
                    "- is not known, and the gate places each at its slot." if apart else ""))
     pairs = [(m.name, m.code) for m in members]
-    wide = ignored(pairs)
-    widened = [n for (n, c), (_n, c2) in zip(pairs, wide)
+    shared = sorted(g for g in {g for _n, c in pairs for _s, g in STRUCT_ARRAY.findall(c)}
+                    if len({s for _n, c in shared_objects(pairs)
+                            for s, g2 in STRUCT_ARRAY.findall(c) if g2 == g})
+                    < len({s for _n, c in pairs for s, g2 in STRUCT_ARRAY.findall(c)
+                           if g2 == g}))
+    pairs = shared_objects(pairs)
+    seen = viewed(pairs)
+    views = [n for (n, c), (_n, c2) in zip(pairs, seen)
+             if definition(n, c) != definition(n, c2)]
+    wide = ignored(seen)
+    widened = [n for (n, c), (_n, c2) in zip(seen, wide)
                if definition(n, c) != definition(n, c2)]
     full = filled(wide)
     named = [n for (n, c), (_n, c2) in zip(wide, full) if c != c2]
@@ -1024,7 +1206,14 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                + ("  A register a routine of the file reads and its caller does not set "
                   "before the call holds the caller's own parameter, unchanged: the calls "
                   "of %s name it, and the caller takes it when its own chain had not seen "
-                  "it." % body_text.listed(["`%s`" % n for n in named]) if named else ""))
+                  "it." % body_text.listed(["`%s`" % n for n in named]) if named else "")
+               + ("  A pointer parameter of %s has the type its callers give it, which its "
+                  "code reads only through a cast: converted to another pointer type at the "
+                  "call, the pointer would be extended again, which the disc does not do."
+                  % body_text.listed(["`%s`" % n for n in views]) if views else "")
+               + ("  The functions view %s through two structs; one C file declares an "
+                  "object once, so its struct has the members of both, at their offsets."
+                  % body_text.listed(["`%s`" % g for g in shared]) if shared else ""))
     hyp.append("The names.  Each is an alias: it says the place on the disc, the target, "
                "where the function was found.")
     lines += [" *", " * What is still a hypothesis", " * --------------------------",
@@ -1041,8 +1230,7 @@ def cmd_write(args: argparse.Namespace) -> int:
         picks = json.load(handle)
     gate = read_gate(os.path.join(args.work, "chosen.tsv"))
     controls = {f: read_gate(os.path.join(args.work, "controls", f + ".tsv"))
-                for f in ("test", "slot", "entries", "other", "rename", "alias", "fast",
-                          "minimal", "level", "tune", "nosum", "record", "index")}
+                for f in FOLDERS}
     inp = Inputs(args)
     mine_path = os.path.join(args.work, "written.json")
     mine = set()
@@ -1068,7 +1256,7 @@ def cmd_write(args: argparse.Namespace) -> int:
         if not kept:
             continue
         members = [Member.from_json(d) for d in u["members"]]
-        flags = ppu_lift.ALL_FLAG_SETS[u["set"]]
+        flags = ppu_lift.ALL_FLAG_SETS[u["set"]] + (" " + NO_UNIT if u.get("apart") else "")
         text = unit_header(name, members, flags, inp, refused) + "\n" + body_text.style(
             compose([(m.name, m.code) for m in members]))
         long_lines = [line for line in text.splitlines() if len(line) > 79]
