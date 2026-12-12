@@ -1204,6 +1204,23 @@ class BodyTextTest(unittest.TestCase):
                                                      for i in range(4))
         self.assertTrue(all(len(line) <= 79 for line in body_text.style(long_call).splitlines()))
 
+    def test_the_slots_of_entries_apart_on_lines(self):
+        slots = [0x88B2D8 + 0x10 * k for k in range(9)]
+        self.assertTrue(body_text.apart({"slots": slots}))
+        self.assertFalse(body_text.apart({"slots": [0x88B2D8, 0x88B2DC]}))
+        # entries that follow each other, which the code reads in another order
+        self.assertTrue(body_text.apart({"slots": [0x88B2D8, 0x88B2DC], "reordered": True}))
+        self.assertFalse(body_text.gapped({"slots": [0x88B2D8, 0x88B2DC], "reordered": True}))
+        listed = body_text.slot_list(slots, len(" * Slots    : "))
+        lines = [" * Slots    : " + listed[0]] + listed[1:]
+        lines[-1] += " (disc),"
+        self.assertGreater(len(lines), 1)
+        self.assertTrue(all(len(line) <= 79 for line in lines))
+        head = "/*\n" + "\n".join(lines) + "\n *            the slots\n */"
+        found = lift_bodies.vb.TOC_SLOTS.search(head)
+        self.assertEqual([int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})", found.group(1))],
+                         slots)
+
     def test_kind_of(self):
         self.assertEqual(body_text.kind_of("A wrapper: it calls `x`."), "a wrapper")
         self.assertEqual(body_text.kind_of("A routine of two calls."), "a routine of two calls")
@@ -1253,6 +1270,13 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(out["entries"].count("0.800000072f"), 2)
         for text in out.values():
             self.assertNotEqual(text, DRAFT_TOC)
+
+    def test_controls_of_entries_apart(self):
+        text = DRAFT_TOC.replace(" * Slot     : 0x00018008 (disc)",
+                                 " * Slots    : 0x00018008, 0x00018010 (disc)")
+        out = lift_bodies.controls_of(text)
+        self.assertIn("Slots    : 0x0001800C, 0x00018014 (disc)", out["slot"])
+        self.assertIn("at 0x10100004 (disc)", out["entries"])
 
     def test_controls_of_a_caller(self):
         out = lift_bodies.controls_of(DRAFT_CALL)

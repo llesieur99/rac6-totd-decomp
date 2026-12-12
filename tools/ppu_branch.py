@@ -1766,34 +1766,50 @@ def render_inputs(fn: Function, items, calls, ret_kind):
     return rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes
 
 
-def store_runs(fn: Function) -> list[tuple[int, int]]:
+def store_runs(fn: Function, every: bool = False) -> list[tuple[int, int]]:
     """(block, the number of its stores) for each run of stores between
-    the calls of the blocks of a function with one path, in order."""
-    if not fn.one_path:
+    the calls of the blocks of a function with one path, in order; with
+    `every`, of each block of a function with more, by block."""
+    if fn.one_path:
+        blocks = [item[1] for item in fn.items if item[0] == "block"]
+    elif every:
+        blocks = sorted(fn.events)
+    else:
         return []
     out = []
-    for item in fn.items:
-        if item[0] != "block":
-            continue
+    for b in blocks:
         n = 0
-        for e in fn.events.get(item[1], []):
+        for e in fn.events.get(b, []):
             if e[0] == "call":
-                out.append((item[1], n))
+                out.append((b, n))
                 n = 0
             elif e[0] == "store":
                 n += 1
-        out.append((item[1], n))
+        out.append((b, n))
     return out
 
 
-def store_orders(fn: Function) -> list:
+def store_orders(fn: Function, every: bool = False) -> list:
     """The orders of the stores the variants try, for a function with one
     path: {block: the order of each of its runs}, the code's own first.
     The compiler's scheduler moves stores to different fields, so that the
-    source's order need not be the code's."""
-    runs = store_runs(fn)
+    source's order need not be the code's.  With `every`, a function with
+    more than one path tries them too, one run in another order at a time
+    (24 at most)."""
+    runs = store_runs(fn, every)
     if not any(n > 1 for _b, n in runs):
         return [None]
+    if not fn.one_path:
+        out = [None]
+        for i, (_b, n) in enumerate(runs):
+            for p in ppu_lift.seg_orders(n)[1:] if n > 1 else ():
+                order = {}
+                for j, (b, m) in enumerate(runs):
+                    order.setdefault(b, []).append(p if j == i else tuple(range(m)))
+                out.append({b: tuple(ps) for b, ps in order.items()})
+                if len(out) > 24:
+                    return out
+        return out
     out = []
     for perms in itertools.islice(itertools.product(*[ppu_lift.seg_orders(n) for _b, n in runs]),
                                   24):
@@ -2418,8 +2434,10 @@ def ranked_plans(groups, sizes: list[int]):
                     yield arity, idx
 
 
-def variants(fn: Function) -> list[tuple[str, str, str]]:
-    """(key, flags, code) for each variant, at most MAX_VARIANTS."""
+def variants(fn: Function, every: bool = False) -> list[tuple[str, str, str]]:
+    """(key, flags, code) for each variant, at most MAX_VARIANTS; with
+    `every`, the orders of the stores of a function with more than one
+    path among them (`store_orders`)."""
     calls = [fn.calls[i] for i in range(len(fn.calls))]
     arity_sets = ppu_lift.agreeing_arities(calls)
     more = ppu_lift.agreeing_arities(calls, True, skip=arity_sets)
@@ -2446,7 +2464,7 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     wide_modes = ppu_lift.offset_modes(calls, results)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
                field_modes, (False, True) if fn.joined else (False,), stack, layouts, wide_modes,
-               store_orders(fn)]
+               store_orders(fn, every)]
     # Python's len() cannot represent all side masks for 63 or more tests.
     # ranked_plans consumes integer ranges lazily, so use their full size.
     sizes = [1 << n_if if c is side_sets else len(c) for c in choices]
@@ -2542,10 +2560,13 @@ def hoisted(code: str) -> str | None:
     return "\n".join(lines) if changed else None
 
 
-def lift_variants(rows: list, address: int,
-                  target: ppu_lift.Target) -> tuple[Function | None, list[tuple[str, str, str]]]:
+def lift_variants(rows: list, address: int, target: ppu_lift.Target,
+                  orders: bool = False) -> tuple[Function | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants; (None, []) when the module
-    gives up."""
+    gives up.  With `orders`, only the variants that put the stores of a
+    run in another order than the code's - one run at a time, for a
+    function with more than one path -, of the MAX_VARIANTS the lifter
+    tries with them."""
     KEYED.clear()
     INTERNED.clear()
     STRUCTURES.clear()
@@ -2556,7 +2577,10 @@ def lift_variants(rows: list, address: int,
     finally:
         KEYED.clear()
     try:
-        return fn, variants(fn)
+        found = variants(fn, orders)
+        if orders:
+            found = [v for v in found if "|order:" in v[0]]
+        return fn, found
     finally:
         KEYED.clear()
 

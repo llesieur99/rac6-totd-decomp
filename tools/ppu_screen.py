@@ -223,6 +223,13 @@ def failing_functions(err: str) -> set[str]:
     return bad
 
 
+def past_the_reach(err: str) -> bool:
+    """Whether the assembler refused a unit for a displacement out of the
+    reach of its 16 bits: the TOC of a unit of many candidates grows past
+    the 64 KiB a base reaches, though no candidate is at fault."""
+    return "Error: operand out of range" in err
+
+
 def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str | None) -> None:
     """Compile run/<name>.c to run/<name>.o with each unit's flags."""
     if image:
@@ -283,15 +290,18 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
                 err = h.read()
             parts = texts[name]
             bad = failing_functions(err).intersection(parts)
-            if not bad:
+            # a unit too large for its TOC is compiled again in halves
+            too_large = not bad and len(parts) > 1 and past_the_reach(err)
+            if not bad and not too_large:
                 raise RuntimeError("unit %s failed: %s" % (name, err[-2000:]))
             for fn in bad:
                 del parts[fn]
             if not parts:
                 continue
-            if "internal compiler error" in err and len(parts) > 1:
-                # GCC stopped early. Keep the surviving variants, including
-                # others of the same retail function, in smaller units.
+            if ("internal compiler error" in err or too_large) and len(parts) > 1:
+                # GCC stopped early, or the TOC outgrew the unit. Keep the
+                # surviving variants, including others of the same retail
+                # function, in smaller units.
                 items = list(parts.items())
                 middle = len(items) // 2
                 for suffix, subset in (("a", items[:middle]), ("b", items[middle:])):

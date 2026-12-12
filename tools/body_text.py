@@ -701,6 +701,35 @@ def kind_of(title: str) -> str:
 
 
 # ---------------------------------------------------------------- the header
+def apart(m: dict) -> bool:
+    """Whether the TOC entries a function reads are placed each at its own
+    slot: when they do not follow each other, or when the code first reads
+    them in another order than the disc lays them (`reordered`)."""
+    return gapped(m) or bool(m.get("reordered"))
+
+
+def gapped(m: dict) -> bool:
+    """Whether the TOC entries a function reads do not follow each other."""
+    slots = sorted(m["slots"])
+    return any(b - a != 4 for a, b in zip(slots, slots[1:]))
+
+
+def slot_list(slots: list[int], first: int, rest: str = " *            ") -> list[str]:
+    """The addresses of `slots`, separated by commas, filled on lines of at
+    most 79 columns after `first` characters of the first line."""
+    out, line = [], ""
+    for k, x in enumerate(slots):
+        word = "0x%08X%s" % (x, "," if k < len(slots) - 1 else "")
+        lead = first if not out else len(rest)
+        if line and lead + len(line) + 1 + len(word) > 70:
+            out.append(line)
+            line = word
+        else:
+            line = (line + " " + word) if line else word
+    out.append(line)
+    return [out[0]] + [rest + x for x in out[1:]]
+
+
 def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
     """The section on the TOC; `first_toc` is the text of the first
     instruction that reads it."""
@@ -724,12 +753,38 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
                      "descriptor the disc has for it, the `Function` line; the gate checks that "
                      "this descriptor's first word is the function's code and its second a TOC "
                      "base")
-    if m.get("literals"):
+    if m.get("literals") and apart(m):
+        kinds.append("an entry that holds the address of a string is relocated to the literal "
+                     "of the source; the gate gives each literal (what a label of `.rodata` "
+                     "opens) a section of its own too, the link places it at the address the "
+                     "disc's entry at the slot holds, and the gate compares its bytes with the "
+                     "disc's there")
+    elif m.get("literals"):
         kinds.append("an entry that holds the address of a string is relocated to the literal "
                      "of the source, which the compiler writes with the file's other strings, "
                      "each on eight bytes, in the order of their first use; the link places "
                      "them at 0x%X, the `Strings` line, and the gate compares their bytes with "
                      "the disc's" % m["strings"])
+    if apart(m):
+        return ("The function reads %s entries of the TOC, the first time with `%s`; %s.  "
+                "The compiler writes a file's entries in the order of their first use, so "
+                "%s.  The base is the module descriptor's for this "
+                "function - %s - and the gate checks it; each slot is the base plus a "
+                "displacement of the code, the `Slots` line.  The gate compiles the file to "
+                "the compiler's assembly, gives each entry (`.tc32`) a section of its own, "
+                "and links each at the slot of the `Slots` line that holds its value on the "
+                "disc, one slot each; the SDK's linker computes the displacements from the "
+                "base, which it takes 0x8000 past the start of the output's `.got`.  The "
+                "bytes of the entries are compared too: %s."
+                % (num(n), insn,
+                   "they do not follow each other" if gapped(m) else
+                   "they follow each other, but the code first reads them in another order "
+                   "than the disc lays them",
+                   "other functions of the game's file read the entries between them first"
+                   if gapped(m) else "another function of the game's file reads one of them "
+                   "first, or the compiler's order of their first use is not the code's",
+                   "the disc's only one" if ctx.bases == 1 else
+                   "one of the disc's %s" % num(ctx.bases), "; ".join(kinds)))
     return ("The function reads %s, the first time with `%s`.  The base is the module "
             "descriptor's for this function - %s - and the gate checks "
             "it; the slot is the base plus the displacement.  The compiler writes %s four-byte "
@@ -839,7 +894,14 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     for alias, disc in m["callees"]:
         lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, disc))
     n_slots = len(m["slots"])
-    if n_slots:
+    if n_slots and apart(m):
+        listed = slot_list(sorted(m["slots"]), len(" * Slots    : "))
+        listed[0] = " * Slots    : " + listed[0]
+        listed[-1] += " (disc),"
+        lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % m["toc"],
+                  " *            gives the function"] + listed + [
+                  " *            the slots of the %s TOC entries it reads" % num(n_slots)]
+    elif n_slots:
         lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % m["toc"],
                   " *            gives the function",
                   " * Slot     : 0x%08X (disc), %s" % (
@@ -850,7 +912,7 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     for fname, fn, desc in m.get("functions", []):
         lines.append(" * Function : `%s`, at 0x%08X (disc), its descriptor at 0x%08X"
                      % (fname, fn, desc))
-    if m.get("literals"):
+    if m.get("literals") and not apart(m):
         lines.append(" * Strings  : 0x%08X (disc), the file's string literals" % m["strings"])
     if m.get("file_toc") is not None:
         lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)"
@@ -861,12 +923,17 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
               " * Flags    : " + m["flags"]]
     res = "**byte-exact on the disc**, the target.  The %d bytes at 0x%08X are reproduced" % (
         size, a)
-    if n_slots:
+    if n_slots and apart(m):
+        res += (", %sthe linked TOC entries hold what the disc's hold at their slots"
+                % ("" if m.get("literals") or m.get("file_toc") is not None else "and "))
+    elif n_slots:
         res += (", %sthe linked TOC %s what the disc's %s at 0x%08X"
                 % ("" if m.get("literals") or m.get("file_toc") is not None else "and ",
                    "entry holds" if n_slots == 1 else "entries hold",
                    "holds" if n_slots == 1 else "hold", m["slots"][0]))
-    if m.get("literals"):
+    if m.get("literals") and apart(m):
+        res += " and the linked strings are the disc's bytes at the addresses the entries hold"
+    elif m.get("literals"):
         res += ("%s the linked strings are the disc's bytes at 0x%08X"
                 % ("," if m.get("file_toc") is not None else " and", m["strings"]))
     res += (" and the linked file's TOC is the disc's bytes at 0x%08X." % m["file_toc"]
@@ -898,12 +965,29 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                  "family and linked at the measured address, with its TOC %s at the slot and "
                  "the TOC base at the disc's; the code is compared with the disc's bytes, and "
                  "so %s:" % (entries, "is the entry" if n_slots == 1 else "are the entries"))
+    if n_slots and apart(m):
+        intro = intro.replace("its TOC entries at the slot", "its TOC entries at their slots")
     lines.append(" * " + para(intro))
     lines.append(" *")
-    lines += [" *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name,
-              " *     disc: match: %d bytes at 0x%X" % (size, a)
-              + (", and its TOC entries at 0x%X" % m["slots"][0] if n_slots else "")]
-    if m.get("literals"):
+    lines += [" *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name]
+    if n_slots and apart(m):
+        said = " *     disc: match: %d bytes at 0x%X, and its TOC entries at " % (size, a)
+        said += ", ".join("0x%X" % x for x in sorted(m["slots"]))
+        if m.get("literals"):
+            said += ", and its strings at " + ", ".join(
+                "0x%X" % int(x, 16) for x in sorted(m["literals"], key=lambda x: int(x, 16)))
+        out, line = [], ""
+        for word in said[len(" *     "):].split(" "):
+            if line and len(line) + 1 + len(word) > 79:
+                out.append(line)
+                line = " *       " + word
+            else:
+                line = (line + " " + word) if line else " *     " + word
+        lines += out + [line]
+    else:
+        lines.append(" *     disc: match: %d bytes at 0x%X" % (size, a)
+                     + (", and its TOC entries at 0x%X" % m["slots"][0] if n_slots else ""))
+    if m.get("literals") and not apart(m):
         lines[-1] += ","
         lines.append(" *       and its strings at 0x%X" % m["strings"])
     if m.get("file_toc") is not None:
@@ -994,6 +1078,16 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         hyp.append("The level.  Only `-O1` gives these bytes: the same source at `-O2` "
                    "fails (docs/COMPILER.md, the optimisation level is a property of the "
                    "file).")
+    if m["slots"] and gapped(m):
+        hyp.append("The file.  Other functions of the game's file read first the TOC "
+                   "entries that lie between this function's; they are not written here, and "
+                   "the gate places the function's own entries at their slots.")
+    elif m["slots"] and apart(m):
+        hyp.append("The order of the entries.  The disc lays the function's TOC entries in "
+                   "another order than the one in which its code first reads them; what put "
+                   "them in that order - another function of the game's file, or the "
+                   "compiler's order of their first use - is not known, and the gate places "
+                   "each at its slot.")
     if MINIMAL_TOC in m["flags"]:
         hyp.append("The TOC.  `%s` is the file's: the code reads its entries through a "
                    "pointer to the file's own TOC, which only that option writes, and the "

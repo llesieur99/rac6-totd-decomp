@@ -27,7 +27,11 @@ The steps, in the order they are run (every path below is the default):
   without one, which `ppu_branch.py` lifts for the fields of structs they
   name, where `ppu_lift.py` casts a pointer plus an offset (a field of
   a global, or one read and written back, keeps its offset in the access
-  only so - docs/GATES.md); give it a work directory of its
+  only so - docs/GATES.md); with `--orders`, the functions with a
+  conditional branch again, for the variants alone that put a run of
+  stores in another order than the code's, one run at a time (the
+  scheduler moves a store past a store to another field); give it a
+  work directory of its
   own (`--work work/branch`), since the two steps keep the same file
   names.  The lifter tries first, for each call, the arity the callee's
   own code reads (`ppu_arity.py`), measured over the work directory's
@@ -36,9 +40,11 @@ The steps, in the order they are run (every path below is the default):
   starts again where it was.  The best match of each function - the
   plainest flags, then the first variant - goes to `matches.json`.
 * `drafts` sets aside what this chain does not claim, and says why: TOC
-  entries that do not follow each other (the gate
-  lays a file's entries from one slot: entries the code reads in another
-  order than the TOC lays them are claimed from the lowest); a global
+  entries that do not follow each other in a file that keeps its own TOC
+  (the gate lays a file's entries from one slot; entries apart - other
+  functions of the file read the ones between them first - and entries
+  the code first reads in another order than the disc lays them are
+  claimed with a `Slots` line, which the gate places each at); a global
   outside the writable data, except a typed read-only lookup table (a function's descriptor is written as the
   function, which the header's `Function` line places by its descriptor;
   a string literal is written as the literal, and the header's `Strings`
@@ -95,6 +101,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import verify_bodies as vb  # noqa: E402
 import body_text  # noqa: E402
+import check_repository  # noqa: E402
 import ppu_arity  # noqa: E402
 import ppu_branch  # noqa: E402
 import ppu_disasm  # noqa: E402
@@ -231,7 +238,7 @@ def cmd_lift(args: argparse.Namespace) -> int:
         with open(dis_path, "w", encoding="utf-8") as handle:
             json.dump(dis, handle)
         print("%d functions decoded" % len(decoded), flush=True)
-    if args.branches:
+    if args.branches or args.orders:
         chosen = [a for a in chosen if ppu_branch.has_branch(dis["%X" % a])]
         print("%d functions with a conditional branch" % len(chosen), flush=True)
     elif args.fields:
@@ -267,9 +274,12 @@ def cmd_lift(args: argparse.Namespace) -> int:
 def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuElf,
                  sizes: dict[int, int], args: argparse.Namespace) -> dict:
     cands, info, lifted_count = [], {}, 0
-    lifter = ppu_branch if args.branches or args.fields else ppu_lift
+    lifter = ppu_branch if args.branches or args.fields or args.orders else ppu_lift
     for a in chunk:
-        lifted, vs = lifter.lift_variants(dis.get("%X" % a, []), a, target)
+        if args.orders:
+            lifted, vs = ppu_branch.lift_variants(dis.get("%X" % a, []), a, target, orders=True)
+        else:
+            lifted, vs = lifter.lift_variants(dis.get("%X" % a, []), a, target)
         if lifted is None or not vs:
             continue
         lifted_count += 1
@@ -305,7 +315,7 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
                              "padding": pads.get((a, key), 0)}
         if lifted.file_toc is not None:
             matches["%X" % a].update(file_toc=lifted.file_toc, file_slots=lifted.file_slots)
-        if args.branches or args.fields:
+        if args.branches or args.fields or args.orders:
             matches["%X" % a]["branches"] = True
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
 
@@ -427,7 +437,13 @@ def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[s
     lines = ["/*", " * Address  : 0x%08X" % a,
              " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)"
              % (a, a + size, size, size // 4)]
-    if m["slots"]:
+    slots = sorted(m["slots"])
+    if body_text.apart(m):
+        lines += [" * TOC      : 0x%08X (disc)" % m["toc"]]
+        listed = body_text.slot_list(slots, len(" * Slots    : "))
+        lines += [" * Slots    : " + listed[0]] + listed[1:]
+        lines[-1] += " (disc)"
+    elif m["slots"]:
         lines += [" * TOC      : 0x%08X (disc)" % m["toc"],
                   " * Slot     : 0x%08X (disc)" % m["slots"][0]]
     for alias, x in callee_names:
@@ -545,10 +561,17 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                 continue
             m = dict(m, code=code, literals={"%X" % g: t.decode() for g, t in texts.items()})
             globs -= set(texts)
-        if any(b - s != 4 for s, b in zip(sorted(m["slots"]), sorted(m["slots"])[1:])):
-            why["TOC entries that do not follow each other"] += 1
+        # the slots in the order the code first reads them: in another order
+        # than the disc lays them, each entry is placed at its own too
+        m = dict(m, reordered=m["slots"] != sorted(m["slots"]))
+        apart = body_text.apart(m)
+        if apart and m.get("file_toc") is not None:
+            why["TOC entries that do not follow each other, with a file's own TOC"] += 1
         elif not first_entries(m):
             why["entries of a file's own TOC after the first"] += 1
+        elif any(check_repository.PERSONAL_PATH.search(t) for t in m.get("literals", {}).values()):
+            # the repository's text takes no path of one machine
+            why["a string that names a path of one machine"] += 1
         elif a in taken:
             why["already claimed"] += 1
         elif any(g != readonly and not any(lo <= g < hi for lo, hi in writable) for g in globs):
@@ -577,7 +600,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         callee_names = [(alias(x), x) for x in cs]
         pad = padding(m, dis["%X" % a], a, sizes[a], elf)
         literals = {int(g, 16): t for g, t in m.get("literals", {}).items()}
-        strings = min(literals) if literals else None
+        # with entries apart, each string is placed at the address its entry holds
+        strings = min(literals) if literals and not body_text.apart(m) else None
         functions = sorted((alias(f), f, int(g, 16)) for g, f in m.get("functions", {}).items())
         with open(os.path.join(out, name + ".c"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(draft_text(name, a, sizes[a] + pad, m, callee_names, globs, code,
@@ -592,6 +616,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         meta[name] = dict(disc=a, size=sizes[a] + pad, padding=pad, paired=paired[0] if paired else None,
                           pair=paired[1] if paired else None, kinds=kinds,
                           callees=callee_names, globals=globs, toc=m["toc"], slots=m["slots"],
+                          reordered=m["reordered"],
                           strings=strings, literals={"%X" % g: t for g, t in literals.items()},
                           functions=functions, file_toc=m.get("file_toc"),
                           file_slots=m.get("file_slots", []),
@@ -641,10 +666,15 @@ def controls_of(text: str) -> dict[str, str]:
                                    code, count=1)
     if reversed_code != code:
         out["test"] = head + sep + reversed_code
-    if " * Slot     :" in head:
+    if " * Slot     :" in head or " * Slots    :" in head:
         out["slot"] = re.sub(r"(\* Slot     : 0x)([0-9A-F]+)",
                              lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head) \
             + sep + code
+        listed = vb.TOC_SLOTS.search(head)
+        if listed:
+            moved = re.sub(r"0x([0-9A-F]+)", lambda m: "0x%08X" % (int(m.group(1), 16) + 4),
+                           listed.group(1))
+            out["slot"] = head[:listed.start(1)] + moved + head[listed.end(1):] + sep + code
         b_head = re.sub(r"(\* Global   : `g_[0-9A-F]+`, at 0x)([0-9A-F]+)",
                         lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head)
         b_head = re.sub(r"(its descriptor at 0x)([0-9A-F]+)",
@@ -673,7 +703,7 @@ def controls_of(text: str) -> dict[str, str]:
     indexed = re.sub(r"(return (?:g_[0-9A-F]{8}|p\d+(?:->table)?)\[p\d+)\];", r"\1 + 1];", code, count=1)
     if indexed != code:
         out["other"] = head + sep + indexed
-    if " * Strings  :" in head:
+    if " * Strings  :" in head or (" * Slots    :" in head and '"' in code):
         # the same entries, the same code: only the bytes of a string differ
         changed = changed_string(code)
         if changed != code:
@@ -801,6 +831,9 @@ def main(argv: list[str] | None = None) -> int:
     lift.add_argument("--fields", action="store_true",
                       help="the functions without one, with ppu_branch.py, for the fields "
                       "they name")
+    lift.add_argument("--orders", action="store_true",
+                      help="the functions with one, with ppu_branch.py, for the orders of "
+                      "their stores alone")
     lift.add_argument("--chunk", type=int, default=300, help="functions screened at once")
     lift.add_argument("--cell", default=os.environ.get("RAC6_CELL"))
     lift.add_argument("--docker", default=os.environ.get("RAC6_DOCKER_IMAGE"))

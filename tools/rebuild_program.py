@@ -106,12 +106,12 @@ def compose(retail: bytes, elf: PpuElf, claims: list[vb.Claim], build: str, gate
         stats["bodies"] += 1
         stats["body_bytes"] += claim.size
         if build in claim.slot:
-            entries = vb.toc_entries(path)
-            if entries and entries[1]:
+            # the file's entries from the slot, or each at its own (entries apart)
+            for at, entries in vb.toc_runs(path):
                 # two functions of one file share an entry: the same bytes
-                put(entries[0], entries[1], claim.file + " (TOC)", True)
+                put(at, entries, claim.file + " (TOC)", True)
                 stats["entries"] += 1
-                stats["entry_bytes"] += len(entries[1])
+                stats["entry_bytes"] += len(entries)
     return image, stats
 
 

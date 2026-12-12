@@ -134,6 +134,16 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(bytes(image[DATA + 0x20:DATA + 0x24]), b"\xAA\xBB\xCC\xDD")
         self.assertEqual((stats["entries"], stats["entry_bytes"]), (1, 4))
 
+    def test_entries_apart_are_written_each_at_its_slot(self):
+        first, second = bytes.fromhex("11223344"), bytes.fromhex("AABBCCDD")
+        self.write("a", [(b".text", BASE, BODY[0:8]), (b".toc.e0", BASE + 0x30, first),
+                         (b".toc.e1", BASE + 0x20, second)])
+        image, stats = rp.compose(self.retail, self.elf, [claim("a.c", BASE, 8, slot=BASE + 0x20)],
+                                  "disc", self.gate)
+        self.assertEqual(bytes(image[DATA + 0x20:DATA + 0x24]), second)
+        self.assertEqual(bytes(image[DATA + 0x30:DATA + 0x34]), first)
+        self.assertEqual((stats["entries"], stats["entry_bytes"]), (2, 8))
+
     def test_two_functions_may_share_an_entry_holding_the_same_bytes(self):
         entry = BODY[0x20:0x24]
         self.write("a", [(b".text", BASE, BODY[0:8]), (b".toc", BASE + 0x20, entry)])

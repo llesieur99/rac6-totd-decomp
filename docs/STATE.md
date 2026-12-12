@@ -642,8 +642,52 @@
 > 50), a string changed (0 of 20), without `-frename-registers` (0 of
 > 45) and without `-fno-strict-aliasing` (0 of 10) - and each control of
 > the four groups on one function at least.
+> The project had 7,687 bodies on the disc then.
+>
+> **TOC entries placed each at its slot** (12 December 2026): the
+> compiler writes a file's TOC entries in the order of their first use,
+> so a function of a file that holds others reads entries that the
+> other functions read first, between its own; alone in a file, it laid
+> them one after another, and none of the 422 such functions of the
+> screen above could be written.  The header's `Slots` line now gives
+> the slot of each entry the code reads.  The gate compiles the file to
+> the compiler's assembly, gives each entry and each string literal a
+> section of its own, places each entry at the slot that holds its value
+> on the disc and each string at the address its entry holds there, and
+> compares the code, the entries and the strings with the disc's
+> (docs/GATES.md).  Of the 466 screened matches no file claimed whose
+> entries do not follow each other, 430 are written alone; 29 call a
+> routine of their own file, 5 read an address outside the writable data
+> and 2 a reference outside a single string literal.  The same line
+> serves the entries that follow each other in another order than the one
+> in which the code first reads them: of the 17 such drafts the gate had
+> refused, 15 match, and 13 are written (two quote a path of the authors'
+> machine, which the repository's text does not take; the lifter now sets
+> such a string aside).  **441 bodies are promoted**, on the disc only,
+> besides the two of the next paragraph.  The gate refuses every control of the drafts -
+> the slots moved (0 of 447), the entries changed (0 of 372), a string
+> changed (0 of 383), a test reversed (0 of 408), without
+> `-frename-registers` (0 of 443), without `-fno-strict-aliasing` (0 of
+> 319) and without `-mno-sum-in-toc` (0 of 1).
+>
+> **The order of the stores, block by block** (12 December 2026): the
+> lifter tried other orders of the stores for a function with one path
+> only.  With `lift --orders`, it tries them for a function with more:
+> one run of stores of one block in another order at a time, the other
+> variants unchanged.  Of the 5,595 functions with branches of the
+> screen above that no variant matched, 45 match so.  37 are drafted
+> alone (5 call a routine of their own file, 3 a reference outside a
+> single string literal); the gate matches 33, and 2 more with their
+> TOC entries placed each at its slot.  **35 bodies are promoted**, on
+> the disc only.  The gate refuses every control - the TOC slot moved
+> (0 of 29), the entries changed (0 of 29), another constant (0 of 8), a
+> test reversed (0 of 37), without `-frename-registers` (0 of 36) and
+> without `-fno-strict-aliasing` (0 of 11) - and the same source with
+> the stores in the code's order (0 of 40): the order is the source's.
+> The screen now compiles again in halves a unit whose TOC outgrows the
+> reach of its base.
 > The project has
-> **7,687 byte-exact bodies** on the disc, 772 of them matched in the
+> **8,163 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

@@ -54,6 +54,23 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
   the function, and the slot within its reach; the linked entries are
   compared with the retail ones, and a global the entry holds is placed
   like a callee (`Global`);
+* the TOC entries a function reads need not follow each other: the
+  compiler writes a file's entries in the order of their first use, and
+  other functions of the game's file read the ones between them first.
+  The header's `Slots` line then gives the slot of each entry the code
+  reads (the disc only); it serves too for entries that follow each
+  other in another order than the one in which the code first reads
+  them.  The gate compiles the file to the compiler's assembly and gives
+  each entry (`.tc32`) a section of its own, and each piece of the
+  file's read-only data - what a label of `.rodata` opens, a string
+  literal - one too; a first link lays them one after another, to read
+  what each entry holds.  An entry is then placed at the slot of
+  the `Slots` line that holds the same value on the disc - for an entry
+  that holds the address of a string, the slot whose value is the
+  address of the same bytes on the disc, and the string goes there -,
+  one slot each, every slot taken; the file is linked again so, and the
+  entries and the strings are compared with the disc's, byte for byte.
+  A `Strings` or a `File TOC` line does not go with a `Slots` line;
 * a function whose address the code takes is the address of its
   descriptor: the header's `Function` line gives the function's code
   and the descriptor the disc has for it, the link places the function's
@@ -226,6 +243,9 @@ extends, is a base too: the fields reached through it are named on the
 structure it points to, and the pointer is declared as a pointer to it.
 For a function with one path it tries the orders of each run of stores
 between calls, as the straight-line lifter does, the code's own first.
+With `lift --orders`, `tools/lift_bodies.py` screens the functions with
+more than one path for those orders alone: one run of a block in
+another order at a time, of the variants the lifter tries with them.
 The lifter of code with branches names the fields; with
 `lift --fields`, `tools/lift_bodies.py` gives it the functions without
 a branch too, for that variant only.

@@ -212,6 +212,133 @@ class TocClaimTest(unittest.TestCase):
             self.assertIsNone(vb.toc_entries(path))
 
 
+def sections_elf(sections: list[tuple[bytes, int, bytes]]) -> bytes:
+    """A minimal big-endian ELF64 with the sections given: (name, address,
+    bytes)."""
+    names = b"\x00" + b"".join(name + b"\x00" for name, _a, _b in sections) + b".shstrtab\x00"
+    data, offsets, at = b"", [], 0x40
+    for _name, _address, body in sections:
+        offsets.append(at + len(data))
+        data += body
+    shstr_off = 0x40 + len(data)
+    shoff = (shstr_off + len(names) + 7) & ~7
+    count = len(sections) + 2
+    out = bytearray(shoff + count * 64)
+    out[0:16] = b"\x7fELF\x02\x02\x01" + b"\x00" * 9
+    struct.pack_into(">HH", out, 0x10, 2, 0x15)
+    struct.pack_into(">Q", out, 0x28, shoff)
+    struct.pack_into(">HHH", out, 0x34, 64, 56, 0)
+    struct.pack_into(">HHH", out, 0x3A, 64, count, count - 1)
+    out[0x40:0x40 + len(data)] = data
+    out[shstr_off:shstr_off + len(names)] = names
+    name_at = 1
+    for index, ((name, address, body), offset) in enumerate(zip(sections, offsets)):
+        struct.pack_into(">IIQQQQIIQQ", out, shoff + 64 * (index + 1), name_at, 1, 3, address,
+                         offset, len(body), 0, 0, 4, 0)
+        name_at += len(name) + 1
+    struct.pack_into(">IIQQQQIIQQ", out, shoff + 64 * (count - 1), name_at, 3, 0, 0, shstr_off,
+                     len(names), 0, 0, 1, 0)
+    return bytes(out)
+
+
+class Memory:
+    """The retail's bytes at some addresses."""
+    def __init__(self, *at: tuple[int, bytes]):
+        self.at = at
+
+    def read_vaddr(self, address: int, size: int) -> bytes:
+        for start, body in self.at:
+            if start <= address and address + size <= start + len(body):
+                return body[address - start:address - start + size]
+        raise ValueError("unmapped")
+
+
+APART = " * Slots    : 0x0088B2D8, 0x0088FAF8,\n *            0x0088FB20 (disc)"
+
+ASM = """\t.section\t".toc","aw"
+.LC1:
+\t.tc32 .LC0[TC],.LC0
+.LC2:
+\t.tc32 g_10100000[TC],g_10100000
+\t.section\t.text.f,"ax",@progbits
+.f:
+\tlwz 4,.LC1@toc(2)
+.L3:
+\tblr
+\t.section\t.rodata.str1.8,"aMS",@progbits,1
+\t.align 3
+.LC0:
+\t.string\t"invalid"
+"""
+
+
+class ApartTest(unittest.TestCase):
+    def test_the_slots_of_entries_apart(self):
+        claim = vb.parse_claim("x.c", toc_source(slot=APART))
+        self.assertEqual(claim.slots, {"disc": [0x88B2D8, 0x88FAF8, 0x88FB20]})
+        self.assertEqual(claim.slot, {"disc": 0x88B2D8})
+        self.assertEqual(vb.parse_claim("x.c", toc_source()).slots, {})
+
+    def test_what_entries_apart_do_not_take(self):
+        for header in (" * Slots    : 0x0088FAF8, 0x0088B2D8 (disc)",
+                       " * Slots    : 0x0088B2D8, 0x0088B2D8 (disc)",
+                       " * Slots    : 0x0088B2D8 (disc)",
+                       " * Slots    : 0x00887F00, 0x0088B2D8 (disc)",
+                       APART + "\n * Slot     : 0x0088AA84 (disc)",
+                       APART + "\n * Strings  : 0x100067A8 (disc)",
+                       APART + "\n * File TOC : 0x008570EC (disc)"):
+            with self.assertRaises(vb.ClaimError, msg=header):
+                vb.parse_claim("x.c", toc_source(slot=header))
+        with self.assertRaises(vb.ClaimError):
+            vb.parse_claim("x.c", toc_source(
+                package=True, base=" * TOC      : 0x0088FF38 (disc) and 0x008AB078 (package)",
+                slot=APART))
+
+    def test_each_entry_and_each_piece_in_a_section_of_its_own(self):
+        asm, entries, pieces = vb.split_entries(ASM)
+        self.assertEqual((entries, pieces), (2, 1))
+        lines = asm.split("\n")
+        self.assertEqual(lines[lines.index(".LC1:") - 1], '\t.section\t".toc.e0","aw"')
+        self.assertEqual(lines[lines.index(".LC2:") - 1], '\t.section\t".toc.e1","aw"')
+        self.assertEqual(lines[lines.index(".LC0:") - 1], '\t.section\t".rodata.l0","a"')
+        # a label of the code is left alone
+        self.assertEqual(lines[lines.index(".L3:") - 1], "\tlwz 4,.LC1@toc(2)")
+
+    def test_the_script_places_each_entry_and_each_piece(self):
+        script = vb.linker_script(0x69888, {}, 0x88FF38, None, apart=[0x88FB20, 0x88B2D8],
+                                  pieces=[0x10014758, 0x100067A8])
+        self.assertIn("  .got 0x887F38 : { __toc_window = .; }\n", script)
+        self.assertLess(script.index(".toc.e1 0x88B2D8"), script.index(".toc.e0 0x88FB20"))
+        self.assertLess(script.index(".rodata.l1 0x100067A8"), script.index(".rodata.l0 0x10014758"))
+        self.assertNotIn("*(.toc) ", script)
+        probe = vb.linker_script(0x69888, {}, 0x88FF38, None, apart=[0x88B2D8, 0x88B2E0],
+                                 pieces=[0x89FF38, None])
+        self.assertIn("  .rodata.l1 ALIGN(8) : { *(.rodata.l1) }\n", probe)
+
+    def test_each_entry_goes_to_the_slot_that_holds_its_value(self):
+        string, glob = 0x10014758, 0x10100000
+        probe = sections_elf([(b".toc.e0", 0x88B2D8, struct.pack(">I", 0x89FF38)),
+                              (b".toc.e1", 0x88B2E0, struct.pack(">I", glob)),
+                              (b".rodata.l0", 0x89FF38, b"invalid\x00")])
+        slots = [0x88B2D8, 0x88FAF8]
+        retail = Memory((slots[0], struct.pack(">I", glob)),
+                        (slots[1], struct.pack(">I", string)),
+                        (string, b"invalid\x00"))
+        self.assertEqual(vb.place_apart(probe, slots, 2, 1, retail),
+                         (([slots[1], slots[0]], [string]), ""))
+        # another string on the disc: no slot holds the candidate's
+        other = Memory((slots[0], struct.pack(">I", glob)),
+                       (slots[1], struct.pack(">I", string)),
+                       (string, b"invalix\x00"))
+        placement, failed = vb.place_apart(probe, slots, 2, 1, other)
+        self.assertIsNone(placement)
+        self.assertIn("TOC entry 0", failed)
+        # a datum no label opens is not placed
+        stray = sections_elf([(b".toc.e0", 0x88B2D8, struct.pack(">I", glob)),
+                              (b".rodata", 0x89FF38, b"x\x00")])
+        self.assertIn("no label opens", vb.place_apart(stray, slots[:1], 1, 0, retail)[1])
+
+
 def cpp_source(flags="-O2 -falign-functions=4 -ffunction-sections -fno-rtti", second=True):
     """A C++ file that claims two functions of one definition by symbol."""
     lines = ["/*", " * The destructor of a class.", " *",

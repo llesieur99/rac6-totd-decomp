@@ -427,6 +427,23 @@ class StructsTest(unittest.TestCase):
         self.assertLess(cs[0].index("f_8 = p1;"), cs[0].index("f_4 = p2;"))
         self.assertTrue(any(c.index("f_4 = p2;") < c.index("f_8 = p1;") for c in cs))
 
+    def test_the_stores_of_a_block_of_two_paths_in_other_orders(self):
+        rows = program("cmpwi cr7,r4,0",
+                       ("beq cr7,0x14", lambda at: bc(at, ADDRESS + 0x14, True, CR7_EQ)),
+                       "stw r5,8(r3)",
+                       "stw r6,4(r3)",
+                       "blr",
+                       "blr")
+        fn, plain = ppu_branch.lift_variants(rows, ADDRESS, FakeTarget())
+        self.assertFalse(fn.one_path)
+        self.assertFalse(any("|order:" in key for key, _f, _c in plain))
+        _fn, moved = ppu_branch.lift_variants(rows, ADDRESS, FakeTarget(), orders=True)
+        self.assertTrue(moved)
+        for key, _flags, code in moved:
+            self.assertIn("|order:", key)
+            # the other order than the code's
+            self.assertLess(code.index("= p3;"), code.index("= p2;"))
+
     def test_a_store_moved_keeps_its_run_between_the_calls(self):
         store = ("store", "unsigned int", ppu_branch.Node("P", 0), 0, ppu_branch.Node("K", 1))
         other = ("store", "unsigned int", ppu_branch.Node("P", 0), 4, ppu_branch.Node("K", 2))

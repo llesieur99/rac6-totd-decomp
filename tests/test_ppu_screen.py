@@ -1,8 +1,11 @@
-"""Tests for tools/ppu_screen.py: reading the functions of an object."""
+"""Tests for tools/ppu_screen.py: reading the functions of an object, and
+compiling the units of a screen."""
 import os
 import struct
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
 
@@ -84,3 +87,40 @@ class FileTocTest(unittest.TestCase):
         self.assertFalse(ppu_screen.same_entry(lwz_unit, 0x813E8000, toc1, pointer, disc))
         self.assertFalse(ppu_screen.same_entry(lwz_unit, 0x815E8008, toc1, pointer, disc))
         self.assertFalse(ppu_screen.same_entry(0x81298000, 0x81298008, toc1, pointer, disc))
+
+
+class UnitTest(unittest.TestCase):
+    def test_a_unit_too_large_for_its_toc_is_split(self):
+        sizes = []
+
+        def compile_units(units, run, cell, image):
+            for name, _flags in units:
+                with open(os.path.join(run, name + ".c"), encoding="utf-8") as handle:
+                    count = handle.read().count("void c_")
+                sizes.append(count)
+                if count > 1:
+                    with open(os.path.join(run, name + ".err"), "w", encoding="utf-8") as handle:
+                        handle.write("/tmp/x.s:12: Error: operand out of range (0x000000000000fe54 "
+                                     "is not between 0xffffffffffff8000 and 0x0000000000007fff)\n")
+                else:
+                    open(os.path.join(run, name + ".o"), "wb").close()
+
+        cands = [(0x10000, "k%d" % k, "-O2", "void {fn}(void)\n{\n}\n") for k in range(4)]
+        with tempfile.TemporaryDirectory() as work, \
+                mock.patch.object(ppu_screen, "compile_units", compile_units), \
+                mock.patch.object(ppu_screen, "elf_functions", lambda *_a: {}):
+            result = ppu_screen.screen(cands, None, {0x10000: 4}, work, "", None)
+        self.assertEqual(sizes, [4, 2, 2, 1, 1, 1, 1])
+        self.assertEqual(result, {(0x10000, "k%d" % k): False for k in range(4)})
+
+    def test_another_failure_of_a_unit_is_reported(self):
+        def compile_units(units, run, cell, image):
+            for name, _flags in units:
+                with open(os.path.join(run, name + ".err"), "w", encoding="utf-8") as handle:
+                    handle.write("ppu-lv2-as: cannot open\n")
+
+        cands = [(0x10000, "k%d" % k, "-O2", "void {fn}(void)\n{\n}\n") for k in range(2)]
+        with tempfile.TemporaryDirectory() as work, \
+                mock.patch.object(ppu_screen, "compile_units", compile_units):
+            with self.assertRaises(RuntimeError):
+                ppu_screen.screen(cands, None, {0x10000: 4}, work, "", None)
