@@ -1,26 +1,26 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A routine with a loop and one test: it calls `sub_510C20`.
+ * A wrapper: it calls `sub_4EED78`.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x002EC580
- * Extent   : 0x002EC580 .. 0x002EC600 (128 bytes, 32 instructions)
+ * Address  : 0x004F32E8
+ * Extent   : 0x004F32E8 .. 0x004F331C (52 bytes, 13 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
- * Callee   : `sub_510C20`, at 0x00510C20 (disc)
+ * Callee   : `sub_4EED78`, at 0x004EED78 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the function
- * Slot     : 0x0089F980 (disc), the TOC entry it reads
- * Global   : `g_101E90B0`, at 0x101E90B0 (disc)
+ * Slot     : 0x008A725C (disc), the TOC entry it reads
+ * Global   : `g_100AF73C`, at 0x100AF73C (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
- * Flags    : -O2 -falign-functions=4 -frename-registers -mno-sum-in-toc
- * Result   : **byte-exact on the disc**, the target.  The 128 bytes at
- *            0x002EC580 are reproduced, and the linked TOC entry holds
- *            what the disc's holds at 0x0089F980.
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on the disc**, the target.  The 52 bytes at
+ *            0x004F32E8 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008A725C.
  *
  * The proof
  * ---------
@@ -30,25 +30,26 @@
  * disc's; the code is compared with the disc's bytes, and so is the
  * entry:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_2EC580.c
- *     disc: match: 128 bytes at 0x2EC580, and its TOC entries at 0x89F980
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_4F32E8.c
+ *     disc: match: 52 bytes at 0x4F32E8, and its TOC entries at 0x8A725C
  *
  * What the code does
  * ------------------
- * It tests `p0 == 1 && (p1 ^ 0xFFFF0000) == -1`: when it holds, it loops.
+ * It calls `sub_4EED78` and passes it two arguments: its first argument
+ * and the 32-bit field at 0x0 of the object at the sum of the address of
+ * the global `g_100AF73C` and a value computed from its second argument.
  *
  * The extent
  * ----------
  * A frame and one call.  The start is in the module descriptor; the
- * extent ends with the last of its blocks, after the code of every test,
- * and every byte of it is compared.  The callee is placed at the address
- * the disc's own `bl` names, and the link step applies the SDK's call
- * rule.
+ * extent ends at the return, and every byte of it is compared.  The
+ * callee is placed at the address the disc's own `bl` names, and the link
+ * step applies the SDK's call rule.
  *
  * The TOC
  * -------
  * The function reads one entry of the TOC, the first time with
- * `lwz r9,-0x5A0(r2)`.  The base is the module descriptor's for this
+ * `lwz r9,0x733C(r2)`.  The base is the module descriptor's for this
  * function - one of the disc's three - and the gate checks it; the slot
  * is the base plus the displacement.  The compiler writes one four-byte
  * entry (`.tc32`) for the file, the link lays it from the slot, and the
@@ -62,26 +63,23 @@
  * * The flag.  `-frename-registers` is the file's: the prologue keeps the
  *   link register out of `r0`, as the renaming pass does, and the same
  *   source without the flag fails (docs/COMPILER.md, the link register).
- * * The TOC. With `-mno-sum-in-toc`, the entry contains the global's base
- *   and the code adds its offset. The source fails the gate without this
- *   option.
+ * * The arguments of `sub_4EED78`.  The code hands it two, as many as its
+ *   own code reads (docs/ABI.md, a routine's arity); what the caller
+ *   wrote in `r5`, `r9` is its own.
+ * * The arrays.  The code adds a sign-extended index to a base and keeps
+ *   a displacement in the access: the element of an array member, which
+ *   GCC adds to its base in 64 bits, where a pointer plus an integer is
+ *   summed on 32 bits and extended again (`clrldi`).
+ *   `struct sub_4F32E8_a0` stands for what holds the array: GCC keeps the
+ *   part of a member's offset that is a multiple of 16 with the index and
+ *   the rest in the displacement, so the offsets are chosen to give the
+ *   disc's split (docs/COMPILER.md, an element of an array member); the
+ *   array's length, and the layout around it, are not known, and `[1]` is
+ *   written.
  * * The types.  The widths of the loads and stores are the code's;
  *   `char *` is written for the pointers, and a pointer and a 32-bit
  *   integer often give the same bytes.  The objects' layouts are unknown,
  *   so the fields are reached by their offsets.
- * * The tests.  Each compare's width and signedness are the code's:
- *   `cmpw` is a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a
- *   64-bit one.  The sense of each `if` and the order of its sides are
- *   those that give the disc's layout of the blocks; another arrangement
- *   of the same logic gives other bytes, but the authors' own spelling is
- *   not known.
- * * The loop.  Its form - `for` when it counts down the count register,
- *   `while` when its test comes first, `do` ... `while` when the first
- *   round runs at once - and the width and signedness of its test are the
- *   code's, and give the disc's layout of the blocks.  Its variables are
- *   the values a round hands to the next, named by their order (`x`); the
- *   authors may have walked the same values another way - an index rather
- *   than a pointer, a count kept apart - that gives the same bytes.
  * * The global.  Its type is not known: it is reached as bytes, and no
  *   structure is invented for it.  `g_` and the address on the disc make
  *   its alias.
@@ -91,7 +89,7 @@
  * * The return.  `void` is written.  Handing on a 64-bit result gives the
  *   same bytes and is not ruled out; an `int` or pointer result would be
  *   extended, and the function would be longer.
- * * The name.  `sub_2EC580` is an alias: it says the place on the disc,
+ * * The name.  `sub_4F32E8` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -101,16 +99,14 @@
  * is counted.
  */
 
-extern char g_101E90B0[];
-extern int sub_510C20(char *);
+struct sub_4F32E8_a0 {
+    unsigned int a[1];
+};
 
-void sub_2EC580(int p0, int p1, float f0)
+extern struct sub_4F32E8_a0 g_100AF73C;
+extern void sub_4EED78(int, unsigned int);
+
+void sub_4F32E8(int p0, int p1)
 {
-    if (p0 == 1 && (p1 ^ 0xFFFF0000) == -1) {
-        char *x25 = (g_101E90B0 + 0x8);
-        do {
-            int r0 = sub_510C20(x25);
-            x25 += 8;
-        } while (x25 != (g_101E90B0 + 0x248));
-    }
+    sub_4EED78(p0, g_100AF73C.a[p1]);
 }

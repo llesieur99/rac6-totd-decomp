@@ -864,7 +864,25 @@
 > such a function with the casts it gives a function of several paths
 > (`ppu_branch.variants`).  **43 bodies are promoted**, on the disc
 > only.
-> The project has **8,496 byte-exact bodies** on the disc, 772 of them
+> The project had 8,496 bodies on the disc then.
+>
+> **The functions the branch lifter gave no variant** (12 December
+> 2026): the chain that names the fields of the functions without a
+> branch passes them through the branch lifter only.  Of the 3,289 such
+> functions no file claims, it gave no variant to 971 that the straight
+> lifter writes, and the straight lifter matches 603 of them.  435 call a
+> routine of their own file; 37 reach past a single string literal, 29
+> read entries of a file's own TOC after the first, 20 are placed by the
+> package table, 18 reach an address outside the writable data segment,
+> 3 hold a string that names a path of one machine, and 17 are claimed
+> already.  Of the 44 others, 40 match, and the gate refuses each of 39
+> of them with all its controls: the slots and the entries moved, the
+> element reached through a pointer, the strings moved, a callee or a
+> field moved by four bytes, at `-O2` for a file at `-O1`, and the flags
+> without `-frename-registers` or `-mminimal-toc`.  The unit chain joins
+> three files of two functions each, four of them new.  **43 bodies are
+> promoted**, on the disc only.
+> The project has **8,539 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
