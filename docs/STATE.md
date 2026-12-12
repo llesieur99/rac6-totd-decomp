@@ -727,8 +727,24 @@
 > `-fno-strict-aliasing` (0 of 20), the other controls (0 of 7), and
 > the stores in the order the code gives them (0 of 33).
 > **68 bodies are promoted**, on the disc only; 45 of them place their
-> TOC entries each at its slot.  The project has
-> **8,306 byte-exact bodies** on the disc, 772 of them matched in the
+> TOC entries each at its slot.  The project had 8,306 bodies on the
+> disc then.
+>
+> **The files these matches complete** (12 December 2026): the unit
+> chain (`tools/unit_bodies.py`) joins a function to the routine of its
+> own file it calls.  It now reads the TOC entries a function claimed
+> alone uses from the disc's words, so that a function no listing holds
+> can join a file.  With the matches of the screen above, it drafts 25
+> files; for 3 of them a set of flags reproduces every function, and the
+> others are refused (a routine the composed file makes shorter, a
+> difference, or a declaration the file does not compile).  The gate
+> refuses each of the 3 files with its controls: the slots and the
+> entries moved, the flags without `-frename-registers` or
+> `-fno-strict-aliasing`, the first test reversed, and a callee moved
+> by four bytes.  The 3 files
+> claim 6 functions, 3 of them claimed alone before: **3 bodies are
+> promoted**, on the disc only.  The project has
+> **8,309 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
