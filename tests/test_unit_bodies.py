@@ -300,6 +300,28 @@ class Text(unittest.TestCase):
             self.assertFalse(json.load(handle)["unit_1"]["apart"])
         self.assertFalse(os.path.exists(os.path.join(work, "controls", "unit", "unit_1.c")))
 
+    def test_a_unit_with_a_string_has_its_strings_control(self):
+        import contextlib
+        import io
+        import shutil
+        import tempfile
+        work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, work)
+        draft = ("/*\n * Flags    : %s\n * Strings  : 1\n */\n"
+                 "char const *sub_1(void)\n{\n    return \"ab\";\n}\n" % ppu_lift.ALL_FLAG_SETS[1])
+        os.makedirs(os.path.join(work, "f1"))
+        with open(os.path.join(work, "f1", "unit_1.c"), "w") as handle:
+            handle.write(draft)
+        with open(os.path.join(work, "f1.tsv"), "w") as handle:
+            handle.write("file\tdisc\tdisc_result\nunit_1.c\t0x1\tmatch: 8 bytes at 0x1\n")
+        with open(os.path.join(work, "index.json"), "w") as handle:
+            json.dump({"unit_1": {"members": [{}], "sets": [1], "replaces": []}}, handle)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(ub.cmd_pick(SimpleNamespace(work=work)), 0)
+        # the same file with one byte of the string changed
+        with open(os.path.join(work, "controls", "strings", "unit_1.c")) as handle:
+            self.assertIn('return "ac";', handle.read())
+
     def test_sections(self):
         text = ("/*\n * Game\n *\n * A wrapper: it calls `f`.\n *\n * Target   : the disc\n"
                 " *\n * What the code does\n * ------------------\n * It calls `f`\n"

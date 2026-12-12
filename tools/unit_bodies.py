@@ -93,7 +93,7 @@ HIDDEN_CALLEE = re.compile(r"\{callee:([0-9A-F]+)\}\([^)]*\)" + re.escape(ppu_li
 RENAME, ALIASING, FAST = "-frename-registers", ppu_lift.ALIASING, ppu_lift.FAST
 NO_UNIT = ppu_lift.NO_UNIT
 # the folders of the negative controls, each a change the gate must refuse
-FOLDERS = ("test", "slot", "entries", "other", "rename", "alias", "fast", "minimal",
+FOLDERS = ("test", "slot", "entries", "other", "strings", "rename", "alias", "fast", "minimal",
            "level", "tune", "nosum", "record", "index", "unit")
 
 

@@ -909,7 +909,18 @@
 > **12 bodies are promoted**, on the disc only.  Of 800 accepted
 > functions of several paths, the published lifter gives the promoted
 > variant of 649, the changed one of 647.
-> The project has **8,556 byte-exact bodies** on the disc, 772 of them
+>
+> **The other functions the changed lifter matches** (12 December 2026):
+> over 6,000 of the open functions, the variants the changed branch
+> lifter gives and the published one does not match 87.  4 are promoted
+> alone, and 2 with the routine of their file, which `unit_5AC708.c` now
+> claims with them: **6 bodies are promoted**, on the disc only.  Of the
+> others, 42 call a routine of their own file that no chain matches, and
+> 37 hand on strings that follow each other in the read-only data, 34 of
+> them the path of a source file on the machine that built the game,
+> which the repository does not take.  The unit picker now writes the
+> control that changes a byte of a string, as the lifter's chain does.
+> The project has **8,562 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
