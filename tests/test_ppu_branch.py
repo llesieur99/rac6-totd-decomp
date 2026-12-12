@@ -421,6 +421,22 @@ class StructsTest(unittest.TestCase):
         self.assertIn("q0->f_5c = p0->f_54;", named[0])
         self.assertIn("q0->f_80 = (q0->f_80 | 8);", named[0])
 
+    def test_the_stores_of_one_path_in_other_orders(self):
+        rows = program("stw r4,8(r3)", "stw r5,4(r3)", "blr")
+        _fn, cs = codes(rows)
+        self.assertLess(cs[0].index("f_8 = p1;"), cs[0].index("f_4 = p2;"))
+        self.assertTrue(any(c.index("f_4 = p2;") < c.index("f_8 = p1;") for c in cs))
+
+    def test_a_store_moved_keeps_its_run_between_the_calls(self):
+        store = ("store", "unsigned int", ppu_branch.Node("P", 0), 0, ppu_branch.Node("K", 1))
+        other = ("store", "unsigned int", ppu_branch.Node("P", 0), 4, ppu_branch.Node("K", 2))
+        load = ("load", ppu_branch.Node("L", "unsigned int", ppu_branch.Node("P", 0), 8))
+        call = ("call", 0)
+        events = [store, load, other, call, store]
+        self.assertEqual(ppu_branch.reordered(events, [(1, 0), (0,)]),
+                         [load, other, store, call, store])
+        self.assertEqual(ppu_branch.reordered(events, [(0, 1), (0,)]), events)
+
     def test_overlapping_fields_keep_the_casts(self):
         node = ppu_branch.Node
         p0 = node("P", 0)

@@ -224,6 +224,8 @@ offset: the code that keeps the offset in the access names the field of
 a struct.  A pointer the code computes from a base and an offset, and
 extends, is a base too: the fields reached through it are named on the
 structure it points to, and the pointer is declared as a pointer to it.
+For a function with one path it tries the orders of each run of stores
+between calls, as the straight-line lifter does, the code's own first.
 The lifter of code with branches names the fields; with
 `lift --fields`, `tools/lift_bodies.py` gives it the functions without
 a branch too, for that variant only.

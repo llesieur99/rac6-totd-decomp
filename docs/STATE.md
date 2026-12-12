@@ -607,8 +607,21 @@
 > a pointer, and the gate refuses each control (4 with the TOC slot
 > moved, 4 with the entries changed, 10 with another constant, 13
 > without `-frename-registers` and 5 without `-fno-strict-aliasing`).
+> The project had 7,631 bodies on the disc then.
+>
+> **The order of the stores, for the fields** (11 December 2026): the
+> compiler's scheduler moves a store to a field past a store to another,
+> so that the order of the code need not be the source's.  The
+> straight-line lifter tries the orders of each run of stores between
+> calls; the lifter that names the fields did not.  It now tries them
+> too for a function with one path, the code's order first (24 orders at
+> most).  The 356 functions of the screen above that did not match give
+> 11 more; **11 bodies are promoted**, on the disc only.  The gate
+> refuses each control, and the same source with the stores in the
+> code's order (0 of 11): the order is the source's, not a choice the
+> compiler would have made from any.
 > The project has
-> **7,631 byte-exact bodies** on the disc, 772 of them matched in the
+> **7,642 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

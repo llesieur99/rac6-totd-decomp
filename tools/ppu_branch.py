@@ -1766,9 +1766,70 @@ def render_inputs(fn: Function, items, calls, ret_kind):
     return rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes
 
 
+def store_runs(fn: Function) -> list[tuple[int, int]]:
+    """(block, the number of its stores) for each run of stores between
+    the calls of the blocks of a function with one path, in order."""
+    if not fn.one_path:
+        return []
+    out = []
+    for item in fn.items:
+        if item[0] != "block":
+            continue
+        n = 0
+        for e in fn.events.get(item[1], []):
+            if e[0] == "call":
+                out.append((item[1], n))
+                n = 0
+            elif e[0] == "store":
+                n += 1
+        out.append((item[1], n))
+    return out
+
+
+def store_orders(fn: Function) -> list:
+    """The orders of the stores the variants try, for a function with one
+    path: {block: the order of each of its runs}, the code's own first.
+    The compiler's scheduler moves stores to different fields, so that the
+    source's order need not be the code's."""
+    runs = store_runs(fn)
+    if not any(n > 1 for _b, n in runs):
+        return [None]
+    out = []
+    for perms in itertools.islice(itertools.product(*[ppu_lift.seg_orders(n) for _b, n in runs]),
+                                  24):
+        order = {}
+        for (b, _n), p in zip(runs, perms):
+            order.setdefault(b, []).append(p)
+        out.append({b: tuple(ps) for b, ps in order.items()})
+    out[0] = None
+    return out
+
+
+def reordered(events: list, perms) -> list:
+    """The events of a block with the stores of each run between its calls
+    in the orders `perms`; a run in another order than the code's has its
+    other events first, in their order, then its stores."""
+    out, run, seg = [], [], 0
+    for e in events + [None]:
+        if e is not None and e[0] != "call":
+            run.append(e)
+            continue
+        stores = [x for x in run if x[0] == "store"]
+        p = perms[seg] if seg < len(perms) else None
+        if p is None or list(p) == list(range(len(stores))):
+            out += run
+        else:
+            out += [x for x in run if x[0] != "store"] + [stores[i] for i in p]
+        if e is not None:
+            out.append(e)
+        run, seg = [], seg + 1
+    return out
+
+
 def render_plan(fn: Function, plan, prepared=None) -> str | None:
     arities, ret_kind, local_mode, sides, early, cast, fields, join, choice, layout = plan[:10]
     wide_globals, wide_registers = plan[10] if len(plan) > 10 else (False, False)
+    order = plan[11] if len(plan) > 11 else None
     items = fn.joined if join else fn.items
     if items is None:
         return None
@@ -1984,6 +2045,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
             if item[0] == "block":
                 b = item[1]
                 evs = [e for e in fn.events.get(b, []) if e[0] != "cond"]
+                if order and b in order:
+                    evs = reordered(evs, order[b])
                 out += [pad + s for s in block_lines(evs, fn, ctx, roles, pl, ctype,
                                                      local_mode, state)]
             elif item[0] in ("return", "phi"):
@@ -2382,7 +2445,8 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
     results = [regs.get(("r", 3)) for _, _, regs, _ in fn.ends]
     wide_modes = ppu_lift.offset_modes(calls, results)
     choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
-               field_modes, (False, True) if fn.joined else (False,), stack, layouts, wide_modes]
+               field_modes, (False, True) if fn.joined else (False,), stack, layouts, wide_modes,
+               store_orders(fn)]
     # Python's len() cannot represent all side masks for 63 or more tests.
     # ranked_plans consumes integer ranges lazily, so use their full size.
     sizes = [1 << n_if if c is side_sets else len(c) for c in choices]
@@ -2392,10 +2456,10 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
         if barren >= MAX_BARREN:
             break
         barren += 1
-        ret, sides, early, cast, local_mode, fields, join, choice, layout, wide = (
+        ret, sides, early, cast, local_mode, fields, join, choice, layout, wide, order = (
             c[i] for c, i in zip(choices, idx))
         code = render(fn, (arity, ret, local_mode, sides, early, cast, fields, join, choice,
-                           layout, wide), prepared)
+                           layout, wide, order), prepared)
         if not code:
             continue
         k = "%s|%s|%s|%s|%d|%d|%s|%d" % (
@@ -2409,6 +2473,9 @@ def variants(fn: Function) -> list[tuple[str, str, str]]:
             k += "|wide-register"
         elif wide[0]:
             k += "|wide-global"
+        if order:
+            k += "|order:" + ";".join(",".join("".join(map(str, p)) for p in ps)
+                                      for _b, ps in sorted(order.items()))
         once = hoisted(code)
         for kk, cc in ([(k + "|hoisted", once)] if once else []) + [(k, code)]:
             for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None):
