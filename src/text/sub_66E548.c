@@ -1,47 +1,48 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A routine with one test: it calls `sub_24F318`.
+ * A routine with one test: it calls five functions.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x003651F0
- * Extent   : 0x003651F0 .. 0x0036523C (76 bytes, 19 instructions)
+ * Address  : 0x0066E548
+ * Extent   : 0x0066E548 .. 0x0066E5F4 (172 bytes, 43 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
- * Callee   : `sub_24F318`, at 0x0024F318 (disc)
+ * Callee   : `sub_668680`, at 0x00668680 (disc)
+ * Callee   : `sub_668CA0`, at 0x00668CA0 (disc)
+ * Callee   : `sub_669090`, at 0x00669090 (disc)
+ * Callee   : `sub_66D810`, at 0x0066D810 (disc)
+ * Callee   : `sub_66DCB0`, at 0x0066DCB0 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
- * Result   : **byte-exact on the disc**, the target.  The 76 bytes at
- *            0x003651F0 are reproduced.
+ * Result   : **byte-exact on the disc**, the target.  The 172 bytes at
+ *            0x0066E548 are reproduced.
  *
  * The proof
  * ---------
  * The candidate is compiled with the compiler that produced the retail
- * build's family, linked at the measured address with the callee at its
- * retail address, and compared with the retail bytes of the disc:
+ * build's family, linked at the measured address with the callees at
+ * their retail addresses, and compared with the retail bytes of the disc:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_3651F0.c
- *     disc: match: 76 bytes at 0x3651F0
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_66E548.c
+ *     disc: match: 172 bytes at 0x66E548
  *
  * What the code does
  * ------------------
- * It does nothing more. It tests a condition: when it holds, it calls
- * `sub_24F318` and sets the result to `r0`; otherwise it sets the result
- * to `0`. It returns a `char *`.
+ * It calls `sub_66DCB0` and `sub_668680` and `sub_66D810`. It tests
+ * `r2 != 0`: when it holds, it calls `sub_668CA0`. It calls `sub_669090`
+ * and `sub_668680`. It returns an `int`.
  *
  * The extent
  * ----------
- * A frame and one call.  The start is in the module descriptor; the
+ * A frame and five calls.  The start is in the module descriptor; the
  * extent ends with the last of its blocks, after the code of every test,
- * and every byte of it is compared.  The callee is placed at the address
- * the disc's own `bl` names, and the link step applies the SDK's call
- * rule.  `sub_24F318` is not a function of the game but a TOC-adjusting
- * stub the linker put between the functions: the call goes through it,
- * and the link step writes the TOC restore after the call, as the disc
- * has it (docs/ABI.md, the stub groups and the import stubs).
+ * and every byte of it is compared.  The callees are placed at the
+ * addresses the disc's own `bl` name, and the link step applies the SDK's
+ * call rule.
  *
  * What is still a hypothesis
  * --------------------------
@@ -58,13 +59,10 @@
  *   those that give the disc's layout of the blocks; another arrangement
  *   of the same logic gives other bytes, but the authors' own spelling is
  *   not known.
- * * The result.  A variable holds the value each side gives, and one
- *   `return` hands it on: on the disc, the sides' values meet before the
- *   return.
  * * The callees' prototypes.  They are read from what the code hands over
  *   and uses: an argument a callee ignores, or a result nothing uses,
  *   does not show; `void` is written for a result the code drops.
- * * The name.  `sub_3651F0` is an alias: it says the place on the disc,
+ * * The name.  `sub_66E548` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -74,18 +72,21 @@
  * is counted.
  */
 
-extern char *sub_24F318(char *);
+extern int sub_668680(int);
+extern void sub_668CA0(int);
+extern void sub_669090(int, int, int);
+extern int sub_66D810(int, char *);
+extern char *sub_66DCB0(int, int, int, int);
 
-char *sub_3651F0(char *p0)
+int sub_66E548(int p0)
 {
-    char *q0 = p0 + 0x378;
-    char *rv0;
-    if (*(const unsigned int *)(p0 + 0x600) < *(const unsigned int *)(p0
-            + 0x604)) {
-        char *r0 = sub_24F318(q0);
-        rv0 = r0;
-    } else {
-        rv0 = 0;
+    char *r0 = sub_66DCB0(p0, 1, 0, 0);
+    int r1 = sub_668680(p0);
+    int r2 = sub_66D810(p0, r0);
+    if (r2 != 0) {
+        sub_668CA0(p0);
     }
-    return rv0;
+    sub_669090(p0, 0, -1);
+    int r5 = sub_668680(p0);
+    return (r5 - r1);
 }

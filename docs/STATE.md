@@ -620,8 +620,30 @@
 > refuses each control, and the same source with the stores in the
 > code's order (0 of 11): the order is the source's, not a choice the
 > compiler would have made from any.
+> The project had 7,642 bodies on the disc then.
+>
+> **Functions with branches screened again** (11 December 2026): the
+> 7,070 functions with branches that the lifter builds and no file
+> claims are screened again with the current lifter.  682 match in the
+> screen.  Most cannot be written alone: 422 read TOC entries that do
+> not follow each other - other functions of their file read the
+> entries between them first, so that a function alone in a file lays
+> them otherwise -, 201 call a routine of their own file, and 13 read an
+> address outside the writable data, a file's own TOC past its first
+> entry or a reference outside a single string literal.  Of the 44
+> drafted alone, the gate matches 34.  Among the 2,368 other functions
+> with branches that reach fields through a pointer the code computes,
+> the screen of the fields gives 5 more.  Four groups of one file
+> ([`unit_bodies.py`](../tools/unit_bodies.py)) join 6 more functions
+> with four that src/text claimed alone, whose files they replace.
+> **45 bodies are promoted**, on the disc only.  The gate refuses every
+> control of the drafts - the TOC slot moved (0 of 36), the entries
+> changed (0 of 36), another constant (0 of 14), a test reversed (0 of
+> 50), a string changed (0 of 20), without `-frename-registers` (0 of
+> 45) and without `-fno-strict-aliasing` (0 of 10) - and each control of
+> the four groups on one function at least.
 > The project has
-> **7,642 byte-exact bodies** on the disc, 772 of them matched in the
+> **7,687 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

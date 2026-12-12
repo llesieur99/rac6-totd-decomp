@@ -1,25 +1,25 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A setter with no tests: it writes three fields.
+ * A setter with a loop and one test: it writes one field.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x003C2BE0
- * Extent   : 0x003C2BE0 .. 0x003C2C04 (36 bytes, 9 instructions)
+ * Address  : 0x00696488
+ * Extent   : 0x00696488 .. 0x006964E8 (96 bytes, 24 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
- * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ * TOC      : 0x008AFE5C (disc), the base the module descriptor
  *            gives the function
- * Slot     : 0x008A38A8 (disc), the TOC entry it reads
- * Global   : `g_10731D00`, at 0x10731D00 (disc)
+ * Slot     : 0x008AA4D0 (disc), the TOC entry it reads
+ * Global   : `g_10731648`, at 0x10731648 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
- * Result   : **byte-exact on the disc**, the target.  The 36 bytes at
- *            0x003C2BE0 are reproduced, and the linked TOC entry holds
- *            what the disc's holds at 0x008A38A8.
+ * Result   : **byte-exact on the disc**, the target.  The 96 bytes at
+ *            0x00696488 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008AA4D0.
  *
  * The proof
  * ---------
@@ -28,12 +28,12 @@
  * at the slot and the TOC base at the disc's; the code is compared with
  * the disc's bytes, and so is the entry:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_3C2BE0.c
- *     disc: match: 36 bytes at 0x3C2BE0, and its TOC entries at 0x8A38A8
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_696488.c
+ *     disc: match: 96 bytes at 0x696488, and its TOC entries at 0x8AA4D0
  *
  * What the code does
  * ------------------
- * It writes three fields.
+ * It tests `(int)v0->f_12 != 0`: when it holds, it loops.
  *
  * The extent
  * ----------
@@ -45,7 +45,7 @@
  * The TOC
  * -------
  * The function reads one entry of the TOC, the first time with
- * `lwz r9,0x3988(r2)`.  The base is the module descriptor's for this
+ * `lwz r9,-0x598C(r2)`.  The base is the module descriptor's for this
  * function - one of the disc's three - and the gate checks it; the slot
  * is the base plus the displacement.  The compiler writes one four-byte
  * entry (`.tc32`) for the file, the link lays it from the slot, and the
@@ -63,7 +63,7 @@
  *   too: the same source without it fails.
  * * The types.  The widths of the loads and stores are the code's, and a
  *   pointer and a 32-bit integer often give the same bytes.
- *   `struct sub_3C2BE0_s0`, `struct sub_3C2BE0_s1` stand for what a
+ *   `struct sub_696488_s0`, `struct sub_696488_s1` stand for what a
  *   pointer points to: only the fields the code reaches are written, at
  *   their offsets, named by them, with padding between them; the rest of
  *   the layout is unknown.  The code reaches the fields through the
@@ -71,13 +71,23 @@
  *   load or store that uses it, as the disc does; a byte pointer plus an
  *   offset makes it compute the address apart when the code reaches the
  *   same field twice.
+ * * The tests.  Each compare's width and signedness are the code's:
+ *   `cmpw` is a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a
+ *   64-bit one.  The sense of each `if` and the order of its sides are
+ *   those that give the disc's layout of the blocks; another arrangement
+ *   of the same logic gives other bytes, but the authors' own spelling is
+ *   not known.
+ * * The loop.  Its form - `for` when it counts down the count register,
+ *   `while` when its test comes first, `do` ... `while` when the first
+ *   round runs at once - and the width and signedness of its test are the
+ *   code's, and give the disc's layout of the blocks.  Its variables are
+ *   the values a round hands to the next, named by their order (`x`); the
+ *   authors may have walked the same values another way - an index rather
+ *   than a pointer, a count kept apart - that gives the same bytes.
  * * The global.  Its type is not known: it is declared as an array of the
  *   structure the code reaches, which places its first field at its
  *   address; `g_` and the address on the disc make its alias.
- * * The order of the stores.  The compiler's scheduler moves stores: the
- *   source writes them in an order that gives the retail one, which need
- *   not be the authors' order.
- * * The name.  `sub_3C2BE0` is an alias: it says the place on the disc,
+ * * The name.  `sub_696488` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -87,24 +97,30 @@
  * is counted.
  */
 
-struct sub_3C2BE0_s0;
-struct sub_3C2BE0_s1;
-struct sub_3C2BE0_s0 {
+struct sub_696488_s0;
+struct sub_696488_s1;
+struct sub_696488_s0 {
+    struct sub_696488_s1 *f_0;
+};
+struct sub_696488_s1 {
     unsigned int f_0;
-    float f_4;
-    unsigned char f_8;
-};
-struct sub_3C2BE0_s1 {
-    char pad_0[0xB4];
-    float f_b4;
+    char pad_4[0xE];
+    unsigned char f_12;
 };
 
-extern struct sub_3C2BE0_s1 g_10731D00[];
+extern struct sub_696488_s0 g_10731648[];
 
-void sub_3C2BE0(char *p0)
+void sub_696488(int p0, int p1)
 {
-    struct sub_3C2BE0_s0 *q0 = (struct sub_3C2BE0_s0 *)(p0 + 0x2C);
-    q0->f_0 = 1;
-    q0->f_8 = 1;
-    q0->f_4 = g_10731D00->f_b4;
+    struct sub_696488_s1 *v0 = g_10731648->f_0;
+    if ((int)v0->f_12 != 0) {
+        int x3 = 0;
+        do {
+            *(unsigned short *)((*(const unsigned int *)(((x3 << 3) +
+                v0->f_0)) + ((p0 << 1) & 0x1FFFE))) = *(const unsigned short
+                *)((*(const unsigned int *)(((x3 << 3) + v0->f_0)) + ((p1 <<
+                1) & 0x1FFFE)));
+            x3++;
+        } while ((unsigned int)v0->f_12 > (unsigned int)x3);
+    }
 }
