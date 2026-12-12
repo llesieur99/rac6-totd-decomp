@@ -45,7 +45,12 @@ returns is written as an early return.  Where both sides of an `if` end
 with the same statements, the compiler may have copied one block to
 the end of each (a small block before a return is copied rather than
 jumped to): a variant writes those statements once, after the `if`
-(`hoisted`), and comes before the one that writes them twice.  They
+(`hoisted`), and comes before the one that writes them twice.  Where
+one side of an `if` holds when a parameter equals a constant and the
+other holds only a test that the parameter equals another constant, the
+two tests are written one after the other (`sequential`): the compiler
+jumps past the second when the first held, and lays the blocks out as
+the source's order says.  They
 are screened against the retail bytes like the straight-line ones
 (`ppu_screen.py`).
 
@@ -2475,7 +2480,7 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     sizes = [1 << n_if if c is side_sets else len(c) for c in choices]
     out, seen, barren = [], set(), 0
     prepared = {}
-    for arity, idx in ranked_plans((arity_sets, more), sizes):
+    for arity, idx in ranked_plans((arity_sets + more,), sizes):
         if barren >= MAX_BARREN:
             break
         barren += 1
@@ -2495,12 +2500,13 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         if wide[1]:
             k += "|wide-register"
         elif wide[0]:
-            k += "|wide-global"
+            k += "|wide-every-global" if wide[0] == "every" else "|wide-global"
         if order:
             k += "|order:" + ";".join(",".join("".join(map(str, p)) for p in ps)
                                       for _b, ps in sorted(order.items()))
-        once = hoisted(code)
-        for kk, cc in ([(k + "|hoisted", once)] if once else []) + [(k, code)]:
+        once, apart = hoisted(code), sequential(code)
+        for kk, cc in ([(k + "|hoisted", once)] if once else []) + \
+                ([(k + "|sequential", apart)] if apart else []) + [(k, code)]:
             for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None, fn.room):
                 if (flags, cc) in seen:
                     continue
@@ -2564,6 +2570,66 @@ def hoisted(code: str) -> str | None:
         lines[i + 1:c + 1] = body + ([pad + "} else {"] + rest if rest else []) + \
             [pad + "}"] + tail
         changed = True
+    return "\n".join(lines) if changed else None
+
+
+EQUALITY = re.compile(r"(p\d+) (==|!=) (-?(?:0x[0-9a-f]+|\d+))$")
+
+
+def single_if(statement: list[str], pad: str) -> str | None:
+    """The condition of a statement that is an `if` without an `else`, its
+    first line at `pad`; None for any other statement."""
+    m = STATEMENT.match(statement[0])
+    if not m or m.group(1) != pad or statement[-1] != pad + "}" or \
+            any(line == pad + "} else {" for line in statement):
+        return None
+    return statement[0][len(pad) + 4:-3]
+
+
+def sequential(code: str) -> str | None:
+    """The code with each `if` that tests a parameter against a constant,
+    and whose other side is only an `if` that tests the same parameter
+    against another constant, written as two `if`s one after the other:
+    the side of the first constant, its own test joined to the first one
+    when it is a single `if`, then the other.  None when no `if` has that
+    form, or when the first side assigns the parameter."""
+    lines = code.split("\n")
+    changed = False
+    i = 0
+    while i < len(lines):
+        m = STATEMENT.match(lines[i])
+        test = EQUALITY.match(lines[i][len(m.group(1)) + 4:-3]) if m else None
+        if not test:
+            i += 1
+            continue
+        pad, (param, op, value) = m.group(1), test.groups()
+        marks = [j for j in range(i + 1, len(lines))
+                 if len(lines[j]) - len(lines[j].lstrip()) <= len(pad) and lines[j].strip()]
+        if len(marks) < 2 or lines[marks[0]] != pad + "} else {" or lines[marks[1]] != pad + "}":
+            i += 1
+            continue
+        e, c = marks[0], marks[1]
+        then, other = lines[i + 1:e], lines[e + 1:c]
+        same, rest = (then, other) if op == "==" else (other, then)
+        inner = statements(rest, len(pad) + 4)
+        cond = single_if(inner[0], pad + "    ") if len(inner) == 1 else None
+        first = re.match(r"(p\d+) == (-?(?:0x[0-9a-f]+|\d+))(?: &&|$)", cond or "")
+        if not first or first.group(1) != param or first.group(2) == value or not same or \
+                any(re.search(r"\b%s\b\s*(?:[-+*/%%&|^]|<<|>>)?=(?!=)" % param, line)
+                    for line in same):
+            i += 1
+            continue
+        joined = "%s == %s" % (param, value)
+        body = same
+        own = statements(same, len(pad) + 4)
+        inner_cond = single_if(own[0], pad + "    ") if len(own) == 1 else None
+        if inner_cond is not None:
+            joined += " && " + ("(%s)" % inner_cond if "||" in inner_cond else inner_cond)
+            body = [line[4:] for line in same[1:-1]]
+        lines[i:c + 1] = [pad + "if (%s) {" % joined] + body + [pad + "}"] + \
+            [line[4:] for line in rest]
+        changed = True
+        i += 1
     return "\n".join(lines) if changed else None
 
 

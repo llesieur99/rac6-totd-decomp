@@ -892,5 +892,50 @@ class Hoisted(unittest.TestCase):
         self.assertIsNone(ppu_branch.hoisted(code))
 
 
+class Sequential(unittest.TestCase):
+    """Two tests of one parameter against two constants, one after the
+    other."""
+
+    CODE = "\n".join([
+        "void {fn}(int p0, int p1)",
+        "{",
+        "    if (p0 != 1) {",
+        "        if (p0 == 0 && p1 == 0xffff) {",
+        "            {callee:300}(p1);",
+        "        }",
+        "    } else {",
+        "        if (p1 == 0xffff) {",
+        "            {callee:100}(p1);",
+        "            {callee:200}(p1);",
+        "        }",
+        "    }",
+        "}"])
+
+    def test_the_side_of_the_first_constant_comes_first(self):
+        self.assertEqual(ppu_branch.sequential(self.CODE).split("\n")[2:10], [
+            "    if (p0 == 1 && p1 == 0xffff) {",
+            "        {callee:100}(p1);",
+            "        {callee:200}(p1);",
+            "    }",
+            "    if (p0 == 0 && p1 == 0xffff) {",
+            "        {callee:300}(p1);",
+            "    }",
+            "}"])
+
+    def test_a_side_of_several_statements_keeps_its_own_test(self):
+        code = self.CODE.replace("        if (p1 == 0xffff) {\n            {callee:100}(p1);\n"
+                                 "            {callee:200}(p1);\n        }\n",
+                                 "        {callee:100}(p1);\n        {callee:200}(p1);\n")
+        self.assertIn("    if (p0 == 1) {\n        {callee:100}(p1);\n        {callee:200}(p1);\n"
+                      "    }\n    if (p0 == 0 && p1 == 0xffff) {", ppu_branch.sequential(code))
+
+    def test_no_second_test_of_the_parameter(self):
+        self.assertIsNone(ppu_branch.sequential(self.CODE.replace("p0 == 0 &&", "p1 == 2 &&")))
+        self.assertIsNone(ppu_branch.sequential(self.CODE.replace("p0 == 0 &&", "p0 == 1 &&")))
+        # the first side changes the parameter the second one tests
+        self.assertIsNone(ppu_branch.sequential(self.CODE.replace("{callee:200}(p1);",
+                                                                  "p0 = {callee:200}(p1);")))
+
+
 if __name__ == "__main__":
     unittest.main()

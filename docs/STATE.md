@@ -894,7 +894,22 @@
 > each to the function that runs it: **6 bodies are promoted**, on the
 > disc only.  The header of a unit file now says which of its functions
 > write their stores in another order than the code.
-> The project has **8,544 byte-exact bodies** on the disc, 772 of them
+>
+> **The routine that constructs and destroys a file's objects** (12
+> December 2026): of the routines a C++ file's start-up function runs,
+> 44 that no file claims destroy their objects too, when their first
+> argument is 0 instead of 1.  The branch lifter now
+> writes such an `if` as the two tests one after the other, hands every
+> global a call receives as a doubleword when the call also receives a
+> sum of one, and tries the sets of arities with fewer arguments beside
+> the first ones ([COMPILER.md](COMPILER.md), the routine of a C++ file's
+> objects).  Of the 128 routines no file claims, 13 match instead of 6;
+> 8 of them name an address outside the writable data segment, and the
+> 5 others are promoted, 4 of them with the functions that run them:
+> **12 bodies are promoted**, on the disc only.  Of 800 accepted
+> functions of several paths, the published lifter gives the promoted
+> variant of 649, the changed one of 647.
+> The project has **8,556 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

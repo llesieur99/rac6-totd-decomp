@@ -483,6 +483,21 @@ class InstructionsTest(unittest.TestCase):
         ppu_lift.set_arity(call, 2, "pack")
         self.assertIs(call["args"][0][0], offset)
 
+    def test_every_global_is_widened_in_its_own_mode(self):
+        g = ppu_lift.Node("G", 0x80010000)
+        offset = ppu_lift.Node("A", g, 8)
+        calls = [{"snap": {0: g}, "fsnap": [], "nf": 0, "since": [0]},
+                 {"snap": {0: offset}, "fsnap": [], "nf": 0, "since": [0]}]
+        self.assertEqual(ppu_lift.offset_modes(calls, []),
+                         [(False, False), (True, False), ("every", False)])
+        ppu_lift.set_arity(calls[0], 1, "pack", wide_globals=True)
+        self.assertIs(calls[0]["args"][0][0], g)
+        ppu_lift.set_arity(calls[0], 1, "pack", wide_globals="every")
+        self.assertEqual(ppu_lift.c_expr(calls[0]["args"][0][0], ppu_lift.Ctx(set(), {})),
+                         "((unsigned long long)(unsigned int)g_80010000)")
+        # without a sum of the global, the global is handed as it is
+        self.assertEqual(ppu_lift.offset_modes(calls[:1], []), [(False, False)])
+
     def test_wide_offsets_preserve_register_and_pointer_widths(self):
         base = ppu_lift.Node("P", 0)
         offset = ppu_lift.Node("A", base, -16)

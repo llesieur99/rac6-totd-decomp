@@ -1790,6 +1790,8 @@ def offset_modes(calls, returns):
     modes = [(False, False)]
     if globals_used:
         modes.append((True, False))
+        if any(n is not None and n.kind == "G" for c in calls for n in c["snap"].values()):
+            modes.append(("every", False))
     if any(n is not None and n.kind == "A" and n.args[0].kind in ("P", "L", "C")
            and n.args[1] != 0 for n in values):
         modes.append((globals_used, True))
@@ -1799,6 +1801,9 @@ def offset_modes(calls, returns):
 def wide_offset(n, globals_used, registers):
     if globals_used and global_offset(n):
         return Node("OP", "global-offset", *n.args)
+    if globals_used == "every" and n is not None and n.kind == "G":
+        # the global itself, handed as the doublewords of its sums are
+        return Node("OP", "global-offset", n, 0)
     if (registers and n is not None and n.kind == "A" and n.args[0].kind in ("P", "L", "C")
             and n.args[1] != 0):
         return Node("OP", "register-offset", *n.args)
@@ -2173,6 +2178,8 @@ def c_expr(n, ctx):
         value = c_expr(base, ctx)
         if op == "global-offset" or arg_type(base, ctx.roles, ctx.ptrloads, ctx.ctype).endswith("*"):
             value = "(unsigned int)" + value
+        if offset == 0:
+            return "((unsigned long long)%s)" % value
         return "((unsigned long long)%s %s %s)" % (
             value, "+" if offset >= 0 else "-", const(abs(offset)))
     if op == "quotient":
@@ -3084,7 +3091,7 @@ def variants(lifted: Lifted) -> list[tuple[str, str, str]]:
                         if registers:
                             key += "|wide-register"
                         elif wide:
-                            key += "|wide-global"
+                            key += "|wide-every-global" if wide == "every" else "|wide-global"
                         out.append((key + "|bitfield" if bits else key, flags, code))
                         if len(out) >= MAX_VARIANTS:
                             return out

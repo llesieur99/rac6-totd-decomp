@@ -816,3 +816,56 @@ sets of its chains, then with each of them plus `-fno-unit-at-a-time`
 (`ppu_lift.NO_UNIT`), and keeps the option only for a file that matches
 with it and not without: its control is the same file without the
 option, which the gate refuses.
+
+## The routine of a C++ file's objects
+
+A C++ file that defines objects with a constructor has a routine that
+constructs them when its two arguments are 1 and 0xFFFF - initialise, at
+the default priority - and a function that runs it at start-up with
+those values.  When the objects have a destructor too, a second function
+runs the routine with 0 and 0xFFFF, and the routine destroys them then:
+the disc's routines of that kind test their first argument against 1,
+then against 0.
+
+### What differs
+
+`0x334F88` constructs the object at `0x101EFA60` with two calls and
+destroys it with a third.  Written as its branches show it - one `if` on
+`p0 == 1` whose other side tests `p0 == 0` - the routine gives another
+layout of its blocks and other condition fields.  Written as two tests
+one after the other, `p0 == 1 && p1 == 0xFFFF` and then
+`p0 == 0 && p1 == 0xFFFF`, it gives the disc's 168 bytes: the compiler
+knows that the second test fails when the first one held, and jumps past
+it.
+
+The calls hand over the object's address and a member's address as
+doublewords: the disc extends none of them, and declared as pointers
+they are each zero-extended with `clrldi` before the call.  The first
+call leaves `r4` and `r5` as they were - the routine's second argument,
+and the 0 the code builds 0xFFFF from - and its callee takes one
+argument, not the three the registers would suggest.
+
+### In the lifter
+
+[`ppu_branch.sequential`](../tools/ppu_branch.py) writes an `if` whose
+side for a parameter equal to a constant is followed only by a test of
+the same parameter against another constant as the two tests one after
+the other, and the variant comes before the one that writes the `if`.
+The wide mode `every` ([`ppu_lift.offset_modes`](../tools/ppu_lift.py))
+hands every global a call receives as a doubleword, where the first wide
+mode hands only the sums of a global and a constant; it is tried when a
+call receives both.  And the sets of arities with fewer arguments are
+tried beside the first sets, not after every plan of the first: the
+variants of a function stop at 400, and the plans of the first sets
+alone often reach that limit.
+
+| Run | Lifter | Result |
+|---|---|---|
+| 800 accepted functions of several paths, each with the variant it was promoted with | the published one | 649 give that variant again |
+| the same functions | with the three changes | 647 give it again |
+| the 128 routines of that kind no file claims | the published one | 6 match |
+| the same routines | with the three changes | 13 match |
+
+Of the 13, 8 name an address outside the writable data segment, and the
+chain sets them aside: 7 hand over a small value a TOC entry holds, such
+as 0x3420, and one reads the read-only data segment.

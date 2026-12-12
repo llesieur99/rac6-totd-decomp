@@ -7070,15 +7070,20 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_179880.c`](text/unit_179880.c) | two functions of one source file | `0x179880`, `0x1798C0` | - | 76 | **byte-exact on the disc** |
 | [`text/unit_349238.c`](text/unit_349238.c) | two functions of one source file | `0x349238`, `0x349278` | - | 76 | **byte-exact on the disc** |
 | [`text/unit_34C058.c`](text/unit_34C058.c) | two functions of one source file | `0x34C058`, `0x34C098` | - | 76 | **byte-exact on the disc** |
+| [`text/unit_2747E0.c`](text/unit_2747E0.c) | two functions of one source file | `0x2747E0`, `0x274A78` | - | 680 | **byte-exact on the disc** |
+| [`text/unit_334F88.c`](text/unit_334F88.c) | three functions of one source file | `0x334F88`, `0x335030`, `0x335040` | - | 200 | **byte-exact on the disc** |
+| [`text/unit_35EF28.c`](text/unit_35EF28.c) | three functions of one source file | `0x35EF28`, `0x35EFD0`, `0x35EFE0` | - | 200 | **byte-exact on the disc** |
+| [`text/unit_6441D0.c`](text/unit_6441D0.c) | three functions of one source file | `0x6441D0`, `0x644258`, `0x644268` | - | 168 | **byte-exact on the disc** |
+| [`text/sub_5AC708.c`](text/sub_5AC708.c) | a routine with one test | `0x5AC708` | - | 176 | **byte-exact on the disc** |
 
-**8,544 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,556 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,772 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,784 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives
