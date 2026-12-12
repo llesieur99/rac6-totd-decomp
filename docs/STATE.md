@@ -932,7 +932,17 @@
 > functions that run them, and 3 others, 2 of them promoted alone: **64
 > bodies are promoted**, on the disc only
 > ([COMPILER.md](COMPILER.md), arguments on the stack).
-> The project has **8,626 byte-exact bodies** on the disc, 772 of them
+>
+> **The next open functions the changed lifter matches** (12 December
+> 2026): over 6,754 more of the open functions, the variants the
+> changed branch lifter gives and the published one did not match 28.
+> 14 are promoted alone, and 1 with the routine of its file, which
+> `unit_100738.c` now claims with it: **15 bodies are promoted**, on the
+> disc only.  Of the others, 9 name an address outside the writable
+> data segment, 3 call a routine of their own file that no unit
+> promotes with them, and 1 names an address outside a single string
+> literal.
+> The project has **8,641 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
