@@ -1174,6 +1174,12 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                    "which its code first reads them; what put them in that order - another "
                    "function of the game's file, or the compiler's order of their first use "
                    "- is not known, and the gate places each at its slot." if apart else ""))
+    ordered = [m.name for m in members if m.match and "|order:" in m.match.get("key", "")]
+    if ordered:
+        hyp.append("The order of the stores.  %s writes stores in another order than the "
+                   "code: the compiler's scheduler moves stores, and the source writes them in "
+                   "an order that gives the retail one, which need not be the authors' order."
+                   % body_text.listed(["`%s`" % n for n in ordered]))
     pairs = [(m.name, m.code) for m in members]
     shared = sorted(g for g in {g for _n, c in pairs for _s, g in STRUCT_ARRAY.findall(c)}
                     if len({s for _n, c in shared_objects(pairs)

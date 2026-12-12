@@ -884,7 +884,17 @@
 > the 39.  **42 bodies are promoted**, on the disc only.  `progress.py`
 > now refuses an extent on the disc that starts inside another file's:
 > a body claimed by two files was counted twice.
-> The project has **8,538 byte-exact bodies** on the disc, 772 of them
+>
+> **The stores of three start-up routines** (12 December 2026): a C++
+> file that defines objects with a constructor has a routine that
+> constructs them and a function that runs it at start-up.  128 such
+> routines no file claims are screened with the orders of their stores:
+> 4 match in another order than the code's, the gate refuses the code's
+> order for each, and 3 of them match in the gate.  The unit chain joins
+> each to the function that runs it: **6 bodies are promoted**, on the
+> disc only.  The header of a unit file now says which of its functions
+> write their stores in another order than the code.
+> The project has **8,544 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
