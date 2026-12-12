@@ -409,6 +409,18 @@ class StructsTest(unittest.TestCase):
         self.assertIn("    char pad_0[0x4b0];\n    unsigned int f_4b0;\n", named[0])
         self.assertIn("p0->f_4b0 = 6;", named[0])
 
+    def test_a_pointer_the_code_computes_names_its_fields(self):
+        # q = *(p0 + 16) + 552, extended; two fields read and written through it
+        rows = program("lwz r5,16(r3)", "lfs f0,84(r3)", "addi r4,r5,552",
+                       "clrldi r9,r4,32", "lwz r3,128(r9)", "stfs f0,92(r9)",
+                       "ori r0,r3,8", "stw r0,128(r9)", "blr")
+        _fn, cs = codes(rows)
+        named = [c for c in cs if "->f_80" in c]
+        self.assertTrue(named)
+        self.assertRegex(named[0], r"struct (\{fn\}_s\d) \*q0 = \(struct \1 \*\)\(v0 \+ 0x228\);")
+        self.assertIn("q0->f_5c = p0->f_54;", named[0])
+        self.assertIn("q0->f_80 = (q0->f_80 | 8);", named[0])
+
     def test_overlapping_fields_keep_the_casts(self):
         node = ppu_branch.Node
         p0 = node("P", 0)

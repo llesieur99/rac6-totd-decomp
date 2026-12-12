@@ -221,7 +221,10 @@ through one pointer has its address computed once, as a 32-bit pointer
 extended to the register (`addi`, `clrldi`), and a global's field read
 as `*(T *)(g + d)` takes a TOC entry of its own, the address plus the
 offset: the code that keeps the offset in the access names the field of
-a struct.  The lifter of code with branches names the fields; with
+a struct.  A pointer the code computes from a base and an offset, and
+extends, is a base too: the fields reached through it are named on the
+structure it points to, and the pointer is declared as a pointer to it.
+The lifter of code with branches names the fields; with
 `lift --fields`, `tools/lift_bodies.py` gives it the functions without
 a branch too, for that variant only.
 The screen compiles each

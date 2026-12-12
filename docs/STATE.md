@@ -590,8 +590,25 @@
 > with a single object instead of the array (its caller is then a lone
 > return).  **15 bodies are promoted**, on the disc only; the 15 routines,
 > claimed alone before as empty C functions, move into the new files.
+> The project had 7,617 bodies on the disc then.
+>
+> **Fields through a pointer the code computes** (11 December 2026): a
+> function that reaches a member of a structure, `&p->member`, and then
+> the member's own fields, has the compiler compute the member's address
+> once (`addi`, then `clrldi` to the 32-bit pointer) and keep each
+> field's offset in the load or store that reaches it.  Written as byte
+> arithmetic on a `char *`, the compiler computes the address of each
+> field apart.  The lifter of code with branches now takes such a
+> pointer as a base of its own: it names the fields read and written
+> through it, at their displacements, and declares the pointer as a
+> pointer to that structure.  Screened with `lift --fields`, 374
+> functions without a branch that have the shape give 18 matches;
+> **14 bodies are promoted**, on the disc only, 11 of them through such
+> a pointer, and the gate refuses each control (4 with the TOC slot
+> moved, 4 with the entries changed, 10 with another constant, 13
+> without `-frename-registers` and 5 without `-fno-strict-aliasing`).
 > The project has
-> **7,617 byte-exact bodies** on the disc, 772 of them matched in the
+> **7,631 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

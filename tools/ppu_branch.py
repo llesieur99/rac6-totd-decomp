@@ -1505,13 +1505,17 @@ def struct_fields(events, calls, rets, ptrloads, large=False) -> tuple[dict, dic
     a parameter, a loaded pointer, a call's result or a global: ({base key: (base,
     {offset: type})}, {(base key, offset): the key of the pointer loaded
     there}).  A base whose fields overlap, or sit off their alignment,
-    keeps the casts."""
+    keeps the casts.  A pointer the code computes as a base plus an offset
+    and extends (`addi`, `clrldi`) is a base too: the fields read through
+    it are at displacements from it, which a cast of `char *` arithmetic
+    does not give - the compiler would compute each address apart."""
     seen, bad, loaded = {}, set(), {}
+    made = {key(e[1]) for e in events if e[0] == "mat"}
 
     def note(b, d, t):
         while b.kind == "Z":
             b = b.args[0]
-        if b.kind not in ("P", "L", "C", "G"):
+        if b.kind not in ("P", "L", "C", "G") and not (b.kind == "A" and key(b) in made):
             return None
         k = key(b)
         if k in bad:
@@ -1617,8 +1621,13 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
         elif e[0] == "mat":
             a = e[1]
             if a not in ctx.local:
-                ctx.emit(body, "char *q%d = %s + %#x;" % (state["q"], ppu_lift.as_bytes(a.args[0], ctx),
-                                                       a.args[1]))
+                name = ppu_lift.struct_of(a, ctx)
+                if name:
+                    ctx.emit(body, "struct %s *q%d = (struct %s *)(%s + %#x);" % (
+                        name, state["q"], name, ppu_lift.as_bytes(a.args[0], ctx), a.args[1]))
+                else:
+                    ctx.emit(body, "char *q%d = %s + %#x;" % (
+                        state["q"], ppu_lift.as_bytes(a.args[0], ctx), a.args[1]))
                 ctx.local[a] = "q%d" % state["q"]
                 state["q"] += 1
         elif e[0] == "store":
