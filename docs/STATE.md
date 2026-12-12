@@ -686,8 +686,22 @@
 > the stores in the code's order (0 of 40): the order is the source's.
 > The screen now compiles again in halves a unit whose TOC outgrows the
 > reach of its base.
+>
+> **The files of the later screens** (12 December 2026): the unit
+> composer (`tools/unit_bodies.py`) joins again the functions of one
+> file, over the matches of every screen: 16 files, 33 functions, 17 of
+> them new; the 16 others, claimed alone before, are claimed by symbol
+> now.  It gives too each TOC entry of a file its slot, when the file's
+> entries do not follow each other or its code first reads them in
+> another order than the disc lays them: 3 files more, 8 functions, 4 of
+> them new.  **21 bodies are promoted**, on the disc only.  Every
+> control file holds a function the gate refuses: a test reversed (19
+> files), the TOC slot moved (18), the entries changed (18), another
+> constant (1), without `-frename-registers` (19) and without
+> `-fno-strict-aliasing` (2).  533 groups wait on a routine of their
+> file that no chain matched.
 > The project has
-> **8,163 byte-exact bodies** on the disc, 772 of them matched in the
+> **8,184 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

@@ -34,9 +34,12 @@ The steps, in the order they are run (every path below is the default):
   claimed alone by a C file of src/text, which it then replaces.  A group
   is set aside when a function of it is not available, is claimed in the
   package or by symbol, is placed by the package's table, names an
-  address outside the writable data, reads TOC entries that do not
-  follow each other, has strings or takes a function's address, or when
-  its functions have two TOC bases or two files' own TOCs.  The
+  address outside the writable data, has strings or takes a function's
+  address, or when its functions have two TOC bases or two files' own
+  TOCs.  When the file's TOC entries do not follow each other, or its
+  code first reads them, function after function, in another order than
+  the disc lays them, the draft gives each entry's slot (a `Slots` line,
+  which the gate places each entry at; not with a file's own TOC).  The
   functions of one file share its flags, so the group is drafted once
   with each set of flags its functions were matched with, in `f<k>/`,
   `k` the set's index in `ppu_lift.ALL_FLAG_SETS`.
@@ -454,15 +457,13 @@ class Inputs:
             if c.strings or c.descriptors:
                 return None, "a function with strings or a function's address"
             member = Member(a, name, code, c.size, flag_text(c.flags), c.toc.get("disc"),
-                            [c.slot["disc"]] if "disc" in c.slot else [], callees, globs,
-                            file=c.file, does=does)
+                            self.read_slots(a, c.toc["disc"]) if "disc" in c.slot else [],
+                            callees, globs, file=c.file, does=does)
             member.file_toc = c.file_toc.get("disc")
             return member, ""
         m = self.matches.get(a)
         if m is None:
             return None, "a routine no chain matched"
-        if any(b - s != 4 for s, b in zip(m["slots"], m["slots"][1:])):
-            return None, "TOC entries that do not follow each other"
         if a in self.table:
             return None, "a function the package table places"
         name = self.alias(a)
@@ -479,6 +480,18 @@ class Inputs:
                         callees, globs, match=m, padding=pad)
         member.file_toc = m.get("file_toc")
         return member, ""
+
+    def read_slots(self, a: int, toc: int) -> list[int]:
+        """The slots of the TOC entries the code at `a` reads, in the order
+        the code first reads them."""
+        out = []
+        for _w, text in self.dis["%X" % a]:
+            mn, ops = ppu_lift.parse(text)
+            if mn in ("lwz", "lfs") and len(ops) == 2 and ops[1].endswith("(r2)"):
+                slot = toc + ppu_lift.mem(ops[1])[0]
+                if slot not in out:
+                    out.append(slot)
+        return out
 
     def file_runs(self) -> dict[int, list[int]]:
         """For each file's own TOC, its functions joined from the first on,
@@ -542,7 +555,11 @@ def draft_text(members: list[Member], flags: str) -> str:
                   " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)"
                   % (m.address, m.address + m.size, m.size, m.size // 4)]
     toc, slots = file_toc(members)
-    if slots:
+    if slots and entries_apart(members):
+        listed = body_text.slot_list(slots, len(" * Slots    : "))
+        lines += [" * TOC      : 0x%08X (disc)" % toc, " * Slots    : " + listed[0]] + listed[1:]
+        lines[-1] += " (disc)"
+    elif slots:
         lines += [" * TOC      : 0x%08X (disc)" % toc, " * Slot     : 0x%08X (disc)" % slots[0]]
     for alias, x in file_callees(members, names):
         lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
@@ -559,6 +576,21 @@ def file_toc(members: list[Member]) -> tuple[int | None, list[int]]:
     slots = sorted({s for m in members for s in m.slots})
     toc = next((m.toc for m in members if m.slots), None)
     return toc, slots
+
+
+def entries_apart(members: list[Member]) -> bool:
+    """Whether the gate places each TOC entry of the file at its own slot:
+    when the entries do not follow each other, or when the code first
+    reads them, function after function, in another order than the disc
+    lays them (verify_bodies, the `Slots` line)."""
+    order = list(dict.fromkeys(s for m in members for s in m.slots))
+    return bool(order) and order != list(range(order[0], order[0] + 4 * len(order), 4))
+
+
+def entries_gapped(members: list[Member]) -> bool:
+    """Whether the TOC entries of the file do not follow each other."""
+    slots = file_toc(members)[1]
+    return any(b - a != 4 for a, b in zip(slots, slots[1:]))
 
 
 def file_toc_start(members: list[Member]) -> int | None:
@@ -628,6 +660,9 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             continue
         if len({m.file_toc for m in members if m.file_toc is not None}) > 1:
             why["two files' own TOCs"] += 1
+            continue
+        if entries_apart(members) and any(m.file_toc is not None for m in members):
+            why["TOC entries placed each at its slot, with a file's own TOC"] += 1
             continue
         forward_tail_calls(members, inp.elf)
         name = unit_name(members)
@@ -727,7 +762,7 @@ def cmd_pick(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------- write
-FIELD_LINE = re.compile(r"(Target|Package|Symbol|Address|Extent|Callee|TOC|Slot|Global|"
+FIELD_LINE = re.compile(r"(Target|Package|Symbol|Address|Extent|Callee|TOC|Slots?|Global|"
                         r"Compiler|Flags|Result) *: ")
 
 
@@ -809,7 +844,16 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     for alias, x in file_callees(members, names):
         lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
     toc, slots = file_toc(members)
-    if slots:
+    apart = bool(slots) and entries_apart(members)
+    if apart:
+        listed = body_text.slot_list(slots, len(" * Slots    : "))
+        listed[0] = " * Slots    : " + listed[0]
+        listed[-1] += " (disc),"
+        lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % toc,
+                  " *            gives the functions"] + listed + [
+                  " *            the slots of the %s TOC entries the file reads"
+                  % body_text.num(len(slots))]
+    elif slots:
         lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % toc,
                   " *            gives the functions",
                   " * Slot     : 0x%08X (disc), the first of the TOC entries the file"
@@ -826,6 +870,8 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     res = ("**byte-exact on the disc**, the target.  The %d bytes of the %s functions are "
            "reproduced at their addresses%s%s." % (
                total, body_text.num(len(members)),
+               ", and the linked TOC entries hold what the disc's hold at their slots"
+               if apart else
                (", the linked TOC entry holds what the disc's holds at 0x%08X" if start
                 is not None else ", and the linked TOC entries hold what the disc's hold "
                 "from 0x%08X") % slots[0] if slots else "",
@@ -836,10 +882,23 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
         "The file is compiled once, each function in a section of its own, and linked once "
         "with each claimed function's section at its address, the callees and the globals "
         "at theirs%s; each function is compared with the disc's bytes%s:" % (
+            ", the TOC entries at their slots and the TOC base at the disc's" if apart else
             ", the TOC entries from the slot and the TOC base at the disc's" if slots else "",
             ", and so are the entries" if slots else "")), " *",
         " *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name]
     for m in members:
+        if apart:
+            said = "disc: match: %d bytes at 0x%X, and its TOC entries at %s" % (
+                m.size, m.address, ", ".join("0x%X" % x for x in slots))
+            out, line = [], ""
+            for word in said.split(" "):
+                if line and len(line) + 1 + len(word) > 79:
+                    out.append(line)
+                    line = " *       " + word
+                else:
+                    line = (line + " " + word) if line else " *     " + word
+            lines += out + [line]
+            continue
         lines.append(" *     disc: match: %d bytes at 0x%X%s" % (
             m.size, m.address, ", and its TOC entries at 0x%X" % slots[0] if slots else ""))
         if start is not None:
@@ -887,6 +946,22 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
             "float on eight, its bits then four bytes of zeros; the link places it at "
             "0x%08X, the `File TOC` line, and the gate compares the linked bytes of the "
             "entry and of the file's TOC with the disc's." % (slots[0], start))]
+    elif apart:
+        lines += [" *", " * The TOC", " * -------", " * " + body_text.para(
+            "The functions read %s entries of the TOC; %s.  The compiler writes a file's "
+            "entries in the order of their first use, function after function, so %s.  "
+            "The gate compiles the file to the compiler's assembly, gives each entry a "
+            "section of its own and places it at the slot whose entry holds the same value "
+            "on the disc, and compares the linked entries with the disc's; each one holds "
+            "the address of what the code names." % (
+                body_text.num(len(slots)),
+                "they do not follow each other" if entries_gapped(members) else
+                "they follow each other, but the code first reads them in another order "
+                "than the disc lays them",
+                "other functions of the game's file read the entries between them first"
+                if entries_gapped(members) else "another function of the game's file reads "
+                "one of them first, or the compiler's order of their first use is not the "
+                "code's"))]
     elif slots:
         lines += [" *", " * The TOC", " * -------", " * " + body_text.para(
             "The functions read the TOC from the entry at 0x%08X on.  The compiler writes "
@@ -916,7 +991,14 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                    "without it fails (%s)." % differ(*alias))
     hyp.append("The file.  It holds the functions that show they share it; the game's file "
                "held others too, whose calls to these do not show it.  The order of the "
-               "functions in it is their order on the disc.")
+               "functions in it is their order on the disc.%s" % (
+                   "  Those other functions read first the TOC entries that lie between "
+                   "these functions'; the gate places the file's own entries at their slots."
+                   if apart and entries_gapped(members) else
+                   "  The disc lays the file's TOC entries in another order than the one in "
+                   "which its code first reads them; what put them in that order - another "
+                   "function of the game's file, or the compiler's order of their first use "
+                   "- is not known, and the gate places each at its slot." if apart else ""))
     pairs = [(m.name, m.code) for m in members]
     wide = ignored(pairs)
     widened = [n for (n, c), (_n, c2) in zip(pairs, wide)

@@ -171,6 +171,23 @@ class Text(unittest.TestCase):
         self.assertEqual(claims[0].slot["disc"], 0x891000)
         self.assertEqual(list(claims[1].callees), ["sub_10D10"])
 
+    def test_entries_apart_are_claimed_each_at_its_slot(self):
+        # the routine reads the second entry before the first: the gate
+        # places each at its slot
+        ms = [self.member(0x2000, "sub_2000", Compose.ROUTINE, [0x891004, 0x891000]),
+              self.member(0x2040, "sub_2040", Compose.CALLER, [0x891008])]
+        self.assertTrue(ub.entries_apart(ms))
+        self.assertFalse(ub.entries_gapped(ms))
+        claims = vb.parse_claims("unit_2000.c", ub.draft_text(ms, ppu_lift.FLAG_SETS[1]))
+        self.assertEqual(claims[1].slots["disc"], [0x891000, 0x891004, 0x891008])
+        # entries the code reads one after another from the first keep one slot
+        ms[0].slots = [0x891000, 0x891004]
+        self.assertFalse(ub.entries_apart(ms))
+        # and entries with a gap between them are apart
+        ms[1].slots = [0x891010]
+        self.assertTrue(ub.entries_apart(ms))
+        self.assertTrue(ub.entries_gapped(ms))
+
     def test_without_flag(self):
         text = "/*\n * Flags    : -O2 -frename-registers -ffunction-sections\n */\nint x;\n"
         self.assertEqual(ub.without_flag(text, "-frename-registers"),
