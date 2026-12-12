@@ -7011,15 +7011,32 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_785E9C.c`](text/sub_785E9C.c) | a routine with no tests | `0x785E9C` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_7479A8.c`](text/sub_7479A8.c) | a routine with one test | `0x7479A8` | - | 64 | **byte-exact on the disc** |
 | [`text/sub_7479E8.c`](text/sub_7479E8.c) | a routine with one test | `0x7479E8` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_720B0C.c`](text/sub_720B0C.c) | a wrapper | `0x720B0C` | - | 40 | **byte-exact on the disc** |
+| [`text/sub_73F22C.c`](text/sub_73F22C.c) | a routine of two calls | `0x73F22C` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_75C110.c`](text/sub_75C110.c) | a wrapper | `0x75C110` | - | 36 | **byte-exact on the disc** |
+| [`text/sub_761C40.c`](text/sub_761C40.c) | a wrapper | `0x761C40` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_761C6C.c`](text/sub_761C6C.c) | a wrapper | `0x761C6C` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_773F78.c`](text/sub_773F78.c) | a wrapper | `0x773F78` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_775D3C.c`](text/sub_775D3C.c) | a wrapper | `0x775D3C` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_782AFC.c`](text/sub_782AFC.c) | a wrapper | `0x782AFC` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_798F70.c`](text/sub_798F70.c) | a wrapper | `0x798F70` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_799064.c`](text/sub_799064.c) | a wrapper | `0x799064` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_79A530.c`](text/sub_79A530.c) | a wrapper | `0x79A530` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_79A598.c`](text/sub_79A598.c) | a wrapper | `0x79A598` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_79A60C.c`](text/sub_79A60C.c) | a wrapper | `0x79A60C` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_79A674.c`](text/sub_79A674.c) | a wrapper | `0x79A674` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_79A6E0.c`](text/sub_79A6E0.c) | a wrapper | `0x79A6E0` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_7A6550.c`](text/sub_7A6550.c) | a wrapper | `0x7A6550` | - | 40 | **byte-exact on the disc** |
+| [`text/sub_7A6854.c`](text/sub_7A6854.c) | a wrapper | `0x7A6854` | - | 52 | **byte-exact on the disc** |
 
-**8,479 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,496 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,707 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,724 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

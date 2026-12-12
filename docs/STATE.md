@@ -849,15 +849,22 @@
 > keeps in a frame).  The lifter reads that room in a frame without
 > locals (`ppu_lift.toc_room`) and tries those functions with the
 > `-mminimal-toc` sets only; no accepted body compiled without the
-> option has such a frame.  125 functions no file claims have one: 31
-> of the 109 without a branch match, 7 of them calling a routine of
-> their own file, and 2 of the 16 with branches.  The gate refuses each
-> of the 26 others with all its controls: the same source without the
-> option, the first test reversed, a callee moved by four bytes, and at
-> `-O2` for a file at `-O1`.  The 150 functions with locals whose frame
-> could hold the same room match none with the option.  **26 bodies are
-> promoted**, on the disc only.
-> The project has **8,479 byte-exact bodies** on the disc, 772 of them
+> option has such a frame.  125 functions no file claims have one: 78
+> of the 109 without a branch match, and 2 of the 16 with branches.  37
+> of them call a routine of their own file, which no chain matches, and
+> wait for it.  The gate refuses each of the 43 others with all its
+> controls: the same source without the option, the first test
+> reversed, a callee moved by four bytes, and at `-O2` for a file at
+> `-O1`.  The 150 functions with locals whose frame could hold the same
+> room match none with the option.  The branch lifter, which also writes
+> the functions without a branch for the chain that names their fields
+> (`lift --fields`), wrote a function of one path only through the
+> structures it names, and gave no variant to one whose code reaches no
+> field - a call that hands its arguments on, for one; it now writes
+> such a function with the casts it gives a function of several paths
+> (`ppu_branch.variants`).  **43 bodies are promoted**, on the disc
+> only.
+> The project has **8,496 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

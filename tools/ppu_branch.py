@@ -2436,10 +2436,13 @@ def ranked_plans(groups, sizes: list[int]):
                     yield arity, idx
 
 
-def variants(fn: Function, every: bool = False) -> list[tuple[str, str, str]]:
+def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[tuple[str, str, str]]:
     """(key, flags, code) for each variant, at most MAX_VARIANTS; with
     `every`, the orders of the stores of a function with more than one
-    path among them (`store_orders`)."""
+    path among them (`store_orders`).  A function of one path names the
+    fields of its structures; one that has none to name - its code
+    reaches no field - is written `unnamed`, with the casts a function of
+    several paths may take."""
     calls = [fn.calls[i] for i in range(len(fn.calls))]
     arity_sets = ppu_lift.agreeing_arities(calls)
     more = ppu_lift.agreeing_arities(calls, True, skip=arity_sets)
@@ -2457,7 +2460,7 @@ def variants(fn: Function, every: bool = False) -> list[tuple[str, str, str]]:
     stack = ppu_lift.choices_of(fn.frame, fn.homes,
                                 [e for evs in fn.events.values() for e in evs], values)
     layouts = ("pack", "after", "high") if any(c["nf"] or c["nfhi"] for c in calls)         else ("pack",)
-    field_modes = ("struct",) if fn.one_path else ("cast", "struct")
+    field_modes = ("cast",) if unnamed else ("struct",) if fn.one_path else ("cast", "struct")
     if fn.bitfields:
         field_modes += ("packed",)
     if fn.large_fields:
@@ -2506,6 +2509,8 @@ def variants(fn: Function, every: bool = False) -> list[tuple[str, str, str]]:
                 barren = 0
                 if len(out) >= MAX_VARIANTS:
                     return out
+    if not out and fn.one_path and not unnamed:
+        return variants(fn, every, unnamed=True)
     return out
 
 

@@ -145,6 +145,15 @@ class BlocksTest(unittest.TestCase):
         self.assertIn("p0->f_8 = (p0->f_8 | 4);", found[0])
         self.assertTrue(all("p0->f_8 = " in c for c in found))
 
+    def test_one_path_that_reaches_no_field(self):
+        # no structure to name: the function is written all the same
+        rows = program("addi r3,r4,1", "blr")
+        fn, found = codes(rows)
+        self.assertTrue(fn.one_path)
+        self.assertTrue(found)
+        self.assertTrue(any("return (p1 + 0x1);" in c for c in found))
+        self.assertTrue(all("struct" not in c for c in found))
+
     def test_a_call_through_a_pointer_does_not_branch(self):
         self.assertIsNone(ppu_branch.branch_info(0x4E800421, ADDRESS))     # bctrl
         with self.assertRaises(ppu_branch.Unknown):
