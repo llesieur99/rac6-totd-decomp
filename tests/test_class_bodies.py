@@ -209,9 +209,19 @@ class SurveyTest(unittest.TestCase):
     def test_entries_that_do_not_follow(self):
         self.mem.put(TOC + 0x30, 0xA0208, data=False)
         self.mem.words[0x13008] = lwz(9, TOC + 0x30)
-        families, skipped, _st = cb.survey(self.mem, self.catalogue, {}, set())
-        self.assertNotIn(0xA0300, families)
-        self.assertEqual(skipped["its TOC entries do not follow each other"], 1)
+        families, _skipped, starts = cb.survey(self.mem, self.catalogue, {}, set())
+        family = families[0xA0300]
+        self.assertTrue(cb.apart(family))
+        # the order of the entries tells no keyed form from the others
+        self.assertFalse(set(family.forms) & set(cb.KEYED))
+        text = cb.draft_file(family, cb.draft(cb.Model(self.mem, starts, {}), family,
+                                              family.forms[0]))
+        claims = vb.parse_claims("class_A0300.cpp", text)
+        self.assertEqual(claims[0].slots["disc"], sorted(family.slots))
+        self.assertTrue(all(len(x) <= 79 for x in text.splitlines()))
+        # the slot control moves every slot by one entry
+        moved = vb.parse_claims("class_A0300.cpp", cb.controls_of(text)["slot"])
+        self.assertEqual(moved[0].slots["disc"], [x + 4 for x in sorted(family.slots)])
 
     def test_methods(self):
         self.assertEqual(cb.methods(self.mem, 0xA0000, self.starts), [self.mem.words[0xA0010]])

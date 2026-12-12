@@ -700,8 +700,20 @@
 > constant (1), without `-frename-registers` (19) and without
 > `-fno-strict-aliasing` (2).  533 groups wait on a routine of their
 > file that no chain matched.
+>
+> **Destructors whose TOC entries are apart** (12 December 2026): the
+> class chain (`tools/class_bodies.py`) set aside a class whose
+> destructors read TOC entries that do not follow each other; other
+> functions of the game's file read the entries between them first.
+> It now drafts such a class with a `Slots` line, which the gate places
+> each entry at, and without the keyed forms: those differ from the
+> others by the order of the entries alone, which the gate then does not
+> test.  27 classes match, 15 in the form `middle` and 12 in `middle2`:
+> **54 bodies are promoted**, on the disc only.  The gate refuses on
+> every file the slots moved and the vtable an entry holds moved (0 of
+> 54 each), and the callee moved, on each deleting destructor (0 of 27).
 > The project has
-> **8,184 byte-exact bodies** on the disc, 772 of them matched in the
+> **8,238 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

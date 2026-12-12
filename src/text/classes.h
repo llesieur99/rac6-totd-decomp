@@ -1415,4 +1415,91 @@ public:
     virtual void method_429614();
 };
 
+/* a base of class_849928, whose own store is dropped */
+class class_849928_base2 : public class_841820 {
+public:
+    virtual ~class_849928_base2() {}
+};
+
+/* a base of class_849928, whose own store is dropped */
+class class_849928_base : public class_849928_base2 {
+public:
+    virtual ~class_849928_base() {}
+};
+
+/* vtable at 0x00849928; its key function is its first own method */
+class class_849928 : public class_849928_base {
+public:
+    virtual ~class_849928() {}
+    virtual void method_46AF58();
+};
+
+/* a base of class_849C80, whose own store is dropped */
+class class_849C80_base2 : public class_841820 {
+public:
+    virtual ~class_849C80_base2() {}
+};
+
+/* a base of class_849C80, whose own store is dropped */
+class class_849C80_base : public class_849C80_base2 {
+public:
+    virtual ~class_849C80_base() {}
+};
+
+/* vtable at 0x00849C80; its key function is its first own method */
+class class_849C80 : public class_849C80_base {
+public:
+    virtual ~class_849C80() {}
+    virtual void method_309A78();
+};
+
+/* a base of class_850658, whose own store is dropped */
+class class_850658_base : public class_841820 {
+public:
+    virtual ~class_850658_base() {}
+};
+
+/* vtable at 0x00850658; its key function is its first own method */
+class class_850658 : public class_850658_base {
+public:
+    virtual ~class_850658() {}
+    virtual void method_375EF8();
+};
+
+/* a base of class_851358, whose own store is dropped */
+class class_851358_base : public class_8512C8 {
+public:
+    virtual ~class_851358_base() {}
+};
+
+/* vtable at 0x00851358; no method of its own */
+class class_851358 : public class_851358_base {
+public:
+    virtual ~class_851358() {}
+};
+
+/* a base of class_852758, whose own store is dropped */
+class class_852758_base : public class_841820 {
+public:
+    virtual ~class_852758_base() {}
+};
+
+/* vtable at 0x00852758; no method of its own */
+class class_852758 : public class_852758_base {
+public:
+    virtual ~class_852758() {}
+};
+
+/* a base of class_852788, whose own store is dropped */
+class class_852788_base : public class_841820 {
+public:
+    virtual ~class_852788_base() {}
+};
+
+/* vtable at 0x00852788; no method of its own */
+class class_852788 : public class_852788_base {
+public:
+    virtual ~class_852788() {}
+};
+
 #endif

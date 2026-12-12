@@ -44,15 +44,17 @@ The steps, in the order they are run (every path below is the default):
   key function, which this tool does not write.  So are a class below
   a class that has a file of its own, which defines its destructor
   (`classes.h` would declare that one with an inline destructor), a
-  class whose two TOC entries do not follow each other (the gate lays a
-  file's entries from one slot), a function the package's placement table
-  places, a call to a base that is not a class of the disc, and a
+  function the package's placement table places, a call to a base that is not a class of the disc, and a
   deleting destructor that calls another routine than the one most of
   them call, directly or through a stub: `operator delete`.  The
   functions are bounded by the starts of the catalogue and those the
   module descriptor names, as tools/todo.py bounds them; a destructor
   they do not bound within 24 instructions is not read, and its class's
-  file claims the other one.  With `--complete`, a class whose file
+  file claims the other one.  A class whose TOC entries do not follow
+  each other - other functions of the game's file read the ones between
+  them first - is drafted with a `Slots` line, which the gate places each
+  entry at, and without the keyed forms, whose order of the entries the
+  gate then does not tell apart.  With `--complete`, a class whose file
   this tool wrote claims one of its destructors only is drafted again
   with both.
 * `pick` keeps, for each class, the form whose draft the gate matched -
@@ -88,6 +90,7 @@ from dataclasses import dataclass, field, asdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import body_text  # noqa: E402
 import verify_bodies as vb  # noqa: E402
 import todo  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
@@ -318,8 +321,6 @@ def survey(mem, catalogue: list[int], files: dict[int, str], placed: set[int]):
             reason = "no call to operator delete"
         elif family.delete_target != operator_delete:
             reason = "its deleting destructor calls a routine other than operator delete"
-        elif sorted(family.slots) != list(range(min(family.slots), min(family.slots) + 4 * len(family.slots), 4)):
-            reason = "its TOC entries do not follow each other"
         elif any(os.path.basename(files.get(a, "")) == name(c) + ".cpp"
                  for c in family.stores if c != vt for a in found.get(c, ())):
             # classes.h would declare it with its destructor inline
@@ -338,11 +339,21 @@ def survey(mem, catalogue: list[int], files: dict[int, str], placed: set[int]):
                 family.forms = ["call"]
         else:
             reason = "a form this tool does not draft"
+        if not reason and apart(family):
+            # each entry placed at its own slot (verify_bodies, the `Slots`
+            # line): the order of the entries tells no form from another
+            family.forms = [f for f in family.forms if f not in KEYED]
         if reason:
             skipped[reason] += 1
         else:
             out[vt] = family
     return out, skipped, starts
+
+
+def apart(family: Family) -> bool:
+    """Whether the TOC entries the destructors read do not follow each other."""
+    slots = sorted(family.slots)
+    return any(b - a != 4 for a, b in zip(slots, slots[1:]))
 
 
 # ---------------------------------------------------------------- names
@@ -617,8 +628,14 @@ def claim_lines(family: Family, d: Draft, flags: str = FLAGS) -> list[str]:
         out.append("Callee   : `%s`, at 0x%08X (disc)" % (symbol, address))
     out.append("TOC      : 0x%08X (disc), the base the module descriptor" % family.toc)
     out.append("           gives the functions")
-    out.append("Slot     : 0x%08X (disc), the TOC entr%s the destructors read"
-               % (min(family.slots), "ies" if len(family.slots) > 1 else "y"))
+    if apart(family):
+        listed = body_text.slot_list(sorted(family.slots), len(" * Slots    : "), " " * 11)
+        listed[0] = "Slots    : " + listed[0]
+        listed[-1] += " (disc), the slots of"
+        out += listed + ["           the TOC entries the destructors read"]
+    else:
+        out.append("Slot     : 0x%08X (disc), the TOC entr%s the destructors read"
+                   % (min(family.slots), "ies" if len(family.slots) > 1 else "y"))
     for symbol, address in d.globals:
         out.append("Global   : `%s`, at 0x%08X (disc)" % (symbol, address))
     return out
@@ -761,6 +778,12 @@ def controls_of(text: str) -> dict[str, str]:
     out = {}
     out["slot"] = re.sub(r"(\* Slot     : 0x)([0-9A-F]+)",
                          lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head) + sep + code
+    listed = vb.TOC_SLOTS.search(head)
+    if listed:
+        # every slot moved by one entry
+        moved = re.sub(r"0x([0-9A-F]+)", lambda m: "0x%08X" % (int(m.group(1), 16) + 4),
+                       listed.group(1))
+        out["slot"] = head[:listed.start(1)] + moved + head[listed.end(1):] + sep + code
     entries = re.sub(r"(\* Global   : `_ZTV\w+`, at 0x)([0-9A-F]+)",
                      lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head, count=1)
     if entries != head:
@@ -858,7 +881,15 @@ def bullet(text: str) -> list[str]:
 
 
 def gate_line(result: str) -> str:
-    return " *     disc: " + result
+    """The gate's line, folded under 80 columns."""
+    out, line = [], ""
+    for word in ("disc: " + result).split(" "):
+        if line and len(line) + 1 + len(word) > 79:
+            out.append(line)
+            line = " *       " + word
+        else:
+            line = (line + " " + word) if line else " *     " + word
+    return "\n".join(out + [line])
 
 
 def describe(mem, family: Family, form: str, model: Model) -> str:
@@ -1012,18 +1043,26 @@ def body_file(mem, family: Family, form: str, others: dict, d: Draft, model: Mod
               " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
               " *            generation"]
     lines += [" * " + line for line in flag_lines(FLAGS)]
-    lines += wrap("Result   : **byte-exact on the disc**, the target.  The %d bytes of the %s "
-                  "reproduced at %s, and the linked TOC entr%s what the disc's hold%s at 0x%08X."
-                  % (total, nfun, "their addresses" if len(dtors) > 1 else "its address",
-                     "ies hold" if len(family.slots) > 1 else "y holds",
-                     "" if len(family.slots) > 1 else "s", min(family.slots)),
-                  " * ", " *            ")
+    if apart(family):
+        lines += wrap("Result   : **byte-exact on the disc**, the target.  The %d bytes of the "
+                      "%s reproduced at %s, and the linked TOC entries hold what the disc's "
+                      "hold at their slots."
+                      % (total, nfun, "their addresses" if len(dtors) > 1 else "its address"),
+                      " * ", " *            ")
+    else:
+        lines += wrap("Result   : **byte-exact on the disc**, the target.  The %d bytes of the "
+                      "%s reproduced at %s, and the linked TOC entr%s what the disc's hold%s "
+                      "at 0x%08X."
+                      % (total, nfun, "their addresses" if len(dtors) > 1 else "its address",
+                         "ies hold" if len(family.slots) > 1 else "y holds",
+                         "" if len(family.slots) > 1 else "s", min(family.slots)),
+                      " * ", " *            ")
     lines += [" *", " * The proof", " * ---------"]
     lines += para("The file is compiled once, each function in a section of its own, and "
                   "linked once with each claimed function's section at its address, the "
-                  "callees and the globals at theirs, the TOC entries from the slot and the TOC "
+                  "callees and the globals at theirs, the TOC entries %s and the TOC "
                   "base at the disc's; each function is compared with the disc's bytes, and so "
-                  "are the entries:")
+                  "are the entries:" % ("at their slots" if apart(family) else "from the slot"))
     lines.append(" *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.cpp" % cls)
     for dtor in dtors:
         lines.append(gate_line(gate_rows["0x%X" % dtor.address]))
@@ -1092,6 +1131,13 @@ def body_file(mem, family: Family, form: str, others: dict, d: Draft, model: Mod
                     "vtable the file emits, which holds only what the declarations give, is not "
                     "compared.")
     lines += bullet(key_text(family, form, model))
+    if apart(family):
+        lines += bullet("The file.  The TOC entries the destructors read do not follow each "
+                        "other: the compiler writes a file's entries in the order of their "
+                        "first use, and other functions of the game's file read first the "
+                        "entries that lie between them.  They are not written here; the gate "
+                        "places each entry at the slot whose entry holds the same value on the "
+                        "disc.")
     lines += bullet("The other destructor.  The compiler also emits the destructor of the base "
                     "object, the same code as the complete object's under another symbol; the "
                     "disc keeps one copy, and only the complete object's is claimed.")

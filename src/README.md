@@ -6777,15 +6777,42 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_17AD10.c`](text/unit_17AD10.c) | three functions of one source file | `0x17AD10`, `0x17AD60`, `0x17ADB0` | - | 184 | **byte-exact on the disc** |
 | [`text/unit_34DB88.c`](text/unit_34DB88.c) | the construction of a file's static objects | `0x34DB88`, `0x34DBC0` | - | 72 | **byte-exact on the disc** |
 | [`text/unit_5BB980.c`](text/unit_5BB980.c) | three functions of one source file | `0x5BB980`, `0x5BB9E0`, `0x5BB9F0` | - | 128 | **byte-exact on the disc** |
+| [`text/class_8498A8.cpp`](text/class_8498A8.cpp) | the destructors of a class (C++) | `0x1D1B90`, `0x1D1B38` | - | 88 | **byte-exact on the disc** |
+| [`text/class_8499A8.cpp`](text/class_8499A8.cpp) | the destructors of a class (C++) | `0x1D1D80`, `0x1D1D98` | - | 88 | **byte-exact on the disc** |
+| [`text/class_849A28.cpp`](text/class_849A28.cpp) | the destructors of a class (C++) | `0x1D26B8`, `0x1D26D0` | - | 88 | **byte-exact on the disc** |
+| [`text/class_849AA8.cpp`](text/class_849AA8.cpp) | the destructors of a class (C++) | `0x1D3098`, `0x1D3058` | - | 88 | **byte-exact on the disc** |
+| [`text/class_849B28.cpp`](text/class_849B28.cpp) | the destructors of a class (C++) | `0x1D35B8`, `0x1D3578` | - | 88 | **byte-exact on the disc** |
+| [`text/class_849BA8.cpp`](text/class_849BA8.cpp) | the destructors of a class (C++) | `0x1D38C8`, `0x1D3888` | - | 88 | **byte-exact on the disc** |
+| [`text/class_849C28.cpp`](text/class_849C28.cpp) | the destructors of a class (C++) | `0x1D6A08`, `0x1D69B0` | - | 88 | **byte-exact on the disc** |
+| [`text/class_849CD8.cpp`](text/class_849CD8.cpp) | the destructors of a class (C++) | `0x1D6FF8`, `0x1D7010` | - | 88 | **byte-exact on the disc** |
+| [`text/class_849D58.cpp`](text/class_849D58.cpp) | the destructors of a class (C++) | `0x1D8CB0`, `0x1D8C70` | - | 88 | **byte-exact on the disc** |
+| [`text/class_84D150.cpp`](text/class_84D150.cpp) | the destructors of a class (C++) | `0x2E0190`, `0x2E0150` | - | 88 | **byte-exact on the disc** |
+| [`text/class_84D400.cpp`](text/class_84D400.cpp) | the destructors of a class (C++) | `0x2E46A0`, `0x2E4660` | - | 88 | **byte-exact on the disc** |
+| [`text/class_84D720.cpp`](text/class_84D720.cpp) | the destructors of a class (C++) | `0x2E9230`, `0x2E9248` | - | 88 | **byte-exact on the disc** |
+| [`text/class_84EE50.cpp`](text/class_84EE50.cpp) | the destructors of a class (C++) | `0x3191C8`, `0x3191E0` | - | 88 | **byte-exact on the disc** |
+| [`text/class_84EEA8.cpp`](text/class_84EEA8.cpp) | the destructors of a class (C++) | `0x31A7F8`, `0x31A7B8` | - | 88 | **byte-exact on the disc** |
+| [`text/class_84EF00.cpp`](text/class_84EF00.cpp) | the destructors of a class (C++) | `0x31DB90`, `0x31DBA8` | - | 88 | **byte-exact on the disc** |
+| [`text/class_850750.cpp`](text/class_850750.cpp) | the destructors of a class (C++) | `0x37A7F8`, `0x37A7A8` | - | 88 | **byte-exact on the disc** |
+| [`text/class_8507A8.cpp`](text/class_8507A8.cpp) | the destructors of a class (C++) | `0x37E7A8`, `0x37E7D0` | - | 88 | **byte-exact on the disc** |
+| [`text/class_8508A0.cpp`](text/class_8508A0.cpp) | the destructors of a class (C++) | `0x383240`, `0x3831A8` | - | 88 | **byte-exact on the disc** |
+| [`text/class_851328.cpp`](text/class_851328.cpp) | the destructors of a class (C++) | `0x393D58`, `0x393DB8` | - | 88 | **byte-exact on the disc** |
+| [`text/class_8513B8.cpp`](text/class_8513B8.cpp) | the destructors of a class (C++) | `0x398AF8`, `0x398B10` | - | 88 | **byte-exact on the disc** |
+| [`text/class_8513E8.cpp`](text/class_8513E8.cpp) | the destructors of a class (C++) | `0x39B288`, `0x39B2A0` | - | 88 | **byte-exact on the disc** |
+| [`text/class_851418.cpp`](text/class_851418.cpp) | the destructors of a class (C++) | `0x39B6A0`, `0x39B6B8` | - | 88 | **byte-exact on the disc** |
+| [`text/class_852768.cpp`](text/class_852768.cpp) | the destructors of a class (C++) | `0x4297F4`, `0x429C10` | - | 88 | **byte-exact on the disc** |
+| [`text/class_852778.cpp`](text/class_852778.cpp) | the destructors of a class (C++) | `0x429BF8`, `0x429958` | - | 88 | **byte-exact on the disc** |
+| [`text/class_852798.cpp`](text/class_852798.cpp) | the destructors of a class (C++) | `0x429900`, `0x4299F0` | - | 88 | **byte-exact on the disc** |
+| [`text/class_852888.cpp`](text/class_852888.cpp) | the destructors of a class (C++) | `0x429A7C`, `0x429C90` | - | 88 | **byte-exact on the disc** |
+| [`text/class_8528E8.cpp`](text/class_8528E8.cpp) | the destructors of a class (C++) | `0x429A64`, `0x429C50` | - | 88 | **byte-exact on the disc** |
 
-**8,184 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,238 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,412 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,466 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives
