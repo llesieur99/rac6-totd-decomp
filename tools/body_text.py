@@ -672,7 +672,7 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
         text += "; otherwise it %s." % other if item[3] else "."
         sentences.append(text)
     flush()
-    if rtype != "void":
+    if rtype != "void" and not any(s.startswith("It returns") for s in sentences):
         sentences.append("It returns %s `%s`." % (article(rtype), rtype))
     has = "%s test%s" % (num(tests), "" if tests == 1 else "s")
     if loops:
@@ -1096,6 +1096,24 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "holds this function alone lays them; what the other functions of the "
                    "game's file read is not reproduced here." % MINIMAL_TOC)
     structs = sorted(set(re.findall(r"^struct (\w+) \{$", m["code"], re.M)))
+    record = next((s for s in structs if s.endswith("_ivec4")), None)
+    if record is not None and not re.search(r"\b%s\(" % record, m["code"]):
+        # copied whole, never built: a record, not what a pointer points to
+        structs.remove(record)
+        hyp.append("The record.  `struct %s` is 16 bytes aligned on 16 that the code "
+                   "copies whole: the compiler moves such a record in two registers that "
+                   "follow each other, two `ld` and then two `std`, as the disc does, where "
+                   "two doublewords copied apart take any two registers "
+                   "(docs/COMPILER.md, a record copied whole).  Its fields are not known: "
+                   "four `unsigned int` are written, and fields of four bytes or fewer give "
+                   "the same bytes." % record)
+        if re.search(r"^struct %s \{fn\}\(|^struct %s \w+\(" % (record, record), m["code"], re.M):
+            hyp.append("The returned record.  The function returns `struct %s`: GCC passes "
+                       "the address the caller receives it at as a hidden first argument, in "
+                       "`r3`, and the function fills it and returns that address, as the disc "
+                       "does; a function that takes the address as an argument of its own "
+                       "and returns it gives other bytes (docs/COMPILER.md, a record copied "
+                       "whole)." % record)
     if structs:
         hyp.append("The types.  The widths of the loads and stores are the code's, and a "
                    "pointer and a 32-bit integer often give the same bytes.  `struct %s` "

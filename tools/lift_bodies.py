@@ -666,6 +666,9 @@ def controls_of(text: str) -> dict[str, str]:
                                    code, count=1)
     if reversed_code != code:
         out["test"] = head + sep + reversed_code
+    if "_ivec4 {" in code:
+        # a record copied whole: without its alignment it is no 128-bit value
+        out["record"] = head + sep + code.replace("} __attribute__((aligned(16)));", "};")
     if " * Slot     :" in head or " * Slots    :" in head:
         out["slot"] = re.sub(r"(\* Slot     : 0x)([0-9A-F]+)",
                              lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head) \
@@ -722,7 +725,8 @@ def controls_of(text: str) -> dict[str, str]:
 
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
-    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0, "nosum": 0}
+    counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0,
+              "nosum": 0, "record": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []

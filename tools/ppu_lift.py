@@ -31,6 +31,7 @@ prints the first variants of each function: the JSON is the one
 from __future__ import annotations
 
 import argparse
+import collections
 import itertools
 import json
 import os
@@ -513,6 +514,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     has_inserts = False
     events, calls = [], []
     event_at = []
+    pair_regs = {}          # a doubleword's load or store: the register it uses
     crs = {}
     merged = {}             # cr -> {bit: (relation of the original compare, inverted)}
     if start is not None:
@@ -893,6 +895,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             regs[r] = node
             written.add(r)
             since.add(r)
+            if mn == "ld":
+                pair_regs[id(node)] = (node, r[1])
             continue
         if mn == "bl":
             # the compiler leaves no nop after a call to a function that
@@ -952,6 +956,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             events.append(("load", node))
             event_at.append(here)
             dst = reg(ops[0])
+            if mn == "ld":
+                pair_regs[id(node)] = (node, dst[1])
         elif mn in STORES:
             d, b = mem(ops[1])
             val = get(reg(ops[0]))
@@ -962,6 +968,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 continue
             events.append(("store", STORES[mn], get(b), d, val))
             event_at.append(here)
+            if mn == "std":
+                pair_regs[id(events[-1])] = (events[-1], reg(ops[0])[1])
             continue
         elif mn in ("lvx", "stvx"):
             # the address is the second register, plus the first unless it
@@ -1249,6 +1257,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         raise Unknown("stack address")
     if any(e[0] == "store" and e[1] == "PAIR" for e in events):
         raise Unknown("a doubleword of two words")
+    if start is None and not open_end:
+        record_copies(events, event_at, pair_regs, calls, regs)
     if any(x.kind == "ROT" for e in events for a in e[1:] for x in nodes_in(a)):
         raise Unknown("rlwinm rotate")
     area_end = min([e for e in saved_at if e < 0], default=0)
@@ -1370,6 +1380,115 @@ def copy_lines(load, copies: list, named: dict, ctx) -> list[str] | None:
             struct_name("ffff"), name, struct_name("ffff"), address_text(b, d - d % 16, ctx)))
     ctx.copies[load] = (name, at)
     return lines
+
+
+RECORD = "struct " + "{fn}_ivec4"
+
+
+def record_copies(events, event_at, pair_regs, calls, regs) -> None:
+    """A struct of 16 bytes aligned on 16 the code copies whole: the
+    compiler moves it in two registers that follow each other (TImode),
+    `ld rN` and `ld rN+1` from 16 bytes, then `std rN` and `std rN+1` to
+    16 bytes.  The two loads and the two stores become the copy of a
+    struct of four words, when neither doubleword is used anywhere else.
+    Two doublewords copied apart take any two registers (DImode)."""
+    if len(events) != len(event_at):
+        return
+    uses = collections.Counter()
+    for e in events:
+        for a in e[1:] if e[0] != "load" else e[1].args[1:]:
+            for n in nodes_in(a) if isinstance(a, Node) else ():
+                uses[id(n)] += 1
+    for c in calls:
+        for v in list((c.get("snap") or {}).values()) + list((c.get("fsnap") or {}).values()):
+            for n in nodes_in(v) if isinstance(v, Node) else ():
+                uses[id(n)] += 1
+    for r in (("r", 3), ("f", 1)):
+        for n in nodes_in(regs[r]) if isinstance(regs.get(r), Node) else ():
+            uses[id(n)] += 1
+
+    def loaded(n):
+        got = pair_regs.get(id(n))
+        return got[1] if got is not None and got[0] is n else None
+
+    def stored(e):
+        got = pair_regs.get(id(e))
+        return got[1] if got is not None and got[0] is e else None
+    stores = [e for e in events if e[0] == "store" and e[1] == "unsigned long long"
+              and stored(e) is not None and isinstance(e[4], Node) and e[4].kind == "L"
+              and e[4].args[0] == "unsigned long long" and loaded(e[4]) is not None]
+    for first in stores:
+        _s, _t, b, y, lo = first
+        if y % 16 or lo.args[2] % 16 or first not in events:
+            continue
+        second = next((e for e in stores if e is not first and e[3] == y + 8
+                       and same_value(e[2], b) and e[4].args[2] == lo.args[2] + 8
+                       and same_value(e[4].args[1], lo.args[1])), None)
+        if second is None or second not in events:
+            continue
+        hi = second[4]
+        if loaded(hi) != loaded(lo) + 1 or stored(second) != stored(first) + 1 \
+                or stored(first) != loaded(lo) or uses[id(lo)] != 1 or uses[id(hi)] != 1:
+            continue
+        SIZES[RECORD] = 16
+        whole = Node("L", RECORD, lo.args[1], lo.args[2])
+        for i, e in enumerate(events):
+            if e[0] == "load" and e[1] is lo:
+                events[i] = ("load", whole)
+            elif e is first:
+                events[i] = ("store", RECORD, b, y, whole)
+        for gone in [i for i, e in enumerate(events)
+                     if e is second or (e[0] == "load" and e[1] is hi)][::-1]:
+            del events[gone]
+            del event_at[gone]
+
+
+RETURNED = re.compile(r"^(?P<rt>char \*|struct \{fn\}_s\d+ \*)\{fn\}\((?P<t0>[^,()]*?)p0"
+                      r"(?:, (?P<rest>[^()]*))?\)\n\{\n(?P<body>.*)\n\}\n\Z", re.S | re.M)
+FILLED = re.compile(r"^    (?:p0->f_0|\*\(struct \{fn\}_ivec4 \*\)\(p0 \+ 0x0\)) = (?P<value>[^;]+);"
+                    r"\n    return (?:\(char \*\))?p0;\Z")
+
+
+def record_return(code: str) -> str | None:
+    """The function that returns a record of 16 bytes, for the code that
+    fills one at its first argument and returns that argument: GCC passes
+    the address a function returns a record at as a hidden first argument
+    (`r3`), and returns it.  The record is filled last and the argument is
+    used for nothing else; None for any other code."""
+    sig = RETURNED.search(code)
+    if sig is None:
+        return None
+    body = sig.group("body")
+    filled = FILLED.search(body)
+    if filled is None or re.search(r"\bp0\b", body[:filled.start()]):
+        return None
+    head = code[:sig.start()]
+    t0 = sig.group("t0").strip()
+    if t0 != "char *":
+        # the struct the hidden argument points to: the record alone
+        tag = re.fullmatch(r"struct (\{fn\}_s\d+) \*", t0)
+        if tag is None:
+            return None
+        whole = "struct %s {\n    struct {fn}_ivec4 f_0;\n};\n" % tag.group(1)
+        if whole not in head:
+            return None
+        head = head.replace(whole, "").replace("struct %s;\n" % tag.group(1), "")
+        if re.search(r"\b%s\b" % re.escape(tag.group(1)), head + body):
+            return None
+    params = sig.group("rest") or "void"
+    lines = body[:filled.start()] + "    return %s;" % filled.group("value")
+    return "%sstruct {fn}_ivec4 {fn}(%s)\n{\n%s\n}\n" % (head, params, lines)
+
+
+def with_record_returns(found: list) -> list:
+    """The variants, and for each that fills a record at its first argument
+    and returns it, the same function returning the record."""
+    out = list(found)
+    for key, flags, code in found:
+        other = record_return(code)
+        if other is not None:
+            out.append((key + "|record-return", flags, other))
+    return out
 
 
 def pair_store(events, event_at, here, b, d, val) -> None:
@@ -2311,7 +2430,8 @@ def struct_values_head(events, copies: bool = False) -> str:
     functions that make them, first in the file."""
     made = {struct_kinds(e[4]) for e in events
             if e[0] == "store" and isinstance(e[4], Node) and e[4].kind == "SV"}
-    kinds = sorted(made | ({"ffff"} if copies else set()))
+    whole = {"iiii"} if any(e[0] == "store" and e[1] == RECORD for e in events) else set()
+    kinds = sorted(made | whole | ({"ffff"} if copies else set()))
     return "".join(struct_decls(ks, ks in made) for ks in kinds) + \
         views_text(struct_views(events))
 
@@ -2720,7 +2840,7 @@ def lift_variants(rows: list, address: int,
         lifted = lift(rows, address, target)
     except (Unknown, KeyError, ValueError, IndexError):
         return None, []
-    return lifted, variants(lifted)
+    return lifted, with_record_returns(variants(lifted))
 
 
 def callees(code: str) -> list[int]:

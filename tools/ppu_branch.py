@@ -1558,7 +1558,7 @@ def struct_fields(events, calls, rets, ptrloads, large=False) -> tuple[dict, dic
     for k, (node, fields) in seen.items():
         end, ok = 0, k not in bad
         for d in sorted(fields):
-            size = SIZES.get(fields[d])
+            size = SIZES.get(fields[d], ppu_lift.SIZES.get(fields[d]))
             if size is None or d < end or d % size:
                 ok = False
                 break
@@ -1583,7 +1583,7 @@ def struct_text(structs: dict, loaded: dict, names: dict) -> str:
                 inner = loaded.get((k, d))
                 t = "struct %s *" % names[inner] if inner in names else "char *"
             text += "    %sf_%x;\n" % (ppu_lift.ptr_name(t), d)
-            at = d + SIZES[fields[d]]
+            at = d + SIZES.get(fields[d], ppu_lift.SIZES.get(fields[d]))
         text += "};\n"
     return text + "\n" if text else ""
 
@@ -2577,7 +2577,7 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
     finally:
         KEYED.clear()
     try:
-        found = variants(fn, orders)
+        found = ppu_lift.with_record_returns(variants(fn, orders))
         if orders:
             found = [v for v in found if "|order:" in v[0]]
         return fn, found

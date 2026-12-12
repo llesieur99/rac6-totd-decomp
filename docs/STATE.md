@@ -743,8 +743,31 @@
 > `-fno-strict-aliasing`, the first test reversed, and a callee moved
 > by four bytes.  The 3 files
 > claim 6 functions, 3 of them claimed alone before: **3 bodies are
+> promoted**, on the disc only.  The project had 8,309 bodies on the
+> disc then.
+>
+> **Records of 16 bytes copied whole** (12 December 2026): a copy of 16
+> bytes aligned on 16 that the compiler moves in two registers that
+> follow each other - two `ld`, then two `std` of the same registers -
+> is the copy of one record of 16 bytes whose fields are four bytes wide
+> or less: GCC gives it the mode of a 128-bit integer
+> ([COMPILER.md](COMPILER.md), a record copied whole).  318 functions no
+> file claimed hold such a copy.  The lifter now writes it as the copy
+> of a `struct {fn}_ivec4` aligned on 16, reached as a field of the
+> structures the code points to; and it writes a function that fills
+> such a record at its first argument and returns that argument as the
+> function that returns the record, which GCC hands back through a
+> hidden first argument.  Of the 138 copies without a branch, 30 match
+> as copies, 28 of them drafted, and 17 as returned records; none of
+> the 180 with a branch does yet.  The functions that no screen had
+> tried since the lifter's recent changes were screened again too, and
+> 7 more are drafted and match.  The gate refuses on every file the
+> record without its alignment (0 of 45), the slots and the entries
+> moved (0 of 7 each), the other controls (0 of 43), the flags without
+> `-frename-registers` (0 of 20) or without `-fno-strict-aliasing` (0
+> of 10), and the stores in the code's order (0 of 2).  **52 bodies are
 > promoted**, on the disc only.  The project has
-> **8,309 byte-exact bodies** on the disc, 772 of them matched in the
+> **8,361 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

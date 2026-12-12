@@ -1438,5 +1438,61 @@ class ChainTest(unittest.TestCase):
         self.assertIsNone(lift_bodies.first_toc_text(rows_of("blr")))
 
 
+class RecordCopyTest(unittest.TestCase):
+    COPY = "*(struct {fn}_ivec4 *)(v0 + 0x30) = *(struct {fn}_ivec4 const *)(p0 + 0x60);"
+
+    def copies(self, *texts):
+        _lifted, cs = codes(rows_of(*texts))
+        return [c for c in cs if self.COPY in c]
+
+    def test_a_pair_of_registers_is_a_record(self):
+        cs = self.copies("lwz r11,20(r3)", "ld r9,96(r3)", "ld r10,104(r3)",
+                         "std r9,48(r11)", "std r10,56(r11)", "blr")
+        self.assertTrue(cs)
+        self.assertIn("} __attribute__((aligned(16)));", cs[0])
+
+    def test_two_doublewords_apart_are_not(self):
+        # any two registers, a store between the loads
+        self.assertFalse(self.copies("lwz r11,20(r3)", "ld r0,96(r3)", "std r0,48(r11)",
+                                     "ld r9,104(r3)", "std r9,56(r11)", "blr"))
+        # off a multiple of 16
+        _lifted, cs = codes(rows_of("lwz r11,20(r3)", "ld r9,104(r3)", "ld r10,112(r3)",
+                                    "std r9,56(r11)", "std r10,64(r11)", "blr"))
+        self.assertTrue(cs)
+        self.assertFalse(any("ivec4" in c for c in cs))
+
+    def test_a_record_filled_at_the_hidden_argument_is_returned(self):
+        # clrldi r11,r3,32; ...; mr r3,r11: the address of the result
+        _lifted, cs = codes(rows_of("clrldi r11,r3,32", "ld r9,48(r4)", "ld r10,56(r4)",
+                                    "mr r3,r11", "std r9,0(r11)", "std r10,8(r11)", "blr"))
+        self.assertIn("struct {fn}_ivec4 {fn}(char *p1)\n{\n"
+                      "    return *(struct {fn}_ivec4 const *)(p1 + 0x30);\n}\n",
+                      [c.split("\n\n")[-1] for c in cs])
+        # the first argument used for anything else keeps its store
+        code = ("char *{fn}(char *p0, char *p1)\n{\n    *(int *)(p0 + 0x10) = 0;\n"
+                "    *(struct {fn}_ivec4 *)(p0 + 0x0) = *(struct {fn}_ivec4 const *)p1;\n"
+                "    return p0;\n}\n")
+        self.assertIsNone(ppu_lift.record_return(code))
+
+    def test_a_record_a_call_fills_on_the_stack_is_copied_whole(self):
+        a = 0x10000
+        # the callee fills a local of 16 bytes, which the code copies out
+        rows = [(0, "stdu r1,-160(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r31,152(r1)"),
+                (0, "std r0,176(r1)"), (0, "mr r31,r3"), (0, "addi r3,r1,112"),
+                (bl(a + 24, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "ld r9,112(r1)"),
+                (0, "ld r10,120(r1)"), (0, "std r9,48(r31)"), (0, "std r10,56(r31)"),
+                (0, "ld r0,176(r1)"), (0, "ld r31,152(r1)"), (0, "mtlr r0"),
+                (0, "addi r1,r1,160"), (BLR, "blr")]
+        _lifted, cs = codes(rows, a)
+        self.assertTrue(any("    struct {fn}_ivec4 l0;\n" in c and "{callee:10200}(&l0);" in c
+                            and "*(struct {fn}_ivec4 *)(p0 + 0x30) = l0;" in c for c in cs),
+                        cs[:1])
+
+    def test_a_doubleword_used_again_is_not(self):
+        self.assertFalse(self.copies("lwz r11,20(r3)", "ld r9,96(r3)", "ld r10,104(r3)",
+                                     "std r9,48(r11)", "std r10,56(r11)", "std r9,0(r3)",
+                                     "blr"))
+
+
 if __name__ == "__main__":
     unittest.main()

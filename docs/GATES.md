@@ -142,7 +142,7 @@ python tools/lift_bodies.py lift --cell <root> --docker <image> --class toc --cl
 python tools/lift_bodies.py drafts
 python tools/verify_bodies.py --disc-only --src work/lift/drafts --tsv work/lift/gate.tsv
 python tools/lift_bodies.py controls
-python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings|level>
+python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings|level|record>
 python tools/lift_bodies.py write
 ```
 
@@ -262,8 +262,10 @@ decides: `controls` writes the negative controls it must refuse on every
 file - for a function with branches, the relation of its first test,
 or of its loop's test, reversed too; for a function with strings, one
 character of a string changed, which leaves the code and the TOC entries
-as they are, so that only the comparison of the strings refuses it -
-and `write` turns only the drafts
+as they are, so that only the comparison of the strings refuses it;
+for a function that copies a record of 16 bytes whole, the record
+without its alignment on 16 ([COMPILER.md](COMPILER.md), a record
+copied whole) - and `write` turns only the drafts
 it matched into files of src/text, with their header and explanations
 ([`body_text.py`](../tools/body_text.py)), and the rows of the table of
 [src/README.md](../src/README.md).  The decoded instructions and the

@@ -640,3 +640,59 @@ makes this source fail the body or TOC comparison. The screen tries it
 on unmatched sources that add a constant to a global address. This
 qualifies the reproducing option for the measured body. The original
 flags for the translation unit are unknown.
+
+## A record copied whole
+
+A function that copies 16 bytes as one value, from 16 bytes aligned on
+16 to 16 bytes aligned on 16, has the compiler move them in two
+registers that follow each other: two `ld`, to `rN` and `rN+1`, then
+two `std` of the same registers.  GCC gives a record of 16 bytes the
+mode of a 128-bit integer (`TImode`) when it is aligned on 16 and no
+field of it is wider than four bytes, and a value of that mode lives in
+a pair of registers.  Two doublewords copied apart are two values of 64
+bits, which take any two registers (`r0` and another, in the cases
+measured), and the scheduler may put a store between the loads.
+
+### What differs
+
+The leaf at `0x4563F8` loads a pointer from its argument and copies 16
+bytes from offset `0x60` of the argument to offset `0x30` of the
+pointed object: `ld r9`, `ld r10`, `std r9`, `std r10`.  The same copy
+written as two `unsigned long long` fields gives `r0` and `r9`, or
+`r0` and `r11`, in either order; written as a struct of two
+`unsigned long long`, or of four floats without the alignment, or with
+an alignment of 8, it gives the same or four `lwz`.  A struct of four
+`float`, of four `unsigned int`, of four `int` or of 16 bytes, aligned
+on 16 and reached as a field of the structures the code points to,
+reproduces the 24 bytes.  Reached through `char *` arithmetic instead,
+the compiler first computes and extends each address (`addi`,
+`clrldi`), which the disc does not do.
+
+### In the lifter
+
+`ppu_lift.record_copies` finds the two loads and the two stores, in two
+registers that follow each other, from and to offsets that are multiples
+of 16, each doubleword used by its store alone, and makes them the copy
+of one `struct {fn}_ivec4` of four `unsigned int` aligned on 16.  The
+types of its fields are not known: any fields of four bytes or fewer
+give the same bytes.  The loads may read the stack: a callee that fills
+a local whose address it is handed leaves the record there, and the
+code copies it out as one value.  The function at `0x17118` hands
+`r1+112` to a callee and copies the 16 bytes there to offset `0x30` of
+its argument; a local `struct {fn}_ivec4` the call fills, then
+assigned, reproduces it.
+
+### A record returned
+
+A function that returns such a record receives, as a hidden first
+argument in `r3`, the address the caller receives it at; it stores the
+record there and returns the address.  The leaf at `0x16560` extends
+`r3` into `r11`, loads 16 bytes from offset `0x30` of its argument in
+`r4` into a pair of registers, copies `r11` back into `r3`, and stores
+the pair through `r11`.  `struct v f(struct s *p) { return p->f_30; }`
+reproduces the 28 bytes; the same copy through a pointer the function
+takes and returns (`struct v *f(struct v *r, struct s *p)`) extends and
+copies the address in the other order, and without the return it does
+not copy it at all.  `ppu_lift.record_return` gives, for the code that
+fills a record at its first argument last and returns that argument, the
+function that returns the record.
