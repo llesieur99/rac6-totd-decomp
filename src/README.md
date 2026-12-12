@@ -7033,7 +7033,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_26F40.c`](text/sub_26F40.c) | an accessor | `0x26F40` | - | 32 | **byte-exact on the disc** |
 | [`text/sub_279B8.c`](text/sub_279B8.c) | a wrapper | `0x279B8` | - | 64 | **byte-exact on the disc** |
 | [`text/sub_36C60.c`](text/sub_36C60.c) | an accessor | `0x36C60` | - | 32 | **byte-exact on the disc** |
-| [`text/sub_69898.c`](text/sub_69898.c) | an accessor | `0x69898` | - | 20 | **byte-exact on the disc** |
 | [`text/sub_1F0D60.c`](text/sub_1F0D60.c) | an accessor | `0x1F0D60` | - | 20 | **byte-exact on the disc** |
 | [`text/sub_246660.c`](text/sub_246660.c) | an accessor | `0x246660` | - | 16 | **byte-exact on the disc** |
 | [`text/sub_2773C0.c`](text/sub_2773C0.c) | a setter | `0x2773C0` | - | 20 | **byte-exact on the disc** |
@@ -7069,14 +7068,14 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_6E0D48.c`](text/sub_6E0D48.c) | an accessor | `0x6E0D48` | - | 28 | **byte-exact on the disc** |
 | [`text/sub_6E2884.c`](text/sub_6E2884.c) | an accessor | `0x6E2884` | - | 24 | **byte-exact on the disc** |
 
-**8,539 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,538 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,767 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 7,766 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

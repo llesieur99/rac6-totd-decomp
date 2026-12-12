@@ -25,6 +25,15 @@ class CountTest(unittest.TestCase):
         self.assertEqual(numbers, {"disc_bodies": 2, "disc_bytes": 20,
                                    "package_bodies": 1, "package_bytes": 8})
 
+    def test_a_range_has_one_owner(self):
+        # the same address in two files, and an extent inside another's
+        items = [claim("a.c", 8, disc=0x1000), claim("unit_1000.c", 16, disc=0x1000),
+                 claim("c.c", 4, disc=0x1008), claim("d.c", 4, disc=0x1010)]
+        self.assertEqual(progress.overlaps(items),
+                         ["unit_1000.c: 0x1000 is inside the extent a.c claims",
+                          "c.c: 0x1008 is inside the extent unit_1000.c claims"])
+        self.assertEqual(progress.overlaps(items[2:]), [])
+
     def test_the_report_covers_the_catalogue(self):
         # the catalogue starts at 0x1000, 0x1010 and 0x1030; the text ends at
         # 0x1040.  a.c is accepted at 0x1010 (8 bytes, then padding), b.c at

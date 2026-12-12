@@ -76,7 +76,20 @@ def claims(src: str = vb.SRC) -> tuple[list[vb.Claim], dict[str, set[str]], list
         if SOURCE_LINE.search(text.partition("*/")[0]):
             kind.add("sibling")
         kinds[name] = kind
-    return out, kinds, problems
+    return out, kinds, problems + overlaps(out)
+
+
+def overlaps(items: list[vb.Claim]) -> list[str]:
+    """A problem for each claim whose extent on the disc starts inside an
+    earlier one's: a range has one owner (AGENTS.md, rule 1), and a body
+    claimed twice would be counted twice."""
+    out, end, owner = [], -1, None
+    for start, stop, name in sorted((c.disc, c.disc + c.size, c.file) for c in items):
+        if start < end:
+            out.append("%s: 0x%X is inside the extent %s claims" % (name, start, owner))
+        if stop > end:
+            end, owner = stop, name
+    return out
 
 
 BLOCK = 0x10000  # the unclaimed functions are grouped by 64 KB of the text segment

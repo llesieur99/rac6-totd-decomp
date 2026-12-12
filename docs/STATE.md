@@ -880,9 +880,11 @@
 > element reached through a pointer, the strings moved, a callee or a
 > field moved by four bytes, at `-O2` for a file at `-O1`, and the flags
 > without `-frename-registers` or `-mminimal-toc`.  The unit chain joins
-> three files of two functions each, four of them new.  **43 bodies are
-> promoted**, on the disc only.
-> The project has **8,539 byte-exact bodies** on the disc, 772 of them
+> three files of two functions each, four of them new, one of them among
+> the 39.  **42 bodies are promoted**, on the disc only.  `progress.py`
+> now refuses an extent on the disc that starts inside another file's:
+> a body claimed by two files was counted twice.
+> The project has **8,538 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
