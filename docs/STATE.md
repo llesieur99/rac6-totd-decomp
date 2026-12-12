@@ -572,8 +572,26 @@
 > the gate refuses each control of the two files on one function at
 > least: the slot, the entries and without `-frename-registers` (both
 > files each), the test reversed and without `-fno-strict-aliasing` (the
-> one file with each).  The project has
-> **7,602 byte-exact bodies** on the disc, 772 of them matched in the
+> one file with each).  The project had 7,602 bodies on the disc then.
+>
+> **The empty construction of static objects** (11 December 2026): GCC
+> writes two functions for a C++ file that defines objects with a
+> constructor, a routine that constructs them when its arguments are 1
+> and `0xFFFF`, and a function that runs it at start-up, which hands it
+> those values and jumps to it.  On the disc, 15 routines are a lone
+> return whose caller still jumps to them.  Written in C, as the other
+> pairs are, the call is dropped: the compiler finds the routine without
+> effect.  An array of objects whose constructor is empty keeps it - the
+> routine loops over the array when the compiler decides on the call, and
+> the loop is removed after - and a single object does not.
+> [`static_objects.py`](../tools/static_objects.py) finds the pairs on the
+> disc and writes each as a C++ file that claims both functions by their
+> GCC symbols; the gate matches the 30 functions and refuses each file
+> with a single object instead of the array (its caller is then a lone
+> return).  **15 bodies are promoted**, on the disc only; the 15 routines,
+> claimed alone before as empty C functions, move into the new files.
+> The project has
+> **7,617 byte-exact bodies** on the disc, 772 of them matched in the
 > package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

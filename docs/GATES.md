@@ -313,6 +313,27 @@ the same file without `-frename-registers`, `-fno-strict-aliasing`,
 `-ffast-math` or `-mminimal-toc` when it has them; `write` writes only the files the gate matched whose controls it
 refused, and lists in `replaced.json` the files their functions leave.
 
+A C++ file that defines objects with a constructor has two functions
+GCC writes for it: a routine that constructs them when its arguments are
+1 and `0xFFFF`, and a function that runs it at start-up, which hands it
+those values and jumps to it.  When the routine is a lone return, the
+pair written in C does not give the bytes - the compiler finds the
+routine without effect and drops the call - and an array of objects
+whose constructor is empty does:
+
+```sh
+python tools/static_objects.py drafts
+python tools/verify_bodies.py --disc-only --src work/static/drafts --tsv work/static/drafts.tsv
+python tools/verify_bodies.py --disc-only --src work/static/controls/single --tsv work/static/controls/single.tsv
+python tools/static_objects.py write
+```
+
+[`static_objects.py`](../tools/static_objects.py) finds the pairs on the
+disc and writes each as a C++ file that claims both functions by their
+GCC symbols; its control is the same file with a single object, whose
+call the compiler drops.  A routine src/text claims alone joins its file,
+which `replaced.json` lists.
+
 The project holds two builds of the game - the disc, which is the target,
 and the package, the first target (see [TARGET.md](TARGET.md)).  An
 accepted body passes the body gate **in both**, at its address in each,
