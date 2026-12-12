@@ -182,6 +182,107 @@ def handed_on(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
+def is_float(t: str) -> bool:
+    return t.strip() in ("float", "double")
+
+
+def calls(syntax: str, names: set[str]) -> list[tuple[str, int, int]]:
+    """(name, start of the arguments, their end) of each call in `syntax`
+    to one of `names`, its parentheses balanced."""
+    out = []
+    for m in re.finditer(r"\b(\w+)\s*\(", syntax):
+        if m.group(1) not in names:
+            continue
+        depth, i = 1, m.end()
+        while i < len(syntax) and depth:
+            depth += {"(": 1, ")": -1}.get(syntax[i], 0)
+            i += 1
+        if depth == 0:
+            out.append((m.group(1), m.end(), i - 1))
+    return out
+
+
+def register_of(proto: list[tuple[str, str]], k: int) -> str:
+    """The name the lifter gives the register of a routine's parameter k:
+    `p<n>` for the n-th doubleword (r3 on), `f<j>` for the j-th float."""
+    if is_float(proto[k][0]):
+        return "f%d" % sum(1 for t, _ in proto[:k] if is_float(t))
+    return "p%d" % k
+
+
+def filled(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with each call to a routine of the file handing it every
+    parameter it reads.  A register the routine reads and the caller does
+    not set before the call holds the caller's own parameter, unchanged:
+    the caller's chain saw no argument there, or a float it handed in its
+    place, and the call now names the parameter; the caller's prototype
+    takes it when it had not, at its register's place."""
+    protos = {n: params(definition(n, c)) for n, c in members}
+    out = []
+    for name, code in members:
+        own = definition(name, code)
+        head, _, body = code.partition(own)
+        mine = params(own)
+        names = {pn for _t, pn in mine}
+        kinds = {pn: t for t, pn in mine}
+        need: dict[str, str] = {}
+        dropped: set[str] = set()
+        edits = []
+        syntax = body_text.outside_literals(body)
+        for callee, start, end in calls(syntax, set(protos) - {name}):
+            want = protos[callee]
+            args = body_text.call_args(body[start:end]) if body[start:end].strip() else []
+            if len(args) > len(want):
+                continue
+            new = []
+            for k, (t, _pn) in enumerate(want):
+                given = args[k].strip() if k < len(args) else None
+                reg = register_of(want, k)
+                if given is not None and not (is_float(kinds.get(given, ""))
+                                              and not is_float(t)):
+                    new.append(given)
+                    continue
+                if given is not None:
+                    dropped.add(given)
+                new.append(reg)
+                if reg not in names:
+                    need[reg] = t
+            if new != [a.strip() for a in args]:
+                edits.append((start, end, ", ".join(new)))
+        if not edits:
+            out.append((name, code))
+            continue
+        layout = list(mine)
+        for reg, t in sorted(need.items(), key=lambda kv: (kv[0][0] == "f", int(kv[0][1:]))):
+            if reg.startswith("p"):
+                k = int(reg[1:])
+                if any(is_float(x) for x, _ in layout) or len(layout) > k:
+                    break
+                while len(layout) < k:
+                    layout.append(("int", "p%d" % len(layout)))
+                layout.append((t, reg))
+            else:
+                if sum(1 for x, _ in layout if is_float(x)) != int(reg[1:]):
+                    break
+                layout.append((t, reg))
+        else:
+            for start, end, new in sorted(edits, reverse=True):
+                body = body[:start] + new + body[end:]
+            # a float the chain handed in place of a register, last of the
+            # parameters and read nowhere now, leaves the prototype
+            rest = body_text.outside_literals(body)
+            while layout and layout[-1][1] in dropped and \
+                    not re.search(r"\b%s\b" % layout[-1][1], rest):
+                layout.pop()
+            inner = ", ".join("%s%s%s" % (t, "" if t.endswith("*") else " ", pn)
+                              for t, pn in layout) or "void"
+            proto = own[:own.index("(") + 1] + inner + ")"
+            out.append((name, head + proto + body))
+            continue
+        out.append((name, code))
+    return out
+
+
 def ignored(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """The codes with a routine of the file that a caller hands more
     arguments than the routine's own code reads taking them all: its
@@ -224,13 +325,26 @@ def compose(members: list[tuple[str, str]]) -> str:
     of another file declared once, the routines of the file declared from
     their definitions - without the hidden attribute: they are defined
     here -, then the functions."""
-    members = handed_on(ignored(members))
+    members = handed_on(filled(ignored(members)))
     names = {n for n, _ in members}
     fwd, decls, bodies = [], [], []
 
+    def statements(code: str) -> list[str]:
+        """The lines of a code, a declaration folded over several lines
+        joined into one item."""
+        lines, out, i = code.strip("\n").splitlines(), [], 0
+        while i < len(lines):
+            j = i
+            if lines[i].startswith("extern "):
+                while j + 1 < len(lines) and not lines[j].rstrip().endswith(";"):
+                    j += 1
+            out.append("\n".join(lines[i:j + 1]))
+            i = j + 1
+        return out
+
     def kept(code: str) -> list[str]:
         out = []
-        for line in code.strip("\n").splitlines():
+        for line in statements(code):
             callee = re.match(r"extern [^;(]*?\b(\w+)\s*\(", line)
             if callee and callee.group(1) in names:
                 continue
@@ -804,9 +918,12 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                "held others too, whose calls to these do not show it.  The order of the "
                "functions in it is their order on the disc.")
     pairs = [(m.name, m.code) for m in members]
-    widened = [n for (n, c), (_n, c2) in zip(pairs, ignored(pairs))
+    wide = ignored(pairs)
+    widened = [n for (n, c), (_n, c2) in zip(pairs, wide)
                if definition(n, c) != definition(n, c2)]
-    handed = [n for (n, c), (_n, c2) in zip(pairs, handed_on(pairs))
+    full = filled(wide)
+    named = [n for (n, c), (_n, c2) in zip(wide, full) if c != c2]
+    handed = [n for (n, c), (_n, c2) in zip(full, handed_on(full))
               if definition(n, c) != definition(n, c2)]
     hyp.append("The types and the prototypes.  The widths of the loads and stores are the "
                "code's, and a pointer and a 32-bit integer often give the same bytes; the "
@@ -819,7 +936,11 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                   "%s - takes them all: a parameter the code does not read changes none of "
                   "its bytes, and C does not let a call hand more arguments than the "
                   "definition takes." % body_text.listed(["`%s`" % n for n in widened])
-                  if widened else ""))
+                  if widened else "")
+               + ("  A register a routine of the file reads and its caller does not set "
+                  "before the call holds the caller's own parameter, unchanged: the calls "
+                  "of %s name it, and the caller takes it when its own chain had not seen "
+                  "it." % body_text.listed(["`%s`" % n for n in named]) if named else ""))
     hyp.append("The names.  Each is an alias: it says the place on the disc, the target, "
                "where the function was found.")
     lines += [" *", " * What is still a hypothesis", " * --------------------------",

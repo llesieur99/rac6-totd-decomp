@@ -303,7 +303,10 @@ function src/text claims alone joins the group with its code, and its
 file is replaced.  A parameter a function hands unchanged to a routine
 of the file takes the type of the routine's parameter: the function's
 own chain did not see it, and a pointer handed on as an integer would be
-extended at the call.  The functions of a file share its flags: the group is
+extended at the call.  A register a routine of the file reads and the
+function does not set before the call holds the function's own
+parameter, unchanged: the call names it, and the function takes it
+when its own chain had not seen it.  The functions of a file share its flags: the group is
 drafted with each set of flags its functions were matched with, and
 `pick` keeps the first under which the gate matches every function.
 The controls are those of the lifter's chain - the first test's

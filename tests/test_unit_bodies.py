@@ -112,6 +112,45 @@ class Compose(unittest.TestCase):
         self.assertEqual(dict(ub.ignored([("sub_3000", one), ("sub_3008", caller)]))["sub_3000"],
                          one)
 
+    def test_a_register_the_caller_does_not_set_holds_its_parameter(self):
+        routine = ("void sub_1000(char *p0, int p1, int p2)\n{\n"
+                   "    *(int *)(p0 + 4) = p2;\n}\n")
+        caller = ("extern void sub_1000(char *)" + ppu_lift.HIDDEN + ";\n\n"
+                  "void sub_1040(char *p0)\n{\n    sub_1000(p0);\n}\n")
+        code = dict(ub.filled([("sub_1000", routine), ("sub_1040", caller)]))["sub_1040"]
+        self.assertIn("void sub_1040(char *p0, int p1, int p2)\n{", code)
+        self.assertIn("    sub_1000(p0, p1, p2);", code)
+        # a call that hands no argument names the parameter in r3
+        bare = caller.replace("sub_1000(p0);", "sub_1000();")
+        code = dict(ub.filled([("sub_1000", routine), ("sub_1040", bare)]))["sub_1040"]
+        self.assertIn("    sub_1000(p0, p1, p2);", code)
+
+    def test_a_float_handed_in_place_of_a_register_gives_way(self):
+        routine = "void sub_1000(char *p0)\n{\n    *(int *)p0 = 0;\n}\n"
+        caller = ("extern void sub_1000(float)" + ppu_lift.HIDDEN + ";\n\n"
+                  "void sub_1040(char *p0, char *p1, float f0)\n{\n"
+                  "    *(int *)p1 = 0;\n    sub_1000(f0);\n}\n")
+        code = dict(ub.filled([("sub_1000", routine), ("sub_1040", caller)]))["sub_1040"]
+        self.assertIn("void sub_1040(char *p0, char *p1)\n{", code)
+        self.assertIn("    sub_1000(p0);", code)
+        # a float the routine takes is the caller's float register
+        routine = "void sub_1000(char *p0, float f0)\n{\n}\n"
+        caller = "void sub_1040(int p0)\n{\n    sub_1000((char *)(p0 - 48));\n}\n"
+        code = dict(ub.filled([("sub_1000", routine), ("sub_1040", caller)]))["sub_1040"]
+        self.assertIn("void sub_1040(int p0, float f0)\n{", code)
+        self.assertIn("sub_1000((char *)(p0 - 48), f0);", code)
+
+    def test_a_declaration_over_several_lines_stays_whole(self):
+        one = ("extern unsigned long long sub_9000(unsigned int,\n"
+               "                                   int);\n\n"
+               "void sub_1000(char *p0)\n{\n    sub_9000(1, 2);\n}\n")
+        two = "extern char g_10000000[];\n\nvoid sub_1040(char *p0)\n{\n    sub_1000(p0);\n}\n"
+        text = ub.compose([("sub_1000", one), ("sub_1040", two)])
+        head = text.split("\n\n")[0]
+        self.assertIn("extern unsigned long long sub_9000(unsigned int,\n"
+                      "                                   int);", head)
+        self.assertIn("extern char g_10000000[];", head)
+
     def test_no_definition(self):
         with self.assertRaises(ValueError):
             ub.definition("sub_9", "extern void sub_9(void);\n")
