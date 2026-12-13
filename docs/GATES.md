@@ -162,7 +162,10 @@ basic blocks, lifts each path from the entry to a return (up to 32, and
 function only when every block does the same on every path through it,
 and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a
-value the paths return after they meet.  Where the paths that meet at a
+value the paths return after they meet.  When that writes no variant,
+a test that sets the register a value is returned in - `li r3,-1`
+before a branch to the return - is written as an `if` of its own,
+which keeps each value on its side.  Where the paths that meet at a
 block disagree on a value it reads - a stored value or its address, a
 side of a test, an argument of a call, the address of a load -, the
 block reads a variable, which each path sets at the end of the last
@@ -340,7 +343,22 @@ function does not set before the call holds the function's own
 parameter, unchanged: the call names it, and the function takes it
 when its own chain had not seen it.  A routine a caller hands more
 arguments than its code reads takes them all, each parameter it reads
-keeping its register.  The functions of a file share its flags: the
+keeping its register.  A pointer parameter of a routine takes the type
+its callers all give it when the routine reads it only through a cast,
+as bytes - the routine then converts it, `(char *)p0` - or as the one
+field of a structure, which is then the object it points at: the
+address of a local converted to another pointer type at the call is
+extended again, `clrldi` or `rlwinm`, and the disc's calls are not.  A
+routine whose result is a 32-bit integer and that every caller of the
+file takes as a pointer returns `void *`: the integer converted to a
+pointer in the caller is tested as the integer, and the compiler lays
+out the branch on it otherwise.  A structure a prototype of the file
+names is declared before the prototypes, so that a parameter passed by
+value may be of it.  A string the code hands over is a literal of the
+file, as in the lifter's chain: the gate places the file's read-only
+data at the first string and compares it, or, with the TOC entries
+placed each at its slot, each string at the address its entry holds.
+The functions of a file share its flags: the
 group is drafted with each set of flags its functions were matched
 with, in `f<k>/`, and with each of them plus `-fno-unit-at-a-time`, in
 `u<k>/` ([COMPILER.md](COMPILER.md#the-functions-of-a-file-one-after-the-other));

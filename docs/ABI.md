@@ -350,6 +350,13 @@ free - the first ones, or the last ones - or after them, and the gate
 decides.  An integer register that only holds a value a float argument
 is computed from is no argument.
 
+A float register the code wrote for its own use - the value it converts
+to an integer through the stack, say - still holds that value at the
+next call, and reads as one of its arguments.  A callee has one
+prototype: where two calls of it pass on different numbers of floats,
+the lifter also lets the call with more pass on fewer, down to the
+number the other passes on, so that the two agree.
+
 ## A routine's arity
 
 At a call, the registers `r3` to `r10` hold what the caller last wrote

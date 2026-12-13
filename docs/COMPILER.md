@@ -653,6 +653,26 @@ both builds. The screen tries this tuning for unmatched functions that
 read a condition field. The measurement establishes a reproducing option.
 The options used for the original translation units are unknown.
 
+## A word as a truth value
+
+A word converted to a truth value takes four instructions and no
+branch: `srawi s,x,31`, `xor t,s,x`, `subf u,t,s` and the top bit of
+`u` - the sign of minus the absolute value of `x`, set unless `x` is
+zero.  244 open functions of the disc have the sequence, outside the
+other compiler's range.  Which source gives it depends on where the
+value goes, measured on the compiler, each function alone in a file:
+
+| Source | Code |
+|---|---|
+| `return x != 0;` | a compare and a branch |
+| `return (_Bool)x;` | the four instructions |
+| `p->b = x != 0;` | the four instructions |
+| `p->b = (_Bool)x;` | a compare, two stores and a branch |
+| `y + (x != 0)`, `k(x != 0)` | the four instructions, and so with `(_Bool)x` |
+
+The lifter reads the four instructions as `x != 0`, and writes a
+returned one as `(_Bool)x`.
+
 ## Global addresses with an offset
 
 The leaf at `0x599AE0` writes fields reached from one global.

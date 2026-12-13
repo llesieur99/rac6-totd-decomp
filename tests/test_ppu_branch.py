@@ -231,6 +231,25 @@ class BlocksTest(unittest.TestCase):
                       "        x0 = (p1 | 0x10000);\n    }\n", code)
         self.assertIn("= x0;", code)
 
+    def test_a_test_that_sets_the_value_returned(self):
+        # a compare: 1 when greater, -1 when less, else 0; the second test
+        # sets r3 first, so joined to the first one its side would return
+        # two values: it stays a test of its own
+        rows = program("lwz r9,8(r4)",
+                       "li r3,1",
+                       "lwz r0,8(r5)",
+                       "cmplw cr7,r9,r0",
+                       ("bgt cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, CR7_GT)),
+                       "li r3,-1",
+                       ("blt cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, 4 * 7)),
+                       "li r3,0",
+                       "extsw r3,r3",
+                       "blr")
+        fn, found = codes(rows)
+        self.assertIsNotNone(fn.unjoined)
+        self.assertTrue(any("return -1;" in c and "return 1;" in c and "return 0;" in c
+                            for c in found))
+
     def test_a_load_through_a_variable(self):
         # the paths load from addresses they disagree on, after they meet:
         # one load, through the variable; the store reads that load

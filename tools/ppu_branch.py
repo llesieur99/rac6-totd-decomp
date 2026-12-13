@@ -831,6 +831,7 @@ class Function:
                     self.skips[skip] = (loop, p, blk.succ.index(b), chain)
                 break
         self.blocks = outer
+        self.row_text = [t for _w, t in rows]
         live = reachable(outer, self.entry)
         self.ipdom = postdominators(outer, live)
         self.preds = preds_of(outer, live)
@@ -904,13 +905,25 @@ class Function:
         self.written = set()
         for _w, _e, _r, w in self.ends:
             self.written |= w
+        self.items, self.joined = self.structures(False)
+        # the same code with no test that writes a return register joined
+        # to the test before it (sets_return), or None when it is the same
+        self.unjoined = self.structures(True)
+        if self.unjoined == (self.items, self.joined):
+            self.unjoined = None
+
+    def structures(self, apart: bool) -> tuple:
+        """(the items, the items with a variable for a value the paths that
+        meet before a return disagree on, or None when they never do);
+        with `apart`, a test that writes a return register is not joined
+        to the test before it."""
+        self.apart = apart
         self.phi_tails: set[int] = set()
         top = {OUTER: True} if self.loops else {}
-        self.items = self.structure(self.entry, EXIT, dict(top), True)
-        # the same code with a variable for a value the paths that meet
-        # before a return disagree on, or None when they never do
-        self.joined = self.structure(self.entry, EXIT, dict(top), False) if self.phi_tails \
+        items = self.structure(self.entry, EXIT, dict(top), True)
+        joined = self.structure(self.entry, EXIT, dict(top), False) if self.phi_tails \
             else None
+        return items, joined
 
     def take(self, lifted: ppu_lift.Lifted, p: dict) -> None:
         """Keep what a path's lifting finds: the TOC slots, the calls, the
@@ -1379,6 +1392,20 @@ class Function:
             return False
         return all(e[0] in ("load", "cond") for e in self.events.get(b, []))
 
+    def sets_return(self, b: int) -> bool:
+        """Whether the block writes a register a value is returned in,
+        `r3` or `f1`: `li r3,-1` before a test that branches to the
+        return.  Joined to the test before it, the paths of one side of
+        the condition may return two values; a test of its own keeps
+        each value on its side."""
+        for i in self.blocks[b].rows:
+            mn, _, ops = self.row_text[i].split("#")[0].strip().partition(" ")
+            if mn.startswith(("cmp", "fcmp", "b", "st", "mt", "dc", "?")):
+                continue
+            if ops.split(",")[0].strip() in ("r3", "f1"):
+                return True
+        return False
+
     def compound(self, b: int) -> tuple[list, int, int]:
         """The condition that starts at block b: ([(block, sense)], the
         block it goes to when one of the terms holds, the block it goes
@@ -1388,7 +1415,8 @@ class Function:
         no, yes = self.blocks[b].succ
         best = ([(b, True)], yes, no)
         for terms, yes, no in (([(b, True)], yes, no), ([(b, False)], no, yes)):
-            while self.tests(no) and self.preds[no] == [terms[-1][0]]:
+            while self.tests(no) and self.preds[no] == [terms[-1][0]] \
+                    and not (self.apart and self.sets_return(no)):
                 c = no
                 fall, taken = self.blocks[c].succ
                 if taken == yes:
@@ -2653,6 +2681,12 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
         KEYED.clear()
     try:
         found = ppu_lift.with_record_returns(variants(fn, orders))
+        if not found and fn.unjoined is not None:
+            # none with the tests joined: each test that writes a return
+            # register on its own
+            fn.items, fn.joined = fn.unjoined
+            KEYED.clear()
+            found = ppu_lift.with_record_returns(variants(fn, orders))
         if orders:
             found = [v for v in found if "|order:" in v[0]]
         return fn, found

@@ -376,18 +376,33 @@ def shared_objects(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return [tuple(x) for x in codes]
 
 
+# a use of a variable as a place: assigned, stepped, indexed or addressed
+PLACE = r"\b%s\s*(?:\[|\+\+|--|[-+*/|&^]?=(?!=)|->)|(?:&|\+\+|--)\s*%s\b"
 EXTERN_CALL = re.compile(r"^extern [^;(]*?\b(\w+)\s*\(([^)]*)\)[^;]*;", re.M)
 # a parameter read through a cast to a pointer type
 CAST_USE = r"\([^()]*\*\s*\)\s*%s\b"
 
 
+def sole_field(code: str, t: str) -> str | None:
+    """The type of the one field of the structure `t` points at, when the
+    code declares it with that field alone, at offset 0, of a scalar type;
+    else None."""
+    found = re.fullmatch(r"struct (\w+) \*", " ".join(t.split()))
+    fields = struct_fields(code, found.group(1)) if found else None
+    if not fields or list(fields) != [0]:
+        return None
+    ty, member = fields[0]
+    return ty if member == "f_0" and size_of(ty) and not ty.endswith("*") else None
+
+
 def viewed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """The codes with a routine's pointer parameter of the pointer type
     its callers' declarations give it, when they all give the same one
-    and the routine reads the parameter only through a cast.  A pointer
-    converted to another pointer type at the call costs instructions -
-    the compiler extends it again - where a caller that hands its
-    pointer over as the routine takes it has none."""
+    and the routine reads the parameter only through a cast - or only as
+    the one field of a structure, which is then the object it points at.
+    A pointer converted to another pointer type at the call costs
+    instructions - the compiler extends it again - where a caller that
+    hands its pointer over as the routine takes it has none."""
     protos = {n: definition(n, c) for n, c in members}
     given: dict[str, dict[int, set[str]]] = collections.defaultdict(
         lambda: collections.defaultdict(set))
@@ -411,12 +426,77 @@ def viewed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
                     and view != " ".join(t.split()) \
                     and uses and uses == len(re.findall(CAST_USE % pn, body)):
                 t, changed = view, True
+            elif view and view.endswith("*") and uses \
+                    and sole_field(code, t) == view[:-1].strip() \
+                    and uses == len(re.findall(r"\b%s->f_0\b" % pn, body)):
+                # the field read is the object: (*p), its own value
+                body = re.sub(r"\b%s->f_0\b(\s*(?:\+\+|--|\[|\.|->))?" % pn,
+                              lambda m: ("(*%s)%s" % (pn, m.group(1)) if m.group(1)
+                                         else "*" + pn), body)
+                # the structure, named nowhere else, leaves the code
+                tag = re.fullmatch(r"struct (\w+) \*", " ".join(t.split())).group(1)
+                rest = re.sub(r"^struct %s \{\n.*?^\};\n\n?" % tag, "", head, flags=re.M | re.S)
+                rest = re.sub(r"^struct %s;\n" % tag, "", rest, flags=re.M)
+                if not re.search(r"\bstruct %s\b" % tag, rest + body):
+                    head = rest
+                t, changed = view, True
+            elif view and view.endswith("*") and " ".join(t.split()) == "char *" and uses \
+                    and not re.search(PLACE % (pn, pn), body):
+                # read as bytes: the routine converts the pointer, not its callers
+                body = re.sub(r"\b%s\b" % pn, "(char *)" + pn, body)
+                t, changed = view, True
             layout.append((t, pn))
         if changed:
             inner = ", ".join("%s%s%s" % (t, "" if t.endswith("*") else " ", pn)
                               for t, pn in layout)
             code = head + own[:own.index("(") + 1] + inner + ")" + body
         out.append((name, code))
+    return out
+
+
+EXTERN_RESULT = re.compile(r"^extern ([^;(]*?)\b(\w+)\s*\(", re.M)
+
+
+def returns(body: str) -> list[tuple[int, int]]:
+    """Where the expression of each `return` of a code is: (start, end)."""
+    syntax = body_text.outside_literals(body)
+    out = []
+    for found in re.finditer(r"\breturn\b\s*", syntax):
+        depth, k = 0, found.end()
+        while k < len(syntax) and not (syntax[k] == ";" and depth == 0):
+            depth += {"(": 1, ")": -1}.get(syntax[k], 0)
+            k += 1
+        out.append((found.end(), k))
+    return out
+
+
+def pointed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a routine whose result is an integer of 32 bits,
+    and that every caller of the file declares as returning a pointer,
+    returning `void *`: its chain saw no use of the value, its callers
+    did.  A pointer's value converted from an integer in each caller
+    is compared as the integer, and the compiler lays out the branch
+    on it otherwise than on a pointer."""
+    protos = {n: definition(n, c) for n, c in members}
+    results: dict[str, set[str]] = collections.defaultdict(set)
+    for name, code in members:
+        for found in EXTERN_RESULT.finditer(code):
+            if found.group(2) in protos and found.group(2) != name:
+                results[found.group(2)].add(" ".join(found.group(1).split()))
+    out = []
+    for name, code in members:
+        own = protos[name]
+        result = " ".join(own[:own.index(name)].split())
+        if result not in ("int", "unsigned int") or not results.get(name) or \
+                not all(r.endswith("*") for r in results[name]):
+            out.append((name, code))
+            continue
+        head, _, body = code.partition(own)
+        for start, end in sorted(returns(body), reverse=True):
+            expr = body[start:end].strip()
+            if expr and expr != "0":
+                body = body[:start] + "(void *)(%s)" % expr + body[end:]
+        out.append((name, head + "void *" + own[own.index(name):] + body))
     return out
 
 
@@ -490,7 +570,7 @@ def compose(members: list[tuple[str, str]]) -> str:
     of another file declared once, the routines of the file declared from
     their definitions - without the hidden attribute: they are defined
     here -, then the functions."""
-    members = handed_on(filled(ignored(viewed(shared_objects(members)))))
+    members = handed_on(filled(ignored(pointed(viewed(shared_objects(members))))))
     names = {n for n, _ in members}
     fwd, decls, bodies = [], [], []
 
@@ -531,6 +611,13 @@ def compose(members: list[tuple[str, str]]) -> str:
         body = [x for x in lines if x not in decls]
         bodies.append("\n".join(body).strip("\n"))
     protos = [definition(n, c) + ";" for n, c in members]
+    # a routine's prototype comes before the structures of the codes: each
+    # it names is declared first - a parameter may then be of a structure
+    # not yet complete, the prototype being no definition
+    for proto in protos:
+        for tag in re.findall(r"\bstruct (\w+)", proto):
+            if "struct %s;" % tag not in fwd:
+                fwd.append("struct %s;" % tag)
     head = "\n".join(fwd + decls + protos)
     return head + "\n\n" + "\n\n".join(bodies) + "\n"
 
@@ -540,7 +627,7 @@ class Member:
     """One function of a group: from a chain's match or from a file of
     src/text, whose text says what the function does (`does`)."""
     FIELDS = ("address", "name", "code", "size", "flags", "toc", "slots", "callees",
-              "globals", "file", "match", "padding", "does", "file_toc")
+              "globals", "file", "match", "padding", "does", "file_toc", "literals")
 
     def __init__(self, address: int, name: str, code: str, size: int, flags: str,
                  toc: int | None, slots: list[int], callees: list[tuple[str, int]],
@@ -551,6 +638,7 @@ class Member:
         self.callees, self.globals, self.file, self.match = callees, globs, file, match
         self.padding, self.does = padding, does
         self.file_toc = None    # the start of the file's own TOC it reads
+        self.literals = {}      # its string literals: address -> text
 
     def to_json(self) -> dict:
         return {k: getattr(self, k) for k in self.FIELDS}
@@ -561,6 +649,7 @@ class Member:
                 d["slots"], [tuple(c) for c in d["callees"]], d["globals"])
         m.file, m.match, m.padding, m.does = d["file"], d["match"], d["padding"], d["does"]
         m.file_toc = d.get("file_toc")
+        m.literals = {int(g): t for g, t in d.get("literals", {}).items()}
         return m
 
 
@@ -633,6 +722,15 @@ class Inputs:
         code = m["code"].replace("{fn}", name)
         code = re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: self.alias(int(x.group(1), 16)), code)
         globs = sorted({int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", code)})
+        # a string the code hands over is a literal of the file (lift_bodies)
+        texts = {g: lb.literal(self.elf, g) for g in globs
+                 if not any(lo <= g < hi for lo, hi in self.writable)}
+        texts = {g: t for g, t in texts.items() if t is not None}
+        if texts:
+            code = lb.with_literals(code, texts)
+            if code is None:
+                return None, "a reference outside a single string literal"
+            globs = [g for g in globs if g not in texts]
         if any(not any(lo <= g < hi for lo, hi in self.writable) for g in globs):
             return None, "an address outside the writable data segment"
         pad = lb.padding(m, self.dis["%X" % a], a, self.sizes[a], self.elf)
@@ -642,6 +740,7 @@ class Inputs:
         member = Member(a, name, code, self.sizes[a] + pad, m["flags"], m["toc"], m["slots"],
                         callees, globs, match=m, padding=pad)
         member.file_toc = m.get("file_toc")
+        member.literals = {g: t.decode() for g, t in texts.items()}
         return member, ""
 
     def read_slots(self, a: int, size: int, toc: int) -> list[int]:
@@ -729,6 +828,8 @@ def draft_text(members: list[Member], flags: str) -> str:
         lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, x))
     for g in sorted({g for m in members for g in m.globals}):
         lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    if file_strings(members) is not None:
+        lines.append(" * Strings  : 0x%08X (disc)" % file_strings(members))
     start = file_toc_start(members)
     if start is not None:
         lines.append(" * File TOC : 0x%08X (disc)" % start)
@@ -740,6 +841,20 @@ def file_toc(members: list[Member]) -> tuple[int | None, list[int]]:
     slots = sorted({s for m in members for s in m.slots})
     toc = next((m.toc for m in members if m.slots), None)
     return toc, slots
+
+
+def file_literals(members: list[Member]) -> list[int]:
+    """The addresses of the file's string literals."""
+    return sorted({g for m in members for g in m.literals})
+
+
+def file_strings(members: list[Member]) -> int | None:
+    """Where the file's string literals start - the gate places its
+    read-only data there and compares it -, or None when it has none, or
+    when its TOC entries are placed each at its slot: then each string is
+    placed at the address its entry holds (verify_bodies)."""
+    found = file_literals(members)
+    return min(found) if found and not entries_apart(members) else None
 
 
 def entries_apart(members: list[Member]) -> bool:
@@ -957,13 +1072,16 @@ def sections(text: str) -> dict[str, str]:
     return out
 
 
-def describe(m: Member, inp: Inputs) -> tuple[str, str]:
-    """(title, what it does) of one member."""
-    if m.file or m.does:
+def describe(m: Member, inp: Inputs, code: str | None = None) -> tuple[str, str]:
+    """(title, what it does) of one member, from its code in the file
+    (`code`) or its own."""
+    code = code or m.code
+    if (m.file or m.does) and code == m.code:
         return "", m.does
-    meta = {"disc": m.address, "size": m.size, "code": m.code, "callees": m.callees,
+    meta = {"disc": m.address, "size": m.size, "code": code, "callees": m.callees,
             "globals": m.globals, "slots": m.slots, "flags": m.flags}
-    if m.match.get("branches"):
+    # a claimed function the file changes is described again, from its code
+    if m.match.get("branches") if m.match else re.search(r"\b(?:if|while|for|do)\b", code):
         title, does, _info = body_text.describe_branches(m.name, meta)
     else:
         lifted = ppu_lift.lift(inp.dis["%X" % m.address], m.address, inp.target)
@@ -1027,6 +1145,9 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                   % slots[0], " *            reads"]
     for g in sorted({g for m in members for g in m.globals}):
         lines.append(" * Global   : `g_%08X`, at 0x%08X (disc)" % (g, g))
+    strings = file_strings(members)
+    if strings is not None:
+        lines.append(" * Strings  : 0x%08X (disc), the file's string literals" % strings)
     if start is not None:
         lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)" % start)
     lines += [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
@@ -1034,9 +1155,13 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
               " *            generation",
               " * Flags    : " + W("%s %s" % (flags, vb.FUNCTION_SECTIONS),
                                    len(" * Flags    : "), rest=" *            ")]
+    literals = file_literals(members)
     res = ("**byte-exact on the disc**, the target.  The %d bytes of the %s functions are "
            "reproduced at their addresses%s%s." % (
                total, body_text.num(len(members)),
+               ", the linked TOC entries hold what the disc's hold at their slots and the "
+               "linked strings are the disc's bytes at the addresses the entries hold"
+               if apart and literals else
                ", and the linked TOC entries hold what the disc's hold at their slots"
                if apart else
                (", the linked TOC entry holds what the disc's holds at 0x%08X" if start
@@ -1044,6 +1169,10 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                 "from 0x%08X") % slots[0] if slots else "",
                " and the linked file's TOC is the disc's bytes at 0x%08X" % start
                if start is not None else ""))
+    if strings is not None:
+        res = res[:-1] + (" and the linked strings are the disc's bytes at 0x%08X." % strings
+                          if start is None and not slots else
+                          ", and the linked strings are the disc's bytes at 0x%08X." % strings)
     lines.append(" * Result   : " + W(res, len(" * Result   : "), rest=" *            "))
     lines += [" *", " * The proof", " * ---------", " * " + body_text.para(
         "The file is compiled once, each function in a section of its own, and linked once "
@@ -1057,6 +1186,8 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
         if apart:
             said = "disc: match: %d bytes at 0x%X, and its TOC entries at %s" % (
                 m.size, m.address, ", ".join("0x%X" % x for x in slots))
+            if literals:
+                said += ", and its strings at " + ", ".join("0x%X" % x for x in literals)
             out, line = [], ""
             for word in said.split(" "):
                 if line and len(line) + 1 + len(word) > 79:
@@ -1071,6 +1202,9 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
         if start is not None:
             lines[-1] += ","
             lines.append(" *       and its file's TOC at 0x%X" % start)
+        if strings is not None:
+            lines[-1] += ","
+            lines.append(" *       and its strings at 0x%X" % strings)
     file_text = ("The call has no `nop` after it, and a call last in a function is a jump: "
                  "the compiler knew that the callee binds locally, which it does for a "
                  "function defined in the same file, and then never leaves the linker a TOC "
@@ -1103,7 +1237,9 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                       "values." % (members[0].name, members[1].name))
     lines += [" *", " * The file", " * --------", " * " + body_text.para(file_text)]
     lines += [" *", " * What the code does", " * ------------------"]
-    lines.append(body_text.bullets(["`%s`.  %s" % (m.name, describe(m, inp)[1])
+    in_file = dict(handed_on(filled(ignored(pointed(viewed(shared_objects(
+        [(m.name, m.code) for m in members])))))))
+    lines.append(body_text.bullets(["`%s`.  %s" % (m.name, describe(m, inp, in_file[m.name])[1])
                                     for m in members]))
     if slots and start is not None:
         lines += [" *", " * The TOC", " * -------", " * " + body_text.para(
@@ -1190,8 +1326,11 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     seen = viewed(pairs)
     views = [n for (n, c), (_n, c2) in zip(pairs, seen)
              if definition(n, c) != definition(n, c2)]
-    wide = ignored(seen)
-    widened = [n for (n, c), (_n, c2) in zip(seen, wide)
+    taken = pointed(seen)
+    results = [n for (n, c), (_n, c2) in zip(seen, taken)
+               if definition(n, c) != definition(n, c2)]
+    wide = ignored(taken)
+    widened = [n for (n, c), (_n, c2) in zip(taken, wide)
                if definition(n, c) != definition(n, c2)]
     full = filled(wide)
     named = [n for (n, c), (_n, c2) in zip(wide, full) if c != c2]
@@ -1214,9 +1353,15 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                   "of %s name it, and the caller takes it when its own chain had not seen "
                   "it." % body_text.listed(["`%s`" % n for n in named]) if named else "")
                + ("  A pointer parameter of %s has the type its callers give it, which its "
-                  "code reads only through a cast: converted to another pointer type at the "
-                  "call, the pointer would be extended again, which the disc does not do."
+                  "code reads only through a cast, as bytes or as the one field of a "
+                  "structure: converted to another pointer type at the call, the address "
+                  "of a local would be extended again, which the disc does not do."
                   % body_text.listed(["`%s`" % n for n in views]) if views else "")
+               + ("  %s returns `void *`: each caller of the file takes its result as a "
+                  "pointer, and an integer converted to a pointer in the caller is tested "
+                  "as the integer, on which the compiler lays out the branch otherwise than "
+                  "the disc." % body_text.listed(["`%s`" % n for n in results])
+                  if results else "")
                + ("  The functions view %s through two structs; one C file declares an "
                   "object once, so its struct has the members of both, at their offsets."
                   % body_text.listed(["`%s`" % g for g in shared]) if shared else ""))

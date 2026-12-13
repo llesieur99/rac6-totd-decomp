@@ -5,21 +5,21 @@
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x00276D48
- * Extent   : 0x00276D48 .. 0x00276D9C (84 bytes, 21 instructions)
+ * Address  : 0x0007B368
+ * Extent   : 0x0007B368 .. 0x0007B394 (44 bytes, 11 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
- * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ * TOC      : 0x0088FF38 (disc), the base the module descriptor
  *            gives the function
- * Slot     : 0x00898F3C (disc), the TOC entry it reads
- * Global   : `g_1064FC80`, at 0x1064FC80 (disc)
+ * Slot     : 0x0088B0EC (disc), the TOC entry it reads
+ * Global   : `g_101B88E0`, at 0x101B88E0 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
- * Result   : **byte-exact on the disc**, the target.  The 84 bytes at
- *            0x00276D48 are reproduced, and the linked TOC entry holds
- *            what the disc's holds at 0x00898F3C.
+ * Result   : **byte-exact on the disc**, the target.  The 44 bytes at
+ *            0x0007B368 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x0088B0EC.
  *
  * The proof
  * ---------
@@ -28,14 +28,14 @@
  * at the slot and the TOC base at the disc's; the code is compared with
  * the disc's bytes, and so is the entry:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_276D48.c
- *     disc: match: 84 bytes at 0x276D48, and its TOC entries at 0x898F3C
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_7B368.c
+ *     disc: match: 44 bytes at 0x7B368, and its TOC entries at 0x88B0EC
  *
  * What the code does
  * ------------------
- * It tests `g_1064FC80->f_10 >= (p0->f_0 & 0xFFFF)`: when it holds, it
- * returns a value; otherwise it returns `0`. It returns an
- * `unsigned int`.
+ * It tests `g_101B88E0->f_58 != 4`: when it holds, it returns
+ * `(_Bool)g_101B88E0->f_58`; otherwise it returns `0`. It returns an
+ * `int`.
  *
  * The extent
  * ----------
@@ -47,7 +47,7 @@
  * The TOC
  * -------
  * The function reads one entry of the TOC, the first time with
- * `lwz r7,-0x6FE4(r2)`.  The base is the module descriptor's for this
+ * `lwz r5,-0x4E4C(r2)`.  The base is the module descriptor's for this
  * function - one of the disc's three - and the gate checks it; the slot
  * is the base plus the displacement.  The compiler writes one four-byte
  * entry (`.tc32`) for the file, the link lays it from the slot, and the
@@ -63,14 +63,13 @@
  *   without the flag fails (docs/COMPILER.md, the link register).
  * * The types.  The widths of the loads and stores are the code's, and a
  *   pointer and a 32-bit integer often give the same bytes.
- *   `struct sub_276D48_s0`, `struct sub_276D48_s1` stand for what a
- *   pointer points to: only the fields the code reaches are written, at
- *   their offsets, named by them, with padding between them; the rest of
- *   the layout is unknown.  The code reaches the fields through the
- *   structure because the compiler then keeps each field's offset in the
- *   load or store that uses it, as the disc does; a byte pointer plus an
- *   offset makes it compute the address apart when the code reaches the
- *   same field twice.
+ *   `struct sub_7B368_s0` stands for what a pointer points to: only the
+ *   fields the code reaches are written, at their offsets, named by them,
+ *   with padding between them; the rest of the layout is unknown.  The
+ *   code reaches the fields through the structure because the compiler
+ *   then keeps each field's offset in the load or store that uses it, as
+ *   the disc does; a byte pointer plus an offset makes it compute the
+ *   address apart when the code reaches the same field twice.
  * * The tests.  Each compare's width and signedness are the code's:
  *   `cmpw` is a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a
  *   64-bit one.  The sense of each `if` and the order of its sides are
@@ -80,7 +79,7 @@
  * * The global.  Its type is not known: it is declared as an array of the
  *   structure the code reaches, which places its first field at its
  *   address; `g_` and the address on the disc make its alias.
- * * The name.  `sub_276D48` is an alias: it says the place on the disc,
+ * * The name.  `sub_7B368` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -90,28 +89,18 @@
  * is counted.
  */
 
-struct sub_276D48_s0;
-struct sub_276D48_s1;
-struct sub_276D48_s0 {
-    unsigned int f_0;
-    char pad_4[0xC];
-    unsigned int f_10;
-};
-struct sub_276D48_s1 {
-    unsigned int f_0;
+struct sub_7B368_s0;
+struct sub_7B368_s0 {
+    char pad_0[0x58];
+    unsigned int f_58;
 };
 
-extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_7B368_s0 g_101B88E0[];
 
-unsigned int sub_276D48(struct sub_276D48_s1 *p0)
+int sub_7B368(void)
 {
-    if (g_1064FC80->f_10 >= (p0->f_0 & 0xFFFF)) {
-        return ((((p0->f_0 & 0xFFFF) * 0x180) + g_1064FC80->f_0)
-                & (~((int)((*(const unsigned int *)((((p0->f_0 & 0xFFFF)
-                * 0x180) + g_1064FC80->f_0) + 0x64) - p0->f_0)
-                | (p0->f_0
-                - *(const unsigned int *)((((p0->f_0 & 0xFFFF) * 0x180)
-                + g_1064FC80->f_0) + 0x64))) >> 0x1F)));
+    if (g_101B88E0->f_58 != 4) {
+        return (_Bool)g_101B88E0->f_58;
     } else {
         return 0;
     }

@@ -942,7 +942,30 @@
 > data segment, 3 call a routine of their own file that no unit
 > promotes with them, and 1 names an address outside a single string
 > literal.
-> The project has **8,641 byte-exact bodies** on the disc, 772 of them
+>
+> **A word as a truth value, and the routine they all call** (13
+> December 2026): the lifter's refusals over the open functions gave
+> three general causes.  A word converted to a truth value takes four
+> instructions and no branch, which 244 open functions have; the lifter
+> reads them as `x != 0` and writes a returned one as `(_Bool)x`
+> ([COMPILER.md](COMPILER.md), a word as a truth value).  The calls of
+> one callee that pass on different numbers of floats now agree on the
+> fewer ([ABI.md](ABI.md)).  And when the tests of a value the paths
+> return give no variant joined, the branch lifter writes a test that
+> sets the returned register apart ([GATES.md](GATES.md)).  Over the 624
+> open functions the first two touch, the chains match 53; over the 183
+> the third does, 3.  53 are promoted alone, and 2 call a routine of
+> their own file that no unit promotes with them.  The last is the
+> routine at `0x278878`; with the 22 other functions of its file that
+> call it or the accessor they share, and the accessor, which src/text
+> claimed alone, `unit_276D48.c` claims 24 together, with three types
+> the file had to agree on, now general in `unit_bodies.py`
+> ([GATES.md](GATES.md)): a routine's pointer parameter of the type its
+> callers give it when it reads it as bytes or as a one-field structure,
+> a routine whose 32-bit result every caller takes as a pointer
+> returning `void *`, and the strings of the file.  **76 bodies are
+> promoted**, on the disc only.
+> The project has **8,717 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

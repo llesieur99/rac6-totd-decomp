@@ -145,6 +145,17 @@ class LiftTest(unittest.TestCase):
                       "    return *(unsigned int const *)(p0 + 0x8);\n}\n", cs)
         self.assertEqual(lifted.slots, [])
 
+    def test_a_word_converted_to_a_truth_value(self):
+        # the sign of the negated absolute value: `x != 0` without a
+        # branch; returned, it is a conversion, which has no branch either
+        nabs = ("srawi r0,r4,31", "xor r9,r0,r4", "subf r9,r9,r0", "rlwinm r9,r9,1,31,31")
+        _, cs = codes(rows_of(*nabs, "stb r9,5(r3)", "blr"))
+        self.assertIn("void {fn}(char *p0, int p1)\n{\n"
+                      "    *(unsigned char *)(p0 + 0x5) = (p1 != 0);\n}\n", cs)
+        _, cs = codes(rows_of(*(x.replace("r4", "r3") for x in nabs[:1] + nabs[1:2]),
+                              "subf r9,r9,r0", "rlwinm r3,r9,1,31,31", "extsw r3,r3", "blr"))
+        self.assertIn("int {fn}(int p0)\n{\n    return (_Bool)p0;\n}\n", cs)
+
     def test_setter_orders(self):
         _, cs = codes(rows_of("li r9,1", "stw r9,4(r3)", "stb r9,0(r3)", "blr"))
         # both orders of the two stores are tried
@@ -264,6 +275,13 @@ class LiftTest(unittest.TestCase):
         self.assertEqual(ppu_lift.agreeing_arities(calls), [(3, 3, 1, 0), (3, 3, 1, 1)])
         self.assertEqual(ppu_lift.agreeing_arities(calls[:3], True, skip=[(3, 3, 1)]),
                          [(2, 2, 1), (2, 2, 0), (3, 3, 0)])
+
+    def test_the_calls_of_one_callee_agree_on_their_floats(self):
+        # the second call finds f1 written for the code's own use: both
+        # calls pass on no float
+        calls = [{"target": 1, "arity": (2, 2), "fewer": [1], "nf": 0},
+                 {"target": 1, "arity": (2, 2), "fewer": [1], "nf": 1}]
+        self.assertEqual(ppu_lift.agreeing_arities(calls), [(2, (2, 0))])
 
     def test_a_prototype_two_calls_agree_on(self):
         # one call drops the result, and hands the constant 0 for a pointer

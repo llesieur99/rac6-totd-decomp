@@ -427,6 +427,27 @@ def branch_target(word: int, at: int) -> int:
     return at + d
 
 
+def nonzero(node):
+    """`x != 0` for the sign bit of the negated absolute value of `x`:
+    `srawi s,x,31`, `xor t,s,x`, `subf u,t,s`, then the top bit of `u`.
+    The compiler computes a word converted to a truth value this way,
+    without a branch; the node is returned unchanged otherwise."""
+    if not (node.kind == "OP" and node.args[0] == ">>" and node.args[2].kind == "K"
+            and node.args[2].args[0] == 31):
+        return node
+    u = node.args[1]
+    if not (u.kind == "OP" and u.args[0] == "-"):
+        return node
+    s, t = u.args[1], u.args[2]
+    if not (s.kind == "OP" and s.args[0] == ">>s" and s.args[2].kind == "K"
+            and s.args[2].args[0] == 31 and t.kind == "OP" and t.args[0] == "^"):
+        return node
+    x = s.args[1]
+    if not ((t.args[1] is s and t.args[2] is x) or (t.args[1] is x and t.args[2] is s)):
+        return node
+    return Node("OP", "nonzero", x)
+
+
 # the compares, by mnemonic: the width and the signedness of the comparison
 PREDICATE_TYPES = {"w": "int", "lw": "unsigned int", "d": "long long",
                  "ld": "unsigned long long", "f": "double"}
@@ -1308,7 +1329,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             else:
                 node = Node("OP", {"slwi": "<<", "srwi": ">>", "srawi": ">>s"}[mn],
                             src, Node("K", n))
-            dst = reg(ops[0])
+            node, dst = nonzero(node), reg(ops[0])
         elif mn in ("fadds", "fsubs", "fmuls", "fdivs", "fadd", "fsub", "fmul", "fdiv"):
             a, b = get(reg(ops[1])), get(reg(ops[2]))
             node = Node("OP", "f" + {"a": "+", "s": "-", "m": "*", "d": "/"}[mn[1]], a, b)
@@ -1342,7 +1363,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             else:
                 # a rotation, which only a rotation back makes a value
                 node = Node("ROT", src, Node("K", sh), Node("K", mask))
-            dst = reg(ops[0])
+            node, dst = nonzero(node), reg(ops[0])
         elif mn == "rotlwi":
             # rotated, masked and rotated back: the bits the mask clears
             # cleared, which the compiler writes this way where a register
@@ -1787,13 +1808,24 @@ def agreeing_arities(calls, more=False, count=8, skip=()) -> list[tuple]:
     for i, c in enumerate(calls):
         key = c["target"] if c.get("fnptr") is None else ("pointer", i)
         owner.append(groups.setdefault(key, len(groups)))
+    # each choice as (integers, floats); where the calls of one callee
+    # pass on different numbers of floats, a call may pass fewer: a float
+    # register the code wrote for its own use holds no argument
+    floats = {}
+    for c, g in zip(calls, owner):
+        floats.setdefault(g, set()).add(c.get("nf", 0))
     shared = [None] * len(groups)
     for c, g in zip(calls, owner):
-        mine = arity_choices(c, more)
+        nf = c.get("nf", 0)
+        mine = [x if isinstance(x, tuple) else (x, nf) for x in arity_choices(c, more)]
+        if len(floats[g]) > 1:
+            mine += [(n, k) for k in range(nf - 1, min(floats[g]) - 1, -1)
+                     for n in range(c["arity"][0], c["arity"][1] + 1)]
         shared[g] = mine if shared[g] is None else [n for n in shared[g] if n in mine]
     out = []
     for pick in itertools.product(*shared):
-        arities = tuple(pick[g] for g in owner)
+        arities = tuple(pick[g] if pick[g][1] != c.get("nf", 0) else pick[g][0]
+                        for c, g in zip(calls, owner))
         if arities not in skip:
             out.append(arities)
             if len(out) == count:
@@ -1948,7 +1980,7 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                 walk(next(a for a in n.args[1:] if a is not base), "int")
         elif k == "OP":
             op = n.args[0]
-            if op == "extsw":
+            if op in ("extsw", "nonzero"):
                 walk(n.args[1], "int")
             elif op == "frsp":
                 walk(n.args[1], "double")   # rounded to single: it was a double
@@ -2154,6 +2186,8 @@ def c_expr(n, ctx):
         name, at = got
         return "%s.%s" % (name, "xyzw"[(at + n.args[1]) // 4])
     op = n.args[0]
+    if op == "nonzero":
+        return "(%s != 0)" % c_expr(n.args[1], ctx)
     if op in ("~", "neg", "!"):
         return "(%s%s)" % ("-" if op == "neg" else op, c_expr(n.args[1], ctx))
     if op == "zext":
@@ -2565,6 +2599,11 @@ def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
         expr = c_expr(r, ctx)
     elif r.kind == "OP" and r.args[0] == "extsw":
         rtype, expr = "int", c_expr_c(r.args[1], ctx)
+        inner = r.args[1]
+        if inner.kind == "OP" and inner.args[0] == "nonzero":
+            # returned, `x != 0` is written with a branch; the conversion
+            # to a truth value is not
+            expr = "(_Bool)%s" % c_expr(inner.args[1], ctx)
     elif r.kind == "OP" and r.args[0] == "zext":
         rtype = "unsigned char" if r.args[2] == 56 else "unsigned short"
         expr = c_expr_c(r.args[1], ctx)

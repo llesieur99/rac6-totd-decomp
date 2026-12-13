@@ -135,14 +135,36 @@ class Compose(unittest.TestCase):
         out = dict(ub.viewed([("sub_3000", routine), ("sub_3008", caller)]))
         self.assertIn("char *sub_3000(unsigned int *p0)\n{", out["sub_3000"])
         self.assertEqual(out["sub_3008"], caller)
-        # read as it is, not through a cast, the parameter keeps its type
+        # read as bytes, the parameter takes the callers' view, and the
+        # routine converts it: the address of a local converted at the
+        # call is extended again
         bare = routine.replace("*(const unsigned int *)p0 + 4", "p0 + 4")
         self.assertEqual(dict(ub.viewed([("sub_3000", bare), ("sub_3008", caller)]))["sub_3000"],
-                         bare)
+                         bare.replace("(char *p0)", "(unsigned int *p0)")
+                         .replace("(p0 + 4)", "((char *)p0 + 4)"))
+        # a parameter the routine steps keeps its type
+        stepped = bare.replace("    return", "    p0++;\n    return")
+        self.assertEqual(dict(ub.viewed([("sub_3000", stepped), ("sub_3008", caller)]))[
+            "sub_3000"], stepped)
         # two callers that view it differently leave it too
         other = caller.replace("unsigned int *", "short *").replace("sub_3008", "sub_3010")
         self.assertEqual(dict(ub.viewed([("sub_3000", routine), ("sub_3008", caller),
                                          ("sub_3010", other)]))["sub_3000"], routine)
+
+    def test_a_result_the_callers_take_as_a_pointer(self):
+        routine = ("unsigned int sub_3000(unsigned int *p0)\n{\n"
+                   "    if (*p0 != 0) {\n        return *p0 + 0x10;\n    } else {\n"
+                   "        return 0;\n    }\n}\n")
+        caller = ("extern char *sub_3000(unsigned int *)" + ppu_lift.HIDDEN + ";\n\n"
+                  "void sub_3008(unsigned int p0)\n{\n    char *r0 = sub_3000(&p0);\n}\n")
+        out = dict(ub.pointed([("sub_3000", routine), ("sub_3008", caller)]))
+        self.assertEqual(out["sub_3000"], routine.replace("unsigned int sub_3000", "void *sub_3000")
+                         .replace("return *p0 + 0x10;", "return (void *)(*p0 + 0x10);"))
+        # a caller that takes the integer leaves it
+        other = caller.replace("extern char *", "extern int ").replace("char *r0", "int r0") \
+            .replace("sub_3008", "sub_3010")
+        self.assertEqual(dict(ub.pointed([("sub_3000", routine), ("sub_3008", caller),
+                                          ("sub_3010", other)]))["sub_3000"], routine)
 
     def test_a_global_two_functions_view_is_declared_once(self):
         one = ("struct sub_1_s0;\nstruct sub_1_s0 {\n    char pad_0[0x10];\n    float f_10;\n};\n\n"
