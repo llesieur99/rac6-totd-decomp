@@ -380,7 +380,11 @@ The lifter tries the measured arity first and the registers the caller
 wrote after it - an argument the callee never reads is not measured -,
 and the gate decides.  A call hands no argument past a register that
 holds no value - one a call before it left undefined -: a register the
-caller wrote after it is a temporary.  A register the caller wrote that
+caller wrote after it is a temporary.  So is, first, a register that
+only holds the value another argument register is widened from: the
+compiler computes an address in a free register and extends it into `r3`
+(`addi r7,r31,320`, then `clrldi r3,r7,32`); the lifter tries the count
+with that register after the others.  A register the caller wrote that
 no instruction reads before the call is an argument, whether the callee
 reads it or not: the compiler keeps no value that nothing uses, and a
 parameter a routine never reads is still in its prototype.  Read in

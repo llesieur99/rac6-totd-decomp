@@ -704,6 +704,14 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         inner |= {id(v) for v in snap.values() if v is not None and v.kind in ("PAIR", "FW")}
         ints = [r[1] - 3 for r in since if r[0] == "r" and 3 <= r[1] <= 10
                 and id(snap[r[1] - 3]) not in inner]
+        # nor, first, is a register that only holds the value another
+        # argument register is extended from (`addi r7,r31,320` then
+        # `clrldi r3,r7,32`): the compiler computes it in a free register
+        widened = {id(extended(snap[i])) for i in ints if extended(snap[i]) is not None}
+        temps = [i for i in ints if id(snap[i]) in widened]
+        whole = max(ints, default=-1) + 1
+        if temps:
+            ints = [i for i in ints if i not in temps]
         lo = max(ints, default=-1) + 1
         hi = lo
         while hi < 8 and hi < lo + 2 and snap.get(hi) is not None and snap[hi].kind in ("P", "C"):
@@ -718,6 +726,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             # temporary: the call cannot hand that register's argument
             lo = hi = live
         fewer = [n for n in range(lo - 1, lo - 3, -1) if 0 <= n <= live]
+        if whole > hi and whole <= live:
+            fewer.append(whole)       # the temporary may be an argument after all
         # the callee's own code says how many it reads: the registers the
         # caller wrote past them are its temporaries, and a register it did
         # not write that the callee reads is handed on unchanged
@@ -2771,6 +2781,16 @@ def struct_values_head(events, copies: bool = False) -> str:
 # the size of each type a load or a store gives; a pointer is 32 bits
 SIZES = {"unsigned char": 1, "unsigned short": 2, "short": 2, "unsigned int": 4, "int": 4,
          "char *": 4, "float": 4, "unsigned long long": 8, "double": 8}
+
+
+def extended(n):
+    """The value the extension `n` widens to a doubleword (`clrldi
+    ...,32`, `extsw`), or None."""
+    if isinstance(n, Node) and n.kind == "Z":
+        return n.args[0]
+    if isinstance(n, Node) and n.kind == "OP" and n.args[0] in ("extsw",):
+        return n.args[1]
+    return None
 
 
 def nodes_in(n, seen=None):

@@ -250,6 +250,40 @@ class BlocksTest(unittest.TestCase):
         self.assertTrue(any("return -1;" in c and "return 1;" in c and "return 0;" in c
                             for c in found))
 
+    def test_a_value_returned_after_a_statement_the_paths_share(self):
+        # the byte, or 1 when it is not 0, returned after the store both
+        # paths run: a variable takes the value before the store
+        rows = program("lbz r3,0(r4)",
+                       "cmpwi cr7,r3,0",
+                       ("beq cr7,0x10", lambda at: bc(at, ADDRESS + 0x10, True, CR7_EQ)),
+                       "li r3,1",
+                       "li r5,0",
+                       "extsw r3,r3",
+                       "stb r5,0(r4)",
+                       "blr")
+        fn, found = codes(rows)
+        self.assertIsNotNone(fn.joined)
+        self.assertIn("        rv0 = 1;\n    } else {\n        rv0 = *(unsigned char const *)"
+                      "(p1 + 0x0);\n    }\n    *(unsigned char *)(p1 + 0x0) = 0;\n"
+                      "    return rv0;\n", found[0])
+        # no side returns its own value read again after the store
+        self.assertFalse(any("return 1;" in c for c in found))
+
+    def test_a_compound_test_whose_sides_return_two_values(self):
+        # `a > b || x < a` returns 0, its other side x - a: each side
+        # gathers only the paths that go its way
+        rows = program("cmpw cr7,r3,r4",
+                       "li r9,0",
+                       ("bgt cr7,0x18", lambda at: bc(at, ADDRESS + 0x18, True, CR7_GT)),
+                       "cmpw cr6,r5,r3",
+                       ("blt cr6,0x18", lambda at: bc(at, ADDRESS + 0x18, True, 4 * 6)),
+                       "subf r9,r3,r5",
+                       "extsw r3,r9",
+                       "blr")
+        fn, found = codes(rows)
+        self.assertIn("    if (p0 <= p1 && p2 >= p0) {\n        return (p2 - p0);\n"
+                      "    } else {\n        return 0;\n    }\n", found[0])
+
     def test_a_load_through_a_variable(self):
         # the paths load from addresses they disagree on, after they meet:
         # one load, through the variable; the store reads that load

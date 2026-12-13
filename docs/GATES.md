@@ -149,7 +149,7 @@ python tools/lift_bodies.py write
 `lift` decodes the functions with the toolchain's objdump
 ([`ppu_disasm.py`](../tools/ppu_disasm.py)), lifts the straight-line ones
 to C in variants ([`ppu_lift.py`](../tools/ppu_lift.py)) and compiles the
-variants in batches against the retail bytes
+variants in batches, eight compiles at once, against the retail bytes
 ([`ppu_screen.py`](../tools/ppu_screen.py)), a screen that compares calls
 by their target and TOC accesses without their displacement; the
 variants of a function none of them matches are compiled again with the
@@ -162,10 +162,15 @@ basic blocks, lifts each path from the entry to a return (up to 32, and
 function only when every block does the same on every path through it,
 and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a
-value the paths return after they meet.  When that writes no variant,
-a test that sets the register a value is returned in - `li r3,-1`
-before a branch to the return - is written as an `if` of its own,
-which keeps each value on its side.  Where the paths that meet at a
+value the paths return after they meet - also when they run statements
+together before the return, the variable then taking the value before
+them, as an early `return` would read memory after them.  When that
+writes no variant, a test that sets the register a value is returned
+in - `li r3,-1` before a branch to the return - is written as an `if`
+of its own, which keeps each value on its side.  The side of a test
+joined with `||` takes only the paths on which one of its terms holds,
+and the other side the paths on which none does: what follows
+`a > b || x < a` is what those paths do.  Where the paths that meet at a
 block disagree on a value it reads - a stored value or its address, a
 side of a test, an argument of a call, the address of a load -, the
 block reads a variable, which each path sets at the end of the last

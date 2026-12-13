@@ -194,6 +194,7 @@ class Block:
 
 
 EXIT = -1
+ANY = ("any",)          # a way: one of the terms (block, sense) holds
 # the ends of a loop's body: the next round (LATCH) and the way out of the
 # loop (BREAK); ROOT is where every end meets
 LATCH, BREAK, ROOT = -2, -3, -4
@@ -1381,9 +1382,11 @@ class Function:
             c["fewer"] = [n for n in dict.fromkeys(more) if not lo <= n <= hi]
 
     def returns(self, ends, ways) -> list[tuple]:
-        """The paths that end at one of `ends` and go the `ways` given."""
+        """The paths that end at one of `ends` and go the `ways` given: a
+        block's branch taken or not, or, for the side where one of the
+        terms of a compound condition holds (`a || b`), one of them."""
         return [p for p in self.ends
-                if p[1] in ends and all(p[0].get(b) == v for b, v in ways)]
+                if p[1] in ends and all(went(p[0], b, v) for b, v in ways)]
 
     def tests(self, b: int) -> bool:
         """Whether the block only tests: a condition and the loads it
@@ -1429,12 +1432,14 @@ class Function:
                 best = (terms, yes, no)
         return best
 
-    def plain_tail(self, b: int) -> int | None:
+    def plain_tail(self, b: int, statements: bool = False) -> int | None:
         """The return block that b runs to with no statement and no
-        branch on the way, or None."""
+        branch on the way, or None; with `statements`, the statements
+        on the way allowed."""
         while b >= 0:
             block = self.blocks[b]
-            if self.events.get(b) or block.term[0] in ("cond", "condret"):
+            if (self.events.get(b) and not statements) or block.term[0] in ("cond", "condret") \
+                    or b in self.loop_at:
                 return None
             if block.term[0] in ("ret", "tail"):
                 return b if block.term[0] == "ret" else None
@@ -1477,18 +1482,28 @@ class Function:
                 j = self.ipdom[b]
                 phi = None
                 tail = self.plain_tail(j) if j != EXIT else None
+                # or the return the paths meet at after statements they all
+                # run: only a variable set before them keeps each value
+                busy = tail is None and j != EXIT
+                if busy:
+                    tail = self.plain_tail(j, True)
                 if tail is not None:
                     values = {tuple(key(v) if v is not None else None for v in p[2].values())
                               for p in self.returns((("ret", tail),), ways.items())}
                     if len(values) > 1:
                         self.phi_tails.add(tail)
-                        if split:
+                        if split and not busy:
                             j = EXIT        # each side returns its own value
-                        else:
+                        elif not split:
                             phi = tail
                 w_no, w_yes = dict(ways), dict(ways)
                 if len(terms) == 1:
                     w_no[b], w_yes[b] = not terms[0][1], terms[0][1]
+                else:
+                    # none of the terms holds, or one does
+                    for c, sense in terms:
+                        w_no[c] = not sense
+                    w_yes[b] = ANY + tuple(terms)
 
                 def side(target, w):
                     if target == EXIT:
@@ -1502,6 +1517,15 @@ class Function:
                 continue
             b = block.term[1] if t == "goto" else block.succ[0]
         return out
+
+
+def went(taken: dict, b, v) -> bool:
+    """Whether a path that took the branches `taken` went the way `v` at
+    block b: its branch (True when taken), or, with `ANY` and the terms
+    of a compound condition, one of the terms held."""
+    if isinstance(v, tuple):
+        return any(taken.get(c) == sense for c, sense in v[len(ANY):])
+    return taken.get(b) == v
 
 
 # ---------------------------------------------------------------- C text

@@ -223,6 +223,9 @@ def failing_functions(err: str) -> set[str]:
     return bad
 
 
+JOBS = 8                # the compilers one screening runs at once in its container
+
+
 def past_the_reach(err: str) -> bool:
     """Whether the assembler refused a unit for a displacement out of the
     reach of its 16 bits: the TOC of a unit of many candidates grows past
@@ -234,11 +237,23 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
     """Compile run/<name>.c to run/<name>.o with each unit's flags."""
     if image:
         gcc = "%s/%s/ppu-lv2-gcc" % (vb.CELL_IN_IMAGE, vb.BIN)
-        script = " ; ".join("%s %s %s -o /w/%s.o /w/%s.c 2>/w/%s.err"
-                            % (gcc, " ".join(COMPILE), flags, n, n, n) for n, flags in units)
+        # the commands go in scripts in the run folder - on Windows, a
+        # command line of many units passes the length the system takes -,
+        # one for each of JOBS compilers the container runs at once
+        jobs = min(JOBS, len(units))
+        for j in range(jobs):
+            script = "".join("%s %s %s -o /w/%s.o /w/%s.c 2>/w/%s.err\n"
+                             % (gcc, " ".join(COMPILE), flags, n, n, n)
+                             for n, flags in units[j::jobs])
+            with open(os.path.join(run, "compile%d.sh" % j), "w", encoding="utf-8",
+                      newline="\n") as handle:
+                handle.write("export LC_ALL=C\n" + script)
+        main = "".join("sh /w/compile%d.sh &\n" % j for j in range(jobs)) + "wait\n"
+        with open(os.path.join(run, "compile.sh"), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(main)
         subprocess.run(["docker", "run", "--rm", "-v", "%s:/w" % os.path.abspath(run),
                         "-v", "%s:%s:ro" % (os.path.abspath(cell), vb.CELL_IN_IMAGE),
-                        image, "sh", "-c", "export LC_ALL=C; " + script], capture_output=True, text=True)
+                        image, "sh", "/w/compile.sh"], capture_output=True, text=True)
         return
     gcc = os.path.join(cell, *vb.BIN.split("/"), "ppu-lv2-gcc")
     for n, flags in units:

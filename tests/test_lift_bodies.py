@@ -267,6 +267,19 @@ class LiftTest(unittest.TestCase):
         self.assertEqual(lifted.calls[1]["arity"], (2, 2))
         self.assertTrue(any("{callee:10300}(r0, 1);" in c for c in cs))
 
+    def test_a_register_an_argument_is_extended_from_is_a_temporary(self):
+        # r7 only holds the address r3 is the extension of: one argument,
+        # and the five the registers written suggest are tried after it
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "addi r7,r3,320"), (0, "clrldi r3,r7,32"),
+                (bl(a + 20, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "addi r1,r1,112"),
+                (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.calls[0]["arity"][0], 1)
+        self.assertIn(5, lifted.calls[0]["fewer"])
+        self.assertIn("    {callee:10200}(q0);\n", cs[0])
+
     def test_the_calls_of_one_callee_agree(self):
         calls = [{"target": 1, "arity": (2, 3), "fewer": [1], "nf": 0},
                  {"target": 1, "arity": (3, 3), "fewer": [2], "nf": 0},

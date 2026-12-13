@@ -965,7 +965,24 @@
 > a routine whose 32-bit result every caller takes as a pointer
 > returning `void *`, and the strings of the file.  **76 bodies are
 > promoted**, on the disc only.
-> The project has **8,717 byte-exact bodies** on the disc, 772 of them
+>
+> **Temporaries, joined tests and statements before a return** (13
+> December 2026): the lifter's refusals gave three more general causes.
+> A call's argument register that only holds the value another argument
+> register is widened from is a temporary - the compiler computes an
+> address in a free register and extends it into `r3` -: the lifter
+> tries the count without it first ([ABI.md](ABI.md)).  1,470 open
+> functions read differently, and the chains match 129 of them.  The
+> side of a test joined with `||` now takes only the paths on which one
+> of its terms holds ([GATES.md](GATES.md)): over the 558 functions that
+> changes, 25 match.  And a value the paths return after statements they
+> run together is a variable set before them: over 222 functions, 6
+> match, none promoted yet - four wait on a routine of their own file.
+> The screen runs eight compiles at once.  70 bodies are promoted alone,
+> and four units claim 8 functions together, 6 of them new, in place of
+> two files that claimed a routine alone.  **76 bodies are promoted**, on
+> the disc only.
+> The project has **8,793 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
