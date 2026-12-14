@@ -828,6 +828,34 @@ of one word, `struct {fn}_word`, that the callee takes by value
 | the same | with it | 4 match |
 | the 291 written in the run on checks that fail into one block | without it | it writes the code that matched of 237 |
 
+## A condition held in a variable
+
+`0x1F4DA8` tests a byte of its argument and the result of a call, both
+needed for the call it makes next.  Measured on the compiler, the
+function alone in a file:
+
+| Source | Code |
+|---|---|
+| `_Bool t = a && b; if (t)`, in C | the disc's: a `nop` before the code where the paths meet |
+| `bool t = a && b; if (t)`, in C++ | the same |
+| `if (a && b)`, in C or in C++ | the same instructions without that `nop` |
+| `if (a) if (b)` | other bytes |
+
+The value held first changes where the compiler puts the code the tests
+reach; written in the `if`, C's and C++'s `&&` give the same bytes.
+
+### In the lifter
+
+Each `if` whose condition joins tests with `&&` or `||` gives, after the
+other variants, one with the condition held first in a `_Bool`
+([`ppu_branch.termed`](../tools/ppu_branch.py)).
+
+| Run | Lifter | Result |
+|---|---|---|
+| 1,322 of the open functions with such an `if`, that no body claims | with it | 11 match; 9 are written, and two call a routine of their own file |
+| those 11 | the published one | it writes the code that matched of 2 |
+| 800 accepted functions of several paths, each with the variant it was promoted with | the published one, and this one | 645 give that variant, and 646 with this one, the 645 among them |
+
 ## Global addresses with an offset
 
 The leaf at `0x599AE0` writes fields reached from one global.

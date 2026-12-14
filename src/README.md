@@ -7772,8 +7772,17 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_634E60.c`](text/sub_634E60.c) | a routine with one test | `0x634E60` | - | 168 | **byte-exact on the disc** |
 | [`text/sub_635948.c`](text/sub_635948.c) | a routine with one test | `0x635948` | - | 184 | **byte-exact on the disc** |
 | [`text/sub_695208.c`](text/sub_695208.c) | a routine with one test | `0x695208` | - | 208 | **byte-exact on the disc** |
+| [`text/sub_5D500.c`](text/sub_5D500.c) | a routine with one test | `0x5D500` | - | 152 | **byte-exact on the disc** |
+| [`text/sub_140E30.c`](text/sub_140E30.c) | a routine with two tests | `0x140E30` | - | 208 | **byte-exact on the disc** |
+| [`text/sub_179320.c`](text/sub_179320.c) | a routine with three tests | `0x179320` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_1D03D0.c`](text/sub_1D03D0.c) | an accessor with a loop and one test | `0x1D03D0` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_384450.c`](text/sub_384450.c) | a routine with two tests | `0x384450` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_4A63F0.c`](text/sub_4A63F0.c) | a setter with one test | `0x4A63F0` | - | 88 | **byte-exact on the disc** |
+| [`text/sub_5ACDE0.c`](text/sub_5ACDE0.c) | an accessor with one test | `0x5ACDE0` | - | 104 | **byte-exact on the disc** |
+| [`text/sub_6CC5C0.c`](text/sub_6CC5C0.c) | an accessor with five tests | `0x6CC5C0` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_8291F8.c`](text/sub_8291F8.c) | an accessor with three tests | `0x8291F8` | - | 96 | **byte-exact on the disc** |
 
-**9,319 byte-exact bodies on the disc, the target; 772 of them matched in
+**9,328 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

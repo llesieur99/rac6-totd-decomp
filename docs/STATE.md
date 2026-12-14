@@ -1116,7 +1116,17 @@
 > address outside the writable data segment.  800 accepted functions
 > give the variant they were promoted with as before, the same 650.
 > **291 bodies are promoted**, on the disc only.
-> The project has **9,319 byte-exact bodies** on the disc, 772 of them
+> **A condition held in a variable** (14 December 2026): where an `if`
+> joins tests with `&&`, the compiler lays out the code they reach as the
+> disc does when the condition is held first in a `_Bool`, or a C++
+> `bool`, and otherwise when `a && b` is written in the `if`, in C as in
+> C++.  Each such `if` now gives a variant with the condition held first
+> (`ppu_branch.termed`).  Of 1,322 open functions with such an `if` that
+> no body claims, 11 match, and the published lifter writes the code of
+> 2 of them; 9 are written, and two call a routine of their own file.
+> 800 accepted functions give the variant they were promoted with as
+> before.  **9 bodies are promoted**, on the disc only.
+> The project has **9,328 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

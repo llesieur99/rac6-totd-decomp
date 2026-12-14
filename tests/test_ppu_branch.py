@@ -1273,6 +1273,36 @@ class Failed(unittest.TestCase):
         self.assertIsNone(ppu_branch.failed(self.CODE.replace("(p0, 1, 0)", "(r2, 1, 0)")))
 
 
+class Termed(unittest.TestCase):
+    """The tests an `if` joins with `&&` or `||`, held first in a
+    `_Bool`."""
+
+    CODE = "\n".join([
+        "int {fn}(char *p0)",
+        "{",
+        "    int r0 = {callee:100}(p0);",
+        "    if (*(unsigned char const *)(p0 + 0x10) != 0 && r0 != 7) {",
+        "        return {callee:200}(p0);",
+        "    } else {",
+        "        if (f(p0, (1 && 2))) {",
+        "            return 1;",
+        "        }",
+        "        return 0;",
+        "    }",
+        "}"])
+
+    def test_each_joined_condition_is_a_value(self):
+        lines = ppu_branch.termed(self.CODE).split("\n")
+        self.assertEqual(lines[3:5], [
+            "    _Bool t0 = *(unsigned char const *)(p0 + 0x10) != 0 && r0 != 7;",
+            "    if (t0) {"])
+        # a `&&` inside parentheses joins nothing at the `if`
+        self.assertIn("        if (f(p0, (1 && 2))) {", lines)
+
+    def test_no_joined_condition(self):
+        self.assertIsNone(ppu_branch.termed(self.CODE.replace(" && r0 != 7", "")))
+
+
 class Worded(unittest.TestCase):
     """A word the code loads and hands on whole, as a structure of one
     word passed by value."""

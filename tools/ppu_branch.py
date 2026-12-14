@@ -2859,10 +2859,12 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
             k += "|order:" + ";".join(",".join("".join(map(str, p)) for p in ps)
                                       for _b, ps in sorted(order.items()))
         once, apart, both, tail = hoisted(code), sequential(code), booled(code), failed(code)
+        terms = termed(code)
         forms = ([(k + "|hoisted", once)] if once else []) + \
             ([(k + "|sequential", apart)] if apart else []) + [(k, code)] + \
             ([(k + "|booled", both)] if both else []) + \
-            ([(k + "|failed", tail)] if tail else [])
+            ([(k + "|failed", tail)] if tail else []) + \
+            ([(k + "|terms", terms)] if terms else [])
         if whole:
             # the words handed on whole are structures in each form
             forms = [(kk + "|worded", w) if w else (kk, cc)
@@ -3281,6 +3283,38 @@ def worded(code: str, copied) -> str | None:
     if not changed:
         return None
     return "struct {fn}_word {\n    unsigned int w;\n};\n\n" + out
+
+
+def joined_terms(cond: str) -> bool:
+    """Whether a condition joins terms with `&&` or `||` outside any
+    parentheses."""
+    depth = 0
+    for k, ch in enumerate(cond):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and cond.startswith((" && ", " || "), k):
+            return True
+    return False
+
+
+def termed(code: str) -> str | None:
+    """The code with the condition of each `if` that joins tests with `&&`
+    or `||` held first in a variable, `_Bool tN = a && b; if (tN)`: the
+    compiler keeps such a value - a C++ `bool` the same - and lays out the
+    tests otherwise than `a && b` written in the `if`, in C as in C++.
+    None when no `if` joins tests."""
+    out, n = [], 0
+    for line in code.split("\n"):
+        m = STATEMENT.match(line)
+        cond = line[len(m.group(1)) + 4:-3] if m else ""
+        if m and joined_terms(cond):
+            out += [m.group(1) + "_Bool t%d = %s;" % (n, cond), m.group(1) + "if (t%d) {" % n]
+            n += 1
+        else:
+            out.append(line)
+    return "\n".join(out) if n else None
 
 
 def lift_variants(rows: list, address: int, target: ppu_lift.Target,

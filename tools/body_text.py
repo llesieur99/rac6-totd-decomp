@@ -1214,6 +1214,12 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "`if (a && f(a))` so too, and C's `&&` in the `if`, or the tests as two "
                    "`if`s, otherwise (docs/COMPILER.md, a test and a call as one truth "
                    "value).")
+    if re.search(r"^\s*_Bool t\d+ = ", m["code"], re.M):
+        hyp.append("The condition held first.  `t0` holds the tests an `if` joins as one "
+                   "`_Bool` before the `if` reads it; the compiler then lays out the code the "
+                   "tests reach as the disc does, and `a && b` written in the `if` gives other "
+                   "bytes, in C as in C++ (docs/COMPILER.md, a condition held in a "
+                   "variable).")
     if re.search(r"^extern [^(;]*\w\([^)]*\b_Bool\b[^)]*\);$", m["code"], re.M):
         hyp.append("The truth value handed on.  The code computes `x != 0` without a branch "
                    "and keeps it as a doubleword, as the compiler hands on a `_Bool` "

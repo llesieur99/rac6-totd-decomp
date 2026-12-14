@@ -189,6 +189,10 @@ A word the code loads and keeps in a register a call preserves, then
 copies with `mr` to an argument register, is written as a structure of
 one word passed by value (`ppu_branch.worded`): the compiler extends an
 integer again ([COMPILER.md](COMPILER.md#a-word-handed-on-whole)).
+An `if` whose condition joins tests with `&&` or `||` gives, after the
+other variants, one with the condition held first in a `_Bool`
+(`ppu_branch.termed`): the compiler lays out the code the tests reach
+otherwise ([COMPILER.md](COMPILER.md#a-condition-held-in-a-variable)).
 Where every path converts the value in `r3` before the return - sign
 or zero extension, its low bits kept -, or sets a constant there after
 its last call, the variants that return it come first in what

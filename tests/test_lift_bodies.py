@@ -1157,6 +1157,18 @@ class BodyTextTest(unittest.TestCase):
                                            self.lifted, "lwz r9,-32760(r2)", self.ctx)
         self.assertNotIn("The checks in one value.", text)
 
+    def test_a_condition_held_first_is_explained(self):
+        code = self.code.replace("{\n    return", "{\n    _Bool t0 = p0 != 0 && p0 != 4;"
+                                 "\n    if (t0)\n        p0 = 0;\n    return")
+        m = toc_meta(self.lifted, code)
+        text, _title = body_text.body_file("sub_10000", m, self.lifted, "lwz r9,-32760(r2)",
+                                           self.ctx)
+        self.assertIn("The condition held first.", text)
+        self.assertNotIn("The tests in one value.", text)
+        text, _title = body_text.body_file("sub_10000", toc_meta(self.lifted, self.code),
+                                           self.lifted, "lwz r9,-32760(r2)", self.ctx)
+        self.assertNotIn("The condition held first.", text)
+
     def test_a_truth_value_handed_on_is_explained(self):
         code = self.code.replace("{\n    return", "{\n    sub_20000((p0 != 0));\n    return")
         code = "extern void sub_20000(_Bool);\n" + code
