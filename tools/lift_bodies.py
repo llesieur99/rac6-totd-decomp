@@ -756,8 +756,9 @@ def controls_of(text: str) -> dict[str, str]:
                                    code, count=1)
     if reversed_code != code:
         out["test"] = head + sep + reversed_code
-    if "_ivec4 {" in code:
-        # a record copied whole: without its alignment it is no 128-bit value
+    if "_ivec4 {" in code or re.search(r"^extern struct \w+_vec[34] ", code, re.M):
+        # a record copied whole, or returned by a callee: without its
+        # alignment it is no 128-bit value, and the slot no 16 bytes
         out["record"] = head + sep + code.replace("} __attribute__((aligned(16)));", "};")
     if re.search(r"^struct \{fn\}_a\d+ \{$|^struct \w+_a\d+ \{$", code, re.M):
         # an element of an array member: through a pointer plus an integer

@@ -451,6 +451,23 @@ computes the address apart (`addi`, `clrldi`).  1,465 of the functions
 the project has still to match put two words in one register this way;
 the lifter writes 489 of them with such a struct.
 
+Read from memory, the second half of a struct whose last float the code
+does not read is loaded as a word (`lwz`), moved to a float register
+through the stack as well.  A function that returns such a struct
+receives the address of the slot that receives it as a hidden first
+argument (`r3`): the caller hands it 16 bytes of its own stack, aligned
+on 16, and reads the struct back from there as it reads a copy - or
+stores a doubleword whole and reads its two words with `lfs`; a struct
+of three floats aligned on 16 has its second half read as a word.  The
+lifter writes such a call as one that returns the struct
+(`ppu_lift.returned_records`), `struct {fn}_vec4 r0 = f(...)` read as
+`r0.x`, `r0.y`, when the code reads the slot only so, after the call,
+and uses its address for nothing else.  A struct the code keeps in a
+local whose address it hands on is copied from the slot to the local
+with two doublewords; the lifter writes the local as the struct, the
+call's result assigned to it and its words read as its fields.  Both
+forms reproduce the compiler's code: the slot, the copy and the frame.
+
 ## The epilogue's two shapes
 
 The retail code ends its functions in two ways, and the difference is the

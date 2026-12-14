@@ -287,9 +287,10 @@ file - for a function with branches, the relation of its first test,
 or of its loop's test, reversed too; for a function with strings, one
 character of a string changed, which leaves the code and the TOC entries
 as they are, so that only the comparison of the strings refuses it;
-for a function that copies a record of 16 bytes whole, the record
-without its alignment on 16 ([COMPILER.md](COMPILER.md), a record
-copied whole); for an element of an array member, the element reached
+for a function that copies a record of 16 bytes whole, or receives
+one a callee returns, the record without its alignment on 16
+([COMPILER.md](COMPILER.md), a record copied whole, a record
+returned); for an element of an array member, the element reached
 through a pointer, the base as a byte pointer plus the array's offset
 cast to a pointer to the element and indexed
 ([COMPILER.md](COMPILER.md), an element of an array member) - and

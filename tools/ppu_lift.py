@@ -658,11 +658,24 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     # stored with `stw` and read back with `lfs` (`sfields`), a float of a
     # struct the code copied
     sfields = {}
+    # a doubleword of a struct stored with `std` and its words read back
+    # with `lfs` (`sdwords`): the floats of the struct, two at a time
+    sdwords = {}
     doubles = {}            # the results of arithmetic in double precision
 
     def ahead(k, test, n=8):
         """Whether one of the next instructions passes `test`."""
         return any(test(m, o) for m, o in insns[k + 1:k + 1 + n])
+
+    def before_call(k, test, n):
+        """Whether one of the next instructions passes `test` before a
+        call, which may change what the stack holds."""
+        for m, o in insns[k + 1:k + 1 + n]:
+            if m in ("bl", "bctrl"):
+                return False
+            if test(m, o):
+                return True
+        return False
 
     def at(text):
         return mem(text)[0] + sp
@@ -970,6 +983,11 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                     k, lambda m, o: m == "lfs" and o[1].endswith("(r1)") and at(o[1]) == e, 4):
                 sfields[e] = struct_field(val)
                 continue
+            if mn == "std" and val.kind == "L" and val.args[0] == "unsigned long long" and before_call(
+                    k, lambda m, o: m == "lfs" and o[1].endswith("(r1)")
+                    and at(o[1]) in (e, e + 4), 4):
+                sdwords[e] = val
+                continue
             if mn == "stw" and val.kind == "K" and ahead(
                     k, lambda m, o: m == "lfs" and o[1].endswith("(r1)") and at(o[1]) == e, 4):
                 bits[e] = val           # a float constant built from its bits
@@ -1011,6 +1029,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 node = Node("OP", "bits", bits[e])
             elif mn == "lfs" and e in sfields:
                 node = sfields[e]
+            elif mn == "lfs" and (e in sdwords or e - 4 in sdwords):
+                node = Node("SF", sdwords[e], 0) if e in sdwords else Node("SF", sdwords[e - 4], 4)
             elif mn == "lwz" and e in fwords:
                 node = Node("FW", fwords[e])
             elif mn == "lfs" and e in bits and bits[e].kind == "K":
@@ -1396,6 +1416,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         raise Unknown("stack address")
     if any(e[0] == "store" and e[1] == "PAIR" for e in events):
         raise Unknown("a doubleword of two words")
+    returned_records(events, event_at, calls, regs)
     if start is None and not open_end:
         record_copies(events, event_at, pair_regs, calls, regs)
     if any(x.kind == "ROT" for e in events for a in e[1:] for x in nodes_in(a)):
@@ -1463,14 +1484,129 @@ def struct_word(n, target: "Target"):
 
 def struct_field(n):
     """The float a word of a loaded doubleword is (`SF`: the doubleword,
-    the word's offset in it), or None."""
+    the word's offset in it), or None.  A word loaded alone is a float of
+    the struct too: a struct of three floats on 16 bytes, or of four
+    whose last the code does not read, is copied as a doubleword and a
+    word.  The doubleword may be one of the stack, where a call returned
+    the struct (`returned_records`)."""
+    if n.kind == "L" and n.args[0] == "unsigned int":
+        return Node("SF", n, 0)
     if n.kind == "OP" and n.args[0] == "hi32":
         n, at = n.args[1], 0
     else:
         at = 4
-    if n.kind == "L" and n.args[0] == "unsigned long long" and n.args[1].kind != "SB":
+    if n.kind == "L" and n.args[0] == "unsigned long long":
         return Node("SF", n, at)
     return None
+
+
+def returned_records(events, event_at, calls, regs) -> None:
+    """A struct of floats a call returns: GCC hands the callee the address
+    of the stack slot that receives it as a hidden first argument (`r3`),
+    and the caller reads the slot back as a doubleword and a doubleword
+    or a word, whose words it moves to float registers through the stack
+    (`struct_field`).  When the code reads the slot only so, after the
+    call, and uses its address for nothing else, the call returns the
+    struct: `sret` (the slot, the struct's kinds - three floats when the
+    second half is read as a word), the hidden argument dropped, and the
+    loads read the struct the call returns (`RS`, the call).  The two
+    doublewords may instead be stored as they are to a local of 16 bytes
+    the code hands on: the struct the call returns is assigned to that
+    local (`RV`, the call), whose words the code reads as its fields."""
+    if len(events) != len(event_at):
+        return
+    for c in calls:
+        a = (c.get("snap") or {}).get(0)
+        if not isinstance(a, Node) or a.kind != "SA" or a.args[0] % 16 or c.get("stacked"):
+            continue
+        x = a.args[0]
+        at = next((i for i, e in enumerate(events) if e[0] == "call" and e[1] == c["id"]), None)
+        if at is None:
+            continue
+        here = [e[1] for e in events if e[0] == "load" and e[1].args[1].kind == "SB"
+                and x <= e[1].args[2] < x + 16]
+        loads = [e[1] for e in events[at + 1:] if e[0] == "load"
+                 and e[1].args[1].kind == "SB" and x <= e[1].args[2] < x + 16]
+        if not loads or len(loads) != len(here) or any(
+                (n.args[0], n.args[2] - x) not in (("unsigned long long", 0),
+                                                   ("unsigned long long", 8),
+                                                   ("unsigned int", 8)) for n in loads):
+            continue
+        offsets = [n.args[2] - x for n in loads]
+        if len(set(offsets)) != len(offsets):
+            continue
+        ids = {id(n) for n in loads}
+        # the slot copied whole to a local: each doubleword stored once, to
+        # the same place of a local on 16 bytes
+        copies = [e for e in events if e[0] == "store" and e[1] == "unsigned long long"
+                  and e[2].kind == "SB" and id(e[4]) in ids]
+        into = None
+        if copies:
+            places = {e[3] - (e[4].args[2] - x) for e in copies}
+            if len(copies) != 2 or len(loads) != 2 or len(places) != 1 \
+                    or sorted(n.args[2] - x for n in loads) != [0, 8]:
+                continue
+            into = places.pop()
+            if into % 16 or len({id(e[4]) for e in copies}) != 2:
+                continue
+        seen: set = set()
+
+        def misused(n):
+            """Whether `n` reads a load of the slot other than as a float
+            of the struct, or the slot's address, or what the call
+            returns in `r3`."""
+            if not isinstance(n, Node) or id(n) in seen:
+                return False
+            seen.add(id(n))
+            if n.kind == "SF" and id(n.args[0]) in ids and into is None:
+                return False
+            if id(n) in ids or n.kind == "SA" and n.args[0] == x \
+                    or n.kind == "C" and n.args[0] == c["id"]:
+                return True
+            return any(misused(m) for m in n.args)
+        if any(e[0] == "store" and e[2].kind == "SB" and x - 8 < e[3] < x + 16 for e in events):
+            continue                    # the code writes the slot itself
+        roots = [v for e in events if not (e[0] == "load" and id(e[1]) in ids)
+                 and all(e is not y for y in copies) for v in e[1:]]
+        for other in calls:
+            snap = other.get("snap") or {}
+            roots += [v for i, v in snap.items()
+                      if not (other is c and i == 0) and i < max(other["arity"][1], 1)]
+            fsnap = other.get("fsnap") or {}
+            roots += [fsnap.get(i) for i in range(max(other.get("nf", 0), other.get("nfhi", 0)))]
+            roots.append(other.get("fnptr"))
+        # what the call left in r3 or f1 the function may return: not with
+        # this call returning the struct, but a reason to refuse it only
+        # when the code computes with it
+        roots += [v for v in (regs.get(("r", 3)), regs.get(("f", 1)))
+                  if not (isinstance(v, Node) and v.kind == "C" and v.args[0] == c["id"])]
+        if any(misused(v) for v in roots):
+            continue
+        kinds = "fff" if ("unsigned int", 8) in [(n.args[0], n.args[2] - x) for n in loads] \
+            else "ffff"
+        record = Node("RS", c["id"])
+        for n in loads:
+            n.args = (n.args[0], record, n.args[2] - x)
+        if into is not None:
+            kinds = "ffff"
+            t = "struct " + struct_name(kinds)
+            SIZES[t] = 16
+            first = min(copies, key=lambda e: e[3])
+            gone = [i for i, e in enumerate(events)
+                    if any(e is y for y in copies) or e[0] == "load" and id(e[1]) in ids]
+            events[next(i for i, e in enumerate(events) if e is first)] = \
+                ("store", t, first[2], into, Node("RV", c["id"]))
+            for i in gone[::-1]:
+                if events[i][0] != "store" or events[i][1] != t:
+                    del events[i]
+                    del event_at[i]
+        lo, hi = c["arity"]
+        c["snap"] = {i - 1: v for i, v in c["snap"].items() if i >= 1}
+        c["arity"] = (max(lo - 1, 0), max(hi - 1, 0))
+        c["fewer"] = [n - 1 for n in c["fewer"] if n >= 1]
+        c["since"] = [i - 1 for i in c["since"] if i >= 1]
+        c["unread"] = [i - 1 for i in c["unread"] if i >= 1]
+        c["sret"] = (x, kinds)
 
 
 def struct_copies(nodes) -> list:
@@ -1495,10 +1631,16 @@ def struct_copies(nodes) -> list:
     return out
 
 
+def copied(copies: list) -> bool:
+    """Whether the code copies a struct from memory, not one a call
+    returns."""
+    return any(first.args[1].kind != "RS" for _ld, first, _at in copies)
+
+
 def copy_of(copies: list, load):
     """(the struct's first load, the offset) of a doubleword of a struct
     copy, or None."""
-    if load.kind != "L" or load.args[0] != "unsigned long long":
+    if load.kind != "L" or load.args[0] not in ("unsigned long long", "unsigned int"):
         return None
     return next(((first, at) for ld, first, at in copies
                  if ld is load or same_value(ld, load)), None)
@@ -1513,7 +1655,12 @@ def copy_lines(load, copies: list, named: dict, ctx) -> list[str] | None:
     first, at = got
     lines = []
     name = next((v for f, v in named.items() if same_value(f, first)), None)
+    if name is None and first.args[1].kind == "RS":
+        # the struct a call returns: named where the call is
+        name = named[first] = "r%d" % first.args[1].args[0]
     if name is None:
+        if first.args[1].kind == "SB":
+            raise Unknown("a struct copied on the stack")
         name = named[first] = "s%d" % len(named)
         _t, b, d = first.args
         lines.append("struct %s %s = *(struct %s const *)%s;" % (
@@ -1661,7 +1808,7 @@ def struct_kinds(n) -> str:
 
 def struct_name(kinds: str) -> str:
     """A file defines its own (the name starts with the function's)."""
-    return "{fn}_" + {"ffff": "vec4", "iiii": "ivec4"}.get(kinds, "vec4_" + kinds)
+    return "{fn}_" + {"ffff": "vec4", "iiii": "ivec4", "fff": "vec3"}.get(kinds, "vec4_" + kinds)
 
 
 def struct_value_text(n, ctx) -> str:
@@ -2065,6 +2212,8 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
         walk(n, want)
     for i in range(len(calls)):
         ctype.setdefault(i, "void")
+        if calls[i].get("sret") is not None:
+            ctype[i] = "struct " + struct_name(calls[i]["sret"][1])
     return roles, ptrloads, ctype
 
 
@@ -2175,7 +2324,7 @@ def c_expr(n, ctx):
         return "(%s + %#x)" % (as_bytes(n.args[0], ctx), n.args[1])
     if k == "Z":
         return c_expr(n.args[0], ctx)
-    if k == "C":
+    if k in ("C", "RV"):
         return "r%d" % n.args[0]
     if k == "X":
         return "(%s + %s)" % (as_bytes(n.args[0], ctx), c_expr(n.args[1], ctx))
@@ -2402,7 +2551,9 @@ def store_text(t, b, d, val, ctx) -> str:
         name = next(v[1] for v in ctx.views if same_value(v[0], b))
         return "((struct %s *)%s)->f_%x = %s;" % (name, base_expr(b, ctx), d, c_expr(val, ctx))
     if b.kind == "SB":
-        return "%s = %s;" % (ctx.stack[d], c_expr(val, ctx))
+        place = ctx.stack[("whole", d)] if ("whole", d) in ctx.stack and t.startswith("struct ") \
+            else ctx.stack[d]
+        return "%s = %s;" % (place, c_expr(val, ctx))
     indexed = index_access(t, b, d, ctx)
     if indexed is not None:
         return "%s = %s;" % (indexed, c_expr(val, ctx))
@@ -2767,13 +2918,14 @@ def views_text(views: list) -> str:
     return text
 
 
-def struct_values_head(events, copies: bool = False) -> str:
-    """The structs of four words the code builds or copies, and the
-    functions that make them, first in the file."""
+def struct_values_head(events, copies: bool = False, calls=()) -> str:
+    """The structs of four words the code builds or copies, or that its
+    callees return, and the functions that make them, first in the file."""
     made = {struct_kinds(e[4]) for e in events
             if e[0] == "store" and isinstance(e[4], Node) and e[4].kind == "SV"}
     whole = {"iiii"} if any(e[0] == "store" and e[1] == RECORD for e in events) else set()
-    kinds = sorted(made | whole | ({"ffff"} if copies else set()))
+    returned = {c["sret"][1] for c in calls if c.get("sret") is not None}
+    kinds = sorted(made | whole | returned | ({"ffff"} if copies else set()))
     return "".join(struct_decls(ks, ks in made) for ks in kinds) + \
         views_text(struct_views(events))
 
@@ -2873,12 +3025,22 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
         structs.append("struct %s {\n%s};\n" % (tag, "".join("    %s\n" % x for x in lines)))
         roles[i], roles[("ap", i)] = "struct %s" % tag, "struct %s *" % tag
     fields = {s: {} for s in starts}
+    # a local a struct of four floats is stored to whole, and its words
+    # read or written as floats: the struct, the floats its fields
+    vec4 = "struct " + struct_name("ffff")
+    whole = {e for e, t in accesses if e in fields and t == vec4
+             and any(t2 == "float" and e <= e2 < e + 16 for e2, t2 in accesses)}
     for e, t in accesses:
         if e in stack:
             continue
         owner = max((s for s in starts if s <= e), default=None)
         if owner is None:
             return None                     # a local whose address is not taken
+        if owner in whole:
+            if t == vec4 and e == owner or t == "float" and (e - owner) % 4 == 0 \
+                    and e - owner < 16:
+                continue
+            return None
         known = fields[owner].setdefault(e - owner, t)
         if SIZES[known] != SIZES[t]:
             return None
@@ -2890,6 +3052,16 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
     for s, end in zip(starts, bounds):
         f = fields[s]
         span = end - s
+        if s in whole:
+            if span < 16:
+                return None
+            name = names[s]
+            decls.append((s, "%s %s;" % (vec4, name)))
+            stack[("whole", s)] = name
+            for k in range(4):
+                stack[s + 4 * k] = "%s.%s" % (name, "xyzw"[k])
+            stack[("sa", s)], roles[("sa", s)] = "&" + name, vec4 + " *"
+            continue
         size = max((r + SIZES[t] for r, t in f.items()), default=0)
         if size > span or any(r + SIZES[t] > r2 for (r, t), r2 in
                                 zip(sorted(f.items()), sorted(f)[1:])):
@@ -3034,7 +3206,7 @@ def render(lifted: Lifted, plan, bitfields=False, wide_globals=False, wide_regis
     if on_stack is not None:
         head = on_stack.structs + head
         body = on_stack.decls + body
-    head = struct_values_head(events, bool(copies)) + arrays_head(ctx) + head
+    head = struct_values_head(events, copied(copies), calls) + arrays_head(ctx) + head
     if ctx.used_word_view:
         body = WORD_VIEW + body
     sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")

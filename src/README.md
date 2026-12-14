@@ -7424,8 +7424,9 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_81C748.c`](text/sub_81C748.c) | a routine with two tests | `0x81C748` | - | 208 | **byte-exact on the disc** |
 | [`text/sub_125D18.c`](text/sub_125D18.c) | a routine with two tests | `0x125D18` | - | 176 | **byte-exact on the disc** |
 | [`text/sub_23B818.c`](text/sub_23B818.c) | a routine with five tests | `0x23B818` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_139548.c`](text/sub_139548.c) | a routine with one test | `0x139548` | - | 180 | **byte-exact on the disc** |
 
-**8,971 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,972 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

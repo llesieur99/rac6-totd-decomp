@@ -1213,6 +1213,59 @@ class BodyTextTest(unittest.TestCase):
         # a copy needs no function that makes one
         self.assertNotIn("static inline", code)
 
+    def returned(self, *reads):
+        """The variants of a function that hands a call the address of a
+        local of 16 bytes (`r3`), then does `reads` and returns f1."""
+        a = 0x10000
+        rows = [(0, "stdu r1,-144(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,160(r1)"),
+                (0, "addi r3,r1,112"), (bl(a + 16, 0x10200), "bl 0x10200"), (NOP, "nop")]
+        rows += [t if isinstance(t, tuple) else (0, t) for t in reads]
+        rows += [(0, "ld r0,160(r1)"), (0, "mtlr r0"), (0, "addi r1,r1,144"), (BLR, "blr")]
+        return codes(rows, a)[1]
+
+    def test_a_struct_a_call_returns(self):
+        # the slot read back as doublewords whose words become floats: the
+        # callee returns a struct of four floats, at a hidden first argument
+        cs = self.returned("ld r9,112(r1)", "ld r10,120(r1)", "rldicl r0,r9,32,32",
+                           "rldicl r11,r10,32,32", "stw r9,128(r1)", "lfs f0,128(r1)",
+                           "stw r0,128(r1)", "lfs f12,128(r1)", "stw r11,128(r1)",
+                           "lfs f13,128(r1)", "fadds f11,f12,f0", "fadds f1,f11,f13")
+        code = next(c for c in cs if "float {fn}(void)" in c)
+        self.assertIn("extern struct {fn}_vec4 {callee:10200}(void);", code)
+        self.assertIn("    struct {fn}_vec4 r0 = {callee:10200}();\n", code)
+        self.assertIn("return ((r0.x + r0.y) + r0.z);", code)
+        self.assertNotIn("l0", code)
+        # the second half read as a word: a struct of three floats
+        cs = self.returned("ld r9,112(r1)", "lwz r10,120(r1)", "rldicl r0,r9,32,32",
+                           "stw r10,128(r1)", "lfs f1,128(r1)")
+        code = next(c for c in cs if "float {fn}(void)" in c)
+        self.assertIn("struct {fn}_vec3 {\n    float x;\n    float y;\n    float z;\n}", code)
+        self.assertIn("    struct {fn}_vec3 r0 = {callee:10200}();\n", code)
+        self.assertIn("return r0.z;", code)
+
+    def test_a_struct_a_call_returns_kept_in_a_local(self):
+        # the slot copied whole to a local the code hands on, whose words
+        # it reads as floats: the struct the call returns, assigned to it
+        cs = self.returned("ld r9,112(r1)", "ld r10,120(r1)", "addi r3,r1,128",
+                           "std r9,128(r1)", "std r10,136(r1)",
+                           (bl(0x10000 + 44, 0x10300), "bl 0x10300"), "nop",
+                           "lfs f0,132(r1)", "lfs f12,128(r1)", "fadds f1,f12,f0")
+        code = next(c for c in cs if "float {fn}(void)" in c)
+        self.assertIn("    struct {fn}_vec4 l0;\n", code)
+        self.assertIn("    struct {fn}_vec4 r0 = {callee:10200}();\n    l0 = r0;\n", code)
+        self.assertIn("{callee:10300}(&l0);", code)
+        self.assertIn("return (l0.x + l0.y);", code)
+
+    def test_a_struct_a_call_fills_and_the_code_reads(self):
+        # the slot read as floats where they are: the callee fills a local
+        cs = self.returned("lfs f1,116(r1)")
+        self.assertFalse(any("_vec4 r0 = " in c for c in cs))
+        self.assertTrue(any("{callee:10200}(&l0);" in c for c in cs), cs[:1])
+        # its address used again: a local
+        cs = self.returned("ld r9,112(r1)", "stw r9,128(r1)", "lfs f1,128(r1)",
+                           "addi r3,r1,112", "bl 0x10300", "nop")
+        self.assertFalse(any("_vec4 r0 = " in c for c in cs))
+
     def test_the_callee_s_arity(self):
         a = 0x10000
         rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
@@ -1374,6 +1427,18 @@ class ChainTest(unittest.TestCase):
         out = lift_bodies.controls_of(DRAFT_CALL)
         self.assertEqual(list(out), ["other"])
         self.assertIn("at 0x00010204 (disc)", out["other"])
+
+    def test_controls_of_a_returned_record(self):
+        # a record a callee returns: the control drops its alignment
+        text = DRAFT_CALL.replace(
+            "extern void sub_10200(void);",
+            "struct sub_10000_vec4 {\n    float x;\n    float y;\n    float z;\n    float w;\n"
+            "} __attribute__((aligned(16)));\n\nextern struct sub_10000_vec4 sub_10200(void);") \
+            .replace("    sub_10200();", "    struct sub_10000_vec4 r0 = sub_10200();")
+        out = lift_bodies.controls_of(text)
+        self.assertEqual(sorted(out), ["other", "record"])
+        self.assertNotIn("aligned", out["record"])
+        self.assertNotIn("record", lift_bodies.controls_of(DRAFT_CALL))
 
     def test_controls_of_a_leaf(self):
         leaf = DRAFT_CALL.replace(" * Callee   : `sub_10200`, at 0x00010200 (disc)\n", "") \

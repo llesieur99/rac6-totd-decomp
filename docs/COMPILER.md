@@ -739,6 +739,22 @@ not copy it at all.  `ppu_lift.record_return` gives, for the code that
 fills a record at its first argument last and returns that argument, the
 function that returns the record.
 
+The caller hands such a function 16 bytes of its own frame, aligned on
+16, as that first argument, and reads the record back from there after
+the call.  The function at `0x139548` calls `sub_13310` with `r1+112`
+in `r3`, then loads the two doublewords at `r1+112` and `r1+120`, takes
+the high word of each with `rldicl`, and moves each word it uses to a
+float register through the stack (`stw`, `lfs`).  A record of four
+floats aligned on 16, `struct v r = f(p);` read as `r.x`, `r.y`, `r.z`,
+reproduces the 180 bytes; a record of three floats aligned on 16 has
+its second half read as one word (`lwz`).  Kept in a local whose address
+the code then hands on, the record is copied from the slot to the local
+with two `ld` and two `std`: `l = f(p); g(&l);`.
+`ppu_lift.returned_records` reads a call so when the code reads the slot
+only after the call, as such a record, and uses its address for nothing
+else: the call returns the record, and the slot is no local of the
+source.
+
 ## An element of an array member
 
 A function that adds a sign-extended 32-bit index to a base - `extsw`

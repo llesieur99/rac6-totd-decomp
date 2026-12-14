@@ -2448,7 +2448,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     if on_stack is not None:
         head = on_stack.structs + head
         body = ["    " + d for d in on_stack.decls] + body
-    head = ppu_lift.struct_values_head(events, bool(copies)) + ppu_lift.arrays_head(ctx) + head
+    head = ppu_lift.struct_values_head(events, ppu_lift.copied(copies), calls) \
+        + ppu_lift.arrays_head(ctx) + head
     if rtype[0] == "void" and nulls[0]:
         rtype[0] = "int"
     if ctx.used_word_view:

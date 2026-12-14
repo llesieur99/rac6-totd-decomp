@@ -1060,7 +1060,21 @@
 > functions show the sign and 960 of them reached the limit; over the
 > 1,259, 3 more match.  Three bodies the lifter already wrote are among
 > those found again.  **124 bodies are promoted**, on the disc only.
-> The project has **8,971 byte-exact bodies** on the disc, 772 of them
+>
+> **A record a callee returns** (14 December 2026): a call that hands
+> its callee 16 bytes of the frame, aligned on 16, in `r3`, and reads
+> them back after it - by doublewords, the high word of each with
+> `rldicl`, a word alone with `lwz`, each moved to a float register
+> through the stack - is a call that returns a record of floats
+> (`ppu_lift.returned_records`); a record the code keeps in a local
+> whose address it hands on is assigned to it.  The gate refuses the
+> record without its alignment on 16, a new control.  The lifter reads
+> 284 open functions otherwise, 122 of them whole, and 4 match, none
+> matched by another chain: two call a routine of their own file and one
+> is a function the package table places.  Of 800 accepted functions,
+> 636 give the variant they were promoted with, as many as with the
+> lifter before.  **1 body is promoted**, on the disc only.
+> The project has **8,972 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
