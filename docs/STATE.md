@@ -1098,7 +1098,25 @@
 > `_Bool`.  The 54 match, none matched by another chain, and 800 accepted
 > functions give the variant they were promoted with as before, the same
 > 626.  **54 bodies are promoted**, on the disc only.
-> The project has **9,028 byte-exact bodies** on the disc, 772 of them
+> **Checks that fail into one block** (14 December 2026): many open
+> functions of the disc are the Lua bindings tolua++ generates, which
+> check their arguments in one condition and jump to the report at the
+> end, `if (!a || !b) goto error;`.  The compiler lays out a C++ `if` so,
+> and C's only when the condition is a `_Bool`.  The branch lifter now
+> gives a variant with the failures of such a chain in one `_Bool` and
+> the block they fail into once, after a `goto`; a local it made larger
+> than the code reaches ends where the frame keeps its size, a multiple
+> of 16 bytes; the top bit of a doubleword handed on is a `_Bool`; a word
+> kept past a call and copied to an argument is a structure of one word
+> passed by value; and the variants that return a constant set after the
+> last call come first.  Of 1,779 open functions where these apply, 454
+> match.  Of the 302 that no other chain matches and no body claims, 291
+> are written, the published lifter writing the code of 6 of them; nine
+> call a function of their own file and wait for it, and two read an
+> address outside the writable data segment.  800 accepted functions
+> give the variant they were promoted with as before, the same 650.
+> **291 bodies are promoted**, on the disc only.
+> The project has **9,319 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

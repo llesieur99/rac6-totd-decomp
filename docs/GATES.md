@@ -180,9 +180,19 @@ statement is another `if` - after the call whose result only that test
 reads, it may be - gives a variant with the two conditions in one
 `_Bool` (`ppu_branch.booled`), which the compiler lays out as C++ does
 `if (a && f(a))` ([COMPILER.md](COMPILER.md#a-test-and-a-call-as-one-truth-value)).
+An `if` one side of which is a block that each next `if` of the other
+side repeats, down to the code that passes them all, gives a variant
+with the failures in one `_Bool` and the block once, at the end, after
+a `goto` (`ppu_branch.failed`): generated bindings check their
+arguments so ([COMPILER.md](COMPILER.md#checks-that-fail-into-one-block)).
+A word the code loads and keeps in a register a call preserves, then
+copies with `mr` to an argument register, is written as a structure of
+one word passed by value (`ppu_branch.worded`): the compiler extends an
+integer again ([COMPILER.md](COMPILER.md#a-word-handed-on-whole)).
 Where every path converts the value in `r3` before the return - sign
-or zero extension, its low bits kept -, the variants that return it come
-first in what `MAX_VARIANTS` leaves, before those that return nothing.  After those
+or zero extension, its low bits kept -, or sets a constant there after
+its last call, the variants that return it come first in what
+`MAX_VARIANTS` leaves, before those that return nothing.  After those
 variants come the ones where a test that sets the register a value is
 returned in - `li r3,-1` before a branch to the return - is written as
 an `if` of its own, which keeps each value on its side: the source may

@@ -501,7 +501,26 @@ def code_tree(code: str, name: str) -> list:
     "do" | "for", condition or bound, body)]."""
     start = code.index(name + "(")
     lines = code[code.index("\n{\n", start) + 3:].rstrip().splitlines()[:-1]
-    return parse_lines([line[4:] for line in lines])
+    return parse_lines([line[4:] for line in unfailed(lines)])
+
+
+def unfailed(lines: list[str]) -> list[str]:
+    """The lines of a body that holds the failures of its tests in one
+    value and jumps to the block they fail into, `_Bool c0 = a || b;
+    if (c0) goto e0; { ... } e0: ...` (ppu_branch.failed), as the `if`
+    they stand for: `if (a || b) { the block } else { ... }`.  Other
+    bodies are returned as they are."""
+    if "    if (c0)" not in lines or "e0:" not in lines:
+        return lines
+    i = lines.index("    if (c0)")
+    held = lines[i - 1] if i else ""
+    if not held.startswith("    _Bool c0 = ") or lines[i + 1:i + 3] != ["        goto e0;", "    {"]:
+        return lines
+    j = lines.index("    }", i + 3)
+    k = lines.index("e0:", j)
+    return lines[:i - 1] + ["    if (%s) {" % held[len("    _Bool c0 = "):-1]] + \
+        ["    " + line if line else line for line in lines[k + 1:]] + ["    } else {"] + \
+        lines[i + 3:j] + ["    " + line if line else line for line in lines[j + 1:k]] + ["    }"]
 
 
 def parse_lines(lines: list[str]) -> list:
@@ -550,8 +569,16 @@ def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
     """(tests, the callees called in order, stores) of a code tree; the
     test of a loop is not counted."""
     tests, called, stores = 0, [], 0
+
+    def calls_in(line: str):
+        for x in callees:
+            if re.search(r"\b%s\(" % re.escape(x), line) and x not in called:
+                called.append(x)
+        if POINTER_CALL.search(line) and THROUGH not in called:
+            called.append(THROUGH)
     for item in tree:
         if item[0] in ("if", "loop"):
+            calls_in(item[1] if item[0] == "if" else item[2])   # the calls of its test
             t, c, s = tree_counts(item[2] + item[3] if item[0] == "if" else item[3], callees)
             tests += t + (item[0] == "if")
             called += [x for x in c if x not in called]
@@ -1109,6 +1136,15 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "holds this function alone lays them; what the other functions of the "
                    "game's file read is not reproduced here." % MINIMAL_TOC)
     structs = sorted(set(re.findall(r"^struct (\w+) \{$", m["code"], re.M)))
+    word = next((s for s in structs if s.endswith("_word")), None)
+    if word is not None:
+        # passed by value: a word handed on whole, not what a pointer points to
+        structs.remove(word)
+        hyp.append("The word handed on whole.  The code loads a word, keeps it past a call "
+                   "and hands it to a callee as it is: the compiler does so for a structure "
+                   "of one word passed by value, and extends an `unsigned int`, or a 64-bit "
+                   "integer, again.  `struct %s` stands for that structure, whose name and "
+                   "fields are not known (docs/COMPILER.md, a word handed on whole)." % word)
     record = next((s for s in structs if s.endswith("_ivec4")), None)
     if record is not None and not re.search(r"\b%s\(" % record, m["code"]):
         # copied whole, never built: a record, not what a pointer points to
@@ -1178,6 +1214,20 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "`if (a && f(a))` so too, and C's `&&` in the `if`, or the tests as two "
                    "`if`s, otherwise (docs/COMPILER.md, a test and a call as one truth "
                    "value).")
+    if re.search(r"^extern [^(;]*\w\([^)]*\b_Bool\b[^)]*\);$", m["code"], re.M):
+        hyp.append("The truth value handed on.  The code computes `x != 0` without a branch "
+                   "and keeps it as a doubleword, as the compiler hands on a `_Bool` "
+                   "argument; for an `int` argument it computes the value as a word and "
+                   "extends its sign.  The callee's parameter is written `_Bool`; its "
+                   "declaration is not known.")
+    if re.search(r"^ *goto e0;$", m["code"], re.M):
+        hyp.append("The checks in one value.  `c0` holds the failures of the tests as one "
+                   "`_Bool`, and the code they fail into comes once, at the end, after a "
+                   "`goto`: the compiler then lays out the failure after the first test and "
+                   "each later test away from it, as the disc does.  Generated bindings check "
+                   "their arguments so - in C++, `if (!a || !b) goto error;`, whose condition "
+                   "is a `bool` -; two `if`s, or C's `||` in the `if`, put the failure out of "
+                   "the way (docs/COMPILER.md, checks that fail into one block).")
     if info.get("loops"):
         one = info["loops"] == 1
         hyp.append("The loop%s.  %s - `for` when it counts down the count register, `while` "

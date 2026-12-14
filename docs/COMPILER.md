@@ -713,6 +713,121 @@ that test reads - gives a variant with the two conditions in one
 | the 54 | both | 54 match |
 | 800 accepted functions of several paths, each with the variant it was promoted with | the published one, and both | the same 626 give that variant again |
 
+## Checks that fail into one block
+
+Many open functions of the disc check their arguments one call at a
+time - `0x2A57D0` among them - and each failure reaches the same call,
+which reports it and returns.  On the disc that call comes first, after
+the first check, and each later check branches back to it; the code
+that passes them all follows.  Their strings and their callees are
+those of the bindings tolua++ generates for Lua, whose functions check
+the arguments in one condition and jump to the report at the end:
+
+```c
+if (!tolua_isusertype(L, 1, "T", 0, &err) || !tolua_isnoobj(L, 2, &err))
+    goto tolua_lerror;
+else {
+    ...
+}
+return 0;
+tolua_lerror:
+tolua_error(L, "#ferror in function '...'.", &err);
+return 0;
+```
+
+Measured on the compiler, `0x2A57D0` alone in a file:
+
+| Source | Layout |
+|---|---|
+| that function in C++ | the disc's |
+| the same in C | the report last, the checks branching to it |
+| `_Bool c = !a \|\| !b; if (c) goto report;`, or `if ((_Bool)(!a \|\| !b)) goto report;`, in C | the disc's |
+| the same `_Bool`, the report in the `if` and no `goto`, in C | other bytes |
+
+As for a test and a call held as one value, the condition of a C++
+`if` is a `bool`, which the `_Bool` makes it in C.  The error record
+the checks fill is 12 bytes on the stack, whose address is passed to
+each check; the compiler gives the locals a multiple of 16 bytes, so
+the frame is the same for any record of 9 to 16 bytes.
+
+### In the lifter
+
+An `if` one side of which is a block that the other side's next `if`
+repeats, down to the code that passes them all, gives a variant with
+the failures in one `_Bool` and the block once, at the end, after
+`e0:` ([`ppu_branch.failed`](../tools/ppu_branch.py)); a call whose
+result only the next test reads is written in the condition.  And a
+local that the lifter makes larger than the code reaches, up to the
+saved registers, now ends where a multiple of 16 bytes from its start
+keeps the frame's size.
+
+| Run | Lifter | Result |
+|---|---|---|
+| 1,779 open functions where this form applies, or one of the two sections after it, or a constant returned after the last call | the lifter with them | 454 match; of the 302 that no other chain matches and no body claims, 291 are written |
+| those 291 | the published one | it writes the code that matched of 6 |
+| the same | without the failures in one value | of 7 |
+| the same | without the frame of a multiple of 16 bytes | of 106 |
+| the same | without the variants that return a constant set after the last call first | of 242 |
+| 800 accepted functions of several paths, each with the variant it was promoted with | the published one, and this one | the same 650 give that variant again |
+
+## A truth value handed on
+
+A word converted to a truth value without a branch - `srawi`, `xor`,
+`subf`, then the top bit of the result - ends in one of two ways.  In
+79 open functions of the disc the top bit is taken from the doubleword,
+`rldicl rN,rN,33,63`, and handed to a callee as it is.  Measured on the
+compiler, `0x2A6E90` alone in a file:
+
+| Source | Code |
+|---|---|
+| `f(h, r != 0)`, with `void f(struct word, _Bool)` | the top bit of the doubleword, as the disc |
+| the same, with `void f(struct word, int)` | the top bit of the word, `rlwinm`, then `extsw` |
+
+The compiler hands on a `_Bool` zero-extended to 64 bits and computes it
+so; an `int` it computes as a word and extends its sign.
+
+### In the lifter
+
+The doubleword's top bit is the truth value `x != 0` of type `_Bool`
+(`ppu_lift.nonzero`), as an argument and as a returned value.
+
+| Run | Lifter | Result |
+|---|---|---|
+| the 79 open functions | without it | none matches |
+| the same | with it | 24 match |
+| the 291 written in the run on checks that fail into one block | without it | it writes the code that matched of 237 |
+
+## A word handed on whole
+
+`0x2A83A0` loads a word, keeps it in a register a call preserves, and
+after the call hands it to a callee with `mr r3,r31`.  Measured on the
+compiler, the function alone in a file:
+
+| Source | Code |
+|---|---|
+| the word an `unsigned int` | `clrldi r3,r31,32`: the compiler extends it again |
+| the word converted to a 64-bit integer | the same |
+| a structure of one word, passed by value | `mr r3,r31`, as the disc |
+
+GCC extends an integer argument to 64 bits where it reads it; it folds
+the extension into the load when the load comes just before, and
+extends the register again once a call lies between them.  A structure
+passed by value is not extended.
+
+### In the lifter
+
+The lifter records the argument registers a `mr` filled from a register
+a call preserves (`copied`); a word loaded so is written as a structure
+of one word, `struct {fn}_word`, that the callee takes by value
+([`ppu_branch.worded`](../tools/ppu_branch.py)), in place of the
+`unsigned int` the other variants pass.
+
+| Run | Lifter | Result |
+|---|---|---|
+| 5 open functions of that form, `0x2A83A0` among them | without it | 2 match |
+| the same | with it | 4 match |
+| the 291 written in the run on checks that fail into one block | without it | it writes the code that matched of 237 |
+
 ## Global addresses with an offset
 
 The leaf at `0x599AE0` writes fields reached from one global.

@@ -156,6 +156,21 @@ class LiftTest(unittest.TestCase):
                               "subf r9,r9,r0", "rlwinm r3,r9,1,31,31", "extsw r3,r3", "blr"))
         self.assertIn("int {fn}(int p0)\n{\n    return (_Bool)p0;\n}\n", cs)
 
+    def test_a_word_converted_to_a_truth_value_as_a_doubleword(self):
+        # the same sign, kept as a doubleword: a `_Bool` the code hands
+        # on, or returns, zero-extended
+        nabs = ("srawi r0,r3,31", "xor r9,r0,r3", "subf r9,r9,r0", "rldicl r3,r9,33,63")
+        _, cs = codes(rows_of(*nabs, "blr"))
+        self.assertIn("_Bool {fn}(int p0)\n{\n    return (p0 != 0);\n}\n", cs)
+        a = 0x10000
+        rows = [(0, "stdu r1,-112(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,128(r1)")] + \
+            [(0, x) for x in nabs] + \
+            [(bl(a + 28, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "ld r0,128(r1)"),
+             (0, "addi r1,r1,112"), (0, "mtlr r0"), (BLR, "blr")]
+        _, cs = codes(rows, a)
+        self.assertTrue(any("extern void {callee:10200}(_Bool" in c and
+                            "{callee:10200}((p0 != 0)" in c for c in cs))
+
     def test_setter_orders(self):
         _, cs = codes(rows_of("li r9,1", "stw r9,4(r3)", "stb r9,0(r3)", "blr"))
         # both orders of the two stores are tried
@@ -676,6 +691,33 @@ class FrameTest(unittest.TestCase):
         self.assertIn("    char pad_4[12];\n", padded[0])
         self.assertIn("return l0.f_0;", padded[0])
 
+    def test_a_local_that_fills_the_room_keeps_the_frame(self):
+        a = 0x10000
+        # 40 bytes from the local to the saved r31; the compiler gives the
+        # locals a multiple of 16 bytes, and 48 would make the frame larger
+        rows = [(0, "stdu r1,-160(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r31,152(r1)"),
+                (0, "std r0,176(r1)"), (0, "mr r31,r3"), (0, "addi r4,r1,112"),
+                (bl(a + 24, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "mr r3,r31"),
+                (bl(a + 36, 0x10300), "bl 0x10300"), (NOP, "nop"), (0, "ld r0,176(r1)"),
+                (0, "ld r31,152(r1)"), (0, "addi r1,r1,160"), (0, "mtlr r0"), (BLR, "blr")]
+        lifted, cs = codes(rows, a)
+        self.assertEqual(lifted.frame, 160)
+        self.assertTrue(any("    char l0[32];\n" in c for c in cs))
+        self.assertFalse(any("char l0[40]" in c for c in cs))
+
+    def test_a_word_held_across_a_call_and_copied_to_an_argument(self):
+        a = 0x10000
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r31,120(r1)"),
+                (0, "std r0,144(r1)"), (0, "lwz r31,4(r3)"),
+                (bl(a + 20, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "mr r3,r31"),
+                (0, "lwz r4,0(r3)"), (bl(a + 36, 0x10300), "bl 0x10300"), (NOP, "nop"),
+                (0, "ld r0,144(r1)"), (0, "ld r31,120(r1)"), (0, "addi r1,r1,128"),
+                (0, "mtlr r0"), (BLR, "blr")]
+        lifted, _cs = codes(rows, a)
+        # the copy from the register the call preserved, not the load
+        self.assertEqual(lifted.calls[1]["copied"], [0])
+        self.assertEqual(lifted.calls[0]["copied"], [])
+
     @staticmethod
     def ten_arguments(after=()):
         a = 0x10000
@@ -1102,6 +1144,45 @@ class BodyTextTest(unittest.TestCase):
         text, _title = body_text.body_file("sub_10000", toc_meta(self.lifted, self.code),
                                            self.lifted, "lwz r9,-32760(r2)", self.ctx)
         self.assertNotIn("The tests in one value.", text)
+
+    def test_checks_that_fail_into_one_block_are_explained(self):
+        code = self.code.replace("{\n    return", "{\n    _Bool c0 = p0 == 0 || sub_20000(p0) == 0;"
+                                 "\n    if (c0)\n        goto e0;\n    return")
+        m = toc_meta(self.lifted, code)
+        text, _title = body_text.body_file("sub_10000", m, self.lifted, "lwz r9,-32760(r2)",
+                                           self.ctx)
+        self.assertIn("The checks in one value.", text)
+        self.assertNotIn("The tests in one value.", text)
+        text, _title = body_text.body_file("sub_10000", toc_meta(self.lifted, self.code),
+                                           self.lifted, "lwz r9,-32760(r2)", self.ctx)
+        self.assertNotIn("The checks in one value.", text)
+
+    def test_a_truth_value_handed_on_is_explained(self):
+        code = self.code.replace("{\n    return", "{\n    sub_20000((p0 != 0));\n    return")
+        code = "extern void sub_20000(_Bool);\n" + code
+        m = toc_meta(self.lifted, code)
+        text, _title = body_text.body_file("sub_10000", m, self.lifted, "lwz r9,-32760(r2)",
+                                           self.ctx)
+        self.assertIn("The truth value handed on.", text)
+        m = toc_meta(self.lifted, "extern _Bool sub_20000(int);\n" + self.code)
+        text, _title = body_text.body_file("sub_10000", m, self.lifted, "lwz r9,-32760(r2)",
+                                           self.ctx)
+        self.assertNotIn("The truth value handed on.", text)
+        text, _title = body_text.body_file("sub_10000", toc_meta(self.lifted, self.code),
+                                           self.lifted, "lwz r9,-32760(r2)", self.ctx)
+        self.assertNotIn("The truth value handed on.", text)
+
+    def test_a_word_handed_on_whole_is_explained(self):
+        code = "struct sub_10000_word {\n    unsigned int w;\n};\n\n" + self.code
+        m = toc_meta(self.lifted, code)
+        text, _title = body_text.body_file("sub_10000", m, self.lifted, "lwz r9,-32760(r2)",
+                                           self.ctx)
+        self.assertIn("The word handed on whole.", text)
+        self.assertIn("`struct sub_10000_word` stands for", text)
+        self.assertNotIn("stands for what a pointer points to", text)
+        text, _title = body_text.body_file("sub_10000", toc_meta(self.lifted, self.code),
+                                           self.lifted, "lwz r9,-32760(r2)", self.ctx)
+        self.assertNotIn("The word handed on whole.", text)
 
     def test_package_reasons(self):
         m = toc_meta(self.lifted, self.code)

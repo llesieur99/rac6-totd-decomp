@@ -427,6 +427,10 @@ def branch_target(word: int, at: int) -> int:
     return at + d
 
 
+# the general registers a call preserves
+SAVED = {"r%d" % i for i in range(14, 32)}
+
+
 def nonzero(node):
     """`x != 0` for the sign bit of the negated absolute value of `x`:
     `srawi s,x,31`, `xor t,s,x`, `subf u,t,s`, then the top bit of `u`.
@@ -615,6 +619,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         regs[("r", 3 + i)] = Node("P", i)
         regs[("f", 1 + i)] = Node("F", i)
     written, since = set(), Since()
+    # the registers whose value a `mr` copied there last from a register
+    # a call preserves
+    copied = set()
     has_inserts = False
     events, calls = [], []
     event_at = []
@@ -779,7 +786,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
                       "tail": tail, "local": local or tail, "at": at, "id": idx,
                       "fnptr": fnptr, "fsnap": fsnap, "nf": nf, "nfhi": nfhi,
-                      "since": sorted(ints), "unread": unread, "stacked": len(stacked)})
+                      "since": sorted(ints), "unread": unread, "stacked": len(stacked),
+                      "copied": [i for i in range(8) if ("r", 3 + i) in copied]})
         events.append(("call", idx))
         event_at.append(at)
         mark[0] = len(events)
@@ -788,6 +796,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             merged.pop(cr, None)
         for r in VOLATILE:
             regs.pop(r, None)
+            copied.discard(r)
         regs[("r", 3)] = Node("C", idx)
         regs[("f", 1)] = Node("C", idx)     # a callee that returns a float
         written.add(("r", 3))
@@ -1320,6 +1329,11 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 node = Node("OP", ">>", src, Node("K", k))
                 if width < 32 - k:
                     node = Node("OP", "&", node, Node("K", (1 << width) - 1))
+                elif nonzero(node) is not node:
+                    # the top bit of the negated absolute value, as a
+                    # doubleword: a word converted to `_Bool`, which is
+                    # handed on or returned zero-extended
+                    node = Node("OP", "truth", nonzero(node).args[1])
             dst = reg(ops[0])
         elif mn in ("rldic", "rldicr", "rldicl", "rotldi") and not dot:
             shift = int(ops[2])
@@ -1409,6 +1423,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         regs[dst] = node
         written.add(dst)
         since.add(dst)
+        if mn == "mr" and ops[1] in SAVED:
+            copied.add(dst)
+        else:
+            copied.discard(dst)
         if mn == "andi." or dot:
             crs["cr0"] = ("w", node, Node("K", 0))
             merged.pop("cr0", None)
@@ -2137,7 +2155,7 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                 walk(next(a for a in n.args[1:] if a is not base), "int")
         elif k == "OP":
             op = n.args[0]
-            if op in ("extsw", "nonzero"):
+            if op in ("extsw", "nonzero", "truth"):
                 walk(n.args[1], "int")
             elif op == "frsp":
                 walk(n.args[1], "double")   # rounded to single: it was a double
@@ -2272,6 +2290,8 @@ def arg_type(n, roles, ptrloads, ctype):
         return "char *" if t in ("ptr", "load") else t
     if k == "OP" and n.args[0] in ("global-offset", "register-offset"):
         return "unsigned long long"
+    if k == "OP" and n.args[0] == "truth":
+        return "_Bool"
     if k == "K" or k == "OP":
         return "int"
     if k == "L":
@@ -2391,7 +2411,7 @@ def c_expr(n, ctx):
         name, at = got
         return "%s.%s" % (name, "xyzw"[(at + n.args[1]) // 4])
     op = n.args[0]
-    if op == "nonzero":
+    if op in ("nonzero", "truth"):
         return "(%s != 0)" % c_expr(n.args[1], ctx)
     if op in ("~", "neg", "!"):
         return "(%s%s)" % ("-" if op == "neg" else op, c_expr(n.args[1], ctx))
@@ -2846,6 +2866,8 @@ def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
         rtype = roles.get(r.args[0], "unsigned int")
         rtype = "char *" if rtype == "ptr" else rtype
         expr = c_expr(r, ctx)
+    elif r.kind == "OP" and r.args[0] == "truth":
+        rtype, expr = "_Bool", c_expr(r, ctx)
     elif r.kind == "OP":
         rtype, expr = "unsigned long long", c_expr_c(r, ctx)
     else:
@@ -3093,6 +3115,13 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
         if t == "char *":
             fields[owner][e - owner] = t
     bounds = starts[1:] + [area_end]
+    if padded and starts:
+        # the compiler gives the locals a multiple of 16 bytes: a local that
+        # fills the room up to the saved registers ends where that keeps
+        # the frame's size
+        end = starts[0] + (area_end - starts[0]) // 16 * 16
+        if end > starts[-1]:
+            bounds[-1] = end
     decls = []
     names = {s: "l%d" % k for k, s in enumerate(starts)}
     for s, end in zip(starts, bounds):

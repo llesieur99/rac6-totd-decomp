@@ -2773,6 +2773,11 @@ def converted(n) -> bool:
         and n.args[2].args[0] in (1, 3, 7, 15, 0xFF, 0xFFFF)
 
 
+def constant(n) -> bool:
+    """Whether a value returned in r3 is a constant the code sets."""
+    return n is not None and n.kind == "K"
+
+
 def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[tuple[str, str, str]]:
     """(key, flags, code) for each variant, at most MAX_VARIANTS; with
     `every`, the orders of the stores of a function with more than one
@@ -2781,15 +2786,22 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     reaches no field - is written `unnamed`, with the casts a function of
     several paths may take."""
     calls = [fn.calls[i] for i in range(len(fn.calls))]
+    # the words loaded and copied, whole, to an argument register
+    whole = {(c["target"], i) for c in calls for i in c.get("copied", ())
+             if c.get("fnptr") is None and c["target"] is not None
+             and c["snap"].get(i) is not None and c["snap"][i].kind == "L"
+             and c["snap"][i].args[0] == "unsigned int"}
     arity_sets = ppu_lift.agreeing_arities(calls)
     more = ppu_lift.agreeing_arities(calls, True, skip=arity_sets)
     rets = [None]
     if ("r", 3) in fn.written:
         # a value every path converts before the return - `extsw r3,r3`,
-        # its low bits kept - is returned: those variants come first, in
-        # what MAX_VARIANTS leaves
-        rets = ["r3", None] if fn.ends and all(converted(e[2].get(("r", 3)))
-                                               for e in fn.ends) else [None, "r3"]
+        # its low bits kept -, or a constant every path sets after its
+        # last call, is returned: those variants come first, in what
+        # MAX_VARIANTS leaves
+        rets = ["r3", None] if fn.ends and all(
+            converted(e[2].get(("r", 3))) or constant(e[2].get(("r", 3))) for e in fn.ends) \
+            else [None, "r3"]
     if ("f", 1) in fn.written:
         # a float, or an integer the code converted from one
         rets = [None, "f1"] + (["r3"] if ("r", 3) in fn.written else [])
@@ -2846,10 +2858,16 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         if order:
             k += "|order:" + ";".join(",".join("".join(map(str, p)) for p in ps)
                                       for _b, ps in sorted(order.items()))
-        once, apart, both = hoisted(code), sequential(code), booled(code)
-        for kk, cc in ([(k + "|hoisted", once)] if once else []) + \
-                ([(k + "|sequential", apart)] if apart else []) + [(k, code)] + \
-                ([(k + "|booled", both)] if both else []):
+        once, apart, both, tail = hoisted(code), sequential(code), booled(code), failed(code)
+        forms = ([(k + "|hoisted", once)] if once else []) + \
+            ([(k + "|sequential", apart)] if apart else []) + [(k, code)] + \
+            ([(k + "|booled", both)] if both else []) + \
+            ([(k + "|failed", tail)] if tail else [])
+        if whole:
+            # the words handed on whole are structures in each form
+            forms = [(kk + "|worded", w) if w else (kk, cc)
+                     for kk, cc, w in ((kk, cc, worded(cc, whole)) for kk, cc in forms)]
+        for kk, cc in forms:
             for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None, fn.room):
                 if (flags, cc) in seen:
                     continue
@@ -3035,6 +3053,234 @@ def booled(code: str) -> str | None:
         changed = True
         i += 1
     return "\n".join(lines) if changed else None
+
+
+def side_lines(stmt: list[str], pad: str) -> tuple[str, list[str], list[str] | None] | None:
+    """The condition and the two sides of the `if` statement `stmt`, whose
+    lines are indented by `pad`; the else side is None when it has none,
+    and None is returned for an `else if`."""
+    if stmt[-1] != pad + "}":
+        return None
+    cond = stmt[0][len(pad) + 4:-3]
+    for j, line in enumerate(stmt):
+        if line == pad + "} else {":
+            return cond, stmt[1:j], stmt[j + 1:-1]
+        if line.startswith(pad + "} else"):
+            return None
+    return cond, stmt[1:-1], None
+
+
+def dedent(lines: list[str], n: int) -> list[str]:
+    return [line[n:] if line.startswith(" " * n) else line.lstrip() for line in lines]
+
+
+NEGATED = {"==": "!=", "!=": "==", "<": ">=", ">=": "<", ">": "<=", "<=": ">"}
+
+
+def negated(cond: str) -> str:
+    """The condition that holds when `cond` does not: its one comparison
+    turned round, or `!(cond)`."""
+    depth, tops = 0, []
+    for k, ch in enumerate(cond):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0:
+            for op in ("&&", "||", "?", " == ", " != ", " >= ", " <= ", " < ", " > "):
+                if cond.startswith(op, k):
+                    tops.append((k, op))
+                    break
+    if len(tops) == 1 and tops[0][1].strip() in NEGATED:
+        k, op = tops[0]
+        return cond[:k] + " %s " % NEGATED[op.strip()] + cond[k + len(op):]
+    return "!(%s)" % cond
+
+
+def always_returns(lines: list[str], indent: int) -> bool:
+    """Whether the statements `lines`, indented by `indent`, end in a
+    `return` on every path."""
+    stmts = statements(lines, indent)
+    if not stmts:
+        return False
+    last = stmts[-1]
+    if last[0].strip().startswith("return"):
+        return True
+    pad = " " * indent
+    if last[0].startswith(pad + "if") and STATEMENT.match(last[0]):
+        sides = side_lines(last, pad)
+        if sides and sides[2] is not None:
+            return always_returns(sides[1], indent + 4) and always_returns(sides[2], indent + 4)
+    return False
+
+
+def failed(code: str) -> str | None:
+    """The code with a chain of tests that all fail into one block - an
+    `if` one side of which is that block and the other the next test, the
+    last test's other side the code that passes them all - written as one
+    value, `_Bool c0 = fail1 || fail2 ...;`, that jumps to the block, once,
+    at the end of the function: `if (c0) goto e0;`, as generated bindings
+    check their arguments.  The compiler lays out such a value as the
+    disc does: the failure first, a test away from it after each call,
+    where two `if`s, or C's `||` in the `if`, put the failure out of the
+    way.  None when the function's last statement is not such a chain of
+    two tests or more."""
+    end = "\n" if code.endswith("\n") else ""
+    lines = code[:len(code) - len(end)].split("\n")
+    if "{" not in lines or lines[-1] != "}":
+        return None
+    start = lines.index("{") + 1
+    stmts = statements(lines[start:-1], 4)
+    trailing = []
+    if stmts and len(stmts[-1]) == 1 and stmts[-1][0].startswith("    return"):
+        trailing = stmts.pop()
+    if not stmts or not stmts[-1][0].startswith("    if") or not STATEMENT.match(stmts[-1][0]):
+        return None
+
+    def inline(result, cond: str) -> str | None:
+        """`cond` with the call whose result only it tests written in it."""
+        if result is None:
+            return cond
+        name = result.group(2)
+        if len(re.findall(r"\b%s\b" % name, code)) != 2 or not re.search(r"\b%s\b" % name, cond):
+            return None
+        return re.sub(r"\b%s\b" % name, lambda _m: result.group(3), cond, count=1)
+
+    def walk(result, stmt: list[str], pad: str, fail: list[str] | None):
+        """(the conditions of failure, the failing block, the code that
+        passes them) of the chain from the `if` `stmt`, the call `result`
+        before it, or None."""
+        sides = side_lines(stmt, pad)
+        if sides is None or sides[2] is None:
+            return None
+        cond, then, other = sides
+        cond = inline(result, cond)
+        if cond is None:
+            return None
+        n = len(pad) + 4
+        for bad, good, fails in ((then, other, cond), (other, then, negated(cond))):
+            block = dedent(bad, n)
+            if fail is not None and block != fail:
+                continue
+            rest = statements(good, n)
+            last = rest[-1][0] if rest else ""
+            nxt = None
+            if len(rest) in (1, 2) and last.startswith(" " * n + "if") and STATEMENT.match(last):
+                r = RESULT.match(rest[0][0]) if len(rest) == 2 and len(rest[0]) == 1 else None
+                if len(rest) == 1 or r and r.group(1) == " " * n:
+                    nxt = walk(r, rest[-1], " " * n, block)
+            if nxt is not None:
+                return [fails] + nxt[0], block, nxt[2]
+            if fail is not None:
+                return [fails], block, dedent(good, n)
+        return None
+
+    result = RESULT.match(stmts[-2][0]) if len(stmts) >= 2 and len(stmts[-2]) == 1 else None
+    if result and result.group(1) != "    ":
+        result = None
+    found = walk(result, stmts[-1], "    ", None)
+    if found is None or len(found[0]) < 2:
+        return None
+    fails, block, passed = found
+    if not trailing and not always_returns(passed, 0) and \
+            not re.search(r"^void \{fn\}\(", code, re.M):
+        return None
+    out = [line for s in stmts[:-2 if result else -1] for line in s]
+    out += ["    _Bool c0 = %s;" % " || ".join("(%s)" % f if "?" in f else f for f in fails),
+            "    if (c0)",
+            "        goto e0;",
+            "    {"] + [line and "        " + line for line in passed] + ["    }"]
+    if trailing:
+        out += trailing
+    elif not always_returns(passed, 0):
+        out.append("    return;")
+    out += ["e0:"] + [line and "    " + line for line in block]
+    if trailing and not always_returns(block, 0):
+        out += trailing
+    return "\n".join(lines[:start] + out + ["}"]) + end
+
+
+def split_args(text: str) -> list[str]:
+    """The arguments of a call, its text between the parentheses."""
+    out, depth, start = [], 0, 0
+    for k, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            out.append(text[start:k].strip())
+            start = k + 1
+    if text.strip():
+        out.append(text[start:].strip())
+    return out
+
+
+WORD_LOAD = re.compile(r"^\*\(unsigned int const \*\)(\(.*\))$")
+
+
+def worded(code: str, copied) -> str | None:
+    """The code with each word it loads and hands to a callee whole - an
+    argument the code copied there with `mr`, at the positions `copied`,
+    (callee, index) pairs - passed as a structure of one word, by value.
+    The compiler hands on a word it loaded as it is only so: an `unsigned
+    int`, or a 64-bit integer, it extends again once the load is behind
+    it.  None when no such argument is a load, or a variable that holds
+    only a load and is read only there."""
+    head = code[:code.find("{fn}(")] if "{fn}(" in code else ""
+    protos = {}
+    for m in re.finditer(r"^extern (.*?)\{callee:([0-9A-F]+)\}\((.*)\);$", head, re.M):
+        protos[int(m.group(2), 16)] = (m, split_args(m.group(3)))
+    out = code
+    changed = set()
+    for target, i in sorted(x for x in copied if x[0] is not None):
+        if target not in protos or i >= len(protos[target][1]) or \
+                protos[target][1][i] != "unsigned int":
+            continue
+        new, ok, edits = out, True, []
+        for m in re.finditer(r"\{callee:%X\}\(" % target, out[len(head):]):
+            start = len(head) + m.end()
+            depth, k = 1, start
+            while depth:
+                depth += {"(": 1, ")": -1}.get(out[k], 0)
+                k += 1
+            args = split_args(out[start:k - 1])
+            if i >= len(args):
+                ok = False
+                break
+            arg = args[i]
+            load = WORD_LOAD.match(arg)
+            if load is None:
+                var = re.fullmatch(r"v\d+", arg)
+                decl = re.search(r"^( *)unsigned int %s = \*\(unsigned int const \*\)(\(.*\));$"
+                                 % arg, out, re.M) if var else None
+                if decl is None or len(re.findall(r"\b%s\b" % arg, out)) != 2:
+                    ok = False
+                    break
+                edits.append((decl.start(), decl.end(), "%sstruct {fn}_word %s = *(struct {fn}_word const *)%s;"
+                              % (decl.group(1), arg, decl.group(2))))
+            else:
+                # the argument's own text, where it starts in the call
+                at = start + out[start:k - 1].index(arg)
+                edits.append((at, at + len(arg), "*(struct {fn}_word const *)" + load.group(1)))
+        if not ok or not edits:
+            continue
+        for a, b, text in sorted(set(edits), reverse=True):
+            new = new[:a] + text + new[b:]
+        out = new
+        changed.add(target)
+        head = out[:out.find("{fn}(")]
+        protos = {int(m.group(2), 16): (m, split_args(m.group(3)))
+                  for m in re.finditer(r"^extern (.*?)\{callee:([0-9A-F]+)\}\((.*)\);$", head, re.M)}
+        m, types = protos[target]
+        types[i] = "struct {fn}_word"
+        out = out[:m.start(3)] + ", ".join(types) + out[m.end(3):]
+        head = out[:out.find("{fn}(")]
+        protos = {int(mm.group(2), 16): (mm, split_args(mm.group(3)))
+                  for mm in re.finditer(r"^extern (.*?)\{callee:([0-9A-F]+)\}\((.*)\);$", head, re.M)}
+    if not changed:
+        return None
+    return "struct {fn}_word {\n    unsigned int w;\n};\n\n" + out
 
 
 def lift_variants(rows: list, address: int, target: ppu_lift.Target,

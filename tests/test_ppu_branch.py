@@ -688,6 +688,29 @@ class TextTest(unittest.TestCase):
         self.assertIn("It tests `p1 != 0`: when it holds, it writes one field; otherwise", does)
         self.assertEqual(info["tests"], 1)
 
+    def test_checks_held_in_one_value_read_as_their_if(self):
+        code = ("int sub_10000(char *p0)\n{\n"
+                "    _Bool c0 = p0 == 0 || sub_20000(p0) == 0;\n"
+                "    if (c0)\n"
+                "        goto e0;\n"
+                "    {\n"
+                "        *(unsigned int *)(p0 + 0x0) = 1;\n"
+                "    }\n"
+                "    return 0;\n"
+                "e0:\n"
+                "    sub_30000(p0);\n"
+                "    return 0;\n}\n")
+        tree = body_text.code_tree(code, "sub_10000")
+        self.assertEqual(len(tree), 1)
+        self.assertEqual(tree[0][:2], ("if", "p0 == 0 || sub_20000(p0) == 0"))
+        self.assertEqual([s[1] for s in tree[0][2]], ["sub_30000(p0);", "return 0;"])
+        self.assertEqual([s[1] for s in tree[0][3]],
+                         ["*(unsigned int *)(p0 + 0x0) = 1;", "return 0;"])
+        title, _does, info = body_text.describe_branches(
+            "sub_10000", {"code": code, "callees": [("sub_20000",), ("sub_30000",)]})
+        self.assertEqual(info["tests"], 1)
+        self.assertEqual(title, "A routine with one test: it calls `sub_20000` and `sub_30000`.")
+
     def test_describe_a_call_through_a_pointer(self):
         code = ("void sub_10000(char *p0)\n{\n"
                 "    if (p0 != 0) {\n"
@@ -1158,6 +1181,138 @@ class Sequential(unittest.TestCase):
         # the first side changes the parameter the second one tests
         self.assertIsNone(ppu_branch.sequential(self.CODE.replace("{callee:200}(p1);",
                                                                   "p0 = {callee:200}(p1);")))
+
+
+class Failed(unittest.TestCase):
+    """A chain of tests that fail into one block, as one value that jumps
+    to the block at the end of the function."""
+
+    CODE = "\n".join([
+        "int {fn}(int p0)",
+        "{",
+        "    char l0[16];",
+        "    int r0 = {callee:100}(p0, 1, l0);",
+        "    if (r0 == 0) {",
+        "        {callee:900}(p0, l0);",
+        "        return 0;",
+        "    } else {",
+        "        int r2 = {callee:200}(p0, 2, l0);",
+        "        if (r2 != 0) {",
+        "            char *r3 = {callee:300}(p0, 1, 0);",
+        "            if (r3 != 0) {",
+        "                {callee:400}(*(unsigned int const *)(r3 + 0x0));",
+        "                return 1;",
+        "            } else {",
+        "                {callee:900}(p0, 0);",
+        "                return 0;",
+        "            }",
+        "        } else {",
+        "            {callee:900}(p0, l0);",
+        "            return 0;",
+        "        }",
+        "    }",
+        "}"])
+
+    def test_the_failure_comes_once_at_the_end(self):
+        self.assertEqual(ppu_branch.failed(self.CODE).split("\n")[2:], [
+            "    char l0[16];",
+            "    _Bool c0 = {callee:100}(p0, 1, l0) == 0 || {callee:200}(p0, 2, l0) == 0;",
+            "    if (c0)",
+            "        goto e0;",
+            "    {",
+            "        char *r3 = {callee:300}(p0, 1, 0);",
+            "        if (r3 != 0) {",
+            "            {callee:400}(*(unsigned int const *)(r3 + 0x0));",
+            "            return 1;",
+            "        } else {",
+            "            {callee:900}(p0, 0);",
+            "            return 0;",
+            "        }",
+            "    }",
+            "e0:",
+            "    {callee:900}(p0, l0);",
+            "    return 0;",
+            "}"])
+
+    def test_either_side_may_fail(self):
+        # the first test written the other way round gives the same chain
+        code = self.CODE.replace(
+            "    if (r0 == 0) {\n        {callee:900}(p0, l0);\n        return 0;\n"
+            "    } else {\n", "    if (r0 != 0) {\n").replace(
+            "        }\n    }\n}", "        }\n    } else {\n        {callee:900}(p0, l0);\n"
+            "        return 0;\n    }\n}")
+        self.assertNotEqual(code, self.CODE)
+        self.assertEqual(ppu_branch.failed(code), ppu_branch.failed(self.CODE))
+
+    def test_a_void_function_returns_before_the_failure(self):
+        code = self.CODE.replace("int {fn}", "void {fn}").replace("return 1;", "").replace(
+            "return 0;", "")
+        code = "\n".join(line for line in code.split("\n") if line.strip())
+        lines = ppu_branch.failed(code).split("\n")
+        self.assertEqual(lines[lines.index("e0:") - 2:], [
+            "    }", "    return;", "e0:", "    {callee:900}(p0, l0);", "}"])
+
+    def test_no_chain(self):
+        # the failing blocks differ
+        self.assertIsNone(ppu_branch.failed(self.CODE.replace(
+            "            {callee:900}(p0, l0);", "            {callee:800}(p0, l0);")))
+        # one test only
+        self.assertIsNone(ppu_branch.failed("\n".join([
+            "int {fn}(int p0)",
+            "{",
+            "    int r0 = {callee:100}(p0);",
+            "    if (r0 == 0) {",
+            "        {callee:900}(p0);",
+            "        return 0;",
+            "    } else {",
+            "        {callee:400}(p0);",
+            "        return 1;",
+            "    }",
+            "}"])))
+        # a result the code uses again cannot be tested in the value
+        self.assertIsNone(ppu_branch.failed(self.CODE.replace("(p0, 1, 0)", "(r2, 1, 0)")))
+
+
+class Worded(unittest.TestCase):
+    """A word the code loads and hands on whole, as a structure of one
+    word passed by value."""
+
+    CODE = "\n".join([
+        "extern char *{callee:200}(int);",
+        "extern void {callee:300}(unsigned int, unsigned int);",
+        "",
+        "void {fn}(int p0)",
+        "{",
+        "    char *r0 = {callee:200}(p0);",
+        "    unsigned int v0 = *(unsigned int const *)(r0 + 0x4);",
+        "    char *r1 = {callee:200}(p0);",
+        "    {callee:300}(v0, *(unsigned int const *)(r1 + 0x0));",
+        "}",
+        ""])
+
+    def test_the_copied_word_is_a_structure(self):
+        code = ppu_branch.worded(self.CODE, {(0x300, 0)})
+        self.assertEqual(code.split("\n")[:5], [
+            "struct {fn}_word {", "    unsigned int w;", "};", "", "extern char *{callee:200}(int);"])
+        self.assertIn("extern void {callee:300}(struct {fn}_word, unsigned int);", code)
+        self.assertIn("    struct {fn}_word v0 = *(struct {fn}_word const *)(r0 + 0x4);", code)
+        self.assertIn("    {callee:300}(v0, *(unsigned int const *)(r1 + 0x0));", code)
+
+    def test_a_load_in_the_call(self):
+        code = ppu_branch.worded(self.CODE, {(0x300, 1)})
+        self.assertIn("extern void {callee:300}(unsigned int, struct {fn}_word);", code)
+        self.assertIn("    {callee:300}(v0, *(struct {fn}_word const *)(r1 + 0x0));", code)
+
+    def test_nothing_to_pass_whole(self):
+        # a variable the code reads elsewhere too
+        self.assertIsNone(ppu_branch.worded(self.CODE.replace(
+            "    char *r1 = {callee:200}(p0);", "    char *r1 = {callee:200}(v0);"), {(0x300, 0)}))
+        # a value that is not a load
+        self.assertIsNone(ppu_branch.worded(self.CODE.replace("(v0, *(", "(p0, *("),
+                                            {(0x300, 0)}))
+        # no copy, or one to a call through a pointer
+        self.assertIsNone(ppu_branch.worded(self.CODE, set()))
+        self.assertIsNone(ppu_branch.worded(self.CODE, {(None, 0)}))
 
 
 if __name__ == "__main__":
