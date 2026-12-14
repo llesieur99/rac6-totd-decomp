@@ -1028,7 +1028,14 @@
 > new.  11 are promoted alone, and one in a unit of three functions
 > with the two that called it.  **21 bodies are promoted**, on the disc
 > only.
-> The project has **8,826 byte-exact bodies** on the disc, 772 of them
+>
+> **The variants at `-O1` last, over the open functions** (13 December
+> 2026): over the 3,640 open functions with branches the measurement
+> above had not reached, the variants the new order brings within the
+> 400 match 11 functions, six at `-O2 -frename-registers` and five with
+> `-fno-strict-aliasing` too, none of them matched by another chain.
+> **11 bodies are promoted**, on the disc only.
+> The project has **8,837 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

@@ -7279,8 +7279,19 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_376060.c`](text/sub_376060.c) | a routine with two tests | `0x376060` | - | 80 | **byte-exact on the disc** |
 | [`text/sub_440188.c`](text/sub_440188.c) | a routine with two tests | `0x440188` | - | 80 | **byte-exact on the disc** |
 | [`text/sub_45B720.c`](text/sub_45B720.c) | a routine with two tests | `0x45B720` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_1398A8.c`](text/sub_1398A8.c) | a routine with two tests | `0x1398A8` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_13B0D8.c`](text/sub_13B0D8.c) | a routine with three tests | `0x13B0D8` | - | 312 | **byte-exact on the disc** |
+| [`text/sub_13CDF0.c`](text/sub_13CDF0.c) | a routine with two tests | `0x13CDF0` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_13CFD0.c`](text/sub_13CFD0.c) | a routine with three tests | `0x13CFD0` | - | 312 | **byte-exact on the disc** |
+| [`text/sub_172910.c`](text/sub_172910.c) | a routine with two tests | `0x172910` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_2337D0.c`](text/sub_2337D0.c) | a routine with two tests | `0x2337D0` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_234E48.c`](text/sub_234E48.c) | a routine with four tests | `0x234E48` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_23AD70.c`](text/sub_23AD70.c) | a routine with three tests | `0x23AD70` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_23C780.c`](text/sub_23C780.c) | a routine with seven tests | `0x23C780` | - | 248 | **byte-exact on the disc** |
+| [`text/sub_23CEB8.c`](text/sub_23CEB8.c) | a routine with seven tests | `0x23CEB8` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_384758.c`](text/sub_384758.c) | a routine with one test | `0x384758` | - | 148 | **byte-exact on the disc** |
 
-**8,826 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,837 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
