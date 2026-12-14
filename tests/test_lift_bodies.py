@@ -1092,6 +1092,17 @@ class BodyTextTest(unittest.TestCase):
         self.assertIn("`lwz r9,-0x7FF8(r2)`", text)
         self.assertIn("return *(const unsigned int *)g_10100000;", text)
 
+    def test_two_tests_in_one_value_are_explained(self):
+        code = self.code.replace("{\n    return",
+                                 "{\n    _Bool c0 = p0 != 0 && sub_20000(p0) != 0;\n    return")
+        m = toc_meta(self.lifted, code)
+        text, _title = body_text.body_file("sub_10000", m, self.lifted, "lwz r9,-32760(r2)",
+                                           self.ctx)
+        self.assertIn("The tests in one value.", text)
+        text, _title = body_text.body_file("sub_10000", toc_meta(self.lifted, self.code),
+                                           self.lifted, "lwz r9,-32760(r2)", self.ctx)
+        self.assertNotIn("The tests in one value.", text)
+
     def test_package_reasons(self):
         m = toc_meta(self.lifted, self.code)
         self.assertIn("does not place it", body_text.package_reason(m, self.ctx))

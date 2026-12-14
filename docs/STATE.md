@@ -1084,7 +1084,21 @@
 > the pointer the other call shows (`ppu_lift.agree_on_pointers`): 58 of
 > the 116 give sources, and 2 match, none matched by another chain.
 > **2 bodies are promoted**, on the disc only.
-> The project has **8,974 byte-exact bodies** on the disc, 772 of them
+>
+> **A test and a call as one truth value** (14 December 2026): 54 open
+> functions return early when a pointer is not null and a call on it
+> holds, the side that returns falling through with a copy of the
+> epilogue of its own.  The compiler lays them out so for a C++
+> `if (a && f(a))`, and for C's `&&` only when its value is a `_Bool`;
+> C's `&&` in the `if`, or two nested `if`s, give other bytes.  The
+> lifter wrote the code after such an `if` on each side; after its other
+> variants now come those of the structure where it is written once,
+> where the paths that do not return meet, and an `if` whose only
+> statement is another `if` gives a variant with both tests in one
+> `_Bool`.  The 54 match, none matched by another chain, and 800 accepted
+> functions give the variant they were promoted with as before, the same
+> 626.  **54 bodies are promoted**, on the disc only.
+> The project has **9,028 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

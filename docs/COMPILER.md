@@ -673,6 +673,46 @@ value goes, measured on the compiler, each function alone in a file:
 The lifter reads the four instructions as `x != 0`, and writes a
 returned one as `(_Bool)x`.
 
+## A test and a call as one truth value
+
+A function that returns early when a pointer is not null and a call on
+it holds, and goes on otherwise, has two layouts.  In 54 open functions
+of the disc - `0x100CB0` among them - the side that returns falls
+through after the second test, with a copy of the epilogue of its own,
+and both tests branch past it to the code after.  Measured on the
+compiler, each function alone in a file:
+
+| Source | Layout |
+|---|---|
+| `if (p != 0 && f(p)) return 0;` in C | each test branches to the return, which shares the epilogue at the end |
+| the two tests as nested `if`s, in C or C++ | the same |
+| `if (p != 0 ? f(p) : 0)` or `if (!(p == 0 \|\| !f(p)))` in C | the same |
+| `if (p != 0 && f(p)) return 0;` in C++ | the disc's |
+| `_Bool c = p != 0 && f(p); if (c) return 0;`, or `if ((_Bool)(p != 0 && f(p)))`, in C | the disc's |
+
+The condition of a C++ `if` is a `bool`: the `&&` is a value converted
+to `bool`, as the `_Bool` makes it in C, and the compiler lays out the
+jumps of that value otherwise than those of C's condition.
+
+### In the lifter
+
+Where one side of an `if` returns through a copy of the epilogue, the
+test's immediate postdominator is the exit, and the lifter wrote the
+code after the `if` on each side.  After the other variants come those
+of the structure in which that code is written once, where the paths
+that do not return meet (`Function.meet`).  And an `if` whose only
+statement is another `if` - after, it may be, the call whose result only
+that test reads - gives a variant with the two conditions in one
+`_Bool` ([`ppu_branch.booled`](../tools/ppu_branch.py)).
+
+| Run | Lifter | Result |
+|---|---|---|
+| the 54 open functions of the layout | the published one | none matches |
+| the same | the `_Bool` alone | none matches |
+| 45 open functions whose structure the join changes, 7 of the layout among them | the join alone | 1 matches, none of the 7 |
+| the 54 | both | 54 match |
+| 800 accepted functions of several paths, each with the variant it was promoted with | the published one, and both | the same 626 give that variant again |
+
 ## Global addresses with an offset
 
 The leaf at `0x599AE0` writes fields reached from one global.

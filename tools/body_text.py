@@ -1171,6 +1171,13 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "sense of each `if` and the order of its sides are those that give the "
                    "disc's layout of the blocks; another arrangement of the same logic gives "
                    "other bytes, but the authors' own spelling is not known.")
+    if re.search(r"^\s*_Bool c\d+ = .+ && ", m["code"], re.M):
+        hyp.append("The tests in one value.  `c0` holds both conditions as one `_Bool`, "
+                   "which the compiler lays out as the disc does: the side that returns "
+                   "falls through with a copy of the epilogue of its own.  It lays out a C++ "
+                   "`if (a && f(a))` so too, and C's `&&` in the `if`, or the tests as two "
+                   "`if`s, otherwise (docs/COMPILER.md, a test and a call as one truth "
+                   "value).")
     if info.get("loops"):
         one = info["loops"] == 1
         hyp.append("The loop%s.  %s - `for` when it counts down the count register, `while` "

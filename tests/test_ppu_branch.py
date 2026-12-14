@@ -578,6 +578,31 @@ class StructureTest(unittest.TestCase):
         self.assertIsNone(fn)
         self.assertEqual(cs, [])
 
+    def test_an_early_return_on_a_test_and_a_call(self):
+        # a null test, then a call whose result is tested: the side that
+        # returns has its own copy of the epilogue, so the paths that do
+        # not return meet after the if, and the two tests are one boolean
+        def bl(target):
+            return lambda at: 0x48000001 | ((target - at) & 0x03FFFFFC)
+        epilogue = ("ld r0,144(r1)", "ld r31,120(r1)", "mtlr r0", "addi r1,r1,128", "blr")
+        rows = program("stdu r1,-128(r1)", ("mflr r0", lambda at: 0x7C0802A6),
+                       "std r31,120(r1)", "std r0,144(r1)",
+                       "lwz r11,16(r3)", "mr r31,r3", "addi r0,r11,600", "cmpwi cr7,r0,0",
+                       "clrldi r3,r0,32",
+                       ("beq cr7,0x54", lambda at: bc(at, ADDRESS + 0x54, True, CR7_EQ)),
+                       ("bl 0x10200", bl(0x10200)), "nop",
+                       "clrlwi r3,r3,24", "cmpwi cr7,r3,0",
+                       ("beq cr7,0x54", lambda at: bc(at, ADDRESS + 0x54, True, CR7_EQ)),
+                       "li r3,0", *epilogue,
+                       "lwz r3,16(r31)", ("bl 0x10300", bl(0x10300)), "nop",
+                       "li r3,1", *epilogue)
+        _fn, found = codes(rows)
+        both = [c for c in found
+                if "    _Bool c0 = q0 != 0 && {callee:10200}(q0) != 0;\n"
+                   "    if (c0) {\n        return" in c]
+        self.assertTrue(both, found[:1])
+        self.assertTrue(all(c.count("{callee:10300}(") == 2 for c in both), both[:1])
+
 
 class StructsTest(unittest.TestCase):
     def test_the_fields_of_a_pointer(self):

@@ -172,6 +172,14 @@ is the return's (`Function.meeting`).  The compiler copies the return
 the paths meet at - the epilogue, a conversion of the value - to the end
 of each path; after the variants of the code as it is come those of the
 copies made one block again (`shared_tails`), where the paths meet.
+Where one side of an `if` returns through a copy of the epilogue of its
+own, the code after the `if` is written on each side; after those come
+the variants of the structure in which it is written once, where the
+paths that do not return meet (`Function.meet`).  An `if` whose only
+statement is another `if` - after the call whose result only that test
+reads, it may be - gives a variant with the two conditions in one
+`_Bool` (`ppu_branch.booled`), which the compiler lays out as C++ does
+`if (a && f(a))` ([COMPILER.md](COMPILER.md#a-test-and-a-call-as-one-truth-value)).
 Where every path converts the value in `r3` before the return - sign
 or zero extension, its low bits kept -, the variants that return it come
 first in what `MAX_VARIANTS` leaves, before those that return nothing.  After those

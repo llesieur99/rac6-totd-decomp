@@ -785,29 +785,32 @@ class Function:
     show which variables a round reads and what it leaves in them."""
 
     def __init__(self, rows: list, address: int, target: ppu_lift.Target,
-                 shared: bool = False):
+                 shared: bool = False, met: bool = False):
         rows = ppu_lift.long_conversions(rows)
         try:
-            self.build(rows, address, target, True, shared)
+            self.build(rows, address, target, True, shared, met)
         except Unknown:
             if not getattr(self, "skips", None):
                 raise
             self.__dict__.clear()
-            self.build(rows, address, target, False, shared)
+            self.build(rows, address, target, False, shared, met)
         # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
         self.fast = ppu_lift.fast_of([t for _w, t in rows])
         # the room -mminimal-toc keeps in the frame (ppu_lift.toc_room)
         self.room = ppu_lift.toc_room([t for _w, t in rows])
 
     def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool,
-              shared: bool = False) -> None:
+              shared: bool = False, met: bool = False) -> None:
         """Lift the function.  With `guards_too`, the test that only lets
         the code into a loop when the loop's own test holds is the loop's:
         the way around the loop (a block of its own, a byte after the
         header, a row `?loop <n>,skip`) leaves the variables where they
         start, as a loop that runs no round would.  With `shared`, the
-        copies of one return are one block (`shared_tails`)."""
+        copies of one return are one block (`shared_tails`).  With `met`,
+        the code after an `if` one side of which returns is where the paths
+        that do not return meet (`meet`), not written on each side."""
         self.address = address
+        self.met = met
         self.skips: dict[int, tuple] = {}
         every = blocks(rows, address, loops=True)
         if shared and not shared_tails(every, rows, address):
@@ -1546,6 +1549,37 @@ class Function:
             b = block.term[1] if block.term[0] == "goto" else block.succ[0]
         return None
 
+    def reach(self, s: int) -> set:
+        """The blocks a path from block s can go through, s included."""
+        seen, todo = set(), [s]
+        while todo:
+            x = todo.pop()
+            if x < 0 or x in seen:
+                continue
+            seen.add(x)
+            block = self.blocks[x]
+            t = block.term[0]
+            if t in ("ret", "tail"):
+                continue
+            if t == "goto":
+                todo.append(block.term[1])
+            else:
+                todo.extend(block.succ)
+        return seen
+
+    def meet(self, yes: int, no: int, stop: int) -> int:
+        """Where the paths of the two sides of an `if` that do not return
+        meet, when one side may return early through a copy of the
+        epilogue of its own - the immediate postdominator is then the
+        exit; EXIT when they never meet, or meet at more than one place
+        first."""
+        ry, rn = self.reach(yes), self.reach(no)
+        if stop >= 0 and (stop in ry or stop in rn):
+            return stop
+        common = ry & rn
+        firsts = [c for c in common if not any(c != d and c in self.reach(d) for d in common)]
+        return firsts[0] if len(firsts) == 1 else EXIT
+
     def structure(self, b: int, stop: int, ways: dict, split: bool) -> list:
         """[("block", b) | ("if", terms, the side when none holds, the
         side when one holds, the ways of each side, phi) | ("return", ends,
@@ -1580,6 +1614,8 @@ class Function:
             if t in ("cond", "condret"):
                 terms, yes, no = self.compound(b)
                 j = self.ipdom[b]
+                if j == EXIT and self.met and not self.loops:
+                    j = self.meet(yes, no, stop)
                 phi = None
                 tail = self.plain_tail(j) if j != EXIT else None
                 # or the return the paths meet at after statements they all
@@ -2810,9 +2846,10 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         if order:
             k += "|order:" + ";".join(",".join("".join(map(str, p)) for p in ps)
                                       for _b, ps in sorted(order.items()))
-        once, apart = hoisted(code), sequential(code)
+        once, apart, both = hoisted(code), sequential(code), booled(code)
         for kk, cc in ([(k + "|hoisted", once)] if once else []) + \
-                ([(k + "|sequential", apart)] if apart else []) + [(k, code)]:
+                ([(k + "|sequential", apart)] if apart else []) + [(k, code)] + \
+                ([(k + "|booled", both)] if both else []):
             for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None, fn.room):
                 if (flags, cc) in seen:
                     continue
@@ -2939,6 +2976,67 @@ def sequential(code: str) -> str | None:
     return "\n".join(lines) if changed else None
 
 
+# a call whose result the code keeps in a variable
+RESULT = re.compile(r"( *)[A-Za-z_][\w ]*[ *](r\d+) = (.*\(.*\));$")
+
+
+def booled(code: str) -> str | None:
+    """The code with each `if` whose only statement is another `if` -
+    after, it may be, the call whose result only that `if` tests - written
+    as one test of both conditions, whose value is a `_Bool`: `a && f(a)`
+    as a value, which GCC lays out as C++ does the condition of an `if`,
+    the side that returns early falling through with its own copy of the
+    epilogue.  None when no `if` has that form."""
+    lines = code.split("\n")
+    changed = False
+    n = 0
+    i = 0
+    while i < len(lines):
+        m = STATEMENT.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        pad = m.group(1)
+        marks = [j for j in range(i + 1, len(lines))
+                 if len(lines[j]) - len(lines[j].lstrip()) <= len(pad) and lines[j].strip()]
+        if not marks or lines[marks[0]] != pad + "}":
+            i += 1
+            continue
+        c = marks[0]
+        inner = statements(lines[i + 1:c], len(pad) + 4)
+        call = None
+        if len(inner) == 2 and len(inner[0]) == 1:
+            r = RESULT.match(inner[0][0])
+            if r and r.group(1) == pad + "    " and \
+                    len(re.findall(r"\b%s\b" % r.group(2), code)) == 2:
+                call = r
+                inner = inner[1:]
+        q = pad + "    "
+        test = STATEMENT.match(inner[0][0]) if len(inner) == 1 else None
+        body = inner[0][1:-1] if test else []
+        if not test or test.group(1) != q or inner[0][-1] != q + "}" or \
+                any(line.startswith(q + "}") for line in body):
+            # not one `if`, or one with an else
+            i += 1
+            continue
+        outer = lines[i][len(pad) + 4:-3]
+        cond = inner[0][0][len(q) + 4:-3]
+        if call:
+            if not re.search(r"\b%s\b" % call.group(2), cond):
+                i += 1
+                continue
+            cond = re.sub(r"\b%s\b" % call.group(2), lambda _m: call.group(3), cond)
+
+        def part(t: str) -> str:
+            return "(%s)" % t if "||" in t or "?" in t else t
+        lines[i:c + 1] = [pad + "_Bool c%d = %s && %s;" % (n, part(outer), part(cond)),
+                          pad + "if (c%d) {" % n] + [line[4:] for line in body] + [pad + "}"]
+        n += 1
+        changed = True
+        i += 1
+    return "\n".join(lines) if changed else None
+
+
 def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                   orders: bool = False) -> tuple[Function | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants; (None, []) when the module
@@ -2976,6 +3074,19 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
             seen = {(flags, code) for _k, flags, code in found}
             found += [v for v in ppu_lift.with_record_returns(variants(again, orders))
                       if (v[1], v[2]) not in seen]
+        except (Unknown, KeyError, ValueError, IndexError):
+            pass
+        try:
+            # the code after an `if` one side of which returns early
+            # written once, where the other paths meet: the source may
+            # return from inside the `if`, where the compiler gave the
+            # return a copy of the epilogue
+            KEYED.clear()
+            met = Function(rows, address, target, met=True)
+            if (met.items, met.joined) != (fn.items, fn.joined):
+                seen = {(flags, code) for _k, flags, code in found}
+                found += [v for v in ppu_lift.with_record_returns(variants(met, orders))
+                          if (v[1], v[2]) not in seen]
         except (Unknown, KeyError, ValueError, IndexError):
             pass
         if orders:
