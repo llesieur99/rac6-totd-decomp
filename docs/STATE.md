@@ -1126,7 +1126,16 @@
 > 2 of them; 9 are written, and two call a routine of their own file.
 > 800 accepted functions give the variant they were promoted with as
 > before.  **9 bodies are promoted**, on the disc only.
-> The project has **9,328 byte-exact bodies** on the disc, 772 of them
+> **Functions written with their routine** (14 December 2026): 838
+> functions the chains matched, that no body claims, call a routine of
+> their own file declared hidden, and wait for it.  The unit chain
+> (`tools/unit_bodies.py`), run again over the matches no body claims,
+> joins 57 groups whose functions are each matched or claimed alone; the
+> gate matches every function of 45 of them under one set of flags, and
+> refuses each of their controls.  The 45 files claim 139 functions: 94
+> were claimed alone, whose files they replace, and **45 bodies are
+> promoted**, on the disc only.
+> The project has **9,373 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
