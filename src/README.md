@@ -7290,8 +7290,18 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_23C780.c`](text/sub_23C780.c) | a routine with seven tests | `0x23C780` | - | 248 | **byte-exact on the disc** |
 | [`text/sub_23CEB8.c`](text/sub_23CEB8.c) | a routine with seven tests | `0x23CEB8` | - | 240 | **byte-exact on the disc** |
 | [`text/sub_384758.c`](text/sub_384758.c) | a routine with one test | `0x384758` | - | 148 | **byte-exact on the disc** |
+| [`text/sub_5B1698.c`](text/sub_5B1698.c) | an accessor with two tests | `0x5B1698` | - | 104 | **byte-exact on the disc** |
+| [`text/sub_5FBEB0.c`](text/sub_5FBEB0.c) | an accessor with one test | `0x5FBEB0` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_5FBED0.c`](text/sub_5FBED0.c) | an accessor with one test | `0x5FBED0` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_65C868.c`](text/sub_65C868.c) | an accessor with one test | `0x65C868` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_65CCE0.c`](text/sub_65CCE0.c) | an accessor with one test | `0x65CCE0` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_65E848.c`](text/sub_65E848.c) | an accessor with one test | `0x65E848` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_65E870.c`](text/sub_65E870.c) | an accessor with one test | `0x65E870` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_66BAF8.c`](text/sub_66BAF8.c) | a routine with two tests | `0x66BAF8` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_699D58.c`](text/sub_699D58.c) | an accessor with one test | `0x699D58` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_699D78.c`](text/sub_699D78.c) | an accessor with one test | `0x699D78` | - | 32 | **byte-exact on the disc** |
 
-**8,837 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,847 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

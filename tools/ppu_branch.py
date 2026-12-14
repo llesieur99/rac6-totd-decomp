@@ -864,6 +864,12 @@ class Function:
         self.unset: set[int] = set()    # those no path can set (`merge`)
         self.bare: set[int] = set()     # loops' variables a round sets first
         self.collect = []
+        # each path, by the id of its end, and what lifts its rows again
+        # (`meeting`); the loads `merge` replaces in what the paths return
+        self.path_of: dict[int, dict] = {}
+        self.relift = (address, target, end, ids)
+        self.again = None
+        self.meetings: dict[int, dict] = {}
         for p in ps:
             lifted = ppu_lift.lift(p["rows"], address, target, p["addrs"], end, ids, loops=info)
             self.take(lifted, p)
@@ -872,6 +878,7 @@ class Function:
             if self.loops:
                 ways[OUTER] = True
             self.ends.append((ways, p["end"], regs, lifted.written))
+            self.path_of[id(self.ends[-1])] = p
             for i, e in enumerate(lifted.events):
                 if e[0] == "loop":
                     reach[e[1]].append((e, lifted.events[i + 1:], regs))
@@ -1160,7 +1167,11 @@ class Function:
         for i, m in enumerate(subst):
             if m:
                 w, e, regs, wr = self.ends[i]
+                p = self.path_of.pop(id(self.ends[i]), None)
                 self.ends[i] = (w, e, {r: again(v, m) for r, v in regs.items()}, wr)
+                if p is not None:
+                    self.path_of[id(self.ends[i])] = p
+        self.again = (again, {id(self.ends[i]): m for i, m in enumerate(subst) if m})
 
     def lift_loop(self, loop: Loop, rows: list, target: ppu_lift.Target, ids: dict, end: int,
                   reach: list) -> None:
@@ -1387,6 +1398,37 @@ class Function:
             more = list(range(old_lo, old_hi + 1)) + c["fewer"]
             c["arity"] = (lo, hi)
             c["fewer"] = [n for n in dict.fromkeys(more) if not lo <= n <= hi]
+
+    def meeting(self, tail: int) -> dict:
+        """For each path that ends at the return of block `tail` (by the
+        id of its end), the registers where these paths meet: after the
+        rows they differ in, before the rows they all run to the return.
+        Empty for a function with loops."""
+        if tail in self.meetings:
+            return self.meetings[tail]
+        out: dict[int, dict] = {}
+        self.meetings[tail] = out
+        ends = [e for e in self.ends if e[1] == ("ret", tail) and id(e) in self.path_of]
+        if self.loops or len(ends) < 2:
+            return out
+        rows = [list(zip(self.path_of[id(e)]["addrs"], self.path_of[id(e)]["rows"]))
+                for e in ends]
+        common = 0
+        while all(len(r) > common for r in rows) \
+                and len({repr(r[-1 - common]) for r in rows}) == 1:
+            common += 1
+        address, target, end, ids = self.relift
+        again, subst = self.again or (None, {})
+        try:
+            for e, r in zip(ends, rows):
+                cut = r[:len(r) - common]
+                lifted = ppu_lift.lift([x[1] for x in cut], address, target, [x[0] for x in cut],
+                                       end, dict(ids), open_end=True)
+                m = subst.get(id(e))
+                out[id(e)] = {k: again(v, m) if m else v for k, v in lifted.regs.items()}
+        except (Unknown, KeyError, ValueError, IndexError):
+            out.clear()
+        return out
 
     def returns(self, ends, ways) -> list[tuple]:
         """The paths that end at one of `ends` and go the `ways` given: a
@@ -1736,28 +1778,129 @@ def render(fn: Function, plan, prepared=None) -> str | None:
         return None
 
 
-def unwrap(values: list) -> tuple[list, list]:
+def unwrap(values: list, meet: list | None = None) -> tuple[list, list]:
     """The conversions every value but the constants goes through last
     (a sign or zero extension), outermost first, and the values before
-    them."""
+    them.  With `meet`, the registers where the paths meet, path by path
+    (`Function.meeting`): then what the code does to the value after the
+    paths meet (`after`), down to the value one register holds there on
+    every path, the variable of the meeting."""
     wrappers = []
     while True:
         ops = {(v.args[0], v.args[2] if v.args[0] == "zext" else None)
                for v in values if v.kind == "OP" and v.args[0] in ("extsw", "zext")}
         others = [v for v in values if v.kind != "K"]
         if len(ops) != 1 or not others or any(v.kind != "OP" for v in others):
-            return wrappers, values
+            break
         op = ops.pop()
         if any((v.args[0], v.args[2] if v.args[0] == "zext" else None) != op for v in others):
-            return wrappers, values
+            break
         wrappers.append(op)
         values = [v if v.kind == "K" else v.args[1] for v in values]
+    if not meet or any(m is None for m in meet):
+        return wrappers, values
+    held = [[m.get(r) for m in meet] for r in sorted(set().union(*meet), key=str)
+            if r[0] == "r" and all(m.get(r) is not None for m in meet)]
+    held = [h for h in held if len({key(n) for n in h}) > 1]
+    chain, now = [], values
+    while True:
+        if any(all(key(a) == key(b) for a, b in zip(now, h)) for h in held):
+            return wrappers + chain, now
+        step = after(now)
+        if step is None:
+            return wrappers, values
+        chain.append(step[0])
+        now = step[1]
+
+
+def after(values: list) -> tuple | None:
+    """What every value is made of, last: the low 32 bits of a value
+    (`Z`), its low bits masked (`clrldi r3,r3,63`), or one operation the
+    values differ in one operand of; and the values before it.  None
+    when they do not share one."""
+    if len(values) < 2:
+        return None
+    if all(v.kind == "Z" for v in values):
+        return ("Z",), [v.args[0] for v in values]
+    masks = {v.args[2].args[0] for v in values
+             if v.kind == "OP" and v.args[0] == "&" and isinstance(v.args[2], Node)
+             and v.args[2].kind == "K"}
+    others = [v for v in values if v.kind != "K"]
+    if len(masks) == 1 and others and all(
+            v.kind == "OP" and v.args[0] == "&" and isinstance(v.args[2], Node)
+            and v.args[2].kind == "K" for v in others):
+        return ("&", masks.pop()), [v if v.kind == "K" else v.args[1] for v in values]
+    v0 = values[0]
+    if any(v.kind != "OP" or len(v.args) != len(v0.args) or v.args[0] != v0.args[0]
+           for v in values):
+        return None
+    apart = [j for j in range(1, len(v0.args))
+             if len({key(v.args[j]) if isinstance(v.args[j], Node) else repr(v.args[j])
+                     for v in values}) > 1]
+    if len(apart) != 1 or not all(isinstance(v.args[apart[0]], Node) for v in values):
+        return None
+    return ("op", apart[0], v0.args), [v.args[apart[0]] for v in values]
+
+
+def rewrap(wrappers: list, n):
+    """n under what `after` found, outermost first; the conversions
+    (`unwrap`) left out."""
+    for w in reversed(wrappers):
+        if w[0] == "op":
+            n = Node("OP", *[n if i == w[1] else a for i, a in enumerate(w[2])])
+        elif w[0] == "&":
+            n = Node("OP", "&", n, Node("K", w[1]))
+        elif w[0] == "Z":
+            n = Node("Z", n)
+    return n
+
+
+def peel(w, n):
+    """The value under one of the wrappers `unwrap` found."""
+    if w[0] == "Z":
+        if n.kind != "Z":
+            raise Unknown("a variable that depends on the path")
+        return n.args[0]
+    if w[0] == "op":
+        if n.kind != "OP" or len(n.args) != len(w[2]) or n.args[0] != w[2][0]:
+            raise Unknown("a variable that depends on the path")
+        return n.args[w[1]]
+    if n.kind == "K":
+        return n
+    if len(n.args) < 2:
+        # a value on this path that has not the wrapper the others have
+        raise Unknown("a variable that depends on the path")
+    return n.args[1]
 
 
 def phi_types(wrappers: list, inner: list, ret_kind, ctx, roles, pl, ctype,
               written) -> tuple[str, str]:
     """(the type of the variable, the type the function returns) for a
     value the paths disagree on."""
+    made = [w for w in wrappers if w[0] in ("Z", "&", "op")]
+    if made:
+        # the variable holds the value where the paths meet; the function
+        # returns what the code makes of it after
+        first = next((v for v in inner if v.kind != "K"), None)
+        var = "unsigned long long" if made[-1][0] == "&" else "int"
+        if first is not None:
+            got = ppu_lift.return_text(first, ret_kind, ctx, roles, pl, ctype, written)
+            if got is None:
+                raise Unknown("phi")
+            var = got[0]
+        conv = [w for w in wrappers if w not in made]
+        if all(w[0] == "Z" for w in made):
+            # the low word of the variable: the function returns its type
+            return var, var
+        if conv and conv[0][0] == "extsw":
+            return var, "int"
+        if conv:
+            return var, "unsigned char" if conv[-1][1] == 56 else "unsigned short"
+        got = ppu_lift.return_text(rewrap(made, first or inner[0]), ret_kind, ctx, roles, pl,
+                                   ctype, written)
+        if got is None:
+            raise Unknown("phi")
+        return var, got[0]
     small = [w for w in wrappers if w[0] == "zext"]
     if small:
         var = "unsigned char" if small[-1][1] == 56 else "unsigned short"
@@ -1791,7 +1934,8 @@ def render_inputs(fn: Function, items, calls, ret_kind):
             return None
         nodes = [narrow(n, True) for n in nodes]
         if item[0] == "phi":
-            wrappers, inner = unwrap(nodes)
+            meet = fn.meeting(item[1][0][1])
+            wrappers, inner = unwrap(nodes, [meet.get(id(p)) for p in ps])
             phis[item[1][0][1]] = (wrappers, len(phis))
             phi_values += nodes
             continue
@@ -1998,11 +2142,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         inner = set()
         for n in nodes:
             for w in wrappers:
-                if n.kind != "K":
-                    if len(n.args) < 2:
-                        # a value on this path that has not the wrapper the others have
-                        raise Unknown("a variable that depends on the path")
-                    n = n.args[1]
+                n = peel(w, n)
             inner.add((key(n), n))
         if len({k for k, _n in inner}) != 1:
             raise Unknown("a variable that depends on the path")
@@ -2094,7 +2234,15 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
             if rtype[0] not in ("void", ftype):
                 raise Unknown("two return types")
             rtype[0] = ftype
-            return "return rv%d;" % phis[tail][1]
+            made = [w for w in phis[tail][0] if w[0] in ("Z", "&", "op")]
+            if not made:
+                return "return rv%d;" % phis[tail][1]
+            hole = Node("V", -1 - phis[tail][1])
+            ctx.local[hole] = "rv%d" % phis[tail][1]
+            try:
+                return "return %s;" % ppu_lift.c_expr_c(rewrap(made, hole), ctx)
+            finally:
+                ctx.local.pop(hole, None)
         r = rets[item]
         if r is None:
             return "return;"
@@ -2159,8 +2307,10 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
                 _, terms, fall, taken, (w_no, w_yes), phi = item
                 if phi not in declared:
                     wrappers, n = phis[phi]
-                    inner = unwrap([narrow(p[2].get(reg), True)
-                                    for p in fn.returns((("ret", phi),), ())])[1]
+                    every = fn.returns((("ret", phi),), ())
+                    meet = fn.meeting(phi)
+                    inner = unwrap([narrow(p[2].get(reg), True) for p in every],
+                                   [meet.get(id(p)) for p in every])[1]
                     declared[phi] = phi_types(wrappers, inner, ret_kind, ctx, roles, pl,
                                               ctype, fn.written)
                     out.append(pad + "%srv%d;" % (ppu_lift.ptr_name(declared[phi][0]), n))

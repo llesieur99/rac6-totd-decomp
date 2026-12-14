@@ -27,6 +27,7 @@ CR7_EQ = 4 * 7 + 2
 CR6_EQ = 4 * 6 + 2
 CR6_LT = 4 * 6
 CR7_GT = 4 * 7 + 1
+CR7_LT = 4 * 7
 
 
 def branch(at, target):
@@ -488,6 +489,42 @@ class StructureTest(unittest.TestCase):
         self.assertTrue(any("return 1;" in c and "return 2;" in c for c in cs))
         self.assertTrue(any("rv0 = 1;" in c and "rv0 = 2;" in c and "return rv0;" in c
                             for c in cs))
+
+    def test_a_variable_masked_after_the_paths_meet(self):
+        # 0 or 1 where the paths meet, its low bit taken after: the
+        # variable holds the value, the return masks it
+        rows = program("lwz r0,48(r3)",
+                       "li r3,0",
+                       "cmpwi cr7,r0,0",
+                       ("bne cr7,0x14", lambda at: bc(at, ADDRESS + 0x14, False, CR7_EQ)),
+                       "li r3,1",
+                       "clrldi r3,r3,63",
+                       "blr")
+        _fn, cs = codes(rows)
+        self.assertTrue(any("unsigned long long rv0;" in c and "rv0 = 1;" in c
+                            and "rv0 = 0;" in c and "return (rv0 & 1);" in c for c in cs))
+
+    def test_a_variable_the_code_after_the_meeting_reads(self):
+        # an index less one, or plus seven, where the paths meet; the
+        # shift and the adds after read it
+        rows = program("lwz r9,640(r3)",
+                       "mr r11,r3",
+                       "addi r3,r9,-1",
+                       "cmpwi cr7,r3,0",
+                       ("bge cr7,0x18", lambda at: bc(at, ADDRESS + 0x18, False, CR7_LT)),
+                       "addi r3,r9,7",
+                       "rlwinm r4,r3,6,0,25",
+                       "addi r0,r4,128",
+                       "add r3,r11,r0",
+                       "clrldi r3,r3,32",
+                       "blr")
+        _fn, cs = codes(rows)
+        meet = [c for c in cs if "rv0" in c]
+        self.assertTrue(meet)
+        self.assertTrue(any("rv0 = (v0 + 0x7);" in c and "rv0 = (v0 + -0x1);" in c
+                            and "return (p0 + ((rv0 << 6) + 0x80));" in c for c in meet))
+        # the variable is the value where the paths meet, never the whole return
+        self.assertTrue(all(" + 0x7);" in c and "((rv0 << 6) + 0x80));" in c for c in meet))
 
     def test_a_float_compare_with_its_bits_merged(self):
         def merged(bits):

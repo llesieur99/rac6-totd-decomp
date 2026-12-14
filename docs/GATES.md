@@ -164,7 +164,11 @@ and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a
 value the paths return after they meet - also when they run statements
 together before the return, the variable then taking the value before
-them, as an early `return` would read memory after them.  After those
+them, as an early `return` would read memory after them.  The variable
+holds what one register holds where the paths meet, found by lifting
+each path again up to the rows they all run; what the code does with it
+after - a shift, an add, the low bit kept, the low word of a pointer -
+is the return's (`Function.meeting`).  After those
 variants come the ones where a test that sets the register a value is
 returned in - `li r3,-1` before a branch to the return - is written as
 an `if` of its own, which keeps each value on its side: the source may

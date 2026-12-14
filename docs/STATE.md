@@ -1035,7 +1035,17 @@
 > 400 match 11 functions, six at `-O2 -frename-registers` and five with
 > `-fno-strict-aliasing` too, none of them matched by another chain.
 > **11 bodies are promoted**, on the disc only.
-> The project has **8,837 byte-exact bodies** on the disc, 772 of them
+>
+> **The variable where the paths meet before a return** (13 December
+> 2026): the variable of a value the paths return after they meet now
+> holds what one register holds where they meet, and the return does
+> what the code after does with it - the low bit kept (`clrldi
+> r3,r3,63`), a shift and an add, the low word of a pointer - instead
+> of each path's whole value.  Over the 2,802 open functions whose paths
+> meet before a return, 105 lift otherwise, and 10 of them match, none
+> matched by another chain: eight return `(rv0 & 1)`.  **10 bodies are
+> promoted**, on the disc only.
+> The project has **8,847 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
