@@ -982,7 +982,33 @@
 > and four units claim 8 functions together, 6 of them new, in place of
 > two files that claimed a routine alone.  **76 bodies are promoted**, on
 > the disc only.
-> The project has **8,793 byte-exact bodies** on the disc, 772 of them
+>
+> **The other compiler's forms, and the functions beside them** (13
+> December 2026): three forms that the compiler never writes, whatever
+> the source, mark functions another compiler built
+> ([COMPILER.md](COMPILER.md#code-the-compiler-does-not-write)): a
+> `cmpdi` on a word just loaded or on a call's result (1,266 open
+> functions), float operations done in double on single values, stored
+> with no `frsp` (1,124), and a pointer parameter read through and then
+> handed to a call with no `clrldi` (555).  No accepted body has any of
+> them, and they do not keep to one range of addresses.  Lifted apart
+> from the first form, the range `0x4C0CF8` .. `0x7DE27C` gives
+> matches: over its 1,587 functions with no branch and no `cmpdi`, the
+> chains match 331, and over its 1,638 with branches, 38.  Most call a
+> routine of their own file that no chain matches yet; 9 are promoted
+> alone.  Two more functions match whose `cmpldi` is the compiler's
+> conversion of a 64-bit integer to a float.  A parameter a function
+> hands unchanged to routines of its file that take pointers of
+> different types takes the first one's type, and the others see it
+> through a cast, which costs no instruction ([GATES.md](GATES.md)):
+> `unit_19C178.c` claims four functions together, one of them new, in
+> place of three files that claimed the routines alone.  And the branch
+> lifter's removal of dead definitions looks only at the lines that
+> hold each name: a render takes about a seventh of the time, with the
+> same output, and 800 accepted functions give the variant they were
+> promoted with as before (635).  **12 bodies are promoted**, on the
+> disc only.
+> The project has **8,805 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

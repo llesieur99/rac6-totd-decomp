@@ -1,20 +1,20 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A setter with one test: it writes two fields.
+ * An accessor with two tests: it returns a value it reads or computes.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x0019C178
- * Extent   : 0x0019C178 .. 0x0019C1A8 (48 bytes, 12 instructions)
+ * Address  : 0x0061B3A0
+ * Extent   : 0x0061B3A0 .. 0x0061B400 (96 bytes, 24 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
- * Result   : **byte-exact on the disc**, the target.  The 48 bytes at
- *            0x0019C178 are reproduced.
+ * Result   : **byte-exact on the disc**, the target.  The 96 bytes at
+ *            0x0061B3A0 are reproduced.
  *
  * The proof
  * ---------
@@ -22,48 +22,37 @@
  * build's family, linked at the measured address, and compared with the
  * retail bytes of the disc:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_19C178.c
- *     disc: match: 48 bytes at 0x19C178
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_61B3A0.c
+ *     disc: match: 96 bytes at 0x61B3A0
  *
  * What the code does
  * ------------------
- * It tests `p1 != 0`: when it holds, it writes one field; otherwise it
- * writes one field.
+ * It tests a condition: when it holds, it returns `0`; otherwise it tests
+ * again. It returns an `int`.
  *
  * The extent
  * ----------
  * A leaf: no frame and no call, so no call for the link step to rewrite.
  * The start is in the module descriptor; the extent ends with the last of
  * its blocks, after the code of every test, and every byte of it is
- * compared.  Its last 4 bytes are a `nop` the assembler writes, and the
- * disc has it before the next function: the compiler aligns on eight
- * bytes a label only a branch reaches (`.p2align 3`), the function's
- * section takes that alignment, and its size is rounded to it.
+ * compared.
  *
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the leaf's values sit
  *   in the registers the renaming pass gives them, and the same source
  *   without the flag fails (docs/COMPILER.md, the link register).
- * * The types.  The widths of the loads and stores are the code's, and a
- *   pointer and a 32-bit integer often give the same bytes.
- *   `struct sub_19C178_s0` stands for what a pointer points to: only the
- *   fields the code reaches are written, at their offsets, named by them,
- *   with padding between them; the rest of the layout is unknown.  The
- *   code reaches the fields through the structure because the compiler
- *   then keeps each field's offset in the load or store that uses it, as
- *   the disc does; a byte pointer plus an offset makes it compute the
- *   address apart when the code reaches the same field twice.
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
  * * The tests.  Each compare's width and signedness are the code's:
  *   `cmpw` is a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a
  *   64-bit one.  The sense of each `if` and the order of its sides are
  *   those that give the disc's layout of the blocks; another arrangement
  *   of the same logic gives other bytes, but the authors' own spelling is
  *   not known.
- * * The order of the stores.  The compiler's scheduler moves stores: the
- *   source writes them in an order that gives the retail one, which need
- *   not be the authors' order.
- * * The name.  `sub_19C178` is an alias: it says the place on the disc,
+ * * The name.  `sub_61B3A0` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -73,17 +62,19 @@
  * is counted.
  */
 
-struct sub_19C178_s0;
-struct sub_19C178_s0 {
-    char pad_0[0xE2C];
-    unsigned int f_e2c;
-};
-
-void sub_19C178(struct sub_19C178_s0 *p0, int p1)
+int sub_61B3A0(char *p0, int p1)
 {
-    if (p1 != 0) {
-        p0->f_e2c = (p0->f_e2c | 2);
+    unsigned char v0 = *(const unsigned char *)(p0 + 0x3);
+    unsigned short v1 = *(const unsigned short *)(p0 + 0x6);
+    if ((v0 & 1) == 0 && ((v1 & 0xFFFF) - (p1 & 0xFFFF)) <= 0) {
+        return 0;
     } else {
-        p0->f_e2c = (p0->f_e2c & 0xFFFFFFFD);
+        unsigned char v2 = *(const unsigned char *)(p0 + 0xB);
+        unsigned char v3 = *(const unsigned char *)(p0 + 0xA);
+        if ((v3 + v2) == 0) {
+            return (unsigned char)0;
+        } else {
+            return (unsigned char)1;
+        }
     }
 }

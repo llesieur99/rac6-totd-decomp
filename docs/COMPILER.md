@@ -901,3 +901,43 @@ the call's arguments, and the 31 routines match.  Of the accepted
 functions, the change can touch only a call that sets `r10` after a
 store at `0x70(r1)`: 12 have one, and the published lifter and the
 changed one give the promoted variant of the same 4 of them.
+
+## Code the compiler does not write
+
+Three forms recur in the disc's open functions that the compiler never
+writes, whatever the source, and that no accepted body has.
+
+| Form | What the compiler writes | Open functions |
+|---|---|---|
+| a `cmpdi` or `cmpldi` on a word just loaded with `lwz`, or on `r3` after a call | `cmpwi`, and `rldicl` where the value is used on 64 bits | 1,266 |
+| a float operation in double on single values - `fsub` of two values loaded with `lfs`, and the result stored with `stfs` and no `frsp` | `fsubs` for a float, and `frsp` before a double is stored as a float | 1,124 |
+| a pointer parameter the code reads through and hands to a call unchanged, in its own register or copied with `mr`, and no `clrldi` of it | `clrldi` at the call, or where it keeps the parameter | 555 |
+
+The first was measured with pointer, integer, `unsigned long long` and
+`register` sources, in C and C++, with each of the lifter's twenty flag
+sets, and with the compiler built from the published sources of the SDK
+2.8.0 generation: always `cmpwi`.  A `cmpdi` on a parameter is the
+compiler's: it compares the parameter it has promoted, as for
+`char *p; if (p != 0)`.  The second was measured on the clamp at
+`0x293A98` - two `fsel` on `fsub` between `lfs` values, stored with
+`stfs` - written with `?:`, with inline functions of doubles, with
+templates and with casts to `double`, in C and C++, with both compilers:
+always `fsubs`, or a double result and `frsp`.  The third was measured
+with the parameter read through before the call, after it, or both, and
+written to: the compiler extends it again unless it only passes it on.
+289 functions have the first and the third forms, and 10 the first two.
+
+They are not confined to one range of addresses: 543 of the third form
+lie in `0x4C0CF8` .. `0x7DE27C`, but 864 of the second lie below it.
+And a file with them holds functions the
+compiler matches: `0x293A98` is reached by a jump from `0x293AB8` - the
+call of a routine of the same file - and the compiler matches
+`0x293AB8`.  A function of such a file matches when both compilers
+write it alike.
+
+### In the lifter
+
+The range `0x4C0CF8` .. `0x7DE27C` holds 1,030 functions of the first
+form.  Lifted apart from them, its 1,587 functions with no branch and
+no `cmpdi` give 331 matches, and the 1,638 with branches that the
+branch lifter reads give 38.

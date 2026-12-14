@@ -1,24 +1,25 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A setter with one test: it writes four fields.
+ * An accessor with one test: it returns a value it reads or computes.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x0019C260
- * Extent   : 0x0019C260 .. 0x0019C2A8 (72 bytes, 18 instructions)
+ * Address  : 0x00651450
+ * Extent   : 0x00651450 .. 0x0065149C (76 bytes, 19 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
- * TOC      : 0x0088FF38 (disc), the base the module descriptor
+ * TOC      : 0x008AFE5C (disc), the base the module descriptor
  *            gives the function
- * Slot     : 0x00893EF0 (disc), the TOC entry it reads
+ * Slot     : 0x008A9B68 (disc), the TOC entry it reads
+ * Global   : `g_10724B18`, at 0x10724B18 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
- * Result   : **byte-exact on the disc**, the target.  The 72 bytes at
- *            0x0019C260 are reproduced, and the linked TOC entry holds
- *            what the disc's holds at 0x00893EF0.
+ * Result   : **byte-exact on the disc**, the target.  The 76 bytes at
+ *            0x00651450 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008A9B68.
  *
  * The proof
  * ---------
@@ -27,13 +28,13 @@
  * at the slot and the TOC base at the disc's; the code is compared with
  * the disc's bytes, and so is the entry:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_19C260.c
- *     disc: match: 72 bytes at 0x19C260, and its TOC entries at 0x893EF0
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_651450.c
+ *     disc: match: 76 bytes at 0x651450, and its TOC entries at 0x8A9B68
  *
  * What the code does
  * ------------------
- * It tests `p1 != 0`: when it holds, it writes two fields; otherwise it
- * writes two fields.
+ * It tests a condition: when it holds, it returns a value; otherwise it
+ * returns `0xFFFF`. It returns an `int`.
  *
  * The extent
  * ----------
@@ -45,42 +46,34 @@
  * The TOC
  * -------
  * The function reads one entry of the TOC, the first time with
- * `lfs f0,0x3FB8(r2)`.  The base is the module descriptor's for this
+ * `lwz r9,-0x62F4(r2)`.  The base is the module descriptor's for this
  * function - one of the disc's three - and the gate checks it; the slot
  * is the base plus the displacement.  The compiler writes one four-byte
  * entry (`.tc32`) for the file, the link lays it from the slot, and the
  * SDK's linker computes the displacements from the base, which it takes
  * 0x8000 past the start of the output's `.got`.  The bytes of the entry
- * are compared too: an entry that holds a constant is the constant
- * itself, so the literal of the source is checked bit for bit.
+ * are compared too: an entry that holds the address of a global is
+ * relocated to the global, which the link places at its disc address.
  *
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the leaf's values sit
  *   in the registers the renaming pass gives them, and the same source
  *   without the flag fails (docs/COMPILER.md, the link register).
- * * The types.  The widths of the loads and stores are the code's, and a
- *   pointer and a 32-bit integer often give the same bytes.
- *   `struct sub_19C260_s0` stands for what a pointer points to: only the
- *   fields the code reaches are written, at their offsets, named by them,
- *   with padding between them; the rest of the layout is unknown.  The
- *   code reaches the fields through the structure because the compiler
- *   then keeps each field's offset in the load or store that uses it, as
- *   the disc does; a byte pointer plus an offset makes it compute the
- *   address apart when the code reaches the same field twice.
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
  * * The tests.  Each compare's width and signedness are the code's:
  *   `cmpw` is a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a
  *   64-bit one.  The sense of each `if` and the order of its sides are
  *   those that give the disc's layout of the blocks; another arrangement
  *   of the same logic gives other bytes, but the authors' own spelling is
  *   not known.
- * * The constants.  `lfs` loads a single-precision float from the TOC;
- *   the literal is written as a `float`, and the gate compares the
- *   entry's bits.
- * * The order of the stores.  The compiler's scheduler moves stores: the
- *   source writes them in an order that gives the retail one, which need
- *   not be the authors' order.
- * * The name.  `sub_19C260` is an alias: it says the place on the disc,
+ * * The global.  Its type is not known: it is reached as bytes, and no
+ *   structure is invented for it.  `g_` and the address on the disc make
+ *   its alias.
+ * * The name.  `sub_651450` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -90,21 +83,16 @@
  * is counted.
  */
 
-struct sub_19C260_s0;
-struct sub_19C260_s0 {
-    char pad_0[0xE18];
-    float f_e18;
-    char pad_e1c[0x10];
-    unsigned int f_e2c;
-};
+extern char g_10724B18[];
 
-void sub_19C260(struct sub_19C260_s0 *p0, int p1)
+int sub_651450(int p0)
 {
-    if (p1 != 0) {
-        p0->f_e18 = 0.5f;
-        p0->f_e2c = ((p0->f_e2c & 0xFFFFEFFF) | 0x880);
+    char *v0 = *(char *const *)g_10724B18;
+    if ((int)v0 != 0 && (int)p0 >= 0
+            && (int)*(const unsigned int *)(v0 + 0xC) > (int)p0) {
+        return *(const unsigned short *)(((p0 << 2)
+                + *(const unsigned int *)(v0 + 0x8)) + 0x2);
     } else {
-        p0->f_e18 = 0.5f;
-        p0->f_e2c = ((p0->f_e2c & -0x881) | 0x1000);
+        return 0xFFFF;
     }
 }

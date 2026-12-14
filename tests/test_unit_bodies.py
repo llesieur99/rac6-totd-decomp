@@ -85,14 +85,23 @@ class Compose(unittest.TestCase):
         self.assertIn("(p0 + 168)", code)
         self.assertIn("sub_1000((struct object *)p0)", code)
 
-    def test_conflicting_pointer_views_are_local_to_their_calls(self):
+    def test_a_pointer_handed_to_two_views_takes_the_first(self):
+        # an integer would be extended at each call; a pointer of one type
+        # seen as another costs nothing
         members = [("sub_1", "void sub_1(struct first *p0)\n{\n}\n"),
                    ("sub_2", "void sub_2(struct second *p0)\n{\n}\n"),
                    ("sub_3", "void sub_3(int p0)\n{\n    sub_1(p0);\n    sub_2(p0);\n}\n")]
         code = dict(ub.handed_on(members))["sub_3"]
-        self.assertIn("void sub_3(int p0)", code)
-        self.assertIn("sub_1((struct first *)p0)", code)
+        self.assertIn("void sub_3(struct first *p0)", code)
+        self.assertIn("sub_1(p0)", code)
         self.assertIn("sub_2((struct second *)p0)", code)
+
+    def test_a_parameter_with_other_uses_keeps_its_type(self):
+        members = [("sub_1", "void sub_1(struct first *p0)\n{\n}\n"),
+                   ("sub_3", "int sub_3(int p0)\n{\n    sub_1(p0);\n    return p0 + 1;\n}\n")]
+        code = dict(ub.handed_on(members))["sub_3"]
+        self.assertIn("int sub_3(int p0)", code)
+        self.assertIn("sub_1((struct first *)p0)", code)
 
     def test_a_routine_takes_the_arguments_it_ignores(self):
         empty = "void sub_3000(void)\n{\n}\n"

@@ -61,6 +61,7 @@ prints the first variants of each function.
 from __future__ import annotations
 
 import argparse
+import collections
 import copy
 import itertools
 import json
@@ -2239,6 +2240,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
 
 DEFINES = r"^\s*(?:(?:(?!return\b)[A-Za-z_]\w*\s+)+\**)?%s(?: = (.*)| \+= (.*)| -= (.*)|\+\+|--)?;$"
 CALL = re.compile(r"[A-Za-z_]\w*\s*\(")
+# a local or loop variable, as a word of a line
+VARIABLE = re.compile(r"\b[vx]\d+\b")
 
 
 def declare_loop_results(lines, loops):
@@ -2281,11 +2284,16 @@ def prune(lines: list[str]) -> list[str]:
         names = {m.group(1) for line in lines
                  for m in [re.match(r"^\s*(?:(?:(?!return\b)[A-Za-z_]\w*\s+)+\**)?([vx]\d+)\b", line)]
                  if m}
+        # the lines each name is a word of: a line that defines a name
+        # holds it as a word, so only those lines need the definition test
+        where = collections.defaultdict(set)
+        for i, line in enumerate(lines):
+            for word in VARIABLE.findall(line):
+                where[word].add(i)
         dead = None
         for n in sorted(names):
-            own = [i for i, line in enumerate(lines) if re.match(DEFINES % n, line)]
-            if not own or any(re.search(r"\b%s\b" % n, line)
-                              for i, line in enumerate(lines) if i not in own):
+            own = [i for i in sorted(where[n]) if re.match(DEFINES % n, lines[i])]
+            if not own or len(where[n]) > len(own):
                 continue
             if any(CALL.search(re.match(DEFINES % n, lines[i]).group(0).split(n, 1)[1])
                    for i in own):

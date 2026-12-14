@@ -188,13 +188,16 @@ def handed_on(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
         for pn, sites in forwards.items():
             types = {t for _, t in sites}
             uses = len(re.findall(r"\b%s\b" % pn, syntax))
-            if len(types) == 1 and uses == len(sites) and not mine[pn].endswith("*"):
-                # The register only passes on a pointer, so the callee gives
-                # its type. An integer parameter would be extended at the call.
+            if uses == len(sites) and not mine[pn].endswith("*"):
+                # The register only passes on a pointer, so the first callee
+                # gives its type, and a callee that takes another pointer
+                # sees it through a cast, which costs nothing.  An integer
+                # parameter would be extended at the call.
                 t = sites[0][1]
                 proto = re.sub(r"[^,(]*\b%s\s*(?=[,)])" % pn,
                                lambda m: (" " if m[0].startswith(" ") else "") + t + pn,
                                proto, count=1)
+                casts.extend((pos, "(%s)" % u) for pos, u in sites if u != t)
             else:
                 # Change the view at the call, keeping the scale of pointer
                 # arithmetic and the types of all other uses in the caller.
