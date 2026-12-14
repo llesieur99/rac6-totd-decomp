@@ -168,7 +168,13 @@ them, as an early `return` would read memory after them.  The variable
 holds what one register holds where the paths meet, found by lifting
 each path again up to the rows they all run; what the code does with it
 after - a shift, an add, the low bit kept, the low word of a pointer -
-is the return's (`Function.meeting`).  After those
+is the return's (`Function.meeting`).  The compiler copies the return
+the paths meet at - the epilogue, a conversion of the value - to the end
+of each path; after the variants of the code as it is come those of the
+copies made one block again (`shared_tails`), where the paths meet.
+Where every path converts the value in `r3` before the return - sign
+or zero extension, its low bits kept -, the variants that return it come
+first in what `MAX_VARIANTS` leaves, before those that return nothing.  After those
 variants come the ones where a test that sets the register a value is
 returned in - `li r3,-1` before a branch to the return - is written as
 an `if` of its own, which keeps each value on its side: the source may

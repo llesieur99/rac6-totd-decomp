@@ -526,6 +526,44 @@ class StructureTest(unittest.TestCase):
         # the variable is the value where the paths meet, never the whole return
         self.assertTrue(all(" + 0x7);" in c and "((rv0 << 6) + 0x80));" in c for c in meet))
 
+    def test_the_copies_of_one_return_are_one_block(self):
+        # the return the paths meet at, copied by the compiler to the end
+        # of each: made one again, a variable holds 0 or 1 where they meet
+        rows = program("lwz r9,0(r3)",
+                       "li r3,0",
+                       "lwz r0,0(r9)",
+                       "cmpwi cr7,r0,1",
+                       ("beq cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, CR7_EQ)),
+                       "clrldi r3,r3,63",
+                       "blr",
+                       "nop",
+                       "li r3,1",
+                       "clrldi r3,r3,63",
+                       "blr")
+        bl = ppu_branch.blocks(rows, ADDRESS, loops=True)
+        self.assertTrue(ppu_branch.shared_tails(bl, rows, ADDRESS))
+        self.assertEqual(bl[ADDRESS + 0x20].succ, [ADDRESS + 0x14])
+        self.assertEqual(sum(b.term[0] == "ret" for b in bl.values()), 1)
+        _fn, cs = codes(rows)
+        self.assertTrue(any("return (0 & 1);" in c for c in cs))
+        self.assertTrue(any("rv0 = 0;" in c and "rv0 = 1;" in c and "return (rv0 & 1);" in c
+                            for c in cs))
+
+    def test_a_value_every_path_converts_is_returned_first(self):
+        # 1 or 2, sign extended before the return: the variants that
+        # return it come before those of a function that returns nothing
+        rows = program("cmpwi cr7,r3,0",
+                       "li r3,1",
+                       ("beq cr7,0x10", lambda at: bc(at, ADDRESS + 0x10, True, CR7_EQ)),
+                       "li r3,2",
+                       "extsw r3,r3",
+                       "blr")
+        _fn, found = ppu_branch.lift_variants(rows, ADDRESS, FakeTarget())
+        self.assertTrue(found[0][0].startswith("r3|"))
+        # unconverted, the value may be what a call or a store left
+        fn, _found = codes(CHOICE)
+        self.assertFalse(all(ppu_branch.converted(e[2].get(("r", 3))) for e in fn.ends))
+
     def test_a_float_compare_with_its_bits_merged(self):
         def merged(bits):
             return program("fcmpu cr7,f1,f2", "cror " + bits,

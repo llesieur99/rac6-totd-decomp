@@ -252,6 +252,52 @@ def blocks(rows: list, address: int, loops: bool = False) -> dict[int, Block]:
     return out
 
 
+def shared_tails(bl: dict[int, Block], rows: list, address: int) -> bool:
+    """The return blocks that end with the same rows - the epilogue, a
+    conversion of the returned value, then `blr` -, made one: the
+    compiler copies the return the paths would meet at to the end of
+    each.  The first copy stays, cut where its rows start to be the same
+    as the others'; the other blocks run on into it.  Whether there was
+    a copy."""
+    def text(k):
+        return rows[k][1].split("#")[0].strip()
+
+    groups: dict = {}
+    for b in sorted(bl):
+        rs = bl[b].rows
+        if bl[b].term[0] == "ret" and len(rs) >= 2:
+            groups.setdefault((text(rs[-2]), text(rs[-1])), []).append(b)
+    changed = False
+    for g in groups.values():
+        if len(g) < 2:
+            continue
+        n = 2
+        while all(len(bl[b].rows) > n for b in g) \
+                and len({text(bl[b].rows[-1 - n]) for b in g}) == 1:
+            n += 1
+        first = bl[g[0]]
+        at = address + 4 * first.rows[-n]
+        if len(first.rows) > n:
+            bl[g[0]] = Block(first.start, at, first.rows[:-n], ("fall",), [at])
+            bl[at] = Block(at, first.end, first.rows[-n:], first.term, [EXIT])
+        for b in g[1:]:
+            blk = bl[b]
+            if len(blk.rows) > n:
+                bl[b] = Block(blk.start, address + 4 * blk.rows[-n], blk.rows[:-n], ("fall",),
+                              [at])
+                continue
+            del bl[b]
+            for p, pb in list(bl.items()):
+                if b in pb.succ:
+                    term = pb.term
+                    if term[0] in ("cond", "goto", "ctr") and term[1] == b:
+                        term = (term[0], at) + term[2:]
+                    bl[p] = Block(pb.start, pb.end, pb.rows, term,
+                                  [at if x == b else x for x in pb.succ])
+        changed = True
+    return changed
+
+
 def acyclic(bl: dict[int, Block], start: int) -> None:
     """Raises Unknown when a path from `start` comes back to a block it has
     been through: a loop.  A branch backwards is not one by itself: the
@@ -738,29 +784,34 @@ class Function:
     they reach it, with a variable in each register the loop writes, and
     show which variables a round reads and what it leaves in them."""
 
-    def __init__(self, rows: list, address: int, target: ppu_lift.Target):
+    def __init__(self, rows: list, address: int, target: ppu_lift.Target,
+                 shared: bool = False):
         rows = ppu_lift.long_conversions(rows)
         try:
-            self.build(rows, address, target, True)
+            self.build(rows, address, target, True, shared)
         except Unknown:
             if not getattr(self, "skips", None):
                 raise
             self.__dict__.clear()
-            self.build(rows, address, target, False)
+            self.build(rows, address, target, False, shared)
         # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
         self.fast = ppu_lift.fast_of([t for _w, t in rows])
         # the room -mminimal-toc keeps in the frame (ppu_lift.toc_room)
         self.room = ppu_lift.toc_room([t for _w, t in rows])
 
-    def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool) -> None:
+    def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool,
+              shared: bool = False) -> None:
         """Lift the function.  With `guards_too`, the test that only lets
         the code into a loop when the loop's own test holds is the loop's:
         the way around the loop (a block of its own, a byte after the
         header, a row `?loop <n>,skip`) leaves the variables where they
-        start, as a loop that runs no round would."""
+        start, as a loop that runs no round would.  With `shared`, the
+        copies of one return are one block (`shared_tails`)."""
         self.address = address
         self.skips: dict[int, tuple] = {}
         every = blocks(rows, address, loops=True)
+        if shared and not shared_tails(every, rows, address):
+            raise Unknown("no copy of a return")
         live = reachable(every, address)
         self.every = every
         self.loops = find_loops(every, address, live)
@@ -2671,6 +2722,20 @@ def ranked_plans(groups, sizes: list[int]):
                     yield arity, idx
 
 
+def converted(n) -> bool:
+    """Whether a value returned in r3 is converted last: sign extended,
+    zero extended, or its low bits kept (`clrldi r3,r3,63`)."""
+    if n is None:
+        return False
+    n = narrow(n, True)
+    if n.kind != "OP":
+        return False
+    if n.args[0] in ("extsw", "zext"):
+        return True
+    return n.args[0] == "&" and isinstance(n.args[2], Node) and n.args[2].kind == "K" \
+        and n.args[2].args[0] in (1, 3, 7, 15, 0xFF, 0xFFFF)
+
+
 def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[tuple[str, str, str]]:
     """(key, flags, code) for each variant, at most MAX_VARIANTS; with
     `every`, the orders of the stores of a function with more than one
@@ -2683,7 +2748,11 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     more = ppu_lift.agreeing_arities(calls, True, skip=arity_sets)
     rets = [None]
     if ("r", 3) in fn.written:
-        rets = [None, "r3"]
+        # a value every path converts before the return - `extsw r3,r3`,
+        # its low bits kept - is returned: those variants come first, in
+        # what MAX_VARIANTS leaves
+        rets = ["r3", None] if fn.ends and all(converted(e[2].get(("r", 3)))
+                                               for e in fn.ends) else [None, "r3"]
     if ("f", 1) in fn.written:
         # a float, or an integer the code converted from one
         rets = [None, "f1"] + (["r3"] if ("r", 3) in fn.written else [])
@@ -2898,6 +2967,16 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                       if (v[1], v[2]) not in seen]
             if seen:
                 fn.items, fn.joined = joined
+        try:
+            # the copies of one return made one: the source may return
+            # after the paths meet, where the compiler copied the return
+            KEYED.clear()
+            again = Function(rows, address, target, shared=True)
+            seen = {(flags, code) for _k, flags, code in found}
+            found += [v for v in ppu_lift.with_record_returns(variants(again, orders))
+                      if (v[1], v[2]) not in seen]
+        except (Unknown, KeyError, ValueError, IndexError):
+            pass
         if orders:
             found = [v for v in found if "|order:" in v[0]]
         return fn, found
