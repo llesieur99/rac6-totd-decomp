@@ -243,7 +243,11 @@ match at `-O1` have few plans, or match the first, and past the cap the
 other plans matched more functions than `-O1` did.  The
 calls of one callee take one arity and one prototype, since C gives a
 callee one: a call that drops the result agrees with one that uses it,
-and the constant 0 with a pointer.  A function with branches whose first
+and the constant 0 with a pointer.  A value one call hands over where
+another call of the callee hands a pointer is a pointer too, and so is
+a result one call tests or stores where another's is read through
+(`ppu_lift.agree_on_pointers`): the word the code loads, the argument it
+receives or the result it is given is typed as one.  A function with branches whose first
 2,000 plans give no source gives up (`ppu_branch.MAX_BARREN`).  The
 compiler writes a product by a constant as shifts and sums of the value
 when they are cheaper than a multiplication, in an order of its own:

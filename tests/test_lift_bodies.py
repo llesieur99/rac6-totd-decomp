@@ -308,6 +308,23 @@ class LiftTest(unittest.TestCase):
         self.assertIsNone(ppu_lift.agreeing(("void", ("int",), (False,)),
                                             ("void", ("int", "int"), (False, False))))
 
+    def test_a_result_one_call_reads_through(self):
+        # one call's result is stored as a word, the other's read through:
+        # the callee returns a pointer, which the first call stores
+        a = 0x10000
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r31,120(r1)"),
+                (0, "std r0,144(r1)"), (0, "mr r31,r3"),
+                (bl(a + 20, 0x10200), "bl 0x10200"), (NOP, "nop"),
+                (0, "stw r3,0(r31)"),
+                (bl(a + 32, 0x10200), "bl 0x10200"), (NOP, "nop"),
+                (0, "clrldi r9,r3,32"), (0, "lwz r3,4(r9)"),
+                (0, "ld r0,144(r1)"), (0, "ld r31,120(r1)"), (0, "mtlr r0"),
+                (0, "addi r1,r1,128"), (BLR, "blr")]
+        cs = codes(rows, a)[1]
+        self.assertTrue(cs)
+        self.assertIn("extern char *{callee:10200}(void);", cs[0])
+        self.assertIn("char *r0 = {callee:10200}();", cs[0])
+
     def test_a_local_callee_is_hidden(self):
         a = 0x10000
         # no nop after the call: the compiler knew the callee bound locally

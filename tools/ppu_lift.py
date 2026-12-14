@@ -2210,11 +2210,57 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             walk(r, "unsigned long long" if r.kind == "C" else "unsigned int")
     for n, want in extra:
         walk(n, want)
+    agree_on_pointers(calls, walk, roles, ptrloads, ctype)
     for i in range(len(calls)):
         ctype.setdefault(i, "void")
         if calls[i].get("sret") is not None:
             ctype[i] = "struct " + struct_name(calls[i]["sret"][1])
     return roles, ptrloads, ctype
+
+
+def agree_on_pointers(calls, walk, roles, ptrloads, ctype) -> None:
+    """The calls of one callee give it one prototype (`agreeing`): a value
+    one call passes where another passes a pointer is a pointer, and so is
+    a result one call tests where another's is used as a pointer."""
+    def pointer(n) -> bool:
+        k = n.kind
+        if k == "P":
+            return roles.get(n.args[0]) == "char *"
+        if k == "V":
+            return roles.get(("v", n.args[0])) in ("char *", "ptr", "load")
+        if k == "L":
+            return n in ptrloads
+        if k == "C":
+            return ctype.get(n.args[0]) == "char *"
+        return k in ("A", "Z", "G", "X", "SA", "AP")
+
+    groups = {}
+    for i, c in enumerate(calls):
+        if c.get("fnptr") is None:
+            groups.setdefault(c["target"], []).append(i)
+    for _ in range(3):
+        changed = False
+        for idx in groups.values():
+            if len(idx) < 2:
+                continue
+            if any(ctype.get(i) == "char *" for i in idx):
+                for i in idx:
+                    if ctype.get(i) in ("int", "unsigned int"):
+                        ctype[i] = "char *"
+                        changed = True
+            n = len(calls[idx[0]]["args"])
+            if any(len(calls[i]["args"]) != n for i in idx):
+                continue
+            for j in range(n):
+                column = [calls[i]["args"][j] for i in idx]
+                if any(f for _a, f in column) or not any(pointer(a) for a, _f in column):
+                    continue
+                for a, _f in column:
+                    if not pointer(a) and a.kind in ("P", "V", "L", "C"):
+                        walk(a, "ptr")
+                        changed = True
+        if not changed:
+            break
 
 
 def arg_type(n, roles, ptrloads, ctype):

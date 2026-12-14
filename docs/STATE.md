@@ -1074,7 +1074,17 @@
 > is a function the package table places.  Of 800 accepted functions,
 > 636 give the variant they were promoted with, as many as with the
 > lifter before.  **1 body is promoted**, on the disc only.
-> The project has **8,972 byte-exact bodies** on the disc, 772 of them
+>
+> **Pointers the calls of one callee agree on** (14 December 2026): of
+> the open functions the lifter reads whole, 116 gave no source because
+> two calls of one callee disagreed on its prototype, most often a
+> pointer against an integer: one call hands over the address of a
+> field where another hands a word the code loaded, or one call's result
+> is read through where another's is tested.  The value is now typed as
+> the pointer the other call shows (`ppu_lift.agree_on_pointers`): 58 of
+> the 116 give sources, and 2 match, none matched by another chain.
+> **2 bodies are promoted**, on the disc only.
+> The project has **8,974 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
