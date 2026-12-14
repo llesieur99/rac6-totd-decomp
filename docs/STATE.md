@@ -1052,17 +1052,15 @@
 > of each path, and the lifter read each copy as a return of its own.
 > After the variants of the code as it is now come those of the copies
 > made one block again, where the paths meet and a variable holds the
-> value.  Over 879 of the 2,343 open functions with such copies - the
-> 229 whose copies convert the value, and 650 of the others -, they
-> match 112 functions none of the other chains had matched, 96 of them
-> one family of functions that return 1 after two calls.  Where every
-> path converts r3 before the return, the variants that return it come
-> before those that return nothing, in what the 400 variants leave:
-> 1,259 open functions show the sign and 960 of them reached the limit;
-> over 824 of them, 2 more match.  Two bodies the lifter already wrote
-> are among those found again.  **116 bodies are promoted**, on the disc
-> only.
-> The project has **8,963 byte-exact bodies** on the disc, 772 of them
+> value.  Over the 2,343 open functions with such copies they match 118
+> functions none of the other chains had matched, 96 of them one family
+> of functions that return 1 after two calls.  Where every path converts
+> r3 before the return, the variants that return it come before those
+> that return nothing, in what the 400 variants leave: 1,259 open
+> functions show the sign and 960 of them reached the limit; over the
+> 1,259, 3 more match.  Three bodies the lifter already wrote are among
+> those found again.  **124 bodies are promoted**, on the disc only.
+> The project has **8,971 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
