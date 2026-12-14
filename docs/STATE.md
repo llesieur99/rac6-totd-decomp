@@ -1008,7 +1008,27 @@
 > same output, and 800 accepted functions give the variant they were
 > promoted with as before (635).  **12 bodies are promoted**, on the
 > disc only.
-> The project has **8,805 byte-exact bodies** on the disc, 772 of them
+>
+> **A call in a loop's test, `-O1` last, and the tests apart** (13
+> December 2026): a `while` whose test is a call's result,
+> `while (f(p) != 0)`, is lifted, the call made again before each round
+> ([GATES.md](GATES.md)).  Of the 82 functions the lifter gave up on for
+> it, 52 are lifted and 7 match.  One is `sub_6C8730`, which seven
+> matched functions of its file call; their file is not written yet:
+> the strings they hand it lie at another address than its own, merged
+> with another file's.  68% of the functions with branches the lifter
+> builds reach its 400 variants, and the variants at `-O1` but the
+> first plan's now come after the others: over 200 such functions the
+> new order matches 7, 5 of them already matched by another chain, and
+> of 800 accepted functions, 637 give the variant they were promoted
+> with, none fewer than before (635).  The variants that write a test setting the value
+> returned as an `if` of its own now follow those with the tests
+> joined, and no longer only stand in for them when they give none:
+> over the 455 open functions that have both, 49 match, 12 of them
+> new.  11 are promoted alone, and one in a unit of three functions
+> with the two that called it.  **21 bodies are promoted**, on the disc
+> only.
+> The project has **8,826 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

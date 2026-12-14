@@ -250,6 +250,30 @@ class BlocksTest(unittest.TestCase):
         self.assertTrue(any("return -1;" in c and "return 1;" in c and "return 0;" in c
                             for c in found))
 
+    def test_the_tests_apart_after_the_tests_joined(self):
+        # the variants with each test that sets the value returned on its
+        # own come after those with the tests joined, the same code once
+        rows = program("lwz r9,8(r4)",
+                       "li r3,1",
+                       "lwz r0,8(r5)",
+                       "cmplw cr7,r9,r0",
+                       ("bgt cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, CR7_GT)),
+                       "li r3,-1",
+                       ("blt cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, 4 * 7)),
+                       "li r3,0",
+                       "extsw r3,r3",
+                       "blr")
+        apart = ppu_branch.Function(rows, ADDRESS, FakeTarget()).unjoined[0]
+
+        def fake(fn, _every=False, unnamed=False):
+            if fn.items == apart:
+                return [("b", "-O2", "apart"), ("c", "-O2", "same")]
+            return [("a", "-O2", "same")]
+        with patch.object(ppu_branch, "variants", fake):
+            fn, found = ppu_branch.lift_variants(rows, ADDRESS, FakeTarget())
+        self.assertEqual(found, [("a", "-O2", "same"), ("b", "-O2", "apart")])
+        self.assertNotEqual(fn.items, apart)
+
     def test_a_value_returned_after_a_statement_the_paths_share(self):
         # the byte, or 1 when it is not 0, returned after the store both
         # paths run: a variable takes the value before the store
@@ -402,6 +426,23 @@ class PlansTest(unittest.TestCase):
         whole.sort(key=lambda p: p[0])
         self.assertEqual(list(ppu_branch.ranked_plans(groups, sizes)),
                          [(arity, idx) for _rank, arity, idx in whole])
+
+    def test_the_variants_at_o1_come_after_the_others(self):
+        fn = ppu_branch.Function(GUARD, ADDRESS, FakeTarget())
+        with patch.object(ppu_branch, "MAX_VARIANTS", 1000):
+            every = ppu_branch.variants(fn)
+        at_o1 = [i for i, (_k, f, _c) in enumerate(every) if f.startswith("-O1")]
+        # the first plan's, at each set of flags, in its place
+        self.assertEqual(every[at_o1[0]][0], every[0][0])
+        later = at_o1[1]
+        self.assertTrue(all(k != every[0][0] for k, _f, _c in every[later:]))
+        # the other plans' after all the others
+        self.assertEqual(at_o1[1:], list(range(later, len(every))))
+        # a budget the other flags fill leaves no room for them
+        with patch.object(ppu_branch, "MAX_VARIANTS", later):
+            self.assertEqual(ppu_branch.variants(fn), every[:later])
+        with patch.object(ppu_branch, "MAX_VARIANTS", later + 1):
+            self.assertEqual(ppu_branch.variants(fn), every[:later + 1])
 
     def test_a_function_no_plan_renders_gives_up(self):
         fn, _cs = codes(GUARD)
@@ -680,6 +721,27 @@ LAST = program("clrldi r9,r3,32",
                ("bne cr7,0x8", lambda at: bc(at, ADDRESS + 8, False, CR7_EQ)),
                "stw r4,12(r9)",
                "blr")
+# a loop whose test is a call: the loop runs while g(p0) is not 0, each
+# round a call to f(p0); the code jumps to the test first
+CALLED = program("stdu r1,-128(r1)",
+                 "mflr r0",
+                 "std r31,120(r1)",
+                 "std r0,144(r1)",
+                 "mr r31,r3",
+                 ("b 0x24", lambda at: branch(at, ADDRESS + 0x24)),
+                 "mr r3,r31",
+                 ("bl 0x30000", lambda at: 0x48000001 | ((0x30000 - at) & 0x03FFFFFC)),
+                 "nop",
+                 "mr r3,r31",
+                 ("bl 0x20000", lambda at: 0x48000001 | ((0x20000 - at) & 0x03FFFFFC)),
+                 "nop",
+                 "cmpwi cr7,r3,0",
+                 ("bne cr7,0x18", lambda at: bc(at, ADDRESS + 0x18, False, CR7_EQ)),
+                 "ld r0,144(r1)",
+                 "ld r31,120(r1)",
+                 "mtlr r0",
+                 "addi r1,r1,128",
+                 "blr")
 # one store or another in each round, the test of the loop copied at the
 # end of each: the header sits between the two copies
 BOTH = program(("b 0x14", lambda at: branch(at, ADDRESS + 0x14)),
@@ -743,6 +805,14 @@ class LoopsTest(unittest.TestCase):
                             "    while (*(char *const *)(x1 + 0xc) != 0) {\n"
                             "        x1 = *(char *const *)(x1 + 0xc);\n    }\n"
                             "    *(unsigned int *)(x1 + 0xc) = p1;\n" in c for c in found), found[:1])
+
+    def test_a_test_at_the_top_that_is_a_call(self):
+        fn, found = codes(CALLED)
+        self.assertEqual(fn.loops[0].kind, "top")
+        self.assertEqual(fn.loops[0].test_calls, [0])
+        self.assertTrue(any("    while ({callee:20000}(p0) != 0) {\n"
+                            "        int r1 = {callee:30000}(p0);\n    }\n" in c for c in found),
+                        found[:1])
 
     def test_the_test_copied_at_the_end_of_each_branch(self):
         fn, found = codes(BOTH)

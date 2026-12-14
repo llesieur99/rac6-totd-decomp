@@ -345,6 +345,7 @@ class Loop:
         self.init: dict = {}          # variable -> the value it starts from
         self.update: dict = {}        # variable -> the value a round leaves in it
         self.cond = None              # ("cond", CMP, bit, value): another round
+        self.test_calls: list = []    # the calls a test at the top makes, by number
         self.count = None             # (bound, unsigned) of a counted loop
         self.early: set = set()       # the reads a round makes before one of its stores
         self.blocks = self.ipdom = self.preds = None
@@ -1301,8 +1302,13 @@ class Function:
         changed = {v for v, u in loop.update.items() if key(u) != key(Node("V", v))}
         if loop.kind == "top":
             cond = [e for e in self.events[loop.header] if e[0] == "cond"][-1]
-            if any(e[0] not in ("cond", "load", "mat") for e in self.events[loop.header]):
+            # the test may be a call's result, `while (f(p) != 0)`: the
+            # call is made again before each round
+            calls = [e[1] for e in self.events[loop.header] if e[0] == "call"]
+            if any(e[0] not in ("cond", "load", "mat", "call") for e in self.events[loop.header]) \
+                    or len(calls) > 1 or calls and not refers(cond[1], Node("C", calls[0])):
                 raise Unknown("a loop whose test does more than test")
+            loop.test_calls = calls
             loop.cond = ("cond", cond[1], cond[2], cond[3] if loop.top == 1 else not cond[3])
         if loop.kind == "cond":
             table = {}
@@ -1530,6 +1536,13 @@ def went(taken: dict, b, v) -> bool:
 
 
 # ---------------------------------------------------------------- C text
+def refers(n, target) -> bool:
+    """Whether the value `n` reads the value `target`."""
+    if not isinstance(n, Node):
+        return False
+    return key(n) == key(target) or any(refers(a, target) for a in n.args)
+
+
 def cond_text(e, ctx, negate: bool, cast: bool) -> str:
     """The C condition of a `cond` event, or its negation."""
     _, cmp, bit, value = e
@@ -1545,7 +1558,7 @@ def cond_text(e, ctx, negate: bool, cast: bool) -> str:
     rel = RELATIONS[(bit, value)]
     left, right = ppu_lift.c_expr(a, ctx), ppu_lift.c_expr(b, ctx)
     if a.kind == "OP" and a.args[0] == "zext" and a.args[1].kind == "C":
-        left = "r%d" % a.args[1].args[0]
+        left = ppu_lift.c_expr(a.args[1], ctx)
     if cast:
         if kind not in ("w", "lw"):
             raise Unknown("a cast on a doubleword compare")
@@ -2031,7 +2044,12 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
             out.append(pad + "for (%s = 0; %s < %s; %s++) {" % (i, i, ppu_lift.c_expr(bound, ctx),
                                                               i))
         elif folded or loop.kind == "top":
+            for i in loop.test_calls:
+                ctx.local[Node("C", i)] = ppu_lift.call_text(fn.calls[i], ctype[i], roles,
+                                                             ptrloads, ctype, ctx)
             out.append(pad + "while (%s) {" % cond_text(loop.cond, ctx, False, cast))
+            for i in loop.test_calls:
+                dict.pop(ctx.local, key(Node("C", i)), None)
         else:
             out.append(pad + "do {")
         out += emit(item[2], depth + 1, False)
@@ -2541,6 +2559,11 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     # ranked_plans consumes integer ranges lazily, so use their full size.
     sizes = [1 << n_if if c is side_sets else len(c) for c in choices]
     out, seen, barren = [], set(), 0
+    # the variants at -O1 but the first plan's come after the others, in
+    # what MAX_VARIANTS leaves of them: the functions of several paths the
+    # chains match at -O1 have few plans, or match the first, and the
+    # others' plans run deeper in as many variants
+    later = []
     prepared = {}
     for arity, idx in ranked_plans((arity_sets + more,), sizes):
         if barren >= MAX_BARREN:
@@ -2552,6 +2575,7 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
                            layout, wide, order), prepared)
         if not code:
             continue
+        first = not out and not later
         k = "%s|%s|%s|%s|%d|%d|%s|%d" % (
             ret, ",".join(map(str, arity)), local_mode,
             "".join("t" if s else "f" for s in sides), early, cast, fields, join)
@@ -2573,13 +2597,13 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
                 if (flags, cc) in seen:
                     continue
                 seen.add((flags, cc))
-                out.append((kk, flags, cc))
+                (later if flags.startswith("-O1") and not first else out).append((kk, flags, cc))
                 barren = 0
                 if len(out) >= MAX_VARIANTS:
                     return out
-    if not out and fn.one_path and not unnamed:
+    if not out and not later and fn.one_path and not unnamed:
         return variants(fn, every, unnamed=True)
-    return out
+    return out + later[:MAX_VARIANTS - len(out)]
 
 
 STATEMENT = re.compile(r"( *)if \(.*\) \{$")
@@ -2713,12 +2737,17 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
         KEYED.clear()
     try:
         found = ppu_lift.with_record_returns(variants(fn, orders))
-        if not found and fn.unjoined is not None:
-            # none with the tests joined: each test that writes a return
-            # register on its own
+        if fn.unjoined is not None:
+            # after the tests joined, each test that writes a return
+            # register on its own: the source may write either
+            joined = fn.items, fn.joined
             fn.items, fn.joined = fn.unjoined
             KEYED.clear()
-            found = ppu_lift.with_record_returns(variants(fn, orders))
+            seen = {(flags, code) for _k, flags, code in found}
+            found += [v for v in ppu_lift.with_record_returns(variants(fn, orders))
+                      if (v[1], v[2]) not in seen]
+            if seen:
+                fn.items, fn.joined = joined
         if orders:
             found = [v for v in found if "|order:" in v[0]]
         return fn, found

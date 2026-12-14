@@ -164,10 +164,11 @@ and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a
 value the paths return after they meet - also when they run statements
 together before the return, the variable then taking the value before
-them, as an early `return` would read memory after them.  When that
-writes no variant, a test that sets the register a value is returned
-in - `li r3,-1` before a branch to the return - is written as an `if`
-of its own, which keeps each value on its side.  The side of a test
+them, as an early `return` would read memory after them.  After those
+variants come the ones where a test that sets the register a value is
+returned in - `li r3,-1` before a branch to the return - is written as
+an `if` of its own, which keeps each value on its side: the source may
+write either.  The side of a test
 joined with `||` takes only the paths on which one of its terms holds,
 and the other side the paths on which none does: what follows
 `a > b || x < a` is what those paths do.  Where the paths that meet at a
@@ -194,8 +195,9 @@ them before the loop, and one a round sets before it reads it needs no
 value to start from.  The loop is
 written as `do` ... `while` when its test ends the round (copied, it
 may end each branch of the round), as `while` when the test starts the
-round or when the test before the loop is the loop's own test on the
-values the variables start from, and as `for` when it counts down the
+round - a test of a call's result, `while (f(p) != 0)`, makes the call
+again before each round - or when the test before the loop is the
+loop's own test on the values the variables start from, and as `for` when it counts down the
 count register; a `break` or a `return` leaves it.  The lifter keeps
 the frame: an address the code takes in it starts a local, written as a
 variable, or as a structure when the code reaches more than one field of
@@ -225,6 +227,10 @@ give up.  What the code does not decide - a call's arity, the type of
 its result, which side of a test the source writes first, a local as a
 variable or a structure - gives the variants, the plans with the fewest
 choices off their first value first, up to 400 for a function.  The
+variants at `-O1` but the first plan's come after all the others, in
+what the 400 leave of them: the functions of several paths the chains
+match at `-O1` have few plans, or match the first, and past the cap the
+other plans matched more functions than `-O1` did.  The
 calls of one callee take one arity and one prototype, since C gives a
 callee one: a call that drops the result agrees with one that uses it,
 and the constant 0 with a pointer.  A function with branches whose first

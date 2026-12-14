@@ -7260,8 +7260,27 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_651450.c`](text/sub_651450.c) | an accessor with one test | `0x651450` | - | 76 | **byte-exact on the disc** |
 | [`text/sub_662598.c`](text/sub_662598.c) | an accessor with one test | `0x662598` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_66B958.c`](text/sub_66B958.c) | a routine with two tests | `0x66B958` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_7E9B0.c`](text/sub_7E9B0.c) | a routine with a loop and one test | `0x7E9B0` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_25EA18.c`](text/sub_25EA18.c) | a routine with a loop and one test | `0x25EA18` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_5BD898.c`](text/sub_5BD898.c) | a routine with a loop | `0x5BD898` | - | 152 | **byte-exact on the disc** |
+| [`text/sub_5C9A00.c`](text/sub_5C9A00.c) | a routine with a loop | `0x5C9A00` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_5CDD48.c`](text/sub_5CDD48.c) | a routine with a loop | `0x5CDD48` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_6A7F40.c`](text/sub_6A7F40.c) | a routine with a loop and two tests | `0x6A7F40` | - | 496 | **byte-exact on the disc** |
+| [`text/sub_6C8730.c`](text/sub_6C8730.c) | a routine with a loop and two tests | `0x6C8730` | - | 320 | **byte-exact on the disc** |
+| [`text/unit_19C4E8.c`](text/unit_19C4E8.c) | three functions of one source file | `0x19C4E8`, `0x19C5C0`, `0x19C9C8` | - | 368 | **byte-exact on the disc** |
+| [`text/sub_21B58.c`](text/sub_21B58.c) | a routine with two tests | `0x21B58` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_21BC8.c`](text/sub_21BC8.c) | a routine with two tests | `0x21BC8` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_D95D0.c`](text/sub_D95D0.c) | a routine with three tests | `0xD95D0` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_D9698.c`](text/sub_D9698.c) | a routine with three tests | `0xD9698` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_1CFB78.c`](text/sub_1CFB78.c) | a routine with two tests | `0x1CFB78` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_2DBE68.c`](text/sub_2DBE68.c) | a routine with two tests | `0x2DBE68` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_2EFB78.c`](text/sub_2EFB78.c) | a routine with two tests | `0x2EFB78` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_2FB6D0.c`](text/sub_2FB6D0.c) | a routine with two tests | `0x2FB6D0` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_376060.c`](text/sub_376060.c) | a routine with two tests | `0x376060` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_440188.c`](text/sub_440188.c) | a routine with two tests | `0x440188` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_45B720.c`](text/sub_45B720.c) | a routine with two tests | `0x45B720` | - | 80 | **byte-exact on the disc** |
 
-**8,805 byte-exact bodies on the disc, the target; 772 of them matched in
+**8,826 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
