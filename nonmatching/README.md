@@ -23,3 +23,9 @@ rather than parked.
 [`0x668698`](text/sub_668698.c) matches the disc. The package routine at
 `0x6911A8` is four bytes longer and has a different branch displacement.
 The existing callee mapping is retained until both placements match.
+
+## Vector predicates
+
+[`0x4AE528`](text/sub_4AE528.c) and [`0x59CFD8`](text/sub_59CFD8.c)
+differ in the last result conversion. Check the callers' expectations
+for a boolean or mask before revisiting the return type.

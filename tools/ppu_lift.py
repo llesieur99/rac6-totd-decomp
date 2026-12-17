@@ -16,9 +16,9 @@ a float constant, which the code writes as a literal.  The base is the one
 the module descriptor gives the function, and the slots the code reads are
 recorded in the order it first reads them.
 
-What the lifter does not know - a branch, a local on the stack, vector
-code, a register read before it is written - makes it give up on the
-function: no variant is better than a wrong one.
+AltiVec loads and stores carry raw vector words. The operation determines
+when to view those words as floats. Unsupported branches, operations and
+register reads still stop the straight-line lift.
 
 A variant's code names the function `{fn}` and a callee `{callee:XXXXXX}`
 (its address); the caller puts the names in.
@@ -56,6 +56,10 @@ LOADS_X["lwax"] = "int"
 # sixteen bytes `lvx` loads and `stvx` stores: code that only copies them
 # does not show what they hold
 VECTOR = "vector unsigned int"
+VECTOR_FLOAT = {"vaddfp": "add", "vsubfp": "sub", "vminfp": "min", "vmaxfp": "max",
+                "vmaddfp": "madd", "vnmsubfp": "nmsub"}
+VECTOR_BITS = {"vxor": "xor", "vand": "and", "vandc": "andc", "vor": "or",
+               "vadduwm": "add", "vsel": "sel"}
 STORES_X = {m + "x": t for m, t in STORES.items()}
 # a multiply-add of floats: the product of the first two operands, then the
 # third added or subtracted, and the whole negated for the `n` forms
@@ -1142,6 +1146,18 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             if mn == "std":
                 pair_regs[id(events[-1])] = (events[-1], reg(ops[0])[1])
             continue
+        elif mn == "vxor" and ops[1] == ops[2]:
+            # A register can be cleared without a previous definition.
+            dst, node = reg(ops[0]), Node("OP", "vector", "zero")
+        elif mn == "vspltw":
+            lane = int(ops[2], 0)
+            if not 0 <= lane < 4:
+                raise Unknown("vector word lane")
+            dst = reg(ops[0])
+            node = Node("OP", "vector", mn, get(reg(ops[1])), lane)
+        elif mn in VECTOR_FLOAT or mn in VECTOR_BITS:
+            dst = reg(ops[0])
+            node = Node("OP", "vector", mn, *(get(reg(s)) for s in ops[1:]))
         elif mn in ("lvx", "stvx"):
             # the address is the second register, plus the first unless it
             # is r0, which reads as zero there
@@ -2448,6 +2464,19 @@ def c_expr(n, ctx):
         name, at = got
         return "%s.%s" % (name, "xyzw"[(at + n.args[1]) // 4])
     op = n.args[0]
+    if op == "vector":
+        mn = n.args[1]
+        if mn == "zero":
+            return "(vector unsigned int){0, 0, 0, 0}"
+        if mn == "vspltw":
+            return "__builtin_vec_splat(%s, %d)" % (c_expr(n.args[2], ctx), n.args[3])
+        # Integer vectors carry the bits between operations. Equal-size
+        # vector casts reinterpret lanes without converting their values.
+        args = [c_expr(v, ctx) for v in n.args[2:]]
+        if mn in VECTOR_FLOAT:
+            values = ", ".join("(vector float)" + x for x in args)
+            return "(vector unsigned int)__builtin_vec_%s(%s)" % (VECTOR_FLOAT[mn], values)
+        return "__builtin_vec_%s(%s)" % (VECTOR_BITS[mn], ", ".join(args))
     if op in ("nonzero", "truth"):
         return "(%s != 0)" % c_expr(n.args[1], ctx)
     if op in ("~", "neg", "!"):

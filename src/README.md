@@ -7071,7 +7071,7 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_62BD08.c`](text/sub_62BD08.c) | a routine with one test | `0x62BD08` | - | 192 | **byte-exact on the disc** |
 | [`text/sub_634988.c`](text/sub_634988.c) | a routine with one test | `0x634988` | - | 224 | **byte-exact on the disc** |
 | [`text/sub_6CABE8.c`](text/sub_6CABE8.c) | a routine with one test | `0x6CABE8` | - | 136 | **byte-exact on the disc** |
-| [`text/unit_276D48.c`](text/unit_276D48.c) | 24 functions of one source file | `0x276D48`, `0x277948`, `0x278150`, `0x278198`, `0x278878`, `0x279118`, `0x279158`, `0x279500`, `0x27E3D0`, `0x27FF50`, `0x27FFA0`, `0x280050`, `0x280098`, `0x2803C0`, `0x280408`, `0x280448`, `0x280498`, `0x2808B8`, `0x280A60`, `0x280AA0`, `0x280E30`, `0x280F18`, `0x2812F8`, `0x281340` | - | 1972 | **byte-exact on the disc** |
+| [`text/unit_276D48.c`](text/unit_276D48.c) | 39 functions of one source file | `0x276D48`, `0x277130`, `0x277948`, `0x277DA0`, `0x277E28`, `0x278150`, `0x278198`, `0x278878`, `0x279118`, `0x279158`, `0x2791A8`, `0x279310`, `0x279500`, `0x279678`, `0x279700`, `0x27AFD0`, `0x27B010`, `0x27B050`, `0x27E3D0`, `0x27F9C0`, `0x27FA40`, `0x27FF50`, `0x27FFA0`, `0x280050`, `0x280098`, `0x2803C0`, `0x280408`, `0x280448`, `0x280498`, `0x2808B8`, `0x280A60`, `0x280AA0`, `0x280E30`, `0x280F18`, `0x2812F8`, `0x281340`, `0x281A58`, `0x28F258`, `0x28F2E8` | - | 3820 | **byte-exact on the disc** |
 | [`text/sub_C67F0.c`](text/sub_C67F0.c) | a wrapper | `0xC67F0` | - | 76 | **byte-exact on the disc** |
 | [`text/sub_5BAB40.c`](text/sub_5BAB40.c) | a wrapper | `0x5BAB40` | - | 92 | **byte-exact on the disc** |
 | [`text/sub_5BACC8.c`](text/sub_5BACC8.c) | a wrapper | `0x5BACC8` | - | 60 | **byte-exact on the disc** |
@@ -7770,8 +7770,19 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_66DE20.c`](text/sub_66DE20.c) | Report the state of a coroutine | `0x66DE20` | - | 320 | **byte-exact on the disc** |
 | [`text/sub_66E7C8.c`](text/sub_66E7C8.c) | Check the Lua assertion argument | `0x66E7C8` | - | 176 | **byte-exact on the disc** |
 | [`text/unit_671CA8.c`](text/unit_671CA8.c) | Lua protected execution and error handling | `0x671CA8`, `0x671D38`, `0x671DA8`, `0x671F10` | - | 1156 | **byte-exact on the disc** |
+| [`text/sub_48E598.c`](text/sub_48E598.c) | store a vector at a byte stride | `0x48E598` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_48E878.c`](text/sub_48E878.c) | store a vector at a byte stride | `0x48E878` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_4A8038.c`](text/sub_4A8038.c) | clear an aligned vector array and set a flag | `0x4A8038` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_6928D0.c`](text/sub_6928D0.c) | find the first matching index | `0x6928D0` | - | 88 | **byte-exact on the disc** |
+| [`text/sub_81E8D8.c`](text/sub_81E8D8.c) | length of a prefix excluding a set | `0x81E8D8` | `0x84A000` | 128 | **byte-exact on both** |
+| [`text/sub_81F0A0.c`](text/sub_81F0A0.c) | first character from a set | `0x81F0A0` | `0x84A7C8` | 120 | **byte-exact on both** |
+| [`text/sub_828498.c`](text/sub_828498.c) | write sixteen hexadecimal digits | `0x828498` | `0x853998` | 72 | **byte-exact on both** |
+| [`text/sub_828840.c`](text/sub_828840.c) | length of a prefix in a set | `0x828840` | `0x853D40` | 128 | **byte-exact on both** |
+| [`text/sub_82E4B0.c`](text/sub_82E4B0.c) | signed quotient and remainder | `0x82E4B0` | `0x8599B0` | 32 | **byte-exact on both** |
+| [`text/sub_830650.c`](text/sub_830650.c) | signed quotient and remainder | `0x830650` | `0x85BB50` | 32 | **byte-exact on both** |
+| [`text/sub_CC460.c`](text/sub_CC460.c) | find the first matching index | `0xCC460` | - | 96 | **byte-exact on the disc** |
 
-**9,446 byte-exact bodies on the disc, the target; 774 of them matched in
+**9,472 byte-exact bodies on the disc, the target; 780 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

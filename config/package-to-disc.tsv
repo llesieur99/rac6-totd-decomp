@@ -936,8 +936,10 @@ package	disc	alias	role	evidence
 0x00842D90	0x00817668	sub_817668	callee	call-site
 0x00847D40	0x0081C618	sub_847D40	callee	call-site
 0x00848D78	0x0081D650	sub_81D650	accepted	body-gate
+0x0084A000	0x0081E8D8	sub_81E8D8	accepted	body-gate
 0x0084A080	0x0081E958	sub_81E958	accepted	body-gate
 0x0084A510	0x0081EDE8	sub_81EDE8	callee	call-site
+0x0084A7C8	0x0081F0A0	sub_81F0A0	accepted	body-gate
 0x0084B190	0x0081FC20	sub_81FC20	callee	call-site
 0x0084B3E8	0x0081FE78	sub_84B3E8	callee	call-site
 0x0084B818	0x008202A8	sub_8202A8	callee	call-site
@@ -949,10 +951,14 @@ package	disc	alias	role	evidence
 0x00852198	0x00826C98	sub_826C98	accepted	body-gate
 0x00852698	0x00827198	sub_827198	callee	call-site
 0x008532F8	0x00827DF8	sub_827DF8	accepted	body-gate
+0x00853998	0x00828498	sub_828498	accepted	body-gate
 0x00853BB0	0x008286B0	sub_8286B0	callee	call-site
+0x00853D40	0x00828840	sub_828840	accepted	body-gate
 0x00854388	0x00828E88	sub_828E88	accepted	body-gate
 0x00857C48	0x0082C748	sub_82C748	accepted	body-gate
 0x00858588	0x0082D088	sub_82D088	accepted	body-gate
+0x008599B0	0x0082E4B0	sub_82E4B0	accepted	body-gate
+0x0085BB50	0x00830650	sub_830650	accepted	body-gate
 0x0085F78C	0x008345C8	sub_8345C8	accepted	body-gate
 0x0085F794	0x008345C0	sub_8345C0	accepted	body-gate
 0x0085FC18	0x008345B0	sub_8345B0	accepted	body-gate

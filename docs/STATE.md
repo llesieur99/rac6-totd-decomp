@@ -1150,7 +1150,13 @@
 > returns-twice call. The number and light-userdata pushes also match
 > in the package. The paired stack-top setter remains outside the
 > count. See [LUA.md](LUA.md).
-> The project has **9,446 byte-exact bodies** on the disc, 774 of them
+> **Local calls and small loops** (17 December 2026). Compiling callers
+> with the indexed lookup gives 39 verified functions in one unit. The
+> linked searches cover nested character scans and two array searches
+> with separate success and failure exits. The strided vector stores
+> and the vector clear match on the disc. Six library-style functions
+> also match in the package. See [LIFTING.md](LIFTING.md).
+> The project has **9,472 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

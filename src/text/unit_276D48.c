@@ -1,19 +1,10 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * 24 functions of one source file: `sub_277948` calls `sub_276D48`;
- * `sub_278150` calls `sub_276D48`; `sub_278198` calls `sub_276D48`;
- * `sub_279118` calls `sub_276D48`; `sub_279158` calls `sub_276D48`;
- * `sub_279500` calls `sub_276D48`; `sub_27E3D0` calls `sub_276D48`;
- * `sub_27FF50` calls `sub_276D48`; `sub_27FFA0` calls `sub_276D48`;
- * `sub_280050` calls `sub_276D48`; `sub_280098` calls `sub_276D48`;
- * `sub_2803C0` calls `sub_276D48`; `sub_280408` calls `sub_276D48`;
- * `sub_280448` calls `sub_276D48`; `sub_280498` calls `sub_276D48`;
- * `sub_2808B8` calls `sub_276D48`; `sub_280A60` calls `sub_276D48`;
- * `sub_280AA0` calls `sub_276D48`; `sub_280E30` calls `sub_276D48`;
- * `sub_280F18` calls `sub_276D48`; `sub_2812F8` calls `sub_276D48`;
- * `sub_281340` calls `sub_276D48`; `sub_281340` calls `sub_278878`, a
- * routine of its own file.
+ * An indexed record lookup and its local callers. The callers pass
+ * a handle by address. Reads at 0x40 and 0x48 and a store at 0x60
+ * constrain the common view of the result. See docs/LIFTING.md for
+ * cross-caller evidence and the compiler controls.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -91,6 +82,63 @@
  * Symbol   : `sub_281340`
  * Address  : 0x00281340
  * Extent   : 0x00281340 .. 0x00281418 (216 bytes, 54 instructions)
+ * Symbol   : `sub_277130`
+ * Address  : 0x00277130
+ * Extent   : 0x00277130 .. 0x00277168 (56 bytes)
+ * Symbol   : `sub_277DA0`
+ * Address  : 0x00277DA0
+ * Extent   : 0x00277DA0 .. 0x00277E28 (136 bytes)
+ * Symbol   : `sub_277E28`
+ * Address  : 0x00277E28
+ * Extent   : 0x00277E28 .. 0x00277EB0 (136 bytes)
+ * Symbol   : `sub_2791A8`
+ * Address  : 0x002791A8
+ * Extent   : 0x002791A8 .. 0x00279220 (120 bytes)
+ * Symbol   : `sub_279310`
+ * Address  : 0x00279310
+ * Extent   : 0x00279310 .. 0x002793C8 (184 bytes)
+ * Symbol   : `sub_279678`
+ * Address  : 0x00279678
+ * Extent   : 0x00279678 .. 0x00279700 (136 bytes)
+ * Symbol   : `sub_279700`
+ * Address  : 0x00279700
+ * Extent   : 0x00279700 .. 0x00279798 (152 bytes)
+ * Symbol   : `sub_27AFD0`
+ * Address  : 0x0027AFD0
+ * Extent   : 0x0027AFD0 .. 0x0027B010 (64 bytes)
+ * Symbol   : `sub_27B010`
+ * Address  : 0x0027B010
+ * Extent   : 0x0027B010 .. 0x0027B050 (64 bytes)
+ * Symbol   : `sub_27B050`
+ * Address  : 0x0027B050
+ * Extent   : 0x0027B050 .. 0x0027B090 (64 bytes)
+ * Symbol   : `sub_27F9C0`
+ * Address  : 0x0027F9C0
+ * Extent   : 0x0027F9C0 .. 0x0027FA40 (128 bytes)
+ * Symbol   : `sub_27FA40`
+ * Address  : 0x0027FA40
+ * Extent   : 0x0027FA40 .. 0x0027FAD0 (144 bytes)
+ * Symbol   : `sub_281A58`
+ * Address  : 0x00281A58
+ * Extent   : 0x00281A58 .. 0x00281B08 (176 bytes)
+ * Symbol   : `sub_28F258`
+ * Address  : 0x0028F258
+ * Extent   : 0x0028F258 .. 0x0028F2E8 (144 bytes)
+ * Symbol   : `sub_28F2E8`
+ * Address  : 0x0028F2E8
+ * Extent   : 0x0028F2E8 .. 0x0028F378 (144 bytes)
+ * Callee   : `sub_24F098`, at 0x0024F098 (disc)
+ * Callee   : `sub_24F0E8`, at 0x0024F0E8 (disc)
+ * Callee   : `sub_24F1E8`, at 0x0024F1E8 (disc)
+ * Callee   : `sub_24F208`, at 0x0024F208 (disc)
+ * Callee   : `sub_24FBA8`, at 0x0024FBA8 (disc)
+ * Callee   : `sub_250188`, at 0x00250188 (disc)
+ * Callee   : `sub_2504D8`, at 0x002504D8 (disc)
+ * Callee   : `sub_250E88`, at 0x00250E88 (disc)
+ * Callee   : `sub_251E88`, at 0x00251E88 (disc)
+ * Callee   : `sub_252E28`, at 0x00252E28 (disc)
+ * Callee   : `sub_455708`, at 0x00455708 (disc)
+ * Callee   : `sub_4557C0`, at 0x004557C0 (disc)
  * Callee   : `sub_24EC28`, at 0x0024EC28 (disc)
  * Callee   : `sub_24F4F8`, at 0x0024F4F8 (disc)
  * Callee   : `sub_24F658`, at 0x0024F658 (disc)
@@ -117,8 +165,8 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -fno-strict-aliasing -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 1972 bytes of
- *            the 24 functions are reproduced at their addresses, the
+ * Result   : **byte-exact on the disc**, the target.  The 3820 bytes of
+ *            the 39 functions are reproduced at their addresses, the
  *            linked TOC entries hold what the disc's hold at their slots
  *            and the linked strings are the disc's bytes at the addresses
  *            the entries hold.
@@ -132,88 +180,17 @@
  * bytes, and so are the entries:
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_276D48.c
- *     disc: match: 84 bytes at 0x276D48, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 64 bytes at 0x277948, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 68 bytes at 0x278150, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 68 bytes at 0x278198, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 60 bytes at 0x278878, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 64 bytes at 0x279118, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 76 bytes at 0x279158, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 120 bytes at 0x279500, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 156 bytes at 0x27E3D0, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 76 bytes at 0x27FF50, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 76 bytes at 0x27FFA0, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 68 bytes at 0x280050, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 64 bytes at 0x280098, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 68 bytes at 0x2803C0, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 64 bytes at 0x280408, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 80 bytes at 0x280448, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 80 bytes at 0x280498, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 64 bytes at 0x2808B8, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 64 bytes at 0x280A60, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 64 bytes at 0x280AA0, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 88 bytes at 0x280E30, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 68 bytes at 0x280F18, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 72 bytes at 0x2812F8, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
- *     disc: match: 216 bytes at 0x281340, and its TOC entries at 0x898F3C,
- *       0x898FA0, 0x898FC8, 0x899198, and its strings at 0x10019DE0,
- *       0x1001A5F0
+ *     All 39 sections and the shared TOC must match.
  *
  * The file
  * --------
  * The call has no `nop` after it, and a call last in a function is a
  * jump: the compiler knew that the callee binds locally, which it does
  * for a function defined in the same file, and then never leaves the
- * linker a TOC to restore.  So the functions are written in one file, in
- * the order of their addresses, each routine declared before the first
- * function that calls it; `-ffunction-sections` puts each in a section of
- * its own, which the gate links at its address.  With the routine
+ * linker a TOC to restore.  So the functions are written in one file,
+ * with each routine declared before its first use. The compiler gives
+ * each function a separate section, linked at its own address.
+ * With the routine
  * declared apart, in a file of its own, the call is followed by a `nop`,
  * and the function is longer.
  *
@@ -275,6 +252,13 @@
  *   `r1 != 0`: when it holds, it calls `sub_251848` and `sub_24F658` and
  *   writes four fields.
  *
+ * Callers using RecordView share the field at 0x40. The three calls
+ * to sub_24F098 pass the doubleword at 0x48 and a mode. The wrappers
+ * sub_277DA0 and sub_277E28 pass the lookup result as the third
+ * argument to sub_250E88 without narrowing it. sub_277130 writes a
+ * single-precision value at 0x60. The order of the members in this
+ * file does not determine the addresses of the linked sections.
+ *
  * The TOC
  * -------
  * The functions read four entries of the TOC; they do not follow each
@@ -291,10 +275,8 @@
  * * The flag.  `-frename-registers` is the file's: the same file without
  *   it fails (each of its functions differs).
  * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
- *   file without it fails (two of its 24 functions differ).
- * * The file.  It holds the functions that show they share it; the game's
- *   file held others too, whose calls to these do not show it.  The order
- *   of the functions in it is their order on the disc.  Those other
+ *   file without it fails (see docs/LIFTING.md).
+ * * The file.  Other functions may have shared this file. Those other
  *   functions read first the TOC entries that lie between these
  *   functions'; the gate places the file's own entries at their slots.
  * * The types and the prototypes.  The widths of the loads and stores are
@@ -541,7 +523,6 @@ struct sub_280050_s0 {
     unsigned int f_68;
 };
 
-
 void sub_280050(unsigned int p0)
 {
     struct sub_280050_s0 *r0 = sub_276D48(&p0);
@@ -554,7 +535,6 @@ struct sub_280098_s0 {
     char pad_0[0x68];
     unsigned int f_68;
 };
-
 
 void sub_280098(unsigned int p0)
 {
@@ -569,7 +549,6 @@ struct sub_2803C0_s0 {
     unsigned int f_68;
 };
 
-
 void sub_2803C0(unsigned int p0)
 {
     struct sub_2803C0_s0 *r0 = sub_276D48(&p0);
@@ -582,7 +561,6 @@ struct sub_280408_s0 {
     char pad_0[0x68];
     unsigned int f_68;
 };
-
 
 void sub_280408(unsigned int p0)
 {
@@ -720,5 +698,220 @@ void sub_281340(unsigned int p0, struct sub_281340_p1 p1, unsigned int p2)
         struct sub_281340_s4 *v1 = v0->f_14;
         v1->f_68 = (v1->f_68 | 0x4000000);
         sub_24F658(q0, r2);
+    }
+}
+
+struct RecordView {
+    char prefix[0x40];
+    void *object;
+    char pad_44[4];
+    unsigned long long value;
+    char pad_50[16];
+    float scale;
+};
+
+extern void sub_24F098(unsigned long long, int, int, int);
+extern void sub_24F0E8(void *, void *);
+extern char *sub_24F1E8(int);
+extern unsigned char sub_24F208(void *, int);
+extern void sub_24FBA8(void *, int, int);
+extern void sub_250188(void *, int);
+extern void sub_2504D8(void *);
+extern void sub_250E88(char *, int, void *, int, int, int, int, int, int, int);
+extern void sub_251E88(void *);
+extern void sub_252E28(void *, void *);
+extern void sub_455708(void *);
+extern unsigned char sub_4557C0(void *);
+
+void sub_277130(unsigned int p0, float f0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    r0->scale = f0;
+}
+
+void sub_27AFD0(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    sub_24F098(r0->value, 2, 0, 0);
+}
+
+void sub_27B010(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    sub_24F098(r0->value, 4, 0, 0);
+}
+
+void sub_27B050(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    sub_24F098(r0->value, 3, 0, 0);
+}
+
+void sub_2791A8(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    if (r0 != 0) {
+        unsigned char r1 = sub_24F208(r0->object, 0x3bf);
+        if (r1 != 0) {
+            sub_251E88(r0->object);
+        }
+    }
+}
+
+void sub_27F9C0(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    if (r0 != 0) {
+        void *v0 = r0->object;
+        unsigned char r1 = sub_24F208(v0, 0x655);
+        if (r1 != 0) {
+            sub_455708(v0);
+        }
+    }
+}
+
+void sub_277DA0(int p0, unsigned int p1)
+{
+    char *r0 = sub_24F1E8(0);
+    void *r1 = sub_276D48(&p1);
+    sub_250E88(r0, (int)p0, r1, 0, 0, 0, 0, 0, 0, 0xff);
+}
+
+void sub_277E28(int p0, unsigned int p1)
+{
+    char *r0 = sub_24F1E8(1);
+    void *r1 = sub_276D48(&p1);
+    sub_250E88(r0, (int)p0, r1, 0, 0, 0, 0, 0, 0, 0xff);
+}
+
+int sub_279678(unsigned int p0, unsigned char p1, unsigned char p2)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    if (r0 != 0) {
+        char *v0 = r0->object;
+        char *v1 = *(char *const *)(v0 + 0x0);
+        char *v2 = *(char *const *)(v1 + 0x48);
+        unsigned char r1 = ((unsigned char (*)(char *, int, int))v2)(
+            v0, (unsigned char)p1, (unsigned char)p2);
+        return (unsigned char)r1;
+    } else {
+        return 0;
+    }
+}
+
+int sub_27FA40(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    if (r0 != 0) {
+        void *v0 = r0->object;
+        unsigned char r1 = sub_24F208(v0, 0x655);
+        if (r1 == 0) {
+            return 0;
+        } else {
+            unsigned char r2 = sub_4557C0(v0);
+            return (unsigned char)r2;
+        }
+    } else {
+        return 0;
+    }
+}
+
+struct sub_28F258_s1;
+struct sub_28F258_s1 {
+    char pad_0[0x51];
+    unsigned char f_51;
+};
+
+int sub_28F258(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    _Bool c0 = !(r0 != 0 && r0->object != 0) ||
+               sub_24F208(r0->object, 0x2b0) == 0;
+    if (c0)
+        goto e0;
+    {
+        struct sub_28F258_s1 *v0 = r0->object;
+        return v0->f_51;
+    }
+e0:
+    return 0;
+}
+
+struct sub_28F2E8_s1;
+struct sub_28F2E8_s1 {
+    char pad_0[0x9b];
+    unsigned char f_9b;
+};
+
+int sub_28F2E8(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    _Bool c0 = !(r0 != 0 && r0->object != 0) ||
+               sub_24F208(r0->object, 0x31d) == 0;
+    if (c0)
+        goto e0;
+    {
+        struct sub_28F2E8_s1 *v0 = r0->object;
+        return v0->f_9b;
+    }
+e0:
+    return 0;
+}
+
+void sub_279700(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    if (r0 != 0) {
+        sub_24F8A8((char *)r0, 0);
+        void *v0 = r0->object;
+        unsigned char r2 = sub_24F208(v0, 0xe9);
+        if (r2 != 0) {
+            sub_24FBA8(v0, 0x639, 1);
+        }
+    }
+}
+
+struct sub_281A58_l1 {
+    unsigned int f_0;
+    char pad_4[88];
+    unsigned int f_5c;
+    char pad_60[4];
+    unsigned int f_64;
+    char pad_68[16];
+    unsigned short f_78;
+    char pad_7a[6];
+};
+
+void sub_281A58(void *p0, unsigned int p1, unsigned int p2, unsigned short p3)
+{
+    char l0[16];
+    struct sub_281A58_l1 l1;
+    struct RecordView *r0 = sub_276D48(&p1);
+    if (r0 != 0) {
+        sub_252E28(&l1, p0);
+        l1.f_5c = p2;
+        l1.f_78 = p3;
+        struct RecordView *r2 = sub_276D48(&p1);
+        char *v0 = r2->object;
+        unsigned int v1 = *(unsigned int const *)(v0 + 0x14);
+        l1.f_64 = 1;
+        l1.f_0 = v1;
+        sub_24F0E8(l0, &l1);
+    }
+}
+
+void sub_279310(unsigned int p0)
+{
+    struct RecordView *r0 = sub_276D48(&p0);
+    if (r0 != 0) {
+        unsigned char r1 = sub_24F208(r0->object, 0x3bf);
+        if (r1 != 0) {
+            sub_250188(r0->object, 0x415);
+        } else {
+            unsigned char r2 = sub_24F208(r0->object, 0x415);
+            if (r2 != 0) {
+                sub_2504D8(r0->object);
+            }
+        }
     }
 }

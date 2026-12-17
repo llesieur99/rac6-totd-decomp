@@ -266,7 +266,7 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
 def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int, int],
            work: str, cell: str, image: str | None, batch: int = 400,
            keep: bool = False, detail: bool = False, pads: dict | None = None,
-           file_tocs: dict | None = None) -> dict:
+           file_tocs: dict | None = None, prefix: str = "") -> dict:
     """{(address, key): True or False} for every candidate (address, key,
     flags, code): True when its object code is the retail code at the
     address and as long as the function (`sizes`).  With `detail`, the
@@ -276,7 +276,9 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
     `elf_functions`).  `file_tocs` gives, for a function that reads its
     file's own TOC, the retail pointer to it (`same_entry`).  The units
     are compiled in a directory of `work`, removed at the end unless
-    `keep`."""
+    `keep`. With `prefix`, compile the definitions of a known C unit
+    before each set of candidates, including retries. Only the candidate
+    functions are scored. The linked gate must recheck the whole file."""
     os.makedirs(work, exist_ok=True)
     run = tempfile.mkdtemp(prefix="screen-", dir=work)
     groups = defaultdict(list)
@@ -294,6 +296,8 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
     while pending:
         for name, _flags in pending:
             with open(os.path.join(run, name + ".c"), "w", encoding="utf-8", newline="\n") as h:
+                if prefix:
+                    h.write(prefix + "\n")
                 h.write("\n".join(texts[name].values()))
         compile_units(pending, run, cell, image)
         failed = []
