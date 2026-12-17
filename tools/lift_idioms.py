@@ -77,6 +77,10 @@ def main(argv=None):
     got = {k: result[0] for k, result in initial.items() if result is not None}
     matched_addresses = {a for (a, _), ok in got.items() if ok}
     retry, feedback = {}, {}
+    for a, form in forms.items():
+        if a not in matched_addresses and form.kind.startswith("vector-keys-"):
+            for flags in ppu_lift.SECOND_FLAG_SETS:
+                retry[a, flags] = form.code
     for (a, flags), result in initial.items():
         if result is None or a in matched_addresses or forms[a].kind != "quotient-remainder":
             continue

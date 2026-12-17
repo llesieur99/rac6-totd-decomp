@@ -8,8 +8,10 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+import re
 
 import ppu_lift as lift
+import ppu_predicates
 
 
 @dataclass(frozen=True)
@@ -295,6 +297,13 @@ def propose(rows, address, target):
     counts = Counter(op for op, _ in ops)
     if counts["bctrl"] or counts["bctr"]:
         return None
+    if counts["vcmpgefp."] and counts["vmaddfp"] >= 6 and counts["vminfp"]:
+        return Form(*ppu_predicates.recover(rows, address, target))
+    if counts["vcmpequw."] == 1 and counts["stvx"] == 0:
+        scan = ppu_predicates.key_scan(ops, jumps, address, target)
+        code = ppu_predicates.key_source(*scan)
+        code = re.sub(r"\b(V|Key|Index|Object)\b", r"{fn}_\1", code)
+        return Form("vector-keys-" + scan[0], code, (scan[1],))
     if counts["lbz"] >= 4 and counts["extsb"] >= 4 and not counts["stb"]:
         return character_set(ops, jumps)
     if counts["bdnz"] and counts["li"] and counts["lwz"] and not counts["stvx"]:

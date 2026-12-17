@@ -1,26 +1,26 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two affine expressions, a lane-wise minimum and a vector comparison.
- * The lane types, input layouts and return type remain hypotheses.
+ * Test whether all four lanes of the minimum of two affine expressions
+ * reach the negated fourth input lane. The low-bit result is modelled with
+ * an unsigned char. Its original width is unknown.
  *
  * Target   : disc BCUS98127 v02.00, rebuilt PPU ELF
- * Address  : 0x0059CFD8
- * Extent   : 0x0059CFD8 .. 0x0059D068 (144 bytes)
+ * Address  : 0x0059D4D0
+ * Extent   : 0x0059D4D0 .. 0x0059D568 (152 bytes)
  * Package  : not claimed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, revision 1835)
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *
- * Parked. The first differing word is at 0x59D060 (+136).
- * The disc keeps the low bit of the result. This source sign-extends
- * the low word. The comparison and all other words agree.
- * Reopen with evidence for the caller's boolean or mask type.
- *     python tools/verify_bodies.py --disc-only --src nonmatching/text \
- *         sub_59CFD8.c
+ *     python tools/verify_bodies.py --disc-only sub_59D4D0.c
+ *
+ * Names and original types are hypotheses. See docs/LIFTING.md for
+ * the comparison rules, placement evidence and negative controls.
  */
 
 typedef vector float V;
-_Bool sub_59CFD8(const V *data, const V *v)
+
+unsigned char sub_59D4D0(const V *data, const V *v)
 {
     const V *a = data + 8;
     const V *b = data + 12;
@@ -28,6 +28,7 @@ _Bool sub_59CFD8(const V *data, const V *v)
     V s0 = __builtin_vec_splat(*v, 0);
     V s1 = __builtin_vec_splat(*v, 1);
     V s2 = __builtin_vec_splat(*v, 2);
+    V s3 = __builtin_vec_splat(*v, 3);
     V a0 = __builtin_vec_madd(s0, a[0], a[3]);
     V a1 = __builtin_vec_madd(s1, a[1], a0);
     V a2 = __builtin_vec_madd(s2, a[2], a1);
@@ -35,5 +36,5 @@ _Bool sub_59CFD8(const V *data, const V *v)
     V b1 = __builtin_vec_madd(s1, b[1], b0);
     V b2 = __builtin_vec_madd(s2, b[2], b1);
     V lower = __builtin_vec_min(a2, b2);
-    return __builtin_altivec_vcmpgefp_p(2, lower, zero);
+    return __builtin_altivec_vcmpgefp_p(2, lower, zero - s3) != 0;
 }

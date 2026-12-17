@@ -392,6 +392,7 @@ class Loop:
         self.init: dict = {}          # variable -> the value it starts from
         self.update: dict = {}        # variable -> the value a round leaves in it
         self.cond = None              # ("cond", CMP, bit, value): another round
+        self.test_before_update = False
         self.test_calls: list = []    # the calls a test at the top makes, by number
         self.count = None             # (bound, unsigned) of a counted loop
         self.early: set = set()       # the reads a round makes before one of its stores
@@ -586,7 +587,13 @@ def substitute(n, table: dict, refuse: set):
         return table[key(unzext(n))]
     if n.kind == "V" and n.args[0] in refuse:
         raise Unknown("a test on a value the round replaced")
-    return Node(n.kind, *[substitute(a, table, refuse) for a in n.args])
+    parts = [substitute(a, table, refuse) for a in n.args]
+    if all(a is b for a, b in zip(n.args, parts)):
+        return n
+    result = Node(n.kind, *parts)
+    if hasattr(n, "at"):
+        result.at = n.at
+    return result
 
 
 def count_bound(n, positive=False) -> tuple:
@@ -1385,9 +1392,19 @@ class Function:
             for latch, side in loop.latches.items():
                 cond = [e for e in self.events[latch] if e[0] == "cond"][-1]
                 kind, a, b = cond[1].args
-                loop.cond = ("cond", Node("CMP", kind, substitute(a, table, changed),
-                                          substitute(b, table, changed)), cond[2],
-                             cond[3] if side == 1 else not cond[3])
+                try:
+                    test = Node("CMP", kind, substitute(a, table, changed),
+                                substitute(b, table, changed))
+                except Unknown:
+                    # Keep the test in the body when it needs an old value,
+                    # such as a flag in the record before a cursor advances.
+                    # A single latch provides one point to evaluate it.
+                    if len(loop.latches) != 1 or side not in (0, 1):
+                        raise
+                    loop.test_before_update = True
+                    test = cond[1]
+                    vids_in(test, loop.first)
+                loop.cond = ("cond", test, cond[2], cond[3] if side == 1 else not cond[3])
                 found.add(event_key(loop.cond) + (loop.cond[3],))
             if len(found) > 1:
                 raise Unknown("a loop with two tests")
@@ -1681,6 +1698,9 @@ def cond_text(e, ctx, negate: bool, cast: bool) -> str:
         raise Unknown("unordered test")
     if negate:
         value = not value
+    if (a.kind == "OP" and a.args[0] == "vector-test" and bit == "eq"
+            and b.kind == "K" and b.args == (1,)):
+        return ppu_lift.c_expr(a, ctx) + (" != 0" if value else " == 0")
     if kind == "f":
         rel = RELATIONS[(bit, True)]
         text = "%s %s %s" % (ppu_lift.c_expr(a, ctx), rel, ppu_lift.c_expr(b, ctx))
@@ -2265,6 +2285,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
                 if e[0] == "load" and e[1] in ctx.local:
                     dict.pop(ctx.local, key(e[1]))
         outside = ctx.local.copy()
+        if loop.test_before_update:
+            out.append(pad + "_Bool again%d;" % loop.n)
         if loop.kind == "ctr":
             bound, unsigned = loop.count
             i = "i%d" % loop.n
@@ -2281,12 +2303,20 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         else:
             out.append(pad + "do {")
         out += emit(item[2], depth + 1, False)
+        if loop.test_before_update:
+            if reads_again(loop.cond[1], loop, ctx):
+                raise Unknown("loop condition needs the saved load")
+            out.append(pad + "    again%d = %s;" %
+                       (loop.n, cond_text(loop.cond, ctx, False, cast)))
         out += [pad + "    " + line for line in update_lines(loop, ctx)]
         ctx.local = outside             # the test of a `do` sees no variable of the round
-        if loop.cond is not None and loop.kind == "cond" and reads_again(loop.cond[1], loop, ctx):
+        if (not loop.test_before_update and loop.cond is not None
+                and loop.kind == "cond" and reads_again(loop.cond[1], loop, ctx)):
             raise Unknown("a test that reads again what the round read before its stores")
         if loop.kind == "cond" and not folded:
-            out.append(pad + "} while (%s);" % cond_text(loop.cond, ctx, False, cast))
+            condition = ("again%d" % loop.n if loop.test_before_update
+                         else cond_text(loop.cond, ctx, False, cast))
+            out.append(pad + "} while (%s);" % condition)
         else:
             out.append(pad + "}")
         ctx.local = saved
@@ -2619,6 +2649,8 @@ def guards(loop: Loop, cmp, bit: str, value: bool) -> bool:
         if unsigned:
             return kind in ("w", "lw") and (bit, value) == ("eq", False)
         return kind == "w" and (bit, value) == ("gt", True)
+    if loop.test_before_update:
+        return False
     table = {}
     for v, i in loop.init.items():
         table.setdefault(key(i), Node("V", v))

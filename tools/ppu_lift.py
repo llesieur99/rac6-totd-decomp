@@ -60,6 +60,15 @@ VECTOR_FLOAT = {"vaddfp": "add", "vsubfp": "sub", "vminfp": "min", "vmaxfp": "ma
                 "vmaddfp": "madd", "vnmsubfp": "nmsub"}
 VECTOR_BITS = {"vxor": "xor", "vand": "and", "vandc": "andc", "vor": "or",
                "vadduwm": "add", "vsel": "sel"}
+# Each comparison writes a lane mask. Its record form also sets CR6.
+# CR6 LT means every lane matched, EQ means no lane matched.
+VECTOR_COMPARE = {
+    "vcmpgefp": ("ge", "vector float"),
+    "vcmpgtfp": ("gt", "vector float"),
+    "vcmpeqfp": ("eq", "vector float"),
+    "vcmpequw": ("eq", VECTOR),
+    "vcmpgtuw": ("gt", VECTOR),
+}
 STORES_X = {m + "x": t for m, t in STORES.items()}
 # a multiply-add of floats: the product of the first two operands, then the
 # third added or subtracted, and the whole negated for the `n` forms
@@ -485,6 +494,13 @@ PREDICATE_GAP = {"li", "lis", "mr", "nop", "ori", "oris", "addi", "clrldi",
 PREDICATE_RELATIONS = {"lt": "<", "gt": ">", "eq": "==", "le": "<=", "ge": ">="}
 
 
+def vector_test(mn, left, right, bit):
+    """The scalar reduction of a record comparison, distinct from its mask."""
+    if bit not in ("lt", "eq"):
+        raise Unknown("unsupported vector condition bit")
+    return Node("OP", "vector-test", mn, 2 if bit == "lt" else 0, left, right)
+
+
 def preceding_compare(insns, addrs, index, field):
     """Find the compare whose bit is copied within this straight-line span."""
     while index > 0 and addrs[index - 1] + 4 == addrs[index]:
@@ -493,6 +509,8 @@ def preceding_compare(insns, addrs, index, field):
         if mn in COMPARES:
             if (ops[0] if ops[0].startswith("cr") else "cr0") == field:
                 return True
+        elif mn.endswith(".") and mn[:-1] in VECTOR_COMPARE:
+            return field == "cr6"
         elif mn not in PREDICATE_GAP:
             break
     return False
@@ -819,7 +837,14 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             if cr not in crs:
                 raise Unknown("branch on an unknown condition")
             bit, invert = merged.get(cr, {}).get(bit, (bit, False))
-            events.append(("cond", Node("CMP", *crs[cr]), bit, (value == "1") != invert))
+            sense = (value == "1") != invert
+            if crs[cr][0] in VECTOR_COMPARE:
+                test = vector_test(*crs[cr], bit)
+                # Function.build later restores the original branch sense.
+                # Equality with one means the selected CR6 bit was set.
+                events.append(("cond", Node("CMP", "w", test, Node("K", 1)), "eq", sense))
+            else:
+                events.append(("cond", Node("CMP", *crs[cr]), bit, sense))
             event_at.append(here)
             continue
         if mn == "?ctr":
@@ -1146,6 +1171,14 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             if mn == "std":
                 pair_regs[id(events[-1])] = (events[-1], reg(ops[0])[1])
             continue
+        elif mn in VECTOR_COMPARE:
+            left, right = get(reg(ops[1])), get(reg(ops[2]))
+            node = Node("OP", "vector", mn, left, right)
+            dst = reg(ops[0])
+            if dot:
+                crs["cr6"] = (mn, left, right)
+                merged.pop("cr6", None)
+                dot = False    # this record form does not write CR0
         elif mn == "vxor" and ops[1] == ops[2]:
             # A register can be cleared without a previous definition.
             dst, node = reg(ops[0]), Node("OP", "vector", "zero")
@@ -1213,7 +1246,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             kind, left, right = crs[field]
             if kind in ("d", "ld"):
                 left, right = wide_operand(left), wide_operand(right)
-            node = Node("OP", "comparison", kind, rel, left, right)
+            if kind in VECTOR_COMPARE:
+                node = vector_test(kind, left, right, bit)
+            else:
+                node = Node("OP", "comparison", kind, rel, left, right)
             if inverted:
                 node = Node("OP", "!", node)
             dst = reg(ops[0])
@@ -2464,6 +2500,12 @@ def c_expr(n, ctx):
         name, at = got
         return "%s.%s" % (name, "xyzw"[(at + n.args[1]) // 4])
     op = n.args[0]
+    if op == "vector-test" or (op == "vector" and n.args[1] in VECTOR_COMPARE):
+        relation, typ = VECTOR_COMPARE[n.args[1]]
+        operands = ", ".join("(%s)%s" % (typ, c_expr(x, ctx)) for x in n.args[-2:])
+        if op == "vector-test":
+            return "__builtin_vec_vcmp%s_p(%d, %s)" % (relation, n.args[2], operands)
+        return "(vector unsigned int)__builtin_vec_cmp%s(%s)" % (relation, operands)
     if op == "vector":
         mn = n.args[1]
         if mn == "zero":

@@ -7781,8 +7781,22 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_82E4B0.c`](text/sub_82E4B0.c) | signed quotient and remainder | `0x82E4B0` | `0x8599B0` | 32 | **byte-exact on both** |
 | [`text/sub_830650.c`](text/sub_830650.c) | signed quotient and remainder | `0x830650` | `0x85BB50` | 32 | **byte-exact on both** |
 | [`text/sub_CC460.c`](text/sub_CC460.c) | find the first matching index | `0xCC460` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_443990.c`](text/sub_443990.c) | visit two arrays at the same byte offset | `0x443990` | - | 120 | **byte-exact on the disc** |
+| [`text/sub_4AE528.c`](text/sub_4AE528.c) | compare two transformed vectors against a threshold | `0x4AE528` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_599F98.c`](text/sub_599F98.c) | scan coefficient pairs with two input points | `0x599F98` | - | 232 | **byte-exact on the disc** |
+| [`text/sub_59A628.c`](text/sub_59A628.c) | scan coefficient pairs until a hit or end flag | `0x59A628` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_59A7F0.c`](text/sub_59A7F0.c) | test two blocks in an indexed record | `0x59A7F0` | - | 152 | **byte-exact on the disc** |
+| [`text/sub_59A978.c`](text/sub_59A978.c) | scan coefficient pairs until a hit or end flag | `0x59A978` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_59AB48.c`](text/sub_59AB48.c) | test two blocks in an indexed record | `0x59AB48` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_59CFD8.c`](text/sub_59CFD8.c) | test both coefficient blocks in a record | `0x59CFD8` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_59D4D0.c`](text/sub_59D4D0.c) | test both coefficient blocks in a record | `0x59D4D0` | - | 152 | **byte-exact on the disc** |
+| [`text/sub_59D568.c`](text/sub_59D568.c) | test two thresholds and store the second result | `0x59D568` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_5B4F68.c`](text/sub_5B4F68.c) | mark equal vector keys | `0x5B4F68` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_5B59B8.c`](text/sub_5B59B8.c) | mark equal keys from four words | `0x5B59B8` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_5B5A40.c`](text/sub_5B5A40.c) | mark equal keys from a doubleword pair | `0x5B5A40` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_6178D8.c`](text/sub_6178D8.c) | scan coefficient pairs until a hit or end flag | `0x6178D8` | - | 192 | **byte-exact on the disc** |
 
-**9,472 byte-exact bodies on the disc, the target; 780 of them matched in
+**9,486 byte-exact bodies on the disc, the target; 780 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

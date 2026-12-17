@@ -137,6 +137,79 @@ argument or an aligned TOC source. The vector argument occupies two
 integer parameter slots. The clear recogniser requires a contiguous
 aligned run and a disjoint flag, both in writable storage. Controls
 change the stride, flag, slots and referenced addresses as applicable.
-Two vector comparisons remain [uncredited](../nonmatching/README.md)
-because the final boolean conversion differs. Arbitrary nested loops
-and vector predicates still require review.
+
+### Vector comparisons and scans
+
+[`ppu_lift.py`](../tools/ppu_lift.py) keeps the full lane mask and the
+scalar CR6 test as separate values. The record form writes CR6 and
+leaves CR0 available. LT indicates all lanes matched and EQ indicates
+none matched. Inverting a branch changes the sense of that test. It
+must not exchange the floating operands or substitute the opposite
+relation, since unordered lanes matter. The same distinction applies
+to extraction of a single condition bit.
+
+The supported comparisons are floating equality, greater-than and
+greater-or-equal, and unsigned word equality and greater-than. Synthetic
+mask, all-lanes and no-lanes probes reproduce the corresponding
+operations and selected condition bits with the qualified compiler.
+
+[`ppu_predicates.py`](../tools/ppu_predicates.py) checks the data flow
+of each affine expression before proposing a typed form. The three
+products must use lanes zero through two of the same point and the
+four coefficient vectors must be consecutive. The threshold is zero
+or the negative of lane three. A second output is accepted only if the
+failure path writes zero and the success path tests the positive lane.
+The two-point scan takes the maximum across the points for each block
+before taking the minimum across the blocks.
+
+At [`0x4AE528`](../src/text/sub_4AE528.c) and
+[`0x59CFD8`](../src/text/sub_59CFD8.c) the PPU keeps just the low bit
+of the result. An explicit comparison with zero returned as an unsigned
+byte reproduces both bodies. An unsigned halfword works as well, so the
+original return type remains uncertain. No direct caller was identified.
+A C `_Bool` instead sign-extends the low word at offsets 128 and 136,
+respectively. Returning the raw intrinsic result changes both lengths.
+
+The table scans use two views of one block. Bit zero of its final word
+at record offset 124 stops a failed search. Test the current record
+before advancing by 256 bytes. The key scans instead compare four
+unsigned words for equality and set a flag in the corresponding object.
+The input may arrive in a vector register, as two doublewords or as
+four words. Each key scan requires the measured non-strict aliasing
+profile. The typed prefixes are in [vector_blocks.h](../src/text/vector_blocks.h)
+and [vector_keys.h](../src/text/vector_keys.h).
+
+To replay accepted forms, supply the private listing, compiler and
+disc ELF as above, in a fresh work directory.
+
+```sh
+python tools/lift_idioms.py --listing work/lift/disasm.json --work work/predicates \
+    --address 4AE528 --address 59CFD8 --address 59D4D0 --address 59D568 \
+    --address 59A7F0 --address 59AB48 --address 59A628 --address 59A978 \
+    --address 6178D8 --address 599F98 --address 5B4F68 --address 5B59B8 --address 5B5A40
+python tools/verify_bodies.py --disc-only sub_4AE528.c sub_59CFD8.c sub_59D4D0.c \
+    sub_59D568.c sub_59A7F0.c sub_59AB48.c sub_59A628.c sub_59A978.c \
+    sub_6178D8.c sub_599F98.c sub_5B4F68.c sub_5B59B8.c sub_5B5A40.c sub_443990.c
+```
+
+Negative controls change the comparison selector, a splat lane, the
+sentinel offset, the second output or the object flag as applicable.
+Each routine also fails without register renaming. Moving a TOC slot
+or changing the address it holds fails each table reference. Only the
+disc placements are claimed.
+
+### Loop tests on the old value
+
+When the bottom test of a single-latch loop uses a value that is about
+to change, [`ppu_branch.py`](../tools/ppu_branch.py) can save its truth
+value before the updates and use that local for the back edge. Such a
+test must not be folded into a loop entry guard. Preserve the identity
+of loads when substituting loop variables. If an intervening write
+makes a repeated memory read unsafe, require a saved local or reject
+the form.
+
+[`0x443990`](../src/text/sub_443990.c) compares the current byte offset
+with 16 before advancing by four. The two calls in its loop therefore
+run five times each. Reversing the test and increment fails the byte
+comparison. [`0x192648`](../nonmatching/text/sub_192648.c) still requires
+its own local callee to be recovered.

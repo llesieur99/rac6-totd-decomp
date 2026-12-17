@@ -1,27 +1,29 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two affine expressions, a lane-wise minimum and a vector comparison.
- * The lane types, input layouts and return type remain hypotheses.
+ * Test whether all four lanes of the minimum of two affine expressions
+ * reach the negated fourth input lane. On success, also report the
+ * comparison with the positive fourth lane.
  *
  * Target   : disc BCUS98127 v02.00, rebuilt PPU ELF
- * Address  : 0x004AE528
- * Extent   : 0x004AE528 .. 0x004AE5B0 (136 bytes)
+ * Address  : 0x0059D568
+ * Extent   : 0x0059D568 .. 0x0059D620 (184 bytes)
  * Package  : not claimed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, revision 1835)
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *
- * Parked. The first differing word is at 0x4AE5A8 (+128).
- * The disc keeps the low bit of the result. This source sign-extends
- * the low word. The comparison and all other words agree.
- * Reopen with evidence for the caller's boolean or mask type.
- *     python tools/verify_bodies.py --disc-only --src nonmatching/text \
- *         sub_4AE528.c
+ *     python tools/verify_bodies.py --disc-only sub_59D568.c
+ *
+ * Names and original types are hypotheses. See docs/LIFTING.md for
+ * the comparison rules, placement evidence and negative controls.
  */
 
 typedef vector float V;
-_Bool sub_4AE528(const V *v, const V *a, const V *b)
+
+unsigned int sub_59D568(const V *data, const V *v, unsigned int *out)
 {
+    const V *a = data + 8;
+    const V *b = data + 12;
     V zero = {0, 0, 0, 0};
     V s0 = __builtin_vec_splat(*v, 0);
     V s1 = __builtin_vec_splat(*v, 1);
@@ -34,5 +36,10 @@ _Bool sub_4AE528(const V *v, const V *a, const V *b)
     V b1 = __builtin_vec_madd(s1, b[1], b0);
     V b2 = __builtin_vec_madd(s2, b[2], b1);
     V lower = __builtin_vec_min(a2, b2);
-    return __builtin_altivec_vcmpgefp_p(2, lower, zero - s3);
+    if (__builtin_altivec_vcmpgefp_p(2, lower, zero - s3) != 0) {
+        *out = __builtin_altivec_vcmpgefp_p(2, lower, s3);
+        return 1;
+    }
+    *out = 0;
+    return 0;
 }

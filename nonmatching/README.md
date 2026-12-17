@@ -24,8 +24,7 @@ rather than parked.
 `0x6911A8` is four bytes longer and has a different branch displacement.
 The existing callee mapping is retained until both placements match.
 
-## Vector predicates
+## Local calls inside loops
 
-[`0x4AE528`](text/sub_4AE528.c) and [`0x59CFD8`](text/sub_59CFD8.c)
-differ in the last result conversion. Check the callers' expectations
-for a boolean or mask before revisiting the return type.
+[`0x192648`](text/sub_192648.c) needs the definition of `0x1922E8` in
+the same unit. The isolated external call introduces a patch point.

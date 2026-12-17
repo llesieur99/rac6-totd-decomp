@@ -1156,7 +1156,13 @@
 > with separate success and failure exits. The strided vector stores
 > and the vector clear match on the disc. Six library-style functions
 > also match in the package. See [LIFTING.md](LIFTING.md).
-> The project has **9,472 byte-exact bodies** on the disc, 780 of them
+> **Vector predicates and loop exits** (17 December 2026).
+> Both [affine comparisons](LIFTING.md#vector-comparisons-and-scans)
+> at `0x4AE528` and `0x59CFD8` match, including the low-bit return.
+> The lifter also recognises record scans, four-word key comparisons
+> and a loop test on the offset before it advances. Only the disc
+> placements are claimed for these functions.
+> The project has **9,486 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
