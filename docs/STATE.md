@@ -1135,7 +1135,14 @@
 > refuses each of their controls.  The 45 files claim 139 functions: 94
 > were claimed alone, whose files they replace, and **45 bodies are
 > promoted**, on the disc only.
-> The project has **9,373 byte-exact bodies** on the disc, 772 of them
+> **Static SPU job registration** (16 December 2026). The C++ lift
+> in [`ppu_jobs.py`](../tools/ppu_jobs.py) recognises a stored image
+> size passed as an absolute symbol. Six registrations and their
+> twelve callers match on the disc. The verifier rejects changes to
+> each TOC value, a slot, the registration target and register renaming
+> for each file. The routine at `0x5CB898` differs at offset 88.
+> Its file stays unclaimed. See [GATES.md](GATES.md#static-registration-of-an-spu-job).
+> The project has **9,391 byte-exact bodies** on the disc, 772 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

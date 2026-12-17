@@ -444,9 +444,50 @@ call the compiler drops.  A routine src/text claims alone joins its file,
 which `replaced.json` lists.
 
 The project holds two builds of the game - the disc, which is the target,
-and the package, the first target (see [TARGET.md](TARGET.md)).  An
-accepted body passes the body gate **in both**, at its address in each,
-with the same source and the same flags.
+and the package, the first target (see [TARGET.md](TARGET.md)). A body
+with a package placement must pass the body gate **in both**, at its
+address in each, with the same source and the same flags. Disc-only
+results carry no package credit.
+
+### Static registration of an SPU job
+
+[`ppu_jobs.py`](../tools/ppu_jobs.py) lifts a static routine together
+with the two thunks that pass mode 0 or 1 and priority `0xffff`. Use
+a fresh work directory. Set `RAC6_DISC_ELF` to the disc ELF and
+`RAC6_CELL` to the root of the qualified compiler.
+
+```sh
+python tools/ppu_jobs.py --work work/jobs --address 48D748 --address 4BE000 \
+    --address 557A20 --address 5BDAE0 --address 5C98F0 --address 5CB898 --address 5CDC70
+python tools/verify_bodies.py --disc-only --src work/jobs/drafts --tsv work/jobs/drafts.tsv
+```
+
+The registration sites and job header fields can be cross-checked against
+[Qwark's Awakening](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/data/titles/tods_spu_jobs.json).
+The lift reads the supplied ELF independently. It follows both thunks,
+enumerates the branch paths and checks which calls run for each mode
+and priority. The release call must use the same handle as registration.
+The direct call targets stay in the link, including TOC-adjusting stubs.
+
+A TOC entry passed after the image address holds the stored byte count.
+It can be smaller than the image's footprint in local storage. The lift
+requires a file-backed image, a consistent header and an entry within
+the stored extent. It models the count as an absolute linker symbol
+without reading memory there. The ordinary lifter's checks on global
+addresses remain in effect for other code.
+
+Each draft is one C++ definition with three sections. Verify the whole
+file. The routine includes the four bytes of section alignment emitted
+after its return. The two callers occupy 16 bytes each. On the disc,
+`0x5CB898` differs at offset 88 and remains in
+[`nonmatching`](../nonmatching/text/unit_5CB898.cpp), including its callers.
+
+Repeat the verifier command with `--src work/jobs/controls/<name>` and a
+separate TSV for each of `size`, `image`, `state`, `slot`, `callee` and
+`rename`. A promoted file must fail every control on the main routine.
+The first four test the TOC values or placement, the fifth moves the
+registration target and the last removes register renaming. A malformed
+header or a compiler error would invalidate the control.
 
 ### Indexed constant tables
 

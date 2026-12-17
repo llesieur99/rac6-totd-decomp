@@ -7732,8 +7732,14 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_F50A0.c`](text/unit_F50A0.c) | three functions of one source file | `0xF50A0`, `0xF5250`, `0xF5308` | - | 496 | **byte-exact on the disc** |
 | [`text/unit_F88B8.c`](text/unit_F88B8.c) | three functions of one source file | `0xF88B8`, `0xF8970`, `0xF8A28` | - | 496 | **byte-exact on the disc** |
 | [`text/unit_F9050.c`](text/unit_F9050.c) | three functions of one source file | `0xF9050`, `0xF98E8`, `0xF99A0` | - | 468 | **byte-exact on the disc** |
+| [`text/unit_48D748.cpp`](text/unit_48D748.cpp) | static SPU job registration and its two callers (C++) | `0x48D748`, `0x48D800`, `0x48D810` | - | 216 | **byte-exact on the disc** |
+| [`text/unit_4BE000.cpp`](text/unit_4BE000.cpp) | static SPU job registration and its two callers (C++) | `0x4BE000`, `0x4BE0B8`, `0x4BE0C8` | - | 216 | **byte-exact on the disc** |
+| [`text/unit_557A20.cpp`](text/unit_557A20.cpp) | static SPU job registration and its two callers (C++) | `0x557A20`, `0x557AD8`, `0x557AE8` | - | 216 | **byte-exact on the disc** |
+| [`text/unit_5BDAE0.cpp`](text/unit_5BDAE0.cpp) | static SPU job registration and its two callers (C++) | `0x5BDAE0`, `0x5BDB98`, `0x5BDBA8` | - | 216 | **byte-exact on the disc** |
+| [`text/unit_5C98F0.cpp`](text/unit_5C98F0.cpp) | static SPU job registration and its two callers (C++) | `0x5C98F0`, `0x5C99A8`, `0x5C99B8` | - | 216 | **byte-exact on the disc** |
+| [`text/unit_5CDC70.cpp`](text/unit_5CDC70.cpp) | static SPU job registration and its two callers (C++) | `0x5CDC70`, `0x5CDD28`, `0x5CDD38` | - | 216 | **byte-exact on the disc** |
 
-**9,373 byte-exact bodies on the disc, the target; 772 of them matched in
+**9,391 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
