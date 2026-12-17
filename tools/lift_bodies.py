@@ -211,6 +211,10 @@ def cmd_lift(args: argparse.Namespace) -> int:
         return 2
     elf = load_elf(args.disc)
     target = ppu_lift.Target(elf)
+    target.returns_twice = set(args.returns_twice or ())
+    if target.returns_twice and not args.branches:
+        print("error: --returns-twice requires --branches", file=sys.stderr)
+        return 2
     rows = read_todo(args.todo)
     sizes = {int(r["address"], 16): int(r["size"]) for r in rows}
     if args.address:
@@ -255,7 +259,8 @@ def cmd_lift(args: argparse.Namespace) -> int:
     matches, lifted_count = {}, 0
     for start in range(0, len(chosen), args.chunk):
         chunk = chosen[start:start + args.chunk]
-        path = os.path.join(parts, "%X-%d.json" % (chunk[0], len(chunk)))
+        suffix = "".join("-rt%X" % a for a in sorted(target.returns_twice))
+        path = os.path.join(parts, "%X-%d%s.json" % (chunk[0], len(chunk), suffix))
         if not os.path.exists(path):
             part = screen_chunk(chunk, dis, target, elf, sizes, args)
             with open(path, "w", encoding="utf-8") as handle:
@@ -925,6 +930,8 @@ def main(argv: list[str] | None = None) -> int:
                       help="a class of the list (default: toc and ready)")
     lift.add_argument("--address", action="append", type=lambda s: int(s, 16),
                       help="a function to lift, instead of the classes")
+    lift.add_argument("--returns-twice", action="append", type=lambda s: int(s, 16),
+                      help="verified returns-twice callee or stub in hex (with --branches)")
     lift.add_argument("--limit", type=int, default=0, help="lift the first N only")
     lift.add_argument("--branches", action="store_true",
                       help="the functions with a conditional branch, with ppu_branch.py")

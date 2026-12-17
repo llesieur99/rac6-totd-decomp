@@ -71,6 +71,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import ppu_arity  # noqa: E402
 import ppu_lift  # noqa: E402
 from ppu_lift import Node, Unknown  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
@@ -3347,6 +3348,126 @@ def termed(code: str) -> str | None:
     return "\n".join(out) if n else None
 
 
+def protected_callback(fn, known, elf):
+    """Recover a linked handler on the stack around an indirect call.
+
+    The first argument of the known returns-twice routine points just
+    beyond the saved link. Derive the context length from the status
+    store. Other registers saved across the call are parameter spills,
+    not fields of the context or additional arguments to the call.
+    """
+    if not known or len(fn.calls) != 2 or len(fn.ends) != 2 or fn.loops:
+        return None
+    save, invoke = sorted(fn.calls.values(), key=lambda c: c["at"])
+    callee = save["target"]
+    if callee is None or invoke["target"] is not None or save["tail"] or invoke["tail"]:
+        return None
+    if callee not in known and ppu_arity.resolve(elf, callee) not in known:
+        return None
+    address = save["snap"].get(0)
+    if address is None or address.kind != "SA":
+        return None
+    link = address.args[0] - 4
+    # Only the zero edge invokes the callback. Both paths must rejoin
+    # at the restoration, and both return the signed status word.
+    entry = fn.entry
+    if (len(fn.blocks) != 3 or fn.blocks[entry].term[0] != "cond"
+            or len(fn.blocks[entry].succ) != 2):
+        return None
+    events = fn.events[entry]
+    expect = ("cond", Node("CMP", "w", Node("C", save["id"]), Node("K", 0)), "eq", False)
+    if not events or event_key(events[-1]) != event_key(expect):
+        return None
+    # The successors are fall-through and taken. event_key deliberately
+    # ignores the sense of the branch, so select the zero edge here.
+    zero = int(events[-1][3])
+    action, restore = fn.blocks[entry].succ[zero], fn.blocks[entry].succ[1 - zero]
+    if action not in fn.blocks or restore not in fn.blocks:
+        return None
+    if (fn.events[action] != [("call", invoke["id"])]
+            or fn.blocks[action].succ != [restore] or fn.blocks[restore].term != ("ret",)):
+        return None
+    if [e for e in events if e[0] == "call"] != [("call", save["id"])]:
+        return None
+    before, after = events[:events.index(("call", save["id"]))], fn.events[restore]
+    if (any(e[0] != "load" for e in events[len(before)+1:-1])
+            or any(e[0] not in ("load", "store") for e in before + after)):
+        return None
+    homes = {}
+    state_slot = previous = status = None
+    for event in before:
+        if event[0] == "load":
+            continue
+        _, kind, base, offset, value = event
+        if kind != "unsigned int":
+            return None
+        if base.kind == "SB":
+            if value.kind == "P":
+                homes[value.args[0]] = offset
+            elif value.kind == "K" and value.args == (0,):
+                status = offset
+            elif value.kind == "L" and offset == link:
+                previous = value
+            else:
+                return None
+        elif (ppu_lift.same_value(base, Node("Z", Node("P", 0)))
+              and value.kind == "SA" and value.args == (link,)):
+            state_slot = offset
+        else:
+            return None
+    if (set(homes) != {0, 1, 2} or len(set(homes.values())) != 3
+            or sum(e[0] == "store" for e in before) != 6
+            or state_slot is None or state_slot <= 0 or state_slot % 4
+            or status is None or status - link < 8 or (status - link) % 4
+            or link % 4 or link < -fn.frame or status + 4 > min(homes.values())
+            or any(h % 4 or h >= 0 for h in homes.values())
+            or not ppu_lift.same_value(previous, Node("L", "unsigned int",
+                                                       Node("Z", Node("P", 0)), state_slot))):
+        return None
+
+    def reload_at(node, offset):
+        return ppu_lift.same_value(node, Node("L", "unsigned int", Node("SB"), offset))
+
+    if not (reload_at(invoke["fnptr"], homes[1]) and reload_at(invoke["snap"].get(0), homes[0])
+            and reload_at(invoke["snap"].get(1), homes[2])):
+        return None
+    stores = [e for e in after if e[0] == "store"]
+    if (len(stores) != 1 or stores[0][1] != "unsigned int" or stores[0][3] != state_slot
+            or not reload_at(stores[0][2], homes[0]) or not reload_at(stores[0][4], link)):
+        return None
+    for _, _, regs, _ in fn.ends:
+        value = regs.get(("r", 3))
+        if (value is None or value.kind != "OP" or value.args[0] != "extsw"
+                or not reload_at(value.args[1], status)):
+            return None
+    words = (status - link - 4) // 4
+    return f"""struct {{fn}}_link {{
+    struct {{fn}}_link *previous;
+    unsigned int context[{words}];
+    volatile int status;
+}};
+struct {{fn}}_state {{
+    char prefix[{state_slot}];
+    struct {{fn}}_link *handler;
+}};
+
+extern int {{callee:{callee:X}}}(unsigned int *) __attribute__((returns_twice));
+
+int {{fn}}(struct {{fn}}_state *state, void (*run)(struct {{fn}}_state *, void *), void *data)
+{{
+    struct {{fn}}_link current;
+    current.status = 0;
+    current.previous = state->handler;
+    state->handler = &current;
+    if ({{callee:{callee:X}}}(current.context) == 0) {{
+        run(state, data);
+    }}
+    state->handler = current.previous;
+    return current.status;
+}}
+"""
+
+
 def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                   orders: bool = False) -> tuple[Function | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants; (None, []) when the module
@@ -3401,6 +3522,10 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
             pass
         if orders:
             found = [v for v in found if "|order:" in v[0]]
+        elif getattr(target, "returns_twice", None):
+            code = protected_callback(fn, target.returns_twice, target.elf)
+            if code:
+                found += [("protected-callback", f, code) for f in ppu_lift.FLAG_SETS]
         return fn, found
     finally:
         KEYED.clear()

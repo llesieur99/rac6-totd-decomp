@@ -7752,8 +7752,26 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_5AB198.c`](text/sub_5AB198.c) | set up a raw SPU instance | `0x5AB198` | - | 224 | **byte-exact on the disc** |
 | [`text/sub_6D4D8.c`](text/sub_6D4D8.c) | follow-camera yaw rate | `0x6D4D8` | - | 112 | **byte-exact on the disc** |
 | [`text/sub_6D548.c`](text/sub_6D548.c) | follow-camera pitch target | `0x6D548` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_6670C8.cpp`](text/sub_6670C8.cpp) | Run a string as the Lua chunk named execute | `0x6670C8` | - | 236 | **byte-exact on the disc** |
+| [`text/sub_667290.c`](text/sub_667290.c) | Read the execute input once | `0x667290` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_6685F0.c`](text/sub_6685F0.c) | Transfer values between two Lua stacks | `0x6685F0` | - | 120 | **byte-exact on the disc** |
+| [`text/sub_668750.c`](text/sub_668750.c) | Push a number onto the Lua stack | `0x668750` | `0x691254` | 32 | **byte-exact on both** |
+| [`text/sub_668770.c`](text/sub_668770.c) | Push a boolean onto the Lua stack | `0x668770` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_6687A0.c`](text/sub_6687A0.c) | Push light userdata onto the Lua stack | `0x6687A0` | `0x691528` | 32 | **byte-exact on both** |
+| [`text/sub_6687E8.c`](text/sub_6687E8.c) | Push the upvalues of a Lua C closure | `0x6687E8` | - | 232 | **byte-exact on the disc** |
+| [`text/sub_6688D0.c`](text/sub_6688D0.c) | Check Lua stack capacity | `0x6688D0` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_668988.c`](text/sub_668988.c) | Copy a Lua value to the top of the stack | `0x668988` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_668D58.c`](text/sub_668D58.c) | Load a Lua chunk through a reader | `0x668D58` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_669090.c`](text/sub_669090.c) | Call a Lua function with arguments already on the stack | `0x669090` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_6690D0.c`](text/sub_6690D0.c) | Push a new Lua table | `0x6690D0` | - | 140 | **byte-exact on the disc** |
+| [`text/sub_6691D8.c`](text/sub_6691D8.c) | Format a string on the Lua stack | `0x6691D8` | - | 140 | **byte-exact on the disc** |
+| [`text/sub_6696C8.c`](text/sub_6696C8.c) | Prepare a protected call | `0x6696C8` | - | 288 | **byte-exact on the disc** |
+| [`text/sub_66C3B0.c`](text/sub_66C3B0.c) | Push the source location of a Lua frame | `0x66C3B0` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_66DE20.c`](text/sub_66DE20.c) | Report the state of a coroutine | `0x66DE20` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_66E7C8.c`](text/sub_66E7C8.c) | Check the Lua assertion argument | `0x66E7C8` | - | 176 | **byte-exact on the disc** |
+| [`text/unit_671CA8.c`](text/unit_671CA8.c) | Lua protected execution and error handling | `0x671CA8`, `0x671D38`, `0x671DA8`, `0x671F10` | - | 1156 | **byte-exact on the disc** |
 
-**9,425 byte-exact bodies on the disc, the target; 772 of them matched in
+**9,446 byte-exact bodies on the disc, the target; 774 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

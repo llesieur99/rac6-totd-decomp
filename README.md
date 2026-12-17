@@ -39,7 +39,7 @@ The target, the USA retail disc, has been read and measured:
 | Text segment | `0x10000`, 8,570,696 bytes |
 | Symbol table | **none** - the retail executable is stripped |
 | Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
-| Byte-exact bodies | **9,425** on the disc; 772 of them matched in the package too ([src/](src/README.md)) |
+| Byte-exact bodies | **9,446** on the disc; 774 of them matched in the package too ([src/](src/README.md)) |
 | On ByteMatch | [the share of the catalogue the bodies cover](https://bytematch.dev/llesieur99/rac6-totd-decomp) - not a match of the program ([docs/EVIDENCE.md](docs/EVIDENCE.md)) |
 
 The second build, the USA package, is kept with its own measurements:
@@ -175,6 +175,9 @@ against the retail bytes, and writes the drafts, the negative controls
 and the files of src/text. The C++ lift in `tools/ppu_jobs.py` recognises
 static registration of embedded SPU jobs. `tools/progress.py` writes the
 counts and checks the documents against them. See [docs/GATES.md](docs/GATES.md).
+
+The [Lua execution notes](docs/LUA.md) cover nonlocal returns, stack
+loads, shared PPU types and the evidence for each edition.
 
 ## Public boundary
 

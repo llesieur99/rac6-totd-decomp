@@ -599,6 +599,8 @@ package	disc	alias	role	evidence
 0x0068FF1C	0x00667370	sub_667370	callee	call-site
 0x00691190	0x00668680	sub_668680	accepted	body-gate
 0x006911A8	0x00668698	sub_668698	callee	call-site
+0x00691254	0x00668750	sub_668750	accepted	body-gate
+0x00691528	0x006687A0	sub_6687A0	accepted	body-gate
 0x006915FC	0x00669060	sub_669060	accepted	body-gate
 0x006950C8	0x0066C5C0	sub_66C5C0	callee	call-site
 0x0069873C	0x006700C8	sub_6700C8	accepted	body-gate

@@ -1143,7 +1143,14 @@
 > instance setup and parameter access share one layout. Both camera
 > axes match at their disc addresses. See
 > [GATES.md](GATES.md#static-registration-of-an-spu-job).
-> The project has **9,425 byte-exact bodies** on the disc, 772 of them
+> **Lua execution** (17 December 2026). The [protected execution
+> unit](../src/text/unit_671CA8.c) matches through the parser and the
+> protected call. The lifter distinguishes repeated loads at different
+> instructions and recognises a callback guarded by a verified
+> returns-twice call. The number and light-userdata pushes also match
+> in the package. The paired stack-top setter remains outside the
+> count. See [LUA.md](LUA.md).
+> The project has **9,446 byte-exact bodies** on the disc, 774 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

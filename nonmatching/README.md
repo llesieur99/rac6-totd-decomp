@@ -17,3 +17,9 @@ Every file states:
 
 An attempt that is not understood well enough to be reopened is deleted
 rather than parked.
+
+## Lua stack top
+
+[`0x668698`](text/sub_668698.c) matches the disc. The package routine at
+`0x6911A8` is four bytes longer and has a different branch displacement.
+The existing callee mapping is retained until both placements match.

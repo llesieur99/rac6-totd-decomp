@@ -232,6 +232,7 @@ class Target:
         # each routine's arity, measured from its own code (ppu_arity), when
         # the chain gives the listing; empty, the lifter reads the caller only
         self.arities: dict[int, int] = {}
+        self.returns_twice: set[int] = set()
 
     def arity(self, callee: int | None) -> int | None:
         """The number of arguments the routine at `callee` reads, through a
@@ -261,7 +262,7 @@ class Node:
     stack, SB the frame (the base of a load or a store of a local), SA the
     address of a local, AP the address of an argument, which lives in its
     home in the caller's frame."""
-    __slots__ = ("kind", "args")
+    __slots__ = ("kind", "args", "at")
 
     def __init__(self, kind, *args):
         self.kind, self.args = kind, args
@@ -1446,6 +1447,12 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     if any(tree_size(n, sizes) > MAX_TREE for n in
            [a for e in events for a in e[1:]] + list(regs.values())):
         raise Unknown("an expression too large to write")
+    # Paths through a shared instruction agree on its load. A later load
+    # of the same field has its own value, even if the intervening write
+    # goes through a different pointer (for example a stack cursor).
+    for event, site in zip(events, event_at):
+        if event[0] == "load" and event[1].kind == "L":
+            event[1].at = site
     return Lifted(address, events, regs, written, calls, base, slots, event_at,
                   frame, homes, area_end, fast_of([m for m, _o in insns]),
                   file_toc[0], file_slots, has_inserts,
