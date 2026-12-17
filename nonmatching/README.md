@@ -17,9 +17,3 @@ Every file states:
 
 An attempt that is not understood well enough to be reopened is deleted
 rather than parked.
-
-## Static SPU job registration
-
-[`0x5CB898`](text/unit_5CB898.cpp) differs in the order of the capacity
-load and the priority branch. Its two callers at `0x5CB950` and `0x5CB960`
-stay with it until all three sections match.

@@ -457,37 +457,84 @@ a fresh work directory. Set `RAC6_DISC_ELF` to the disc ELF and
 `RAC6_CELL` to the root of the qualified compiler.
 
 ```sh
-python tools/ppu_jobs.py --work work/jobs --address 48D748 --address 4BE000 \
-    --address 557A20 --address 5BDAE0 --address 5C98F0 --address 5CB898 --address 5CDC70
+python tools/ppu_jobs.py --work work/jobs \
+    --address 48D748 --address 4BE000 --address 557A20 --address 595308 \
+    --address 5BC838 --address 5BDAE0 --address 5C1E80 --address 5C98F0 \
+    --address 5CB898 --address 5CDC70 --address 5CFC58 --address 5EF558 \
+    --address 5FB1E8 --address 6076B8 --address 608AB8
 python tools/verify_bodies.py --disc-only --src work/jobs/drafts --tsv work/jobs/drafts.tsv
 ```
 
 The registration sites and job header fields can be cross-checked against
 [Qwark's Awakening](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/data/titles/tods_spu_jobs.json).
 The lift reads the supplied ELF independently. It follows both thunks,
-enumerates the branch paths and checks which calls run for each mode
-and priority. The release call must use the same handle as registration.
-The direct call targets stay in the link, including TOC-adjusting stubs.
+checks the mode and priority on every path and recovers storage calls
+in their observed order. A call can take an additional zero or a name
+and a flag. Release must use the same handle as registration. A call
+through a TOC-adjusting stub keeps that direct target at link time.
 
-A TOC entry passed after the image address holds the stored byte count.
-It can be smaller than the image's footprint in local storage. The lift
-requires a file-backed image, a consistent header and an entry within
-the stored extent. It models the count as an absolute linker symbol
-without reading memory there. The ordinary lifter's checks on global
-addresses remain in effect for other code.
+The stored size is passed as an absolute linker symbol. The lift checks
+the file-backed range, job header and entry point. If the count is large
+enough to look like a mapped PPU address, this form also requires a
+footprint 32 bytes larger than the count and the job marker in the next
+128-byte-aligned header. This is a condition on this layout only.
+A high base and signed low displacement are combined in bytes.
 
-Each draft is one C++ definition with three sections. Verify the whole
-file. The routine includes the four bytes of section alignment emitted
-after its return. The two callers occupy 16 bytes each. On the disc,
-`0x5CB898` differs at offset 88 and remains in
-[`nonmatching`](../nonmatching/text/unit_5CB898.cpp), including its callers.
+At [`0x5CB898`](../src/text/unit_5CB898.cpp), the handle occupies two
+words immediately before the queue. Both addresses are also used by
+`0x5CBAA0`. A one-element member array with an empty constructor gives
+the observed scheduling of the capacity load. Its scalar control first
+differs at `0x5CB8F0`. The source form remains a hypothesis. At
+`0x5EF558` and `0x5FB1E8`, the constructor actually traverses 251 and
+256 entries respectively. Each round clears a halfword and a word
+in an eight-byte entry.
 
-Repeat the verifier command with `--src work/jobs/controls/<name>` and a
-separate TSV for each of `size`, `image`, `state`, `slot`, `callee` and
-`rename`. A promoted file must fail every control on the main routine.
-The first four test the TOC values or placement, the fifth moves the
-registration target and the last removes register renaming. A malformed
-header or a compiler error would invalidate the control.
+A `BSS` line places one defined object in the disc's writable zero-fill
+range. Both the probe link and the final link place its section. The
+gate checks the symbol name, object type, address, size, section and
+a TOC reference to it. No BSS bytes count as code or replace file data.
+The code claim covers the routine, including an alignment word only
+where present, and two 16-byte callers.
+
+For each directory under `work/jobs/controls`, repeat the verifier
+command with that directory as `--src` and a separate TSV. The main
+routine must fail each applicable control. Vary the image, count in
+bytes, state, TOC slot, registration target and register renaming.
+For the corresponding layouts, also test the first storage capacity,
+the BSS extent, a scalar handle, the number of array entries with its
+following field, and the initial value of a field. A parse error or a
+failed build provides no comparison.
+
+The [double registration](../src/text/unit_51F6F0.cpp) is written
+separately. It sets four fields before registering two different
+images and releases the handles in reverse order. Check it with
+`python tools/verify_bodies.py --disc-only unit_51F6F0.cpp`.
+
+### Raw SPU images and the follow camera
+
+The [raw SPU loader notes](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/tools/spu/tods_raw_spu.json)
+identify the setup and parameter routines. The bound in `0x5AB198`
+and both index calculations give 16 instances of stride `0x280`.
+[`raw_spu.h`](../src/text/raw_spu.h) records the shared fields.
+The word lifter keeps the image-relative offset as an integer.
+For `0x5AAEA0` the image address is widened before adding the offset
+and header length, and the output receives the low word. Setup
+increments a word in the same global after a call. Its source requires
+`-fno-strict-aliasing`. Removing it first differs at `0x5AB1A9`.
+
+The [camera observations](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/port/rc/tods/tods_mouse_look.inc)
+identify the two calls at `0x70E84` and `0x70E9C`. The branch lifter
+can recover a common scale and select the sign before multiplying when
+two returns differ only by that sign. The shared camera fields are in
+[`follow_camera.h`](../src/text/follow_camera.h). The pitch routine
+was written separately from the measured branches and TOC constants.
+
+```sh
+python tools/verify_bodies.py --disc-only sub_5AAEA0.c sub_5AB198.c sub_6D4D8.c sub_6D548.c
+```
+
+These are disc placements. None of these results establishes a package
+placement or a complete source rebuild.
 
 ### Indexed constant tables
 

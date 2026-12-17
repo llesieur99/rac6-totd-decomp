@@ -130,6 +130,131 @@ class Jobs(unittest.TestCase):
                 self.assertNotEqual(s, jobs.source(variant, resolved))
                 self.assertEqual(len(vb.parse_claims("unit_200.cpp", s)), 3)
 
+    def test_no_alignment_word_after_return(self):
+        elf = Image()
+        target = NS(elf=elf, bases=dict.fromkeys((0x1000, 0x1080, 0x1090), 0x8000))
+        struct.pack_into(">I", elf.data, 124, jobs.objects.BLR)
+        for i, mode in ((128, 0), (144, 1)):
+            elf.data[i:i+12] = jobs.objects.RUN
+            elf.data[i+7] = mode
+            struct.pack_into(">I", elf.data, i+12, 0x48000000 | (-(i+12) & 0x3fffffc))
+        self.assertEqual(jobs.span(target, 0x1000), 128)
+        del target.bases[0x1090]
+        with self.assertRaises(ValueError):
+            jobs.span(target, 0x1000)
+
+    def test_high_base_and_signed_low_half(self):
+        base = N("A", N("G", 0x2000), 0x20000)
+        self.assertEqual(jobs.offset(N("OP", "+", base, N("K", -256))), (0x2000, 0x1ff00))
+        for low in (N("K", -32769), N("K", 32768), N("P", 0)):
+            with self.assertRaises(ValueError):
+                jobs.offset(N("OP", "+", base, low))
+
+    def test_storage_order_and_xor_priority(self):
+        fn, paths, target, end = example()
+        fn.events[2] = [("cond", N("CMP", "w", N("OP", "^", N("P", 1),
+                                                   N("K", 0xffff0000)), N("K", -1)), "eq", True)]
+        fn.calls[4] = dict(target=0x350, tail=False, snap={
+            0: N("A", N("G", 0x1200), 104), 1: N("A", N("G", 0x1200), 128),
+            2: N("K", 16), 3: N("K", 0)})
+        fn.events[5].insert(0, ("call", 4))
+        job = jobs.registration(fn, paths, target, end, 0)
+        self.assertEqual(job.preceding, (jobs.Setup(0x350, 104, 128, 16, 4),))
+        text = jobs.source(job, (*job.callees, 0x350))
+        self.assertLess(text.index("sub_350(base"), text.index("sub_300(base"))
+        self.assertNotIn("four bytes of alignment", text)
+        fn.calls[4]["snap"][3] = N("K", 2)
+        with self.assertRaises(ValueError):
+            jobs.registration(fn, paths, target, end)
+
+    def test_constructor_loop_needs_both_zero_stores_and_stride(self):
+        counter = N("K", 251)
+        loop = NS(kind="ctr", header=10, body={10}, early=set(), region=set(),
+                  count=(counter, False), carried={("r", 9): 1},
+                  init={1: N("G", 0x1200)}, update={1: N("OP", "+", N("V", 1), N("K", 8))})
+        addr = N("Z", N("V", 1))
+        fn = NS(loops=[loop], events={10: [("store", "unsigned short", addr, 0, N("K", 0)),
+                                         ("store", "unsigned int", addr, 4, N("K", 0))]})
+        self.assertEqual(jobs.entry_count(fn, 0x1200), 251)
+        with self.assertRaises(ValueError):
+            jobs.entry_count(fn, 0x1204)
+        loop.update[1] = N("OP", "+", N("V", 1), N("K", 4))
+        with self.assertRaises(ValueError):
+            jobs.entry_count(fn, 0x1200)
+        loop.update[1] = N("OP", "+", N("V", 1), N("K", 8))
+        fn.events[10][0] = ("store", "unsigned short", addr, 0, N("K", 1))
+        with self.assertRaises(ValueError):
+            jobs.entry_count(fn, 0x1200)
+
+    def test_handle_in_storage_and_scalar_control(self):
+        job = replace(jobs.registration(*example()), offsets=(40, 64, 32))
+        self.assertEqual(job.storage_size, 96)
+        self.assertEqual(replace(job, offsets=(44, 64, 32)).storage_size, 0)
+        text = jobs.source(job, job.callees)
+        controls = jobs.controls(job, job.callees)
+        self.assertIn("JobHandle handle[1];", text)
+        self.assertIn("(Address)&handle[0]", text)
+        self.assertIn("JobHandle handle;", controls["scalar"])
+        self.assertNotIn("handle[0]", controls["scalar"])
+        claims = vb.parse_claims("unit_200.cpp", text)
+        for c in claims:
+            self.assertEqual(c.bss, ("g_00001200", 0x1200, 96))
+            self.assertNotIn("g_00001200", c.symbols("disc"))
+        script = vb.linker_script(job.routine, {}, bss=claims[0].bss)
+        self.assertIn(".bss 0x1200 : { *(.bss) }", script)
+        self.assertNotIn("g_00001200 =", script)
+        for bad in (text.replace("96 bytes", "0 bytes"),
+                    text.replace("96 bytes", "no size"),
+                    text.replace("Slots ", "Unused "),
+                    text.replace("g_00001200", "job_00001000")):
+            with self.assertRaises(vb.ClaimError):
+                vb.parse_claims("unit_200.cpp", bad)
+
+    def test_bss_must_be_one_object_in_writable_zero_fill(self):
+        segment = NS(vaddr=0x1000, filesz=0x100, memsz=0x200, flags=6)
+        retail = NS(segment_for=lambda _: segment)
+        section = NS(type=8, flags=3, index=2, addr=0x1100, size=32)
+        symbol = NS(name="state", type=1, shndx=2, value=0x1100, size=32)
+        linked = NS(section=lambda _: section, symbols=lambda: [symbol])
+        obj = "state", 0x1100, 32
+        self.assertEqual(vb.check_bss(retail, linked, obj), "")
+        for altered, field, bad in ((segment, "flags", 4), (segment, "filesz", 0x101),
+                                    (segment, "memsz", 0x11f), (section, "type", 1),
+                                    (section, "flags", 2), (section, "size", 64),
+                                    (symbol, "shndx", 0), (symbol, "type", 2),
+                                    (symbol, "name", "other"), (symbol, "value", 0x1104)):
+            before = getattr(altered, field)
+            setattr(altered, field, bad)
+            self.assertTrue(vb.check_bss(retail, linked, obj), field)
+            setattr(altered, field, before)
+
+
+class WordStores(unittest.TestCase):
+    def test_relative_offset_is_an_integer_with_a_wide_base(self):
+        base = N("L", "unsigned int", N("G", 0x1000), 16)
+        offset = N("L", "unsigned int", N("Z", base), 32)
+        addr = N("OP", "+", base, N("A", offset, 48))
+        out = N("P", 0)
+        value = jobs.lift.word_store(out, 0, addr)
+        roles, ptrs, types = jobs.lift.analyse([("store", "unsigned int", out, 0, value)], [], None)
+        self.assertIn(base, ptrs)
+        self.assertNotIn(offset, ptrs)
+        ctx = jobs.lift.Ctx(ptrs, types, roles)
+        ctx.local[base], ctx.local[offset] = "image", "disp"
+        self.assertEqual(jobs.lift.c_expr(value, ctx),
+                         "(unsigned int)((unsigned long long)(unsigned int)image + (disp + 0x30))")
+        other = N("OP", "+", N("L", "unsigned int", N("G", 0x1000), 16), addr.args[2])
+        self.assertIs(jobs.lift.word_store(out, 0, other), other)
+
+    def test_increment_of_same_word_is_not_a_pointer_increment(self):
+        base = N("G", 0x1000)
+        load = N("L", "unsigned int", base, 8)
+        value = N("A", load, 1)
+        result = jobs.lift.word_store(base, 8, value)
+        self.assertEqual(result.args[:2], ("+", load))
+        self.assertIs(jobs.lift.word_store(base, 4, value), value)
+        self.assertIs(jobs.lift.word_store(N("G", 0x2000), 8, value), value)
+
 
 if __name__ == "__main__":
     unittest.main()

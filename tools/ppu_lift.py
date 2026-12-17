@@ -1134,6 +1134,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                     raise Unknown("a doubleword of two words")
                 pair_store(events, event_at, here, get(b), d, val)
                 continue
+            if mn == "stw":
+                val = word_store(get(b), d, val)
             events.append(("store", STORES[mn], get(b), d, val))
             event_at.append(here)
             if mn == "std":
@@ -1451,6 +1453,31 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
 
 
 # ---------------------------------------------------------------- types
+def word_store(base, displacement, value):
+    """Recover word arithmetic that addi alone can make look like a pointer.
+
+    For the low word of a sum, the high bits of each addend drop out.
+    Keep a relative offset read from its own object as a word even when
+    the object address is held in a doubleword register.
+    """
+    if value.kind == "A" and base.kind == "G":
+        load, delta = value.args
+        if (load.kind == "L" and load.args[0] == "unsigned int"
+                and load.args[2] == displacement and same_value(base, load.args[1])):
+            return Node("OP", "+", load, Node("K", delta))
+    if value.kind == "OP" and value.args[0] == "+":
+        pointer, adjusted = value.args[1:]
+        if pointer.kind == "L" and pointer.args[0] == "unsigned int" and adjusted.kind == "A":
+            load, delta = adjusted.args
+            if load.kind == "L" and load.args[0] == "unsigned int":
+                owner = load.args[1]
+                if owner.kind == "Z":
+                    owner = owner.args[0]
+                if owner is pointer:
+                    return Node("OP", "relative-word", pointer, load, delta)
+    return value
+
+
 def same_value(a, b) -> bool:
     """Whether two values are made the same way."""
     if a is b:
@@ -2177,6 +2204,9 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                 walk(n.args[2], "unsigned long long")
             elif op == "minus-one64":
                 walk(n.args[1], "unsigned long long")
+            elif op == "relative-word":
+                walk(n.args[1], "ptr")
+                walk(n.args[2], "unsigned int")
             elif op == "register-offset":
                 walk(n.args[1], "unsigned long long")
             elif op == "quotient":
@@ -2459,6 +2489,10 @@ def c_expr(n, ctx):
         return ctx.local[n]
     if op == "minus-one64":
         return "((unsigned long long)%s - 1)" % c_expr(n.args[1], ctx)
+    if op == "relative-word":
+        _, pointer, load, delta = n.args
+        return "(unsigned int)((unsigned long long)(unsigned int)%s + (%s + %s))" % (
+            c_expr(pointer, ctx), c_expr(load, ctx), const(delta))
     if op in ("global-offset", "register-offset"):
         _, base, offset = n.args
         value = c_expr(base, ctx)

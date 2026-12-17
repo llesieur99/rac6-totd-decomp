@@ -7,8 +7,8 @@ An early matching-decompilation workspace for **Ratchet &amp; Clank Future:
 Tools of Destruction** on the PlayStation 3. The target is the USA retail
 **disc**, `BCUS98127` version 02.00 (Greatest Hits). The USA digital package,
 `NPUA80965` version 01.00 (content id `UP9000-NPUA80965_00-TOOLSOFDESTRUCT1`),
-was the first target; it is kept as the **second build**, and every accepted
-body is verified in both. See [docs/TARGET.md](docs/TARGET.md).
+was the first target. It is kept as the **second build**. Each body is
+verified at every claimed placement. See [docs/TARGET.md](docs/TARGET.md).
 
 The goal is to rebuild the retail program in **C/C++ compiled**, with a proof:
 the bytes the qualified toolchain produces must be **identical** to the retail
@@ -39,7 +39,7 @@ The target, the USA retail disc, has been read and measured:
 | Text segment | `0x10000`, 8,570,696 bytes |
 | Symbol table | **none** - the retail executable is stripped |
 | Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
-| Byte-exact bodies | **9,391** on the disc; 772 of them matched in the package too ([src/](src/README.md)) |
+| Byte-exact bodies | **9,425** on the disc; 772 of them matched in the package too ([src/](src/README.md)) |
 | On ByteMatch | [the share of the catalogue the bodies cover](https://bytematch.dev/llesieur99/rac6-totd-decomp) - not a match of the program ([docs/EVIDENCE.md](docs/EVIDENCE.md)) |
 
 The second build, the USA package, is kept with its own measurements:

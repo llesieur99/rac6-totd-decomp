@@ -54,7 +54,7 @@ from dataclasses import dataclass, field
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ppu_elf import PpuElf, ElfError  # noqa: E402
+from ppu_elf import PpuElf, ElfError, SHT_NOBITS, SHF_WRITE, SHF_ALLOC, STT_OBJECT  # noqa: E402
 from ppu_stubs import stub_table  # noqa: E402
 from ppu_modules import descriptor  # noqa: E402
 
@@ -115,6 +115,8 @@ class Claim:
     # the function's symbol, when the file claims its functions by symbol
     # (a C++ file: one definition can compile to several functions)
     symbol: str | None = None
+    # A defined, zero-filled object, distinct from an external Global.
+    bss: tuple[str, int, int] | None = None
 
     def address(self, build: str) -> int | None:
         return self.disc if build == "disc" else self.package
@@ -129,6 +131,7 @@ class Claim:
 
 
 HEX = r"0x[0-9A-Fa-f]+"
+BSS = re.compile(r"\s*\*\s*BSS\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\), (\d+) bytes\s*")
 ADDRESS = re.compile(r"^\s*\*\s*Address\s*:\s*(" + HEX + r")", re.M)
 EXTENT = re.compile(r"^\s*\*\s*Extent\s*:\s*(" + HEX + r")\s*\.\.\s*(" + HEX + r")\s*\((\d+) bytes", re.M)
 PACKAGE = re.compile(r"^\s*\*\s*Package\s*:\s*[A-Z]{4}\d{5} v\d\d\.\d\d, at (" + HEX + r")\s*\.\.\s*(" + HEX + r")", re.M)
@@ -223,6 +226,15 @@ def parse_claim(name: str, text: str) -> Claim:
             raise ClaimError("the package is claimed, but its TOC base and slot are not given")
     for alias, code_addr, desc in FUNCTION.findall(head):
         claim.descriptors[alias] = (int(code_addr, 16), int(desc, 16))
+    for line in re.findall(r"^[ \t]*\*\s*BSS\b.*$", head, re.M):
+        match = BSS.fullmatch(line)
+        if not match or claim.bss or not slots:
+            raise ClaimError("one BSS object requires its name, address, size and disc Slots")
+        alias, addr, count = match.groups()
+        if (alias in claim.callees or alias in claim.descriptors or not int(count)
+                or int(addr, 16) + int(count) > 1 << 32):
+            raise ClaimError("BSS needs a non-empty object with its own name")
+        claim.bss = (alias, int(addr, 16), int(count))
     if claim.descriptors and claim.package is not None:
         raise ClaimError("a function placed by its descriptor is placed on the disc only")
     strings = STRINGS.search(head)
@@ -319,7 +331,8 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
                   descriptors: dict[str, int] | None = None,
                   file_toc: int | None = None,
                   apart: list[int] | None = None,
-                  pieces: list[int | None] | None = None) -> str:
+                  pieces: list[int | None] | None = None,
+                  bss: tuple[str, int, int] | None = None) -> str:
     """A minimal script: the body at its address, the callees at theirs.
 
     With `sections` - (symbol, address, size) for each function a file
@@ -383,6 +396,9 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
         lines.append("  .text 0x%X : { *(.text*) }" % rest)
     else:
         lines.append("  .text 0x%X : { *(.text) }" % address)
+    if bss is not None:
+        # Let the object's definition supply its address to relocations.
+        lines.append("  .bss 0x%X : { *(.bss) }" % bss[1])
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -776,7 +792,7 @@ def gate(claims: list[Claim]) -> list[dict]:
                 return linker_script(placed[0].address("disc"), first.symbols("disc"),
                                      first.toc["disc"], None, sections, None,
                                      {a: d for a, (_c, d) in first.descriptors.items()},
-                                     None, slots, pieces)
+                                     None, slots, pieces, first.bss)
             if builds:
                 apart, apart_failed = build_apart(first, script, source, out_dir, options)
         for build in builds if not first.slots else ():
@@ -848,6 +864,25 @@ def gate(claims: list[Claim]) -> list[dict]:
     return results
 
 
+def check_bss(retail: PpuElf, linked: PpuElf, obj: tuple[str, int, int]) -> str:
+    """Verify a single object's placement, without claiming any file bytes."""
+    name, address, size = obj
+    segment = retail.segment_for(address)
+    if (segment is None or not (segment.flags & 2) or address < segment.vaddr + segment.filesz
+            or address + size > segment.vaddr + segment.memsz):
+        return "BSS: object outside the disc's writable zero-fill range"
+    section = linked.section(".bss")
+    required = SHF_ALLOC | SHF_WRITE
+    if (section is None or section.type != SHT_NOBITS or section.addr != address
+            or section.size != size or section.flags & required != required):
+        return "BSS: the linked section differs in kind, address or size"
+    objects = [s for s in linked.symbols() if s.name == name]
+    if (len(objects) != 1 or objects[0].type != STT_OBJECT or objects[0].shndx != section.index
+            or (objects[0].value, objects[0].size) != (address, size)):
+        return "BSS: the section does not hold the claimed object"
+    return ""
+
+
 def check_toc(claim: Claim, build: str, address: int, linked: str,
               apart: tuple[list[int], list[int]] | None = None) -> str:
     """'' when the claimed TOC base is the module descriptor's and the
@@ -862,6 +897,13 @@ def check_toc(claim: Claim, build: str, address: int, linked: str,
         with open(linked, "rb") as handle:
             data = handle.read()
         retail = _WORKER["elf"][build]
+        if claim.bss:
+            problem = check_bss(retail, PpuElf(data), claim.bss)
+            if problem:
+                return problem
+            if not any(retail.read_vaddr(at, 4) == struct.pack(">I", claim.bss[1])
+                       for at in apart[0]):
+                return "BSS: no claimed slot holds the object's address"
         for k, at in enumerate(apart[0]):
             offset, address_k, size = text_section(data, b".toc.e%d" % k)
             if address_k != at:

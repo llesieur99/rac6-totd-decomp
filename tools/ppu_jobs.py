@@ -19,6 +19,8 @@ from pathlib import Path
 import os
 import struct
 
+import body_text
+import lift_bodies
 import ppu_arity
 import ppu_branch as branch
 import ppu_disasm
@@ -26,6 +28,18 @@ import ppu_lift as lift
 import static_objects as objects
 import verify_bodies as vb
 from ppu_elf import ElfError, PpuElf
+
+
+@dataclass(frozen=True)
+class Setup:
+    callee: int
+    first: int
+    buffer: int
+    capacity: int
+    # A fourth zero, or a name and a flag, after the three storage arguments.
+    arity: int
+    label: bytes = b""
+    label_address: int | None = None
 
 
 @dataclass(frozen=True)
@@ -40,12 +54,32 @@ class Registration:
     capacity: int
     image: int
     size: int
+    preceding: tuple[Setup, ...] = ()
+    entries: int = 0
+    padding: int = 4
+
+    @property
+    def member_handle(self) -> bool:
+        first, buffer, handle = self.offsets
+        return (not self.preceding and not self.entries and handle > 0
+                and handle + 8 == first and buffer >= first + 20
+                and handle % 4 == 0 and (buffer + self.capacity) % 4 == 0)
+
+    @property
+    def storage_size(self) -> int:
+        if self.member_handle:
+            return self.offsets[1] + self.capacity
+        if self.entries:
+            return self.offsets[2] + 8
+        return 0
 
 
 def span(target, address: int) -> int:
     """Find the end at the destructor and constructor thunks, in that order."""
     base = target.bases[address]
     starts = sorted(a for a in target.bases if a > address)
+    if len(starts) < 2:
+        raise ValueError("missing static callers")
     destroy, init = starts[:2]
     if address % 4 or destroy % 4 or (len(starts) > 2 and starts[2] < init + objects.CALLER_SIZE):
         raise ValueError("misaligned or overlapping thunks")
@@ -61,9 +95,12 @@ def span(target, address: int) -> int:
             raise ValueError("expected static destruction and construction callers")
     # Only a single, measured alignment word can follow the last return.
     tail = target.elf.read_vaddr(destroy - 8, 8)
-    if struct.unpack(">II", tail) != (objects.BLR, lift.NOP_WORD):
-        raise ValueError("expected return followed by alignment")
-    return destroy - address - 4
+    previous, last = struct.unpack(">II", tail)
+    if last == objects.BLR:
+        return destroy - address
+    if previous == objects.BLR and last == lift.NOP_WORD:
+        return destroy - address - 4
+    raise ValueError("expected a return with at most one alignment word")
 
 
 def valid_image(elf, image: int, size: int) -> bool:
@@ -90,6 +127,9 @@ def guarded_calls(fn, paths):
         active, calls = cases.copy(), []
         for block in path["blocks"]:
             for e in fn.events[block]:
+                if e[0] == "loop":
+                    calls.append(None)
+                    continue
                 if e[0] == "call":
                     calls.append(e[1])
                     continue
@@ -97,6 +137,11 @@ def guarded_calls(fn, paths):
                         or block not in path["ways"]):
                     raise ValueError("another effect or test")
                 width, arg, value = e[1].args
+                # The word test (priority ^ 0xffff0000) == -1.
+                if (arg.kind == "OP" and arg.args[0] == "^" and arg.args[2].kind == "K"
+                        and arg.args[2].args == (0xffff0000,) and value.kind == "K"
+                        and value.args == (-1,)):
+                    arg, value = arg.args[1], lift.Node("K", 0xffff)
                 if (width != "w" or arg.kind != "P" or value.kind != "K"
                         or (arg.args[0], value.args[0]) not in ((0, 1), (0, 0), (1, 0xffff))):
                     raise ValueError("unexpected guard")
@@ -108,13 +153,44 @@ def guarded_calls(fn, paths):
             actions[case] = calls
     if actions.keys() != cases or any(v for (m, p), v in actions.items() if m == 2 or not p):
         raise ValueError("incomplete or unguarded static routine")
-    if len(actions[1, 0xffff]) != 2 or len(actions[0, 0xffff]) != 1:
-        raise ValueError("expected two construction calls and one destruction call")
-    setup, register = actions[1, 0xffff]
-    release, = actions[0, 0xffff]
-    if len({setup, register, release}) != 3 or len(fn.calls) != 3:
-        raise ValueError("expected exactly three calls")
-    return [fn.calls[i] for i in (setup, register, release)]
+    init, fini = actions[1, 0xffff], actions[0, 0xffff]
+    if getattr(fn, "loops", []):
+        if init[:1] != [None]:
+            raise ValueError("the entry array must precede the construction calls")
+        init = init[1:]
+    order = init + fini
+    if (len(init) < 2 or len(fini) != 1 or len(order) != len(fn.calls)
+            or set(order) != set(fn.calls)):
+        raise ValueError("expected storage, registration and release in separate calls")
+    return [fn.calls[i] for i in order]
+
+
+def entry_count(fn, state: int) -> int:
+    """A counted loop clears a halfword and a word per eight-byte entry."""
+    if not getattr(fn, "loops", []):
+        return 0
+    loop, = fn.loops
+    if (loop.kind != "ctr" or loop.body != {loop.header} or loop.early or loop.region
+            or not loop.count or loop.count[0].kind != "K"):
+        raise ValueError("expected one counted entry loop")
+    count = loop.count[0].args[0]
+    var, = loop.carried.values()
+    step = loop.update[var]
+    if (count < 2 or loop.init[var].kind != "G" or loop.init[var].args != (state,)
+            or step.kind != "OP" or step.args[0] != "+"
+            or step.args[1].kind != "V" or step.args[1].args != (var,)
+            or step.args[2].kind != "K" or step.args[2].args != (8,)):
+        raise ValueError("wrong entry base, count or stride")
+    stores = fn.events[loop.header]
+    if len(stores) != 2 or any(e[0] != "store" for e in stores):
+        raise ValueError("expected two entry stores")
+    if {(e[1], e[3]) for e in stores} != {("unsigned int", 4), ("unsigned short", 0)}:
+        raise ValueError("unexpected entry fields")
+    for _, _, pointer, _, value in stores:
+        if (pointer.kind != "Z" or pointer.args[0].kind != "V" or pointer.args[0].args != (var,)
+                or value.kind != "K" or value.args != (0,)):
+            raise ValueError("expected both fields cleared through the entry pointer")
+    return count
 
 
 def offset(node) -> tuple[int, int]:
@@ -122,52 +198,101 @@ def offset(node) -> tuple[int, int]:
         return node.args[0], 0
     if lift.global_offset(node):
         return node.args[0].args[0], node.args[1]
+    if (node is not None and node.kind == "OP" and node.args[0] == "+"
+            and lift.global_offset(node.args[1]) and node.args[2].kind == "K"):
+        # addis forms a shared base. The low addi displacement is signed.
+        base, high = offset(node.args[1])
+        low = node.args[2].args[0]
+        if high % 65536 == 0 and -32768 <= low < 32768:
+            return base, high + low
     raise ValueError("expected an address in the static object")
 
 
-def registration(fn, paths, target, destroy: int) -> Registration:
-    setup, register, release = guarded_calls(fn, paths)
-    calls = (setup, register, release)
+def storage_call(call, state: int, elf) -> Setup:
+    args = call["snap"]
+    owner, first = offset(args[0])
+    other, buffer = offset(args[1])
+    capacity = args[2]
+    if (state != owner or state != other or first == buffer or min(first, buffer) < 0
+            or capacity is None or capacity.kind != "K" or not 0 < capacity.args[0] <= 0x7fffffff):
+        raise ValueError("invalid storage arguments")
+    fields = call["target"], first, buffer, capacity.args[0]
+    extra, flag = args.get(3), args.get(4)
+    if extra is None:
+        return Setup(*fields, 3)
+    if extra.kind == "K" and extra.args == (0,):
+        return Setup(*fields, 4)
+    if extra.kind == "G" and flag and flag.kind == "K" and flag.args == (1,):
+        address = extra.args[0]
+        label = lift_bodies.literal(elf, address)
+        if label and label.isalnum() and len(label) <= 32:
+            return Setup(*fields, 5, label, address)
+    raise ValueError("unrecognised extra arguments to a storage call")
+
+
+def registration(fn, paths, target, destroy: int, padding: int = 4) -> Registration:
+    calls = guarded_calls(fn, paths)
     if any(c["tail"] or c["target"] is None for c in calls):
         raise ValueError("expected direct calls")
-    state, first = offset(setup["snap"][0])
-    other, buffer = offset(setup["snap"][1])
-    owner, handle = offset(register["snap"][0])
-    if (state != owner or state != other or offset(release["snap"][0]) != (state, handle)
-            or min(first, buffer, handle) < 0 or len({first, buffer, handle}) != 3):
-        raise ValueError("inconsistent object or registration handle")
-    capacity = setup["snap"][2]
+    *earlier, setup, register, release = calls
+    state, handle = offset(register["snap"][0])
+    if handle < 0 or offset(release["snap"][0]) != (state, handle):
+        raise ValueError("inconsistent registration handle")
+    final = storage_call(setup, state, target.elf)
+    preceding = tuple(storage_call(c, state, target.elf) for c in earlier)
+    storage = preceding + (final,)
+    prototypes = {(s.callee, s.arity) for s in storage}
+    if final.arity != 3 or len(prototypes) != len({s.callee for s in storage}):
+        raise ValueError("inconsistent storage prototypes")
     image, size, zero = (register["snap"][i] for i in (1, 2, 3))
-    if (any(n is None for n in (capacity, image, size, zero))
-            or capacity.kind != "K" or not 0 < capacity.args[0] <= 0x7fffffff
+    if (any(n is None for n in (image, size, zero))
             or image.kind != "G" or size.kind != "G" or zero.kind != "K" or zero.args != (0,)):
         raise ValueError("unexpected registration arguments")
     image, size = image.args[0], size.args[0]
-    if target.elf.segment_for(size) is not None or not valid_image(target.elf, image, size):
+    if not valid_image(target.elf, image, size):
         raise ValueError("invalid job header or byte count")
+    if target.elf.segment_for(size) is not None:
+        # A large count can also be a valid PPU address. Require independent
+        # size evidence in the header and at the next aligned job.
+        following = (image + size + 127) & ~127
+        if (target.entry(image + 20) != size + 32
+                or target.entry(following + 32) != 0xc0dec0de):
+            raise ValueError("ambiguous size symbol")
+    entries = entry_count(fn, state)
+    if entries and (not preceding or entries * 8 != storage[0].first or handle % 4
+                    or any(s.buffer + s.capacity > handle or s.first >= handle
+                           or min(s.buffer, s.first) < entries * 8 for s in storage)):
+        raise ValueError("entry array and storage bounds disagree")
     ph = target.elf.segment_for(state)
-    if (ph is None or not (ph.flags & 2)
-            or state + max(first, buffer, handle) >= ph.vaddr + ph.memsz):
-        raise ValueError("state outside writable data")
-    if (len(fn.slots) != 3 or len({state, image, size}) != 3
-            or {target.entry(s) for s in fn.slots} != {state, image, size}):
-        raise ValueError("expected three distinct TOC entries")
+    if (ph is None or not (ph.flags & 2) or state + handle + 8 > ph.vaddr + ph.memsz
+            or any(state + max(s.first + 20, s.buffer + s.capacity) > ph.vaddr + ph.memsz
+                   or handle in (s.first, s.buffer) for s in storage)):
+        raise ValueError("state outside writable data or overlapping the handle")
+    values = {state, image, size} | {s.label_address for s in preceding if s.label}
+    if (len({state, image, size}) != 3 or len(fn.slots) != len(values)
+            or {target.entry(s) for s in fn.slots} != values):
+        raise ValueError("inconsistent TOC entries")
     return Registration(fn.address, destroy, fn.base, tuple(sorted(fn.slots)),
-                        tuple(c["target"] for c in calls), state, (first, buffer, handle),
-                        capacity.args[0], image, size)
+                        (final.callee, register["target"], release["target"]), state,
+                        (final.first, final.buffer, handle), final.capacity, image, size,
+                        preceding, entries, padding)
+
 
 def source(job: Registration, resolved: tuple[int, ...]) -> str:
-    """The static object manages the lifetime of separately placed storage."""
+    """Write the storage, registration and release in their observed order."""
     a, d = job.routine, job.destroy
     init = d + objects.CALLER_SIZE
-    name = f"registration_{a:X}"
+    name = f"g_{job.state:08X}" if job.storage_size else f"registration_{a:X}"
     kind = f"JobRegistration_{a:X}"
     state = f"g_{job.state:08X}"
     image = f"job_{job.image:08X}"
     size = image + "_size"
     setup, register, release = [f"sub_{x:X}" for x in job.callees]
     first, buffer, handle = [f"base + {x:#x}" if x else "base" for x in job.offsets]
-    slots = ", ".join(f"0x{x:08X}" for x in job.slots)
+    slots = body_text.slot_list(job.slots, len(" * Slots    : "))
+    slots[-1] += " (disc)"
+    location = (f" * BSS      : `{state}`, at 0x{job.state:08X} (disc), {job.storage_size} bytes"
+                if job.storage_size else f" * Global   : `{state}`, at 0x{job.state:08X} (disc)")
     lines = [
         "/*",
         " * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)",
@@ -184,12 +309,12 @@ def source(job: Registration, resolved: tuple[int, ...]) -> str:
         " * Flags    : -O2 -falign-functions=4 -frename-registers",
         " *            -fno-exceptions -ffunction-sections",
         f" * TOC      : 0x{job.toc:08X} (disc)",
-        f" * Slots    : {slots} (disc)",
-        f" * Global   : `{state}`, at 0x{job.state:08X} (disc)",
+        " * Slots    : " + slots[0], *slots[1:], location,
         f" * Global   : `{image}`, at 0x{job.image:08X} (disc)",
         f" * Global   : `{size}`, at 0x{job.size:08X} (disc)",
     ]
-    for callee, dest in zip(job.callees, resolved):
+    other = tuple(s.callee for s in job.preceding)
+    for callee, dest in dict(zip(job.callees + other, resolved)).items():
         via = f", to 0x{dest:X}" if dest != callee else ""
         lines.append(f" * Callee   : `sub_{callee:X}`, at 0x{callee:08X} (disc){via}")
     for sym, lo, hi in ((objects.ROUTINE, a, d), ("_GLOBAL__D_" + name, d, init),
@@ -200,45 +325,80 @@ def source(job: Registration, resolved: tuple[int, ...]) -> str:
         " *",
         " * The image header places the SPU entry within the stored bytes.",
         f" * A linker symbol models the third argument, a size of {job.size} bytes.",
-        " * Its value is passed as a count and never dereferenced. The first",
-        " * section includes four bytes of assembler alignment after the return.",
+        " * Its value is passed as a count and never dereferenced.",
+    ]
+    if job.padding:
+        lines.append(" * The first section includes four bytes of alignment after the return.")
+    if job.member_handle:
+        lines += [
+            " * The handle receives two words. The queue begins eight bytes later.",
+            " * A single-element array with an empty constructor reproduces the",
+            " * order of the priority test and the capacity load. A scalar changes",
+            " * that order. The array form is a hypothesis about the source.",
+        ]
+    if job.entries:
+        lines += [
+            f" * The loop clears {job.entries} entries at a stride of eight bytes,",
+            " * a halfword at offset zero and a word at offset four.",
+        ]
+    if job.storage_size:
+        lines.append(" * Only the observed prefix of the zero-filled state is modelled.")
+    lines += [
         " *",
-        " * Verify all three linked sections and the three TOC entries together.",
+        " * Verify the three linked sections together with their TOC entries.",
         f" *     python tools/verify_bodies.py --disc-only unit_{a:X}.cpp",
         " * Move the size symbol or the registration call as negative controls.",
         " */",
     ]
-    return "\n".join(lines) + f"""
 
-typedef unsigned long long Address;
+    def address(value):
+        return f"base + {value:#x}" if value else "base"
 
-extern "C" {{
-    extern char {state}[];
-    extern char {image}[];
-    extern char {size}[];
-    void {setup}(Address, Address, int);
-    void {register}(Address, char *, unsigned int, int);
-    void {release}(Address);
-}}
+    declarations, calls = [], []
+    for s in job.preceding:
+        args = [address(s.first), address(s.buffer), f"{s.capacity:#x}"]
+        signature = "Address, Address, int"
+        if s.arity == 4:
+            signature += ", int"
+            args.append("0")
+        elif s.arity == 5:
+            signature += ", const char *, int"
+            args += [lift_bodies.c_string(s.label), "1"]
+        declarations.append(f"    void sub_{s.callee:X}({signature});")
+        calls.append(f"        sub_{s.callee:X}(" + ", ".join(args) + ");")
+    declarations += [f"    void {setup}(Address, Address, int);",
+                     f"    void {register}(Address, char *, unsigned int, int);",
+                     f"    void {release}(Address);"]
+    lines += ["", "typedef unsigned long long Address;", "", 'extern "C" {']
+    if not job.storage_size:
+        lines.append(f"    extern char {state}[];")
+    lines += [f"    extern char {image}[];", f"    extern char {size}[];",
+              *dict.fromkeys(declarations), "}", ""]
 
-struct {kind} {{
-    {kind}()
-    {{
-        const Address base = (unsigned int){state};
-        {setup}({first}, {buffer}, {job.capacity:#x});
-        {register}({handle}, {image},
-                   (unsigned int){size}, 0);
-    }}
-
-    ~{kind}()
-    {{
-        const Address base = (unsigned int){state};
-        {release}({handle});
-    }}
-}};
-
-{kind} {name};
-"""
+    fields = []
+    base = ["        const Address base = (unsigned int)%s;" % ("this" if job.entries else state)]
+    if job.member_handle:
+        queue, storage, at = job.offsets
+        lines += ["struct JobHandle {", "    unsigned int image;", "    unsigned int size;",
+                  "", "    JobHandle() {}", "};", ""]
+        fields = [f"    char prefix[{at}];", "    JobHandle handle[1];", "    char queue[20];"]
+        if storage > queue + 20:
+            fields.append(f"    char padding[{storage - queue - 20}];")
+        fields += [f"    char buffer[{job.capacity}];", ""]
+        first, buffer, handle = "(Address)queue", "(Address)buffer", "(Address)&handle[0]"
+        base = []
+    elif job.entries:
+        lines += ["struct Entry {", "    unsigned short half;", "    unsigned int word;",
+                  "", "    Entry() : half(0), word(0) {}", "};", ""]
+        fields = [f"    Entry entries[{job.entries}];",
+                  f"    char storage[{job.storage_size - 8 * job.entries}];", ""]
+    lines += [f"struct {kind} {{", *fields, f"    {kind}()", "    {", *base, *calls,
+              f"        {setup}({first}, {buffer}, {job.capacity:#x});",
+              f"        {register}({handle}, {image},",
+              f"                   (unsigned int){size}, 0);", "    }", "",
+              f"    ~{kind}()", "    {", *base, f"        {release}({handle});",
+              "    }", "};", "", f"{kind} {name};", ""]
+    return "\n".join(lines)
 
 
 def controls(job: Registration, resolved: tuple[int, ...]) -> dict[str, str]:
@@ -261,6 +421,25 @@ def controls(job: Registration, resolved: tuple[int, ...]) -> dict[str, str]:
     }
     files = {key: source(value, resolved) for key, value in variants.items()}
     files["rename"] = source(job, resolved).replace(" -frename-registers", "")
+    if job.storage_size:
+        text = source(job, resolved)
+        files["extent"] = text.replace(f"(disc), {job.storage_size} bytes",
+                                       f"(disc), {job.storage_size + 4} bytes")
+    if job.member_handle:
+        files["scalar"] = source(job, resolved).replace("handle[1];", "handle;").replace(
+            "&handle[0]", "&handle")
+    if job.entries:
+        # Keep the first field immediately after the array. A gap here
+        # changes the extent and the linker can fail before comparison.
+        first = replace(job.preceding[0], first=(job.entries - 1) * 8)
+        shorter = replace(job, entries=job.entries - 1,
+                          preceding=(first,) + job.preceding[1:])
+        files["count"] = source(shorter, resolved)
+        files["field"] = source(job, resolved).replace("half(0)", "half(1)")
+    if job.preceding:
+        before = job.preceding[0]
+        changed = replace(before, capacity=before.capacity + 1)
+        files["capacity"] = source(replace(job, preceding=(changed,) + job.preceding[1:]), resolved)
     return files
 
 
@@ -276,10 +455,11 @@ def main(argv=None) -> int:
         parser.error("give the compiler root (--cell) and a new work directory")
     elf = PpuElf(Path(args.disc).read_bytes())
     target = lift.Target(elf)
-    spans = []
+    spans, ends = [], {}
     for a in sorted(set(args.address)):
         try:
             spans.append((a, span(target, a)))
+            ends[a] = min(x for x in target.bases if x > a)
         except (KeyError, ValueError, ElfError) as exc:
             print(f"0x{a:X}: no static pair ({exc})")
     if not spans:
@@ -293,14 +473,15 @@ def main(argv=None) -> int:
             if len(rows) * 4 != length:
                 raise ValueError("incomplete listing")
             fn = branch.Function(rows, a, target)
-            if fn.loops:
-                raise ValueError("unexpected loop")
-            paths = branch.paths(fn.blocks, rows, a)
-            job = registration(fn, paths, target, a + length + 4)
+            # Function collapses each loop to one synthetic row.
+            outer = rows + [(0, t) for t in fn.row_text[len(rows):]]
+            paths = branch.paths(fn.blocks, outer, a)
+            job = registration(fn, paths, target, ends[a], ends[a] - a - length)
         except (branch.Unknown, IndexError, KeyError, ValueError, ElfError) as exc:
             print(f"0x{a:X}: set aside ({exc})")
             continue
-        resolved = tuple(ppu_arity.resolve(elf, x) for x in job.callees)
+        targets = job.callees + tuple(s.callee for s in job.preceding)
+        resolved = tuple(ppu_arity.resolve(elf, x) for x in targets)
         text = source(job, resolved)
         files = {"drafts": text}
         for label, control in controls(job, resolved).items():

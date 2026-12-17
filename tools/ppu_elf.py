@@ -36,6 +36,7 @@ SHF_WRITE = 0x1
 SHF_ALLOC = 0x2
 SHF_EXECINSTR = 0x4
 
+STT_OBJECT = 1
 STT_FUNC = 2
 
 # SCE-specific program-header flag bits.

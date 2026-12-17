@@ -22,6 +22,44 @@ import lift_bodies  # noqa: E402
 import ppu_branch  # noqa: E402
 
 BLR = 0x4E800020
+
+
+class SignedScale(unittest.TestCase):
+    def setUp(self):
+        self.source = """struct {fn}_s0 {
+    int f_0;
+    float f_4;
+};
+extern struct {fn}_s0 g_00002000[];
+
+float {fn}(float f0)
+{
+    if (g_00002000->f_0 != 0) {
+        return ((-1.0f * (g_00002000->f_4 + 0.5f)) * f0);
+    } else {
+        return ((1.0f * (g_00002000->f_4 + 0.5f)) * f0);
+    }
+}
+"""
+
+    def test_only_the_sign_varies(self):
+        text = ppu_branch.signed_scale(self.source)
+        self.assertIn("float scale = g_00002000->f_4;", text)
+        self.assertIn("g_00002000->f_0 != 0 ? -1.0f : 1.0f;", text)
+        self.assertIn("return ((direction * (scale + 0.5f)) * f0);", text)
+        reversed_sign = self.source.replace("-1.0f", "1.0f", 1).replace(
+            "else {\n        return ((1.0f", "else {\n        return ((-1.0f")
+        self.assertIn("? 1.0f : -1.0f;", ppu_branch.signed_scale(reversed_sign))
+
+    def test_no_factoring_of_different_expressions_or_effects(self):
+        for change in (self.source.replace("0.5f", "0.25f", 1),
+                       self.source.replace("float f_4;", "int f_4;"),
+                       self.source.replace("        return", "        f0++;\n        return", 1),
+                       self.source.replace("->f_4", "->f_8", 1),
+                       self.source.replace("-1.0f", "1.0f")):
+            self.assertIsNone(ppu_branch.signed_scale(change))
+
+
 ADDRESS = 0x10000
 CR7_EQ = 4 * 7 + 2
 CR6_EQ = 4 * 6 + 2

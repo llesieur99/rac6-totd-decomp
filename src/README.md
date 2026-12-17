@@ -7738,8 +7738,22 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_5BDAE0.cpp`](text/unit_5BDAE0.cpp) | static SPU job registration and its two callers (C++) | `0x5BDAE0`, `0x5BDB98`, `0x5BDBA8` | - | 216 | **byte-exact on the disc** |
 | [`text/unit_5C98F0.cpp`](text/unit_5C98F0.cpp) | static SPU job registration and its two callers (C++) | `0x5C98F0`, `0x5C99A8`, `0x5C99B8` | - | 216 | **byte-exact on the disc** |
 | [`text/unit_5CDC70.cpp`](text/unit_5CDC70.cpp) | static SPU job registration and its two callers (C++) | `0x5CDC70`, `0x5CDD28`, `0x5CDD38` | - | 216 | **byte-exact on the disc** |
+| [`text/unit_5CB898.cpp`](text/unit_5CB898.cpp) | static SPU registration and its two callers (C++) | `0x5CB898`, `0x5CB950`, `0x5CB960` | - | 216 | **byte-exact on the disc** |
+| [`text/unit_595308.cpp`](text/unit_595308.cpp) | static SPU registration and its two callers (C++) | `0x595308`, `0x5953D8`, `0x5953E8` | - | 240 | **byte-exact on the disc** |
+| [`text/unit_6076B8.cpp`](text/unit_6076B8.cpp) | static SPU registration and its two callers (C++) | `0x6076B8`, `0x607788`, `0x607798` | - | 240 | **byte-exact on the disc** |
+| [`text/unit_608AB8.cpp`](text/unit_608AB8.cpp) | static SPU registration and its two callers (C++) | `0x608AB8`, `0x608B88`, `0x608B98` | - | 240 | **byte-exact on the disc** |
+| [`text/unit_5BC838.cpp`](text/unit_5BC838.cpp) | static SPU registration and its two callers (C++) | `0x5BC838`, `0x5BC8F8`, `0x5BC908` | - | 224 | **byte-exact on the disc** |
+| [`text/unit_5CFC58.cpp`](text/unit_5CFC58.cpp) | static SPU registration and its two callers (C++) | `0x5CFC58`, `0x5CFD38`, `0x5CFD48` | - | 256 | **byte-exact on the disc** |
+| [`text/unit_5C1E80.cpp`](text/unit_5C1E80.cpp) | static SPU registration and its two callers (C++) | `0x5C1E80`, `0x5C1F88`, `0x5C1F98` | - | 296 | **byte-exact on the disc** |
+| [`text/unit_5EF558.cpp`](text/unit_5EF558.cpp) | static SPU registration and its two callers (C++) | `0x5EF558`, `0x5EF640`, `0x5EF650` | - | 264 | **byte-exact on the disc** |
+| [`text/unit_5FB1E8.cpp`](text/unit_5FB1E8.cpp) | static SPU registration and its two callers (C++) | `0x5FB1E8`, `0x5FB2D0`, `0x5FB2E0` | - | 264 | **byte-exact on the disc** |
+| [`text/unit_51F6F0.cpp`](text/unit_51F6F0.cpp) | two SPU registrations and their callers (C++) | `0x51F6F0`, `0x51F808`, `0x51F818` | - | 312 | **byte-exact on the disc** |
+| [`text/sub_5AAEA0.c`](text/sub_5AAEA0.c) | the parameter block of a raw SPU image | `0x5AAEA0` | - | 100 | **byte-exact on the disc** |
+| [`text/sub_5AB198.c`](text/sub_5AB198.c) | set up a raw SPU instance | `0x5AB198` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_6D4D8.c`](text/sub_6D4D8.c) | follow-camera yaw rate | `0x6D4D8` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_6D548.c`](text/sub_6D548.c) | follow-camera pitch target | `0x6D548` | - | 200 | **byte-exact on the disc** |
 
-**9,391 byte-exact bodies on the disc, the target; 772 of them matched in
+**9,425 byte-exact bodies on the disc, the target; 772 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

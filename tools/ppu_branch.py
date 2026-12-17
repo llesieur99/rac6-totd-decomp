@@ -2865,6 +2865,10 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
             ([(k + "|booled", both)] if both else []) + \
             ([(k + "|failed", tail)] if tail else []) + \
             ([(k + "|terms", terms)] if terms else [])
+        if ret == "f1" and not calls and not fn.loops:
+            scale = signed_scale(code)
+            if scale:
+                forms.append((k + "|signed-scale", scale))
         if whole:
             # the words handed on whole are structures in each form
             forms = [(kk + "|worded", w) if w else (kk, cc)
@@ -2897,6 +2901,32 @@ def statements(lines: list[str], indent: int) -> list[list[str]]:
         else:
             out[-1].append(line)
     return out
+
+
+def signed_scale(code: str) -> str | None:
+    """Two returns differ only in a factor of +1 or -1. Read the common
+    float field once and select the factor before multiplying. Separate
+    constant expressions can lose the multiply to constant folding."""
+    if "-1.0f * " not in code or "\nfloat {fn}(" not in code:
+        return None
+    head, sep, body = code.partition("\n{\n")
+    lines = body.splitlines()
+    if (not sep or len(lines) != 6 or lines[2] != "    } else {"
+            or lines[4:] != ["    }", "}"]):
+        return None
+    guard = re.fullmatch(r"    if \(((g_[0-9A-F]{8})->f_[0-9a-f]+ [!=]= 0)\) \{", lines[0])
+    if not guard:
+        return None
+    match = re.match(r"        return \(\((-?1\.0f) \* \((" + guard[2] + r"->f_[0-9a-f]+) \+ ", lines[1])
+    if not match or f"float {match[2].split('->')[1]};" not in head:
+        return None
+    other = "1.0f" if match[1] == "-1.0f" else "-1.0f"
+    if lines[3] != lines[1].replace(match[1], other, 1):
+        return None
+    result = lines[1][4:].replace(match[1], "direction", 1).replace(match[2], "scale", 1)
+    return (head + sep + f"    float scale = {match[2]};\n"
+            f"    float direction = {guard[1]} ? {match[1]} : {other};\n"
+            f"{result}\n}}\n")
 
 
 def hoisted(code: str) -> str | None:
