@@ -865,6 +865,22 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
                "; ".join(kinds)))
 
 
+# the second compiler of the retail build (docs/COMPILER.md)
+SECOND = "4.0.2"
+
+
+def compiler_lines(version: str | None = None) -> list[str]:
+    """The header's `Compiler` line, for one of the two compilers of the
+    retail build; the main one by default."""
+    if version == SECOND:
+        return [" * Compiler : SCEI PPC GCC 4.0.2 (CELL 4.1.28, $Rev: 1757 $),",
+                " *            target ppu-lv2 - the published sources of the SDK 1.8.0",
+                " *            generation"]
+    return [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
+            " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
+            " *            generation"]
+
+
 def file_toc_text(m: dict, insn: str, ctx: Context) -> str:
     """The section on the TOC of a function that reads its file's own TOC
     (-mminimal-toc); `insn` is the instruction that reads the pointer."""
@@ -983,10 +999,7 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     if m.get("file_toc") is not None:
         lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)"
                      % m["file_toc"])
-    lines += [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
-              " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
-              " *            generation",
-              " * Flags    : " + m["flags"]]
+    lines += compiler_lines(m.get("compiler")) + [" * Flags    : " + m["flags"]]
     res = "**byte-exact on the disc**, the target.  The %d bytes at 0x%08X are reproduced" % (
         size, a)
     if n_slots and apart(m):
@@ -1031,6 +1044,10 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                  "family and linked at the measured address, with its TOC %s at the slot and "
                  "the TOC base at the disc's; the code is compared with the disc's bytes, and "
                  "so %s:" % (entries, "is the entry" if n_slots == 1 else "are the entries"))
+    if m.get("compiler") == SECOND:
+        second = "GCC %s, the second compiler of the retail build," % SECOND
+        intro = intro.replace("the compiler that produced the retail build's family,", second)
+        intro = intro.replace("the compiler that produced the retail build's family", second)
     if n_slots and apart(m):
         intro = intro.replace("its TOC entries at the slot", "its TOC entries at their slots")
     lines.append(" * " + para(intro))
@@ -1154,6 +1171,10 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                                     if "?" in m["code"] else "a square root in line, "
                                     "with no call for the cases it cannot compute"))
     hyp += arity_text(m, lifted, ctx)
+    if m.get("compiler") == SECOND:
+        hyp.append("The compiler.  Only GCC %s, the compiler of the SDK's previous generation, "
+                   "gives these bytes: the same source compiled with GCC 4.1.1, the one of the "
+                   "game's own files, fails (docs/COMPILER.md, the second compiler)." % SECOND)
     if m["flags"].startswith("-O1"):
         hyp.append("The level.  Only `-O1` gives these bytes: the same source at `-O2` "
                    "fails (docs/COMPILER.md, the optimisation level is a property of the "

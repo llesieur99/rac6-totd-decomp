@@ -40,6 +40,16 @@ class PinTest(unittest.TestCase):
         self.assertIn("gcc/gcc/version.c", build.SOURCE_HASHES)
 
 
+    def test_the_second_compiler_is_pinned_the_same_way(self):
+        self.assertRegex(build.PINNED_402["commit"], r"^[0-9a-f]{40}$")
+        self.assertNotEqual(build.PINNED_402["commit"], build.PINNED["commit"])
+        self.assertEqual(set(build.SOURCE_HASHES_402), set(build.SOURCE_HASHES))
+        for name, digest in build.SOURCE_HASHES_402.items():
+            self.assertRegex(digest, r"^[0-9a-f]{64}$", name)
+            # its assembler and its linker are the first one's
+            self.assertEqual(digest == build.SOURCE_HASHES[name], name.startswith("binutils/"))
+
+
 class FetchTest(unittest.TestCase):
     def test_the_line_endings_are_kept_before_the_checkout(self):
         commands = build.fetch_commands("src")
@@ -53,6 +63,11 @@ class FetchTest(unittest.TestCase):
         fetch = [c for c in build.fetch_commands("src") if "fetch" in c][0]
         self.assertIn(build.PINNED["commit"], fetch)
         self.assertNotIn(build.PINNED["branch"], fetch)
+
+
+    def test_the_commit_of_the_second_compiler(self):
+        fetch = [c for c in build.fetch_commands("src", build.PINNED_402) if "fetch" in c][0]
+        self.assertIn(build.PINNED_402["commit"], fetch)
 
 
 class CheckSourcesTest(unittest.TestCase):
@@ -110,6 +125,12 @@ class DockerTest(unittest.TestCase):
         self.assertFalse(any(":/patches/" in m for m in
                              build.docker_run_command("image", "src", "out")))
 
+    def test_the_second_compiler_takes_the_first_ones_assembler(self):
+        command = build.docker_run_command("image", "src", "out", base="cell")
+        self.assertTrue(any(w.endswith(":/base:ro") for w in command))
+        self.assertFalse(any(w.endswith(":/base:ro")
+                             for w in build.docker_run_command("image", "src", "out")))
+
     def test_the_published_patch_has_unix_line_endings(self):
         folder = os.path.join(build.HERE, "patches")
         for name in os.listdir(folder):
@@ -145,6 +166,11 @@ class StampTest(unittest.TestCase):
     def test_another_revision(self):
         self.assertFalse(build.stamp_ok("ppu-lv2-gcc (GCC) 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1826 $)"))
 
+    def test_the_second_compiler(self):
+        said = "ppu-lv2-gcc (GCC) 4.0.2 (CELL 4.1.28, $Rev: 1757 $)\n"
+        self.assertTrue(build.stamp_ok(said, build.STAMP_402))
+        self.assertFalse(build.stamp_ok(said))
+
     def test_nothing(self):
         self.assertFalse(build.stamp_ok(""))
 
@@ -154,6 +180,13 @@ class MainTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             with mock.patch("sys.stderr"):
                 self.assertEqual(build.main(["--check-only", "--source", root]), 2)
+
+    def test_the_second_compiler_needs_the_first(self):
+        with tempfile.TemporaryDirectory() as root, mock.patch("sys.stderr"), \
+                mock.patch.object(build, "run") as run:
+            self.assertEqual(build.main(["--compiler", "4.0.2", "--source", root,
+                                         "--base", os.path.join(root, "none")]), 2)
+            run.assert_not_called()
 
 
 if __name__ == "__main__":

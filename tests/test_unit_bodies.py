@@ -46,6 +46,35 @@ class Groups(unittest.TestCase):
         self.assertEqual(ub.groups({1: [2], 3: [2], 5: [6]}), [[1, 2, 3], [5, 6]])
 
 
+class Compiler(unittest.TestCase):
+    """A file with a function only the second compiler writes is its own."""
+
+    def members(self, *compilers):
+        out = []
+        for k, compiler in enumerate(compilers):
+            a = 0x1000 + 4 * k
+            out.append(ub.Member(a, "sub_%X" % a, "void sub_%X(void)\n{\n}\n" % a, 4, "-O2",
+                                 None, [], [], []))
+            out[-1].compiler = compiler
+        return out
+
+    def test_the_second_compiler_is_the_files_when_a_function_needs_it(self):
+        self.assertEqual(ub.file_compiler(self.members("4.1.1", "4.1.1")), "4.1.1")
+        self.assertEqual(ub.file_compiler(self.members("4.1.1", "4.0.2")), "4.0.2")
+
+    def test_the_draft_names_it(self):
+        self.assertNotIn("Compiler", ub.draft_text(self.members("4.1.1", "4.1.1"), "-O2"))
+        text = ub.draft_text(self.members("4.1.1", "4.0.2"), "-O2")
+        self.assertIn(" * Compiler : SCEI PPC GCC 4.0.2 (", text)
+        self.assertEqual({c.compiler for c in ub.vb.parse_claims("a.c", text)}, {"4.0.2"})
+
+    def test_a_member_keeps_it_between_the_steps(self):
+        member = self.members("4.0.2")[0]
+        self.assertEqual(ub.Member.from_json(member.to_json()).compiler, "4.0.2")
+        old = {k: v for k, v in member.to_json().items() if k != "compiler"}
+        self.assertEqual(ub.Member.from_json(old).compiler, "4.1.1")
+
+
 class Compose(unittest.TestCase):
     ROUTINE = ("struct sub_2000_s0;\nstruct sub_2000_s0 {\n    char pad_0[0x10];\n};\n\n"
                "extern void sub_10D10(char *);\n\n"

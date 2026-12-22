@@ -1207,7 +1207,17 @@
 > ([ABI.md](ABI.md)).  36 files claim a function with the routines of
 > its own file it calls: they hold 81 functions, 31 of which were
 > claimed alone.  **310 bodies are promoted**, on the disc only.
-> The project has **10,844 byte-exact bodies** on the disc, 780 of them
+>
+> **A second compiler** (22 December 2026).  The code from `0x6D8F50` to
+> `0x7DE27C` was compiled with GCC 4.0.2, whose sources are published:
+> the way it tests a pointer it has loaded says so, in that range and
+> nowhere else ([COMPILER.md](COMPILER.md#the-second-compiler)).  The
+> recipe rebuilds it, the header of a file names the compiler that writes
+> it, and the gate compiles the file with that one.  Of 241 bodies the
+> lifter wrote with it, 237 pass the gate, and 2 when the same files are
+> given to GCC 4.1.1.  **270 bodies are promoted**, on the disc only;
+> 268 are claimed for GCC 4.0.2.
+> The project has **11,114 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

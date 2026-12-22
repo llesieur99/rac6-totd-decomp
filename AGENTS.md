@@ -73,7 +73,11 @@ the tracked text, the words that name such batches.
 * The PPU is a big-endian PowerPC. The compiler is Sony's PPC GCC 4.1.1
   of the **SDK 1.9.0 generation** (`CELL 4.1.2.7, RTTI`), and it is
   **buildable from published sources** - the project's first byte-exact
-  body was produced with it, and `tools/compiler/` is the recipe.  A
+  body was produced with it, and `tools/compiler/` is the recipe.  One
+  range of the code comes from the generation before, GCC 4.0.2, rebuilt
+  by the same recipe (`docs/COMPILER.md`, "The second compiler"): a file
+  names the compiler that writes it, and one GCC 4.1.1 writes too stays
+  4.1.1's.  A
   patched compiler is built apart and is not the one the accepted bodies
   are proved with (rule 3).
 * The target is the retail **disc** (`BCUS98127` v02.00); the package

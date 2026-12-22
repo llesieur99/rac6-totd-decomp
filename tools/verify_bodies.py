@@ -22,15 +22,18 @@ command line, or by the environment.
 
     python tools/verify_bodies.py --cell <the compiler's root> \\
         [--disc work/disc/EBOOT.elf] [--package work/eboot/EBOOT.elf] \\
-        [--docker <image>] [--jobs 4] [--keep work/gate] [--tsv <file>] \\
-        [sub_7049B4.c ...]
+        [--cell-402 <the second compiler's root>] [--docker <image>] \\
+        [--jobs 4] [--keep work/gate] [--tsv <file>] [sub_7049B4.c ...]
 
 `--cell` is the directory that holds host-linux/ppu/bin/ppu-lv2-gcc, the
 build of the SDK's compiler (see docs/COMPILER.md).  The compiler is a
 Linux program: elsewhere, `--docker` names an image that can run it, and
-the directory is mounted in it at /usr/local/cell.  The environment
-variables RAC6_CELL, RAC6_DOCKER_IMAGE, RAC6_DISC_ELF and RAC6_PACKAGE_ELF
-stand for the options; the executables default to the places the proof
+the directory is mounted in it at /usr/local/cell.  A file is compiled
+with the compiler its header's `Compiler` line names: GCC 4.1.1, at
+`--cell`, or GCC 4.0.2, at `--cell-402` (docs/COMPILER.md, the second
+compiler).  The environment variables RAC6_CELL, RAC6_CELL_402,
+RAC6_DOCKER_IMAGE, RAC6_DISC_ELF and RAC6_PACKAGE_ELF stand for the
+options; the executables default to the places the proof
 commands of the headers name, under the repository's work/.
 
 With `--keep DIR`, the linked candidates are kept as DIR/<file>.disc.elf
@@ -93,6 +96,8 @@ class Claim:
     size: int
     flags: list[str]
     package: int | None = None
+    # the version of the compiler the header's Compiler line names
+    compiler: str = "4.1.1"
     # alias -> (disc address, package address or None); the callees and the
     # globals, both placed by the linker script
     callees: dict[str, tuple[int, int | None]] = field(default_factory=dict)
@@ -145,6 +150,12 @@ TOC_SLOTS = re.compile(r"^\s*\*\s*Slots\s*:\s*(" + HEX + r"(?:,\s*(?:\*\s+)?" + 
 FUNCTION = re.compile(r"^\s*\*\s*Function\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\), its descriptor at (" + HEX + r")", re.M)
 STRINGS = re.compile(r"^\s*\*\s*Strings\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
 FILE_TOC = re.compile(r"^\s*\*\s*File TOC\s*:\s*(" + HEX + r") \(disc\)(?: and (" + HEX + r") \(package\))?", re.M)
+COMPILER = re.compile(r"^\s*\*\s*Compiler\s*:\s*SCEI PPC GCC (\S+)", re.M)
+# the compilers of the retail build (docs/COMPILER.md), by version: the
+# option that names each one's root.  The second is claimed for a body the
+# first does not reproduce
+MAIN_COMPILER, SECOND_COMPILER = "4.1.1", "4.0.2"
+ROOTS = {MAIN_COMPILER: "--cell", SECOND_COMPILER: "--cell-402"}
 # a TOC displacement is a signed 16-bit offset from the base
 TOC_REACH = 0x8000
 FLAGS = re.compile(r"^\s*\*\s*Flags\s*:\s*(.+?)\s*$", re.M)
@@ -185,6 +196,12 @@ def parse_claim(name: str, text: str) -> Claim:
             break
         words += more.group(1).split()
     claim = Claim(name, disc, size, words)
+    named = COMPILER.search(head)
+    if named:
+        claim.compiler = named.group(1)
+        if claim.compiler not in ROOTS:
+            raise ClaimError("the gate has no GCC %s: it runs %s" % (claim.compiler,
+                                                                    " and ".join(ROOTS)))
     package = PACKAGE.search(head)
     if package:
         p_start, p_end = int(package.group(1), 16), int(package.group(2), 16)
@@ -760,8 +777,8 @@ def gate(claims: list[Claim]) -> list[dict]:
     """Compile the file of `claims` once, link it once per build, and
     compare each claimed function on each build it names.  A file claims
     one function, or several by symbol (`parse_claims`)."""
-    options = _WORKER["options"]
     first = claims[0]
+    options = dict(_WORKER["options"], cell=_WORKER["options"]["cells"][first.compiler])
     by_symbol = first.symbol is not None
     builds = [b for b in BUILDS
               if b in _WORKER["elf"] and any(c.address(b) is not None for c in claims)]
@@ -1046,6 +1063,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("files", nargs="*", help="files of src/text to run (default: all)")
     parser.add_argument("--cell", default=os.environ.get("RAC6_CELL"),
                         help="the compiler's root, holding %s (or RAC6_CELL)" % BIN)
+    parser.add_argument("--cell-402", default=os.environ.get("RAC6_CELL_402"),
+                        help="the second compiler's root (GCC 4.0.2), for the files that name it "
+                             "(or RAC6_CELL_402)")
     parser.add_argument("--docker", default=os.environ.get("RAC6_DOCKER_IMAGE"),
                         help="an image that runs the compiler (or RAC6_DOCKER_IMAGE)")
     parser.add_argument("--disc", default=os.environ.get("RAC6_DISC_ELF", DEFAULT_ELF["disc"]),
@@ -1077,6 +1097,13 @@ def main(argv: list[str] | None = None) -> int:
         names = [n for n in names if n in wanted]
 
     claims, problems = read_claims(args.src, names)
+    cells = {MAIN_COMPILER: args.cell, SECOND_COMPILER: args.cell_402}
+    for version, root in cells.items():
+        named = [c.file for c in claims if c.compiler == version]
+        if named and not root:
+            print("error: %s names GCC %s: give its root with %s" % (named[0], version,
+                                                                    ROOTS[version]), file=sys.stderr)
+            return 2
     whole = not args.files and os.path.abspath(args.src) == os.path.abspath(SRC)
     problems += check_table(claims, read_table(TABLE), complete=whole)
 
@@ -1101,7 +1128,7 @@ def main(argv: list[str] | None = None) -> int:
         print("error: %s" % exc, file=sys.stderr)
         return 2
 
-    options = {"cell": args.cell, "image": args.docker, "keep": args.keep, "elf": elf_paths,
+    options = {"cells": cells, "image": args.docker, "keep": args.keep, "elf": elf_paths,
                "src": args.src}
     results = []
     with ProcessPoolExecutor(max_workers=max(1, args.jobs), initializer=_init,

@@ -43,6 +43,7 @@ from typing import NamedTuple
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ppu_inline  # noqa: E402
+import ppu_second  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
 from ppu_modules import descriptor  # noqa: E402
 
@@ -250,6 +251,8 @@ class Target:
         self.positions: dict[int, set] = {}
         self.structs: dict[int, set] = {}
         self.returns_twice: set[int] = set()
+        # the compiler of the function's file; the second one has its forms
+        self.compiler = "4.1.1"
 
     def measure(self, listing: dict) -> None:
         """Measure the arity of each routine of the listing."""
@@ -3352,9 +3355,23 @@ def c_expr(n, ctx):
         a, b = (is_pointer(x, ctx) for x in n.args[1:3])
         return "(%s %s %s)" % (as_bytes(n.args[1], ctx), sym,
                                (as_word if b and (sym == "+") == a else as_bytes)(n.args[2], ctx))
+    if sym == "/" and unsigned_value(n.args[1], ctx):
+        # the code divides with the sign, whatever the type of the words
+        return "((int)%s / %s)" % (as_word(n.args[1], ctx), as_word(n.args[2], ctx))
     if sym in INTEGER_OPS and op == sym:
         return "(%s %s %s)" % (as_word(n.args[1], ctx), sym, as_word(n.args[2], ctx))
     return "(%s %s %s)" % (c_expr(n.args[1], ctx), sym, c_expr(n.args[2], ctx))
+
+
+def unsigned_value(n, ctx) -> bool:
+    """Whether the C text of an integer is an `unsigned int`: a word the
+    code loads without its sign, or a sum or a product of one."""
+    if n.kind == "L":
+        return load_type(n) == "unsigned int"
+    if n.kind == "P":
+        return ctx.roles.get(n.args[0]) == "unsigned int"
+    return n.kind == "OP" and n.args[0] in ("+", "-", "*", "<<") and any(
+        isinstance(a, Node) and unsigned_value(a, ctx) for a in n.args[1:3])
 
 
 def sel_text(n, ctx) -> str:
@@ -4454,7 +4471,10 @@ def lift_variants(rows: list, address: int,
         lifted = lift(rows, address, target)
     except (Unknown, KeyError, ValueError, IndexError):
         return None, []
-    return lifted, with_record_returns(variants(lifted))
+    found = with_record_returns(variants(lifted))
+    if getattr(target, "compiler", None) == ppu_second.COMPILER:
+        found = ppu_second.with_second(found, rows)
+    return lifted, found
 
 
 def callees(code: str) -> list[int]:

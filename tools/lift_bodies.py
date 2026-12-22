@@ -214,6 +214,7 @@ def cmd_lift(args: argparse.Namespace) -> int:
     elf = load_elf(args.disc)
     target = ppu_lift.Target(elf)
     target.returns_twice = set(args.returns_twice or ())
+    target.compiler = args.compiler
     if target.returns_twice and not args.branches:
         print("error: --returns-twice requires --branches", file=sys.stderr)
         return 2
@@ -329,6 +330,8 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
         matches["%X" % a] = {"key": key, "flags": flags, "code": code,
                              "toc": lifted.base, "slots": lifted.slots,
                              "padding": pads.get((a, key), 0)}
+        if args.compiler != vb.MAIN_COMPILER:
+            matches["%X" % a]["compiler"] = args.compiler
         if lifted.file_toc is not None:
             matches["%X" % a].update(file_toc=lifted.file_toc, file_slots=lifted.file_slots)
         if args.branches or args.fields or args.orders:
@@ -532,6 +535,8 @@ def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[s
         lines.append(" * Strings  : 0x%08X (disc)" % strings)
     if m.get("file_toc") is not None:
         lines.append(" * File TOC : 0x%08X (disc)" % m["file_toc"])
+    if m.get("compiler", vb.MAIN_COMPILER) != vb.MAIN_COMPILER:
+        lines += body_text.compiler_lines(m["compiler"])
     lines += [" * Flags    : " + m["flags"], " */", ""]
     return "\n".join(lines) + "\n" + code
 
@@ -701,7 +706,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                           file_slots=m.get("file_slots", []),
                           flags=m["flags"], key=m["key"], code=code, readonly=m.get("readonly"),
                           constants={"%X" % g: n for g, n in m.get("constants", {}).items()},
-                          branches=m.get("branches", False))
+                          branches=m.get("branches", False),
+                          compiler=m.get("compiler", vb.MAIN_COMPILER))
     with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
         json.dump(meta, handle, indent=1)
     print("%d drafts in %s; set aside: %s" % (len(meta), out, dict(why) or "none"))
@@ -893,13 +899,18 @@ def controls_of(text: str) -> dict[str, str]:
     if at_o2 != head:
         # the level is the file's: the same source at -O2 is refused
         out["level"] = at_o2 + sep + code
+    named = vb.COMPILER.search(head)
+    if named and named.group(1) != vb.MAIN_COMPILER:
+        # the second compiler is claimed for what the first does not write
+        out["compiler"] = head[:named.start(1)] + vb.MAIN_COMPILER + head[named.end(1):] \
+            + sep + code
     return out
 
 
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
     counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0,
-              "nosum": 0, "record": 0, "index": 0}
+              "nosum": 0, "record": 0, "index": 0, "compiler": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []
@@ -1015,6 +1026,9 @@ def main(argv: list[str] | None = None) -> int:
                       "their stores alone")
     lift.add_argument("--chunk", type=int, default=300, help="functions screened at once")
     lift.add_argument("--cell", default=os.environ.get("RAC6_CELL"))
+    lift.add_argument("--compiler", choices=tuple(vb.ROOTS), default=vb.MAIN_COMPILER,
+                      help="the version of the compiler --cell holds (docs/COMPILER.md, the "
+                      "second compiler)")
     lift.add_argument("--docker", default=os.environ.get("RAC6_DOCKER_IMAGE"))
     drafts = steps.add_parser("drafts", parents=[common], help="filter the matches, write drafts")
     drafts.add_argument("--pairs", help="the pairing of the two builds (package, disc, evidence)")

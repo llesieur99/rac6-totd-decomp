@@ -115,6 +115,49 @@ def toc_source(base=" * TOC      : 0x0088FF38 (disc), the module descriptor's",
     return "\n".join(lines) + "\nfloat sub_69888(void)\n{\n    return 75.5f;\n}\n"
 
 
+class CompilerTest(unittest.TestCase):
+    """The compiler a file names is the one that compiles it."""
+
+    FIRST = " * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),\n"
+    SECOND = " * Compiler : SCEI PPC GCC 4.0.2 (CELL 4.1.28, $Rev: 1757 $),\n"
+
+    def text(self, line):
+        return source(package=False, callee="disc-only").replace(" * Flags ", line + " * Flags ")
+
+    def test_the_version_is_read(self):
+        for line, version in (("", "4.1.1"), (self.FIRST, "4.1.1"), (self.SECOND, "4.0.2")):
+            with self.subTest(version=version, line=line):
+                self.assertEqual(vb.parse_claim("a.c", self.text(line)).compiler, version)
+
+    def test_a_compiler_the_gate_has_not_is_refused(self):
+        with self.assertRaisesRegex(vb.ClaimError, "GCC 3.4.6"):
+            vb.parse_claim("a.c", self.text(self.SECOND.replace("4.0.2", "3.4.6")))
+
+    def test_each_file_is_compiled_with_the_root_of_its_compiler(self):
+        for line, root in ((self.FIRST, "first"), (self.SECOND, "second")):
+            with self.subTest(root=root), tempfile.TemporaryDirectory() as tmp:
+                claim = vb.parse_claim("a.c", self.text(line))
+                options = {"cells": {"4.1.1": "first", "4.0.2": "second"}, "image": "an-image",
+                           "keep": None, "src": tmp}
+                failed = mock.Mock(returncode=1, stdout="", stderr="refused")
+                with mock.patch.dict(vb._WORKER, {"options": options, "elf": {"disc": None}}), \
+                        mock.patch.object(vb.subprocess, "run", return_value=failed) as run:
+                    vb.gate([claim])
+                self.assertTrue(any(root + ":" in w for w in run.call_args_list[0][0][0]))
+
+    def test_the_second_compiler_is_asked_for_only_by_a_file_that_names_it(self):
+        for line, message in ((self.SECOND, "--cell-402"), (self.FIRST, "executable is not at")):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as tmp:
+                with open(os.path.join(tmp, "a.c"), "w", encoding="utf-8") as f:
+                    f.write(self.text(line))
+                args = ["--src", tmp, "--cell", tmp, "--docker", "unused",
+                        "--disc", os.path.join(tmp, "missing"), "a.c"]
+                with mock.patch.dict(os.environ), contextlib.redirect_stderr(io.StringIO()) as err:
+                    os.environ.pop("RAC6_CELL_402", None)
+                    self.assertEqual(vb.main(args), 2)
+                self.assertIn(message, err.getvalue())
+
+
 class TocClaimTest(unittest.TestCase):
     def test_a_base_and_its_slot(self):
         claim = vb.parse_claim("sub_69888.c", toc_source())

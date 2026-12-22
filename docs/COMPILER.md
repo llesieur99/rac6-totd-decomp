@@ -15,7 +15,9 @@ object, in the `.comment` section:
 | 8 | `GCC: (GNU) 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1830 $)` |
 
 So the game was built with **Sony's PPC GCC 4.1.1**, from the **SDK 1.9.0
-generation** of the PlayStation 3 SDK, with RTTI on. The retail build
+generation** of the PlayStation 3 SDK, with RTTI on. One range of the
+code, about a megabyte, says otherwise: it was compiled with the older
+**GCC 4.0.2** - see [the second compiler](#the-second-compiler). The retail build
 mixes **two revisions of that compiler**: 24 objects were compiled with
 revision `1826` and 8 with revision `1830` - the studio's build server was
 updated in the middle of the project, and the two sets of objects were
@@ -364,6 +366,86 @@ that was matched is the same in all three.
 Which objects belong to which revision is a question the module
 descriptor can answer - the 1,748 link units it holds are the objects
 that were linked together - and it is the next step on the list.
+
+## The second compiler
+
+**The code from `0x6D8F50` to `0x7DE27C` was compiled with GCC 4.0.2**,
+the compiler of the SDK generation before, whose sources are published
+too: the branch `toolchain-src-1.8.0`, `4.0.2 (CELL 4.1.28, $Rev: 1757 $)`.
+
+### What differs
+
+A pointer is a 32-bit value in a 64-bit register, and the two compilers
+disagree on what they may assume of it.  4.1.1 tests a pointer it has just
+loaded as a word and clears the high half before it reads through it;
+4.0.2 knows the load cleared it, and tests the doubleword:
+
+| `if (p->next) use(p->next);` | the test | before the use |
+|---|---|---|
+| GCC 4.1.1 | `cmpwi` | `clrldi` |
+| GCC 4.0.2 | `cmpdi` | nothing |
+
+Over every function of the disc whose code tests a pointer it loaded:
+
+| Where | tested as a word | as a doubleword | both |
+|---|---|---|---|
+| `0x6D8FB0` - `0x7DE27C` | 13 | **224** | 7 |
+| everywhere else | **1,780** | 0 | 1 |
+
+One range, and nothing outside it: that is a set of objects linked
+together, not a choice of the source.  Other habits separate the two in
+the same place: 4.0.2 trusts the type of a call's result and of an
+argument it computed, where 4.1.1 extends them again (`extsw`,
+`clrldi`), and it orders the epilogue's `addi r1` and `mtlr` otherwise.
+
+The stamps do not show it: the `.comment` section holds 32 of them, all
+of 4.1.1, for an executable of 1,748 link units, so an object without a
+stamp is the rule and not the exception.
+
+### The proof
+
+| Bodies of the range | GCC 4.0.2 | GCC 4.1.1 |
+|---|---|---|
+| 241 bodies the lifter wrote, each a file | **237** | 2 |
+| 372 bodies accepted before with GCC 4.1.1, `0x6D0000` - `0x7DFFFF` | 354 | **372** |
+
+The first line is the evidence: the same source files, the same flags,
+only the compiler changes.  The second is the control on the bodies the
+project had: most are short, and both compilers write them alike; 18 are
+4.1.1's alone, so a file is claimed for the compiler that writes it, never
+for its address.  A body both compilers write stays claimed for 4.1.1.
+
+The other published 4.0.2, revision `1849` of the branch
+`toolchain-src-1.9.0-GCC402`, differs from `1757` in the diagnostics, the
+libraries and the constraints of inline assembly, none of which an
+accepted body uses.
+
+### In the header, the gate and the recipe
+
+A file compiled with it says so on its compiler's line, `SCEI PPC GCC
+4.0.2`, and the gate compiles it with the root given by `--cell-402`
+([GATES.md](GATES.md#the-second-compiler)).  `tools/compiler/build.py
+--compiler 4.0.2` rebuilds it, unpatched, from the pinned commit; two
+builds gave the same `cc1` and `cc1plus`, byte for byte.  Every body the
+lifter's chain claims for it has the control `compiler`: the same file,
+said to be 4.1.1's, which the gate must refuse.
+
+### In the lifter
+
+`lift_bodies.py lift --compiler 4.0.2` screens with it, and adds the
+forms the instructions ask for (`tools/ppu_second.py`):
+
+* `unsigned-result`: a callee that returns an `unsigned int`, where the
+  code extends the sign of its result;
+* `unsigned-argument`: an `unsigned int` argument, where the code passes
+  a value it computed without extending its sign;
+* `named-address`: the address of a table's element named before the
+  offset of the field, where the code adds the two apart - in one
+  expression, the compiler folds the offset into the table's address;
+* `table-end`: a loop that stops at its table's own end, where the code
+  compares the two addresses without their sign;
+* `volatile`: a `volatile` structure of the program, where the code reads
+  a field again, or copies a parameter it is about to store there.
 
 ## The link register
 

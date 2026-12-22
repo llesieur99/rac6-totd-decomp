@@ -13,6 +13,16 @@ python tools/verify_bodies.py --cell work/compiler/cell --docker rac6-ppu-toolch
 
 It needs `git` and Docker, about two gigabytes of disk and ten minutes.
 
+One range of the executable was compiled with the older GCC 4.0.2
+([the second compiler](../../docs/COMPILER.md#the-second-compiler)); the
+same recipe rebuilds it, after the first:
+
+```sh
+python tools/compiler/build.py --compiler 4.0.2
+python tools/verify_bodies.py --cell work/compiler/cell \
+    --cell-402 work/compiler/cell-402 --docker rac6-ppu-toolchain
+```
+
 ## What it does
 
 | Step | What | Why |
@@ -43,6 +53,13 @@ output in a file.
   compiled with `1826` and `1830`, five revisions earlier. Every accepted
   body was compiled with `1835`, so that distance has not shown up in the
   bytes so far.
+
+With `--compiler 4.0.2`, the sources are those of the branch
+`toolchain-src-1.8.0` (commit `69e74b58`), checked by their own hashes,
+and the stamp to find is `4.0.2 (CELL 4.1.28, $Rev: 1757 $)`.  Only the
+compiler is built: the sources of the assembler and of the linker are the
+same files in both branches, so the binutils are those of the first build
+(`--base`).  Nothing is patched.
 
 The compiled toolchain is a Linux program. On another system the gate
 runs it in the same image, with `--docker`.

@@ -477,6 +477,21 @@ GCC symbols; its control is the same file with a single object, whose
 call the compiler drops.  A routine src/text claims alone joins its file,
 which `replaced.json` lists.
 
+### The second compiler
+
+The compiler's line of a header, `SCEI PPC GCC 4.1.1` or `4.0.2`, says
+which of the retail build's two compilers writes the file
+([COMPILER.md](COMPILER.md#the-second-compiler)).  The gate compiles it,
+and assembles and links it, with the tools under that compiler's root:
+`--cell` (`RAC6_CELL`) for the first, `--cell-402` (`RAC6_CELL_402`) for
+the second.  A file that names a compiler whose root is not given is an
+error, not a file left out, and one that names another compiler is a
+problem with its claim.
+
+A file of the second compiler has one control more, `compiler`: the same
+text with the first compiler's name.  Where the gate accepts it, the two
+write the function alike, and the file is claimed for GCC 4.1.1.
+
 The project holds two builds of the game - the disc, which is the target,
 and the package, the first target (see [TARGET.md](TARGET.md)). A body
 with a package placement must pass the body gate **in both**, at its

@@ -83,6 +83,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import body_text  # noqa: E402
+import check_repository  # noqa: E402
 import lift_bodies as lb  # noqa: E402
 import ppu_branch  # noqa: E402
 import ppu_lift  # noqa: E402
@@ -94,7 +95,7 @@ RENAME, ALIASING, FAST = "-frename-registers", ppu_lift.ALIASING, ppu_lift.FAST
 NO_UNIT = ppu_lift.NO_UNIT
 # the folders of the negative controls, each a change the gate must refuse
 FOLDERS = ("test", "slot", "entries", "other", "strings", "rename", "alias", "fast", "minimal",
-           "level", "tune", "nosum", "record", "index", "unit")
+           "level", "tune", "nosum", "record", "index", "unit", "compiler")
 
 
 # ---------------------------------------------------------------- the groups
@@ -713,7 +714,7 @@ class Member:
     """One function of a group: from a chain's match or from a file of
     src/text, whose text says what the function does (`does`)."""
     FIELDS = ("address", "name", "code", "size", "flags", "toc", "slots", "callees",
-              "globals", "file", "match", "padding", "does", "file_toc", "literals")
+              "globals", "file", "match", "padding", "does", "file_toc", "literals", "compiler")
 
     def __init__(self, address: int, name: str, code: str, size: int, flags: str,
                  toc: int | None, slots: list[int], callees: list[tuple[str, int]],
@@ -725,6 +726,7 @@ class Member:
         self.padding, self.does = padding, does
         self.file_toc = None    # the start of the file's own TOC it reads
         self.literals = {}      # its string literals: address -> text
+        self.compiler = vb.MAIN_COMPILER    # the one that reproduces it
 
     def to_json(self) -> dict:
         return {k: getattr(self, k) for k in self.FIELDS}
@@ -735,6 +737,7 @@ class Member:
                 d["slots"], [tuple(c) for c in d["callees"]], d["globals"])
         m.file, m.match, m.padding, m.does = d["file"], d["match"], d["padding"], d["does"]
         m.file_toc = d.get("file_toc")
+        m.compiler = d.get("compiler", vb.MAIN_COMPILER)
         m.literals = {int(g): t for g, t in d.get("literals", {}).items()}
         return m
 
@@ -798,7 +801,7 @@ class Inputs:
             member = Member(a, name, code, c.size, flag_text(c.flags), c.toc.get("disc"),
                             self.read_slots(a, c.size, c.toc["disc"]) if "disc" in c.slot else [],
                             callees, globs, file=c.file, does=does)
-            member.file_toc = c.file_toc.get("disc")
+            member.file_toc, member.compiler = c.file_toc.get("disc"), c.compiler
             return member, ""
         m = self.matches.get(a)
         if m is None:
@@ -819,6 +822,8 @@ class Inputs:
             code = lb.with_literals(code, texts)
             if code is None:
                 return None, "a reference outside a single string literal"
+            if any(check_repository.PERSONAL_PATH.search(t.decode()) for t in texts.values()):
+                return None, "a string that names a path of one machine"
             globs = [g for g in globs if g not in texts]
         if any(not any(lo <= g < hi for lo, hi in self.writable)
                and lb.constant_object(self.elf, g, code, self.held) is None for g in globs):
@@ -830,6 +835,7 @@ class Inputs:
         member = Member(a, name, code, self.sizes[a] + pad, m["flags"], m["toc"], m["slots"],
                         callees, globs, match=m, padding=pad)
         member.file_toc = m.get("file_toc")
+        member.compiler = m.get("compiler", vb.MAIN_COMPILER)
         member.literals = {g: t.decode() for g, t in texts.items()}
         return member, ""
 
@@ -899,6 +905,13 @@ def forward_tail_calls(members: list[Member], elf: PpuElf) -> None:
             signature, result, by_address[dest].name, args)
 
 
+def file_compiler(members: list[Member]) -> str:
+    """The compiler of the file: the second when a member needs it - the
+    gate then says whether it reproduces the others too."""
+    return (vb.SECOND_COMPILER if any(m.compiler == vb.SECOND_COMPILER for m in members)
+            else vb.MAIN_COMPILER)
+
+
 def draft_text(members: list[Member], flags: str) -> str:
     """A draft: the claim of each function, the fields of the file once."""
     names = {m.name for m in members}
@@ -923,6 +936,8 @@ def draft_text(members: list[Member], flags: str) -> str:
     start = file_toc_start(members)
     if start is not None:
         lines.append(" * File TOC : 0x%08X (disc)" % start)
+    if file_compiler(members) != vb.MAIN_COMPILER:
+        lines += body_text.compiler_lines(file_compiler(members))
     lines += [" * Flags    : %s %s" % (flags, vb.FUNCTION_SECTIONS), " */", ""]
     return "\n".join(lines) + "\n" + compose([(m.name, m.code) for m in members])
 
@@ -1240,9 +1255,7 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
         lines.append(" * Strings  : 0x%08X (disc), the file's string literals" % strings)
     if start is not None:
         lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)" % start)
-    lines += [" * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),",
-              " *            target ppu-lv2 - the published sources of the SDK 1.9.0",
-              " *            generation",
+    lines += body_text.compiler_lines(file_compiler(members)) + [
               " * Flags    : " + W("%s %s" % (flags, vb.FUNCTION_SECTIONS),
                                    len(" * Flags    : "), rest=" *            ")]
     literals = file_literals(members)
@@ -1362,6 +1375,12 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
             "one after the other from the slot; the disc's entries follow each other the "
             "same way, and each one holds the address of what the code names." % slots[0])]
     hyp = []
+    other = refused.get("compiler")
+    if other:
+        hyp.append("The compiler.  GCC %s, the compiler of the SDK's previous generation, is "
+                   "the file's: the same file compiled with GCC 4.1.1, the one of the game's "
+                   "own files, fails (docs/COMPILER.md, the second compiler; %s)."
+                   % (vb.SECOND_COMPILER, differ(*other)))
     rename = refused.get("rename")
     if rename:
         hyp.append("The flag.  `-frename-registers` is the file's: the same file without it "

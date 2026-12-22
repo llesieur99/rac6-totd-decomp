@@ -74,6 +74,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ppu_arity  # noqa: E402
 import ppu_inline  # noqa: E402
 import ppu_lift  # noqa: E402
+import ppu_second  # noqa: E402
 from ppu_lift import Node, Unknown  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
 
@@ -2236,6 +2237,9 @@ def render_inputs(fn: Function, items, calls, ret_kind):
     roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
                                               [r for r in rets.values()] + phi_values)
     extra = []
+    addresses = [("v", v) for v, (values, reg) in fn.phis.items()
+                 if reg != "f" and any(unzext(n).kind in ("A", "G") for n in values.values())]
+    roles.update(dict.fromkeys(addresses, "char *"))
     for v, (values, reg) in fn.phis.items():
         want = "float" if reg == "f" else "ptr" if roles.get(("v", v)) == "char *" else "int"
         extra += [(n, want) for n in values.values()]
@@ -2248,6 +2252,8 @@ def render_inputs(fn: Function, items, calls, ret_kind):
     if extra:
         roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
                                                   list(rets.values()) + phi_values, extra)
+        # a variable that holds an address on one path is a pointer on all
+        roles.update(dict.fromkeys(addresses, "char *"))
     for loop in fn.loops:
         bound = loop.count[0] if loop.count is not None else None
         if bound is not None and bound.kind == "P" and roles.get(bound.args[0]) != "char *":
@@ -4092,6 +4098,16 @@ int {{fn}}(struct {{fn}}_state *state, void (*run)(struct {{fn}}_state *, void *
 
 def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                   orders: bool = False) -> tuple[Function | None, list[tuple[str, str, str]]]:
+    """The lifted function and its variants (`first_variants`), with the
+    forms of the second compiler when it is the target's."""
+    fn, found = first_variants(rows, address, target, orders)
+    if found and getattr(target, "compiler", None) == ppu_second.COMPILER:
+        found = ppu_second.with_second(found, rows)
+    return fn, found
+
+
+def first_variants(rows: list, address: int, target: ppu_lift.Target,
+                   orders: bool = False) -> tuple[Function | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants; (None, []) when the module
     gives up.  With `orders`, only the variants that put the stores of a
     run in another order than the code's - one run at a time, for a

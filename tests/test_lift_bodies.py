@@ -1730,6 +1730,14 @@ class ChainTest(unittest.TestCase):
         self.assertIn("Slots    : 0x0001800C, 0x00018014 (disc)", out["slot"])
         self.assertIn("at 0x10100004 (disc)", out["entries"])
 
+    def test_the_control_of_the_second_compiler(self):
+        self.assertNotIn("compiler", lift_bodies.controls_of(DRAFT_TOC))
+        lines = "\n".join(body_text.compiler_lines("4.0.2")) + "\n"
+        text = DRAFT_TOC.replace(" * Flags    :", lines + " * Flags    :")
+        changed = lift_bodies.controls_of(text)["compiler"]
+        self.assertEqual(changed, text.replace("GCC 4.0.2", "GCC 4.1.1"))
+        self.assertNotEqual(changed, text)
+
     def test_controls_of_a_caller(self):
         out = lift_bodies.controls_of(DRAFT_CALL)
         self.assertEqual(list(out), ["other"])

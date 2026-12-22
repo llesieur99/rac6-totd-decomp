@@ -39,7 +39,7 @@ The target, the USA retail disc, has been read and measured:
 | Text segment | `0x10000`, 8,570,696 bytes |
 | Symbol table | **none** - the retail executable is stripped |
 | Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
-| Byte-exact bodies | **10,844** on the disc; 780 of them matched in the package too ([src/](src/README.md)) |
+| Byte-exact bodies | **11,114** on the disc; 780 of them matched in the package too ([src/](src/README.md)) |
 | On ByteMatch | [the share of the catalogue the bodies cover](https://bytematch.dev/llesieur99/rac6-totd-decomp) - not a match of the program ([docs/EVIDENCE.md](docs/EVIDENCE.md)) |
 
 The second build, the USA package, is kept with its own measurements:
@@ -85,6 +85,8 @@ series, and the first two are the reason this repository exists:
   - while the sibling project works on a program built with `SDK270 rev 3019`.
   The sources of the 1.9.0 generation are published, and the last revision of
   that line (`1835`) is only five revisions away from the one the game used.
+  One range of the code, about a megabyte, was compiled with the generation
+  before, GCC 4.0.2, whose sources are published too.
   See [COMPILER.md](docs/COMPILER.md).
 * **Its register allocation is the one the rebuilt compiler produces.** In the
   code the two games share, *Tools of Destruction* keeps the link register in
@@ -153,15 +155,17 @@ The compiler is rebuilt from its published sources, with the recipe of
 
 ```sh
 python tools/compiler/build.py
+python tools/compiler/build.py --compiler 4.0.2
 ```
 
 The body gate of every accepted source runs again with one command.  It
-needs the two rebuilt executables and the build of the SDK's compiler
-(a Linux program; elsewhere, an image that runs it); their places are
-given on the command line, never written in the repository:
+needs the two rebuilt executables and the builds of the SDK's two
+compilers (Linux programs; elsewhere, an image that runs them); their
+places are given on the command line, never written in the repository:
 
 ```sh
-python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
+python tools/verify_bodies.py --cell <the compiler's root> \
+    --cell-402 <the second compiler's root> [--docker <image>] \
     --disc work/disc/EBOOT.elf --package work/eboot/EBOOT.elf
 ```
 
