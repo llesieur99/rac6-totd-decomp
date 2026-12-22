@@ -396,7 +396,7 @@ def vtable_symbol(cls: str) -> str:
 
 # ---------------------------------------------------------------- the header
 CLASS_LINE = re.compile(r"^class (\w+)(?: : public (\w+))? \{", re.M)
-METHOD_LINE = re.compile(r"^    virtual void (\w+)\(([^)]*)\);", re.M)
+METHOD_LINE = re.compile(r"^    virtual (?!~)[^;(]*?\b(\w+)\(([^)]*)\);", re.M)
 
 
 @dataclass
@@ -754,6 +754,51 @@ def read_gate(path: str) -> dict[str, dict[str, str]]:
 
 def matched(results: dict[str, str]) -> bool:
     return bool(results) and all(r.startswith("match") for r in results.values())
+
+
+def built(results: dict[str, str]) -> bool:
+    """Whether the gate had code to compare: a file that was not built
+    proves nothing, for a negative control as for a claim."""
+    return bool(results) and not any(r.startswith("compile/link failed") for r in results.values())
+
+
+def refused(results: dict[str, str]) -> bool:
+    """Whether the gate compared a negative control and refused it."""
+    return built(results) and not matched(results)
+
+
+def stale(tsv: str, folder: str, files: dict[str, str]) -> list[str]:
+    """The files the gate's results do not speak of: the folder holds
+    another text now, or one written after the results."""
+    if not os.path.exists(tsv):
+        return sorted(files)
+    judged = os.path.getmtime(tsv)
+    out = []
+    for file, text in sorted(files.items()):
+        path = os.path.join(folder, file)
+        if not os.path.exists(path) or os.path.getmtime(path) > judged:
+            out.append(file)
+            continue
+        with open(path, encoding="utf-8", newline="") as handle:
+            if handle.read() != text:
+                out.append(file)
+    return out
+
+
+def fill(folder: str, files: dict[str, str]) -> None:
+    """Make a folder hold these files and no other of this tool's.  One
+    that has its text already is left alone, with the date it has."""
+    os.makedirs(folder, exist_ok=True)
+    for entry in os.listdir(folder):
+        if entry.endswith((".cpp", ".h")) and entry not in files:
+            os.remove(os.path.join(folder, entry))
+    for file, text in files.items():
+        path = os.path.join(folder, file)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8", newline="") as handle:
+                if handle.read() == text:
+                    continue
+        write_text(path, text)
 
 
 def choose(family: Family, gates: dict[str, dict]) -> tuple[str | None, dict[str, str]]:
@@ -1163,7 +1208,7 @@ def cmd_write(args) -> int:
         text = draft_file(families[vt], d)
         for c in controls_of(text):
             results = controls[c].get(file, {})
-            if c in REQUIRED and (not results or all(r.startswith("match") for r in results.values())):
+            if c in REQUIRED and not refused(results):
                 problems.append("%s: the control %s did not fail" % (file, c))
         files.append((vt, d))
     if problems:

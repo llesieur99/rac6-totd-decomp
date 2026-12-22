@@ -1149,6 +1149,60 @@ functions, the change can touch only a call that sets `r10` after a
 store at `0x70(r1)`: 12 have one, and the published lifter and the
 changed one give the promoted variant of the same 4 of them.
 
+## The classes above a class
+
+The inline destructors of the classes above a class are part of its own
+destructor, and each stores the vtable pointer of its class before it
+goes on with the next one up.  The compiler drops most of these stores,
+and the ones it leaves say where the class sits.  Measured with a chain
+of five classes, each with an inline destructor and a method defined in
+the file:
+
+| Classes above | Stores left at the start of the object |
+|---|---|
+| one: the root | the root's |
+| two | the root's |
+| three | the parent's, then the root's through `clrldi` |
+| four | the parent's, then the root's through `clrldi` |
+
+So of two pointers, the one that is not the root's belongs to the class
+directly above, and to no other: the class itself and those between its
+parent and the root leave nothing.  On the disc, 1,192 vtables start
+with two destructors; the code of 1,122 is read, and 521 of them store
+two pointers of other classes.  In all 521, the destructors of the class
+the rule gives as the parent store the same root's pointer.
+
+`classes.h` declared 25 classes with two classes of their own above
+them, one of which stood for a class of the disc.  Declared below that
+class, they leave the accepted files below them byte-exact.
+
+### The key function's file
+
+A class whose destructor is inline has its vtable and its destructors
+emitted by the file that defines its key function, its first virtual
+method that is not inline.  A C file that holds that method alone gives
+its bytes and not the destructors'; the same body as a method of the
+class gives all three functions.  The parameter that points to the
+object becomes `this`; C++ asks for a cast where C converts a pointer to
+another type or to an integer, and the casts change no instruction.
+
+### Members
+
+A member whose class has a destructor is destroyed by the destructor of
+the class that holds it, the last member first, before the base's part:
+
+* one whose destructor is inline leaves a store of its class's vtable
+  pointer at the member's offset;
+* one whose destructor is not leaves a call with the member's address,
+  and the class's own store at the start of the object is then kept: the
+  routine called may read it.
+
+The pointer stored for a member is the root's of its class, as above:
+the registers tell how many classes lie below it, and whether they have
+a key function in another file.  Where members of one class follow each
+other at a stride and one comes sooner, the member before it holds it:
+the two are written in that order only when they are declared so.
+
 ## Code the compiler does not write
 
 Three forms recur in the disc's open functions that the compiler never

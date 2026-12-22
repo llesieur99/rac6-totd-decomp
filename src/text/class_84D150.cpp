@@ -2,9 +2,8 @@
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
  * The destructors of the class whose vtable is at 0x0084D150: the
- * destructor of the complete object stores two vtable pointers, its
- * base's, `class_84CFA0`, and the root's, `class_841820`; the deleting
- * destructor does the same and frees the object.
+ * destructor of the complete object, and the deleting destructor, which
+ * does the same and frees the object.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -20,10 +19,10 @@
  * Callee   : `_ZdlPv`, at 0x002521D8 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the functions
- * Slots    : 0x0089F520, 0x0089F594 (disc), the slots of
- *            the TOC entries the destructors read
- * Global   : `_ZTV12class_841820`, at 0x00841820 (disc)
+ * Slots    : 0x0089F520, 0x0089F594 (disc),
+ *            the slots of the TOC entries they read
  * Global   : `_ZTV12class_84CFA0`, at 0x0084CFA0 (disc)
+ * Global   : `_ZTV12class_841820`, at 0x00841820 (disc)
  * Global   : `_ZN12class_84CFA013method_2DD710Ev`, at 0x0086CDC0 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
@@ -50,34 +49,30 @@
  *
  * What the code does
  * ------------------
- * The class derives from `class_84CFA0`, and `class_84CFA0` from
- * `class_841820` through a class whose store is dropped,
- * `class_84CFA0_base`.  The destructor stores `class_84CFA0`'s pointer
- * through the object pointer and the root's through a copy of it the
- * compiler zero-extends (`clrldi`), so neither store is dropped.  The
- * draft with two classes between `class_84CFA0` and the root, declared
- * without a key function matches too: the code does not tell the forms
- * apart, and the file takes the one with fewer classes.
+ * The class derives from `class_84CFA0`.  The destructor and those above
+ * it, inline in it, each store their class's vtable pointer.  With two
+ * classes or more between it and the root, the compiler leaves two
+ * pointers of the classes above at the start of the object: the parent's,
+ * stored through the object pointer, and the root's, `class_841820`,
+ * through a copy of it the compiler zero-extends (docs/COMPILER.md, the
+ * classes above a class).
  *
- * The deleting destructor does the same, then hands the object to
- * `operator delete`, at 0x005A6678, through the stub at 0x002521D8:
- * `operator delete` has a TOC of its own, and `r2` is restored after the
- * call.
+ * The deleting destructor does the same as the other, then hands the
+ * object to `operator delete`, at 0x005A6678, through the stub at
+ * 0x002521D8: `operator delete` has a TOC of its own, and `r2` is
+ * restored after the call.
  *
  * The extent
  * ----------
  * Each start is in the module descriptor and in the class's vtable; each
- * extent ends at the function's return, and every byte of it is compared.
+ * extent ends with the function's last instruction, and every byte of it
+ * is compared.
  *
  * The class
  * ---------
  * The class's vtable is at 0x0084D150 on the disc: a zero offset-to-top,
  * a zero type-information word, the descriptors of the destructor of the
- * complete object and of the deleting destructor, then 17 more.  The
- * destructors read the vtable pointers from the TOC: the entry at
- * 0x0089F520 holds 0x00841828, 8 bytes past the start of `class_841820`'s
- * vtable; the entry at 0x0089F594 holds 0x0084CFA8, 8 bytes past the
- * start of `class_84CFA0`'s vtable.
+ * complete object and of the deleting destructor, then 17 more.
  *
  * What is still a hypothesis
  * --------------------------
@@ -89,27 +84,23 @@
  *   places each function; it changes no instruction.
  * * The names.  `class_84D150` and the other classes are named after the
  *   addresses of their vtables on the disc; a name ending in `_base` or
- *   `_base2` stands for a class only the code's form shows; `method_` and
- *   an address names the method whose code is there.  They are aliases,
- *   and the symbols the gate places are their mangled forms.
- * * The declarations.  The destructors touch no field, so the classes'
- *   layouts are unknown beyond the vtable pointer.  The methods the
- *   classes declare give them their key functions; a prototype is `void
- *   ()` unless a file shows the code's (classes.h).  The class's other
- *   methods are not declared, and the vtable the file emits, which holds
- *   only what the declarations give, is not compared.
- * * The bases' vtables.  `class_841820` has no virtual function but its
- *   destructors, so no key function: the file emits its vtable and its
- *   destructors too, as every file that needs them does, and claims
- *   neither; the linker keeps one copy.  `class_84CFA0` is declared with
- *   one, its first method of its own, and its destructors are elsewhere
- *   on the disc.
- * * The file.  The TOC entries the destructors read do not follow each
- *   other: the compiler writes a file's entries in the order of their
- *   first use, and other functions of the game's file read first the
- *   entries that lie between them.  They are not written here; the gate
- *   places each entry at the slot whose entry holds the same value on the
- *   disc.
+ *   `_base2` stands for a class only the code's form shows, `_member` or
+ *   `_held` for the class of a member, `object_` and an address for a
+ *   class known by its destructor, `method_` and an address names the
+ *   method whose code is there.  They are aliases, and the symbols the
+ *   gate places are their mangled forms.
+ * * The declarations.  The classes' layouts are unknown beyond the vtable
+ *   pointer: what lies between is padding.  A method's prototype is the
+ *   code's when a file gives the evidence, and `void ()` otherwise
+ *   (classes.h).  The class's other methods are not declared, and the
+ *   vtable the file emits, which holds only what the declarations give,
+ *   is not compared.
+ * * The other vtables.  `class_84CFA0` is declared with a key function:
+ *   its vtable and destructors come from other files, not from this one.
+ *   `class_841820` and `class_84CFA0_base` have no virtual function but
+ *   their destructors, so no key function: the file emits their vtables
+ *   and destructors too, as every file that needs them does, and claims
+ *   neither; the linker keeps one copy.
  * * The other destructor.  The compiler also emits the destructor of the
  *   base object, the same code as the complete object's under another
  *   symbol; the disc keeps one copy, and only the complete object's is

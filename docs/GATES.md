@@ -356,6 +356,37 @@ bytes - and one it measures, the flags without `-frename-registers`;
 `write` writes only the files the gate matched, with the classes they
 need added to `classes.h`.
 
+A class whose destructor is inline has its destructors in the file of its
+key function, and that file has a chain of its own:
+
+```sh
+python tools/class_files.py drafts
+python tools/verify_bodies.py --disc-only --src work/class_files/drafts/<k> --tsv work/class_files/drafts/<k>.tsv
+python tools/class_files.py pick
+python tools/verify_bodies.py --disc-only --src work/class_files/chosen --tsv work/class_files/chosen.tsv
+python tools/verify_bodies.py --disc-only --src work/class_files/controls/<folder> --tsv work/class_files/controls/<folder>.tsv
+python tools/class_files.py write
+```
+
+[`class_files.py`](../tools/class_files.py) reads what every destructor
+does - the vtable pointers it stores and the destructors it calls, each
+at an offset of the object - and takes from it the class's parent and
+its members ([COMPILER.md](COMPILER.md), the classes above a class).  A
+C file of src/text that claims one of the class's own methods alone
+becomes the class's file: the method, and the two destructors with it.
+`pick` declares each class once in `classes.h`, and gates again the files
+of src/text below a class whose declaration changes; the controls are
+those of `class_bodies.py`, with one more it measures, the flags without
+`-fno-strict-aliasing`.  `write` lists the C files the new ones replace,
+which are to be removed with their rows.
+
+A negative control counts only when the gate compared it.  A file that
+was not built has no code to refuse, so both chains stop on one instead
+of taking it for a failure, and `class_files.py write` also stops when a
+folder no longer holds the text the gate judged, or holds one written
+after the results.  `pick` leaves the files that have not changed as they
+are; it must not run while the gate reads its folders.
+
 The functions of one source file have a chain of their own too:
 
 ```sh

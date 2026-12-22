@@ -1176,7 +1176,22 @@
 > that declare one routine or one structure differently.  With the other
 > functions the same changes reach, **424 bodies are promoted**, on the
 > disc only, and the gate refuses each of their controls.
-> The project has **9,910 byte-exact bodies** on the disc, 780 of them
+> **Classes read in their destructors** (22 December 2026).  The code of a
+> destructor names the class's parent, the root above it and the members
+> that have a destructor of their own
+> ([COMPILER.md](COMPILER.md#the-classes-above-a-class)).
+> `class_files.py` writes the file of a class from that: its two
+> destructors, and one of its own methods where a matched body gives one
+> ([GATES.md](GATES.md)).  194 classes are added, 154 of them with a
+> method that a C file held before, and 86 with members.  25 classes of
+> the shared header were declared under a class made up for the form; the
+> true parent takes its place, and the 313 accepted files below them are
+> written again and still match.  The gate refuses the slot, the entry
+> and the callee controls on each of the 507 files.  12 other classes
+> match alone and are left out: the shared header cannot hold them yet.
+> With seven functions the lifter gives, **384 bodies are promoted**, on
+> the disc only.
+> The project has **10,294 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

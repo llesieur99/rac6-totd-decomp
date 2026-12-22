@@ -12,6 +12,7 @@ negative controls are made.
 import os
 import struct
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
@@ -364,6 +365,42 @@ class PickTest(unittest.TestCase):
         self.assertIn("at 0x000A0004 (disc)", controls["entries"])
         self.assertIn("`_ZdlPv`, at 0x00010004", controls["callee"])
         self.assertNotIn("-frename-registers", controls["rename"].partition("*/")[0])
+
+
+class GateTest(unittest.TestCase):
+    """What the results of the gate prove, and of which files."""
+
+    def test_refused(self):
+        good, other = "match: 8 bytes at 0x100", "difference at 0x104 (+4 bytes in)"
+        gone = "compile/link failed: no such file"
+        self.assertTrue(cb.refused({"0x100": good, "0x200": other}))
+        self.assertFalse(cb.refused({"0x100": good}))
+        self.assertFalse(cb.refused({}))
+        self.assertFalse(cb.refused({"0x100": gone}))
+        self.assertFalse(cb.refused({"0x100": other, "0x200": gone}))
+
+    def test_stale(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder, tsv = os.path.join(work, "chosen"), os.path.join(work, "chosen.tsv")
+            files = {"a.cpp": "int a;\n", "b.cpp": "int b;\n"}
+            cb.fill(folder, files)
+            self.assertEqual(cb.stale(tsv, folder, files), ["a.cpp", "b.cpp"])   # never judged
+            cb.write_text(tsv, "file\tdisc\tdisc_result\n")
+            for i, path in enumerate([os.path.join(folder, f) for f in files] + [tsv]):
+                os.utime(path, (1000 + i, 1000 + i))
+            self.assertEqual(cb.stale(tsv, folder, files), [])
+            self.assertEqual(cb.stale(tsv, folder, dict(files, **{"b.cpp": "int c;\n"})), ["b.cpp"])
+            os.utime(os.path.join(folder, "a.cpp"), (2000, 2000))   # written after the results
+            self.assertEqual(cb.stale(tsv, folder, files), ["a.cpp"])
+
+    def test_fill(self):
+        with tempfile.TemporaryDirectory() as work:
+            cb.fill(work, {"a.cpp": "int a;\n", "b.cpp": "int b;\n"})
+            os.utime(os.path.join(work, "a.cpp"), (1000, 1000))
+            cb.write_text(os.path.join(work, "notes.txt"), "kept\n")
+            cb.fill(work, {"a.cpp": "int a;\n", "c.cpp": "int c;\n"})
+            self.assertEqual(sorted(os.listdir(work)), ["a.cpp", "c.cpp", "notes.txt"])
+            self.assertEqual(os.path.getmtime(os.path.join(work, "a.cpp")), 1000)
 
 
 class TextTest(unittest.TestCase):
