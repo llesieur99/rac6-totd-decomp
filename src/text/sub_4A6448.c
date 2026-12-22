@@ -1,0 +1,137 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * An accessor with one test: it returns a value it reads or computes.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x004A6448
+ * Extent   : 0x004A6448 .. 0x004A64B0 (104 bytes, 26 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ *            gives the function
+ * Slot     : 0x008A6C34 (disc), the TOC entry it reads
+ * Global   : `g_1064FC80`, at 0x1064FC80 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ * Result   : **byte-exact on the disc**, the target.  The 104 bytes at
+ *            0x004A6448 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008A6C34.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family and linked at the measured address, with its TOC entry
+ * at the slot and the TOC base at the disc's; the code is compared with
+ * the disc's bytes, and so is the entry:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_4A6448.c
+ *     disc: match: 104 bytes at 0x4A6448, and its TOC entries at 0x8A6C34
+ *
+ * What the code does
+ * ------------------
+ * It looks two entries up in a table by their handles, with a routine the
+ * compiler put in line. It tests a condition: when it holds, it sets the
+ * result to `0`; otherwise it sets the result. It returns a `char *`.
+ *
+ * The extent
+ * ----------
+ * A leaf: no frame and no call, so no call for the link step to rewrite.
+ * The start is in the module descriptor; the extent ends with the last of
+ * its blocks, after the code of every test, and every byte of it is
+ * compared.
+ *
+ * The TOC
+ * -------
+ * The function reads one entry of the TOC, the first time with
+ * `lwz r7,0x6D14(r2)`.  The base is the module descriptor's for this
+ * function - one of the disc's three - and the gate checks it; the slot
+ * is the base plus the displacement.  The compiler writes one four-byte
+ * entry (`.tc32`) for the file, the link lays it from the slot, and the
+ * SDK's linker computes the displacements from the base, which it takes
+ * 0x8000 past the start of the output's `.got`.  The bytes of the entry
+ * are compared too: an entry that holds the address of a global is
+ * relocated to the global, which the link places at its disc address.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the leaf's values sit
+ *   in the registers the renaming pass gives them, and the same source
+ *   without the flag fails (docs/COMPILER.md, the link register).
+ * * The routine in line.  `sub_4A6448_find` stands for a routine whose
+ *   body the compiler copied into its callers, this one among them: the
+ *   low half of a handle is an index in a table, and a mask made of the
+ *   two differences, not a test, gives 0 when the entry holds another
+ *   handle.  Written with a test, or without a routine, the same work
+ *   gives other bytes (docs/COMPILER.md, an entry looked up by its
+ *   handle).  The disc has no copy of the routine on its own, so its
+ *   name, the types of the table and of its entries,
+ *   `struct sub_4A6448_table` and `struct sub_4A6448_item`, and the
+ *   fields the code does not reach are not known.
+ * * The types.  The widths of the loads and stores are the code's;
+ *   `char *` is written for the pointers, and a pointer and a 32-bit
+ *   integer often give the same bytes.  The objects' layouts are unknown,
+ *   so the fields are reached by their offsets.
+ * * The tests.  Each compare's width and signedness are the code's:
+ *   `cmpw` is a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a
+ *   64-bit one.  The sense of each `if` and the order of its sides are
+ *   those that give the disc's layout of the blocks; another arrangement
+ *   of the same logic gives other bytes, but the authors' own spelling is
+ *   not known.
+ * * The result.  A variable holds the value each side gives, and one
+ *   `return` hands it on: on the disc, the sides' values meet before the
+ *   return.
+ * * The global.  Its type is not known: it is declared as an array of the
+ *   structure the code reaches, which places its first field at its
+ *   address; `g_` and the address on the disc make its alias.
+ * * The name.  `sub_4A6448` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+struct sub_4A6448_item {
+    char pad_0[0x64];
+    unsigned int f_64;
+    char pad_68[0x118];
+};
+
+struct sub_4A6448_table {
+    struct sub_4A6448_item *f_0;
+    char pad_4[0xC];
+    unsigned int f_10;
+};
+
+extern struct sub_4A6448_table g_1064FC80[];
+
+static inline char *sub_4A6448_find(unsigned int h)
+{
+    unsigned int i = h & 0xFFFF;
+    struct sub_4A6448_item *item;
+
+    if (i > g_1064FC80->f_10) {
+        return 0;
+    }
+    item = g_1064FC80->f_0 + i;
+    return (char *)((unsigned int)item
+            & ~((int)((item->f_64 - h) | (h - item->f_64)) >> 31));
+}
+
+char *sub_4A6448(char *p0)
+{
+    char *rv0;
+    if ((*(const unsigned char *)(p0 + 0x78) & 0xF0) != 0x10) {
+        rv0 = 0;
+    } else {
+        char *v0 = sub_4A6448_find(*(const unsigned int *)(p0 + 0x70));
+        rv0 = sub_4A6448_find(*(const unsigned int *)(p0 + 0x70));
+    }
+    return rv0;
+}

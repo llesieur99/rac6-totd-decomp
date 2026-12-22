@@ -1198,7 +1198,16 @@
 > bodies added are of that form.  The others are ordinary functions with
 > calls and tests, 134 of them of files built with
 > `-fno-strict-aliasing`.  **240 bodies are promoted**, on the disc only.
-> The project has **10,534 byte-exact bodies** on the disc, 780 of them
+> **Handle lookups and shared constants** (22 December 2026).  Two forms
+> recur in the bodies added.  In 89 of the 296 files, a function finds an
+> object by its handle, with the engine's lookup in line: the lifter
+> writes it as one inline function, with the table it indexes.  57 read a
+> constant several files name, or a table: the file declares it `extern`,
+> since a definition would let the compiler fold its value
+> ([ABI.md](ABI.md)).  36 files claim a function with the routines of
+> its own file it calls: they hold 81 functions, 31 of which were
+> claimed alone.  **310 bodies are promoted**, on the disc only.
+> The project has **10,844 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
