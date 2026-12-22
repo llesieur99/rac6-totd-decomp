@@ -106,12 +106,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import verify_bodies as vb  # noqa: E402
 import body_text  # noqa: E402
 import check_repository  # noqa: E402
-import ppu_arity  # noqa: E402
 import ppu_branch  # noqa: E402
 import ppu_disasm  # noqa: E402
 import ppu_lift  # noqa: E402
 import ppu_screen  # noqa: E402
 import ppu_stubs  # noqa: E402
+import todo  # noqa: E402
 from ppu_elf import PpuElf, SHF_EXECINSTR  # noqa: E402
 
 DEFAULT_WORK = os.path.join(vb.ROOT, "work", "lift")
@@ -238,9 +238,14 @@ def cmd_lift(args: argparse.Namespace) -> int:
     if os.path.exists(dis_path):
         with open(dis_path, encoding="utf-8") as handle:
             dis = json.load(handle)
-    missing = [a for a in chosen if "%X" % a not in dis]
+    # and every routine they reach, which the list leaves out when a file
+    # claims it: the callee's own code says how many arguments it takes
+    every = todo.every_size(elf)
+    wanted = {a: every[a] for a in todo.reached(elf, every, chosen)}
+    wanted.update((a, sizes[a]) for a in chosen)
+    missing = sorted(a for a in wanted if "%X" % a not in dis)
     if missing:
-        decoded = ppu_disasm.decode(elf, [(a, sizes[a]) for a in missing], args.work,
+        decoded = ppu_disasm.decode(elf, [(a, wanted[a]) for a in missing], args.work,
                                     args.cell, args.docker)
         dis.update({"%X" % a: rows_ for a, rows_ in decoded.items()})
         with open(dis_path, "w", encoding="utf-8") as handle:
@@ -253,7 +258,7 @@ def cmd_lift(args: argparse.Namespace) -> int:
         chosen = [a for a in chosen if not ppu_branch.has_branch(dis["%X" % a])]
         print("%d functions without a conditional branch" % len(chosen), flush=True)
     # the arity of each routine of the listing, from its own code
-    target.arities = ppu_arity.arities(dis, elf)
+    target.measure(dis)
     parts = os.path.join(args.work, "screen")
     os.makedirs(parts, exist_ok=True)
     matches, lifted_count = {}, 0
@@ -860,7 +865,7 @@ def cmd_write(args: argparse.Namespace) -> int:
         gate = {r["file"][:-2]: r for r in csv.DictReader(handle, delimiter="\t")}
     elf = load_elf(args.disc)
     target = ppu_lift.Target(elf)
-    target.arities = ppu_arity.arities(dis, elf)
+    target.measure(dis)
     stubs, imports = stub_sets(elf)
     ctx = body_text.Context(stubs, imports, len(set(target.bases.values())), target.arity)
     mine_path = os.path.join(args.work, "written.json")

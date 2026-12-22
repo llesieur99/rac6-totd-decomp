@@ -1145,6 +1145,31 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "of one word passed by value, and extends an `unsigned int`, or a 64-bit "
                    "integer, again.  `struct %s` stands for that structure, whose name and "
                    "fields are not known (docs/COMPILER.md, a word handed on whole)." % word)
+    pair = next((s for s in structs if s.endswith("_pair")), None)
+    if pair is not None:
+        # passed by value too: two words in one register
+        structs.remove(pair)
+        said = ("The two words handed on in one register.  The code loads two words that "
+                "lie next to each other and hands them to a callee in one register: the "
+                "compiler does so for a structure of the two passed by value.  `struct %s` "
+                "stands for that structure, whose name and fields are not known" % pair)
+        if re.search(r"struct %s w\d+ = w\d+;" % pair, m["code"]):
+            said += (".  The code also writes the two words to its frame, the last one "
+                     "first, and loads the register from there.  The source copies the "
+                     "structure it read, `w1` of `w0`: some functions of this form need "
+                     "the copy, and others give the same bytes with one variable, so the "
+                     "copy is not shown to be the authors'")
+        hyp.append(said + " (docs/COMPILER.md, two words handed on in one register).")
+    returned = sorted(set(re.findall(r"^extern struct (\w+_l\d+) (\w+)\(", m["code"], re.M)))
+    for tag, callee in returned:
+        if tag in structs:
+            structs.remove(tag)
+        hyp.append("The returned structure.  `%s` returns `struct %s`: a structure comes "
+                   "back in memory, at an address the caller hands over as a hidden first "
+                   "argument, and the compiler gives it a slot after the locals, which the "
+                   "size of the disc's frame shows.  Only the fields the code reads are "
+                   "written; the structure's name and what else it holds are not known "
+                   "(docs/COMPILER.md, a structure returned in memory)." % (callee, tag))
     record = next((s for s in structs if s.endswith("_ivec4")), None)
     if record is not None and not re.search(r"\b%s\(" % record, m["code"]):
         # copied whole, never built: a record, not what a pointer points to
@@ -1327,7 +1352,7 @@ def arity_text(m: dict, lifted, ctx: Context) -> list[str]:
         if c.get("target") is not None and c.get("since"):
             written.setdefault(c["target"], set()).update(c["since"])
         if c.get("target") is not None and c.get("unread"):
-            unread.setdefault(c["target"], set()).update(c["unread"])
+            unread.setdefault(c["target"], set()).update(set(c["unread"]) - set(c.get("prepared", ())))
     out = []
     for alias, address in m["callees"]:
         decl = re.search(r"^extern [^;]*\b%s\(([^)]*)\);" % re.escape(alias), m["code"], re.M)

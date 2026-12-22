@@ -243,6 +243,41 @@ class Compose(unittest.TestCase):
                       "                                   int);", head)
         self.assertIn("extern char g_10000000[];", head)
 
+    def test_a_routine_two_functions_declare_is_declared_once(self):
+        def code(name, last, handed, result="void"):
+            return ("extern %s sub_9000(int, %s);\n\nint %s(int p0)\n{\n    char l0[8];\n"
+                    "    sub_9000(p0, %s);\n    return 0;\n}\n" % (result, last, name, handed))
+        one, two = code("sub_1000", "char *", "l0"), code("sub_1040", "int", "0")
+        text = ub.compose([("sub_1000", one), ("sub_1040", two)])
+        self.assertEqual(text.count("extern void sub_9000(int, char *);"), 1)
+        self.assertNotIn("sub_9000(int, int)", text)
+        # in the other order too, and with a result one of them drops
+        used = code("sub_1040", "int", "0", "int")
+        text = ub.compose([("sub_1000", used.replace("sub_1040", "sub_1000")),
+                           ("sub_1040", one.replace("sub_1000", "sub_1040"))])
+        self.assertEqual(text.count("extern int sub_9000(int, char *);"), 1)
+        # an integer that is not the constant 0 is no pointer
+        members = [("sub_1000", one), ("sub_1040", code("sub_1040", "int", "p0"))]
+        self.assertEqual(ub.one_prototype(members), members)
+        self.assertEqual(ub.arguments("f(a, g(b, c), 0)", 2, 15), ["a", "g(b, c)", "0"])
+
+    def test_a_structure_two_functions_hand_over_is_declared_once(self):
+        def code(name, member="f_0"):
+            return ("struct %s_l0 {\n    unsigned int %s;\n};\n\n"
+                    "extern void sub_9000(struct %s_l0 *, int);\n\nvoid %s(void)\n{\n"
+                    "    struct %s_l0 l0;\n    sub_9000(&l0, 4);\n}\n"
+                    % (name, member, name, name, name))
+        text = ub.compose([("sub_1000", code("sub_1000")), ("sub_1040", code("sub_1040"))])
+        self.assertNotIn("sub_1040_l0", text)
+        self.assertEqual(text.count("struct sub_1000_l0 {"), 1)
+        self.assertEqual(text.count("extern void sub_9000("), 1)
+        self.assertEqual(text.count("    struct sub_1000_l0 l0;"), 2)
+        # of other members, each keeps its own, and the routine takes bytes
+        text = ub.compose([("sub_1000", code("sub_1000")), ("sub_1040", code("sub_1040", "f_4"))])
+        self.assertIn("struct sub_1040_l0 {", text)
+        self.assertIn("extern void sub_9000(char *, int);", text)
+        self.assertNotIn("extern void sub_9000(struct", text)
+
     def test_no_definition(self):
         with self.assertRaises(ValueError):
             ub.definition("sub_9", "extern void sub_9(void);\n")

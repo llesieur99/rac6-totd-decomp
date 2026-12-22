@@ -19,7 +19,6 @@ import re
 
 import body_text
 import lift_bodies
-import ppu_arity
 import ppu_branch
 import ppu_callers
 import ppu_lift
@@ -181,7 +180,7 @@ def main(argv=None):
     target = ppu_lift.Target(elf)
     listing = json.loads(args.listing.read_text(encoding="utf-8"))
     listing = {"%X" % int(k, 16): v for k, v in listing.items()}
-    target.arities = ppu_arity.arities(listing, elf)
+    target.measure(listing)
     facts = ppu_callers.Callers()
     functions, sizes, rejected = {}, {}, {}
     args.work.mkdir(parents=True)

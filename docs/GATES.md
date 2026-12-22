@@ -404,7 +404,10 @@ file takes as a pointer returns `void *`: the integer converted to a
 pointer in the caller is tested as the integer, and the compiler lays
 out the branch on it otherwise.  A structure a prototype of the file
 names is declared before the prototypes, so that a parameter passed by
-value may be of it.  A string the code hands over is a literal of the
+value may be of it.  A structure two functions hand to one routine,
+with the same members, is declared once, by the first of them, and an
+external routine they declare with different types takes one prototype
+that both calls agree with.  A string the code hands over is a literal of the
 file, as in the lifter's chain: the gate places the file's read-only
 data at the first string and compares it, or, with the TOC entries
 placed each at its slot, each string at the address its entry holds.

@@ -1162,7 +1162,21 @@
 > The lifter also recognises record scans, four-word key comparisons
 > and a loop test on the offset before it advances. Only the disc
 > placements are claimed for these functions.
-> The project has **9,486 byte-exact bodies** on the disc, 780 of them
+> **Functions registered for the scripts** (22 December 2026).  The game
+> registers its natives for Lua through generated bindings that check
+> their arguments, read them and call the engine.  The lifter reads what
+> those functions share: the number and the positions of the arguments a
+> callee reads, integer and floating point, claimed callees included
+> ([ABI.md](ABI.md#a-routines-arity)); two words
+> [handed on in one register](COMPILER.md#two-words-handed-on-in-one-register);
+> a structure [returned in memory](COMPILER.md#a-structure-returned-in-memory);
+> and a structure of four floats
+> [passed by value](ABI.md#a-struct-of-four-words-by-value).  Of 386 open
+> functions of that kind, 370 match.  The unit chain now joins functions
+> that declare one routine or one structure differently.  With the other
+> functions the same changes reach, **424 bodies are promoted**, on the
+> disc only, and the gate refuses each of their controls.
+> The project has **9,910 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

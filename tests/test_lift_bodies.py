@@ -37,15 +37,20 @@ FLOAT_08 = 0x3F4CCCCD               # 0.8f
 class FakeTarget:
     """The TOC base of each function and the TOC's entries, in memory."""
 
-    def __init__(self, bases, entries, file_tocs=(), arities=None):
+    def __init__(self, bases, entries, file_tocs=(), arities=None, float_arities=None,
+                 positions=None, structs=None):
         self.bases, self.entries, self.file_tocs = bases, entries, list(file_tocs)
-        self.arities, self.elf = arities or {}, None
+        self.arities, self.float_arities, self.elf = arities or {}, float_arities or {}, None
+        self.positions, self.structs = positions or {}, structs or {}
 
     def entry(self, slot, size=4):
         return self.entries[slot]
 
     file_toc = ppu_lift.Target.file_toc
     arity = ppu_lift.Target.arity
+    float_arity = ppu_lift.Target.float_arity
+    read_positions = ppu_lift.Target.read_positions
+    struct_args = ppu_lift.Target.struct_args
 
 
 def bl(at, target):
@@ -316,6 +321,10 @@ class LiftTest(unittest.TestCase):
         self.assertEqual(ppu_lift.agreeing(("int", ("char *", "int"), (False, False)),
                                            ("void", ("int", "int"), (True, False))),
                          ("int", ("char *", "int"), (False, False)))
+        # the addresses of two locals of different types
+        self.assertEqual(ppu_lift.agreeing(
+            ("void", ("unsigned int *",), (False,)), ("void", ("char *",), (False,))),
+            ("void", ("char *",), (False,)))
         self.assertIsNone(ppu_lift.agreeing(("int", ("int",), (False,)),
                                             ("char *", ("int",), (False,))))
         self.assertIsNone(ppu_lift.agreeing(("void", ("int",), (False,)),
@@ -776,6 +785,24 @@ class FrameTest(unittest.TestCase):
                             and "(int p0, struct {fn}_p1 p1)" in c
                             and "{callee:10200}(p0, p1.f_0, p1.f_4);" in c for c in cs), cs[:1])
 
+    def test_two_words_stored_and_handed_on_in_one_register(self):
+        # the words lie in a local whose address the code does not take,
+        # and read back as one doubleword: they are the call's argument
+        a = 0x10000
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "lwz r9,4(r3)"),
+                (0, "std r0,144(r1)"), (0, "lwz r11,0(r3)"), (0, "stw r9,116(r1)"),
+                (0, "stw r11,112(r1)"), (0, "ld r3,112(r1)"),
+                (bl(a + 32, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "ld r0,144(r1)"),
+                (0, "addi r1,r1,128"), (0, "mtlr r0"), (BLR, "blr")]
+        target = FakeTarget({}, {}, arities={0x10200: 1})
+        code = next(c for c in codes(rows, a, target)[1] if "u0" in c)
+        self.assertIn("struct {fn}_u0 {\n    unsigned int f_0;\n    unsigned int f_4;\n};", code)
+        self.assertIn("    struct {fn}_u0 u0;\n", code)
+        self.assertIn("    u0.f_4 = *(unsigned int const *)(p0 + 0x4);\n", code)
+        self.assertRegex(code, r"\{callee:10200\}\(\(.* \| .* << 32\)\)\);")
+        # one word alone is a local the lifter does not know
+        self.assertFalse(codes([r for r in rows if r[1] != "stw r9,116(r1)"], a, target)[1])
+
     def test_a_home_that_is_never_stored(self):
         rows = [(0, "stdu r1,-128(r1)"), (0, "addi r3,r1,176"), (0, "lwz r3,0(r3)"),
                 (0, "addi r1,r1,128"), (BLR, "blr")]
@@ -1204,6 +1231,108 @@ class BodyTextTest(unittest.TestCase):
         m.update(slots=[])
         self.assertIn("the package is not run for this source",
                       body_text.package_reason(m, self.ctx))
+
+    def test_the_floats_the_callee_reads(self):
+        # the float the first call returns is still in f1 at the second,
+        # which the code hands an integer computed from it
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-128(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"),
+                (0, "addi r9,r1,112"), (0, "fctiwz f1,f1"), (0, "stfiwx f1,0,r9"),
+                (0, "lwz r3,112(r1)"), (bl(a + 36, 0x10300), "bl 0x10300"), (NOP, "nop"),
+                (0, "addi r1,r1,128"), (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        arities = {0x10200: 1, 0x10300: 1}
+        _, found = codes(rows, a, FakeTarget({}, {}, arities=arities,
+                                             float_arities={0x10200: 0, 0x10300: 0}))
+        # the word read back is not extended: its type is unsigned
+        self.assertIn("extern void {callee:10300}(unsigned int);", found[0])
+        self.assertIn("{callee:10300}((int)r0);", found[0])
+        # a callee that reads one float gets the float the call returned
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-128(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "li r3,2"),
+                (bl(a + 24, 0x10300), "bl 0x10300"), (NOP, "nop"),
+                (0, "addi r1,r1,128"), (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        _, found = codes(rows, a, FakeTarget({}, {}, arities=arities,
+                                             float_arities={0x10200: 0, 0x10300: 1}))
+        self.assertIn("extern void {callee:10300}(int, float);", found[0])
+        self.assertIn("{callee:10300}(2, r0);", found[0])
+
+    def test_a_float_takes_the_position_the_callee_does_not_read(self):
+        # r4 only holds the address the word in r5 is loaded from
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-128(r1)"),
+                (0, "lfs f1,8(r3)"), (0, "lwz r4,4(r3)"), (0, "lwz r5,0(r4)"),
+                (bl(a + 24, 0x10300), "bl 0x10300"), (NOP, "nop"),
+                (0, "addi r1,r1,128"), (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        _, found = codes(rows, a, FakeTarget({}, {}, arities={0x10300: 3},
+                                             float_arities={0x10300: 1},
+                                             positions={0x10300: {0, 2}}))
+        self.assertIn("extern void {callee:10300}(char *, float, unsigned int);", found[0])
+
+    def test_the_floats_of_a_routine_that_reads_the_last_register(self):
+        # all eight may be a variadic routine's, which saves them; not seven
+        target = FakeTarget({}, {}, arities={0x10300: 8}, float_arities={0x10300: 1},
+                            positions={0x10300: set(range(8))})
+        self.assertIsNone(target.float_arity(0x10300))
+        self.assertIsNone(target.read_positions(0x10300))
+        target.positions[0x10300] -= {2}
+        self.assertEqual(target.float_arity(0x10300), 1)
+        self.assertEqual(target.read_positions(0x10300), {0, 1, 3, 4, 5, 6, 7})
+
+    def test_a_register_with_no_value_in_a_float_s_position(self):
+        # after a call r4 holds nothing: the callee does not read it
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-128(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "li r5,7"),
+                (bl(a + 24, 0x10300), "bl 0x10300"), (NOP, "nop"),
+                (0, "addi r1,r1,128"), (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        _, found = codes(rows, a, FakeTarget({}, {}, arities={0x10200: 0, 0x10300: 3},
+                                             float_arities={0x10200: 0, 0x10300: 1},
+                                             positions={0x10300: {2}}))
+        # r3 is not read either: the float takes the first position free
+        self.assertFalse(found and "None" in found[0])
+        _, found = codes(rows, a, FakeTarget({}, {}, arities={0x10200: 0, 0x10300: 3},
+                                             float_arities={0x10200: 0, 0x10300: 1},
+                                             positions={0x10300: {0, 2}}))
+        self.assertIn("{callee:10300}(r0, r0, 7);", found[0])
+
+    def test_a_word_loaded_through_its_own_register(self):
+        # `lwz r4,0(r4)`, the address computed in the argument's register: a
+        # structure of one word is tried too
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "lwz r4,8(r3)"), (0, "lwz r4,0(r4)"), (bl(a + 20, 0x10200), "bl 0x10200"),
+                (NOP, "nop"), (0, "addi r1,r1,112"), (0, "ld r0,16(r1)"), (0, "mtlr r0"),
+                (BLR, "blr")]
+        lifted, _found = codes(rows, a, FakeTarget({}, {}))
+        self.assertEqual(lifted.calls[0]["direct"], [1])
+
+    def test_a_result_converted_to_a_float(self):
+        # the high word cleared, as the compiler converts an `unsigned int`
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-128(r1)"),
+                (bl(a + 12, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "clrldi r5,r3,32"),
+                (0, "std r5,112(r1)"), (0, "lfd f1,112(r1)"), (0, "fcfid f0,f1"),
+                (0, "frsp f1,f0"), (bl(a + 40, 0x10300), "bl 0x10300"), (NOP, "nop"),
+                (0, "addi r1,r1,128"), (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        _, found = codes(rows, a, FakeTarget({}, {}, arities={0x10200: 0, 0x10300: 0},
+                                             float_arities={0x10200: 0, 0x10300: 1}))
+        self.assertIn("extern unsigned int {callee:10200}(void);", found[0])
+        self.assertIn("(float)r0", found[0])
+
+    def test_a_local_ends_at_the_slot_of_a_conversion(self):
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-176(r1)"),
+                (0, "std r31,168(r1)"), (0, "mr r31,r3"), (0, "addi r3,r1,112"),
+                (bl(a + 24, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "addi r9,r1,128"),
+                (0, "lfs f1,0(r31)"), (0, "fctiwz f1,f1"), (0, "stfiwx f1,0,r9"),
+                (0, "lwz r3,128(r1)"), (bl(a + 52, 0x10300), "bl 0x10300"), (NOP, "nop"),
+                (0, "ld r31,168(r1)"), (0, "addi r1,r1,176"), (0, "ld r0,16(r1)"),
+                (0, "mtlr r0"), (BLR, "blr")]
+        lifted, found = codes(rows, a)
+        self.assertEqual(lifted.temps, {128 - 176})
+        self.assertTrue(any("char l0[16];" in c for c in found))
+        self.assertFalse(any("char l0[48];" in c for c in found))
 
     def test_a_register_nothing_reads_is_an_argument(self):
         # the caller writes r5 and reads it nowhere: the call hands it,
@@ -1826,10 +1955,87 @@ class RecordCopyTest(unittest.TestCase):
                             and "*(struct {fn}_ivec4 *)(p0 + 0x30) = l0;" in c for c in cs),
                         cs[:1])
 
+    def copied_struct(self, *reads):
+        """The variants of a function that copies 16 bytes to a local, in
+        two registers that do not follow each other, hands its address to
+        a call and then does `reads`."""
+        a = 0x10000
+        rows = [(0, "stdu r1,-144(r1)"), (0x7C0802A6, "mflr r0"), (0, "ld r5,48(r3)"),
+                (0, "ld r9,56(r3)"), (0, "std r0,160(r1)"), (0, "std r9,120(r1)"),
+                (0, "addi r3,r1,112"), (0, "std r5,112(r1)"),
+                (bl(a + 32, 0x10200), "bl 0x10200"), (NOP, "nop")]
+        rows += [(0, t) for t in reads]
+        rows += [(0, "ld r0,160(r1)"), (0, "addi r1,r1,144"), (0, "mtlr r0"), (BLR, "blr")]
+        return codes(rows, a, FakeTarget({}, {}, arities={0x10200: 1}))[1]
+
+    def test_a_struct_of_floats_copied_to_a_local(self):
+        cs = self.copied_struct("lfs f0,112(r1)", "lfs f1,124(r1)", "fadds f1,f0,f1")
+        code = next(c for c in cs if "float {fn}(char *p0)" in c)
+        self.assertIn("    struct {fn}_vec4 l0;\n", code)
+        self.assertIn("    l0 = *(struct {fn}_vec4 const *)(p0 + 0x30);\n", code)
+        self.assertIn("    {callee:10200}(&l0);\n", code)
+        self.assertIn("return (l0.x + l0.w);", code)
+        # with no float of it read, two doublewords
+        self.assertFalse(any("_vec4" in c for c in self.copied_struct("li r3,0")))
+
+    def test_a_struct_of_floats_copied_from_a_local(self):
+        # the callee fills the local; its floats are read, then it is copied
+        a = 0x10000
+        rows = [(0, "stdu r1,-160(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r31,152(r1)"),
+                (0, "std r0,176(r1)"), (0, "mr r31,r3"), (0, "addi r3,r1,112"),
+                (bl(a + 24, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "lfs f0,116(r1)"),
+                (0, "ld r5,112(r1)"), (0, "ld r9,120(r1)"), (0, "stfs f0,0(r31)"),
+                (0, "std r5,48(r31)"), (0, "std r9,56(r31)"),
+                (0, "ld r0,176(r1)"), (0, "ld r31,152(r1)"), (0, "mtlr r0"),
+                (0, "addi r1,r1,160"), (BLR, "blr")]
+        _lifted, cs = codes(rows, a)
+        self.assertTrue(any("    struct {fn}_vec4 l0;\n" in c and "{callee:10200}(&l0);" in c
+                            and "*(float *)(p0 + 0x0) = l0.y;" in c
+                            and "*(struct {fn}_vec4 *)(p0 + 0x30) = l0;" in c for c in cs),
+                        cs[:1])
+
     def test_a_doubleword_used_again_is_not(self):
         self.assertFalse(self.copies("lwz r11,20(r3)", "ld r9,96(r3)", "ld r10,104(r3)",
                                      "std r9,48(r11)", "std r10,56(r11)", "std r9,0(r3)",
                                      "blr"))
+
+
+class StructByValueTest(unittest.TestCase):
+    """A structure of four floats a routine takes, or hands over, by value:
+    two registers, the first at an even position."""
+
+    def test_a_parameter_whose_floats_are_read(self):
+        rows = rows_of("stdu r1,-64(r1)", "rldicl r0,r6,32,32", "rldicl r9,r5,32,32",
+                       "stw r0,48(r1)", "lfs f0,48(r1)", "stw r9,48(r1)", "lfs f13,48(r1)",
+                       "fadds f0,f13,f0", "stfs f0,0(r3)", "addi r1,r1,64", "blr")
+        cs = codes(rows)[1]
+        self.assertTrue(any("struct {fn}_vec4 p2)" in c and "p2.x + p2.z" in c for c in cs), cs[:1])
+        for c in cs:
+            if "{fn}_vec4 p2" in c:
+                self.assertLess(c.index("struct {fn}_vec4 {"), c.index("{fn}_vec4 p2"))
+
+    def handed(self, *reads):
+        a = 0x10000
+        rows = [(0, "stdu r1,-112(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,128(r1)")]
+        rows += [(0, t) for t in reads]
+        rows += [(bl(a + 4 * len(rows), 0x10200), "bl 0x10200"), (NOP, "nop"),
+                 (0, "ld r0,128(r1)"), (0, "addi r1,r1,112"), (0, "mtlr r0"), (BLR, "blr")]
+        target = FakeTarget({}, {}, arities={0x10200: 4}, structs={0x10200: {2}})
+        with patch("ppu_arity.resolve", lambda _elf, callee: callee):
+            return codes(rows, a, target)[1]
+
+    def test_a_structure_read_from_memory_is_handed_over(self):
+        cs = self.handed("ld r5,48(r3)", "ld r6,56(r3)")
+        self.assertTrue(any("*(struct {fn}_vec4 const *)(p0 + 0x30))" in c for c in cs), cs[:1])
+        for c in cs:
+            if "_vec4 const" in c or "_vec4 f_" in c:
+                self.assertIn("struct {fn}_vec4 {", c)
+                self.assertLess(c.index("struct {fn}_vec4 {"), c.replace(
+                    "struct {fn}_vec4 {", " " * 19).index("{fn}_vec4"))
+
+    def test_two_doublewords_apart_are_not(self):
+        cs = self.handed("ld r5,48(r3)", "ld r6,64(r3)")
+        self.assertFalse(any("_vec4" in c for c in cs))
 
 
 if __name__ == "__main__":

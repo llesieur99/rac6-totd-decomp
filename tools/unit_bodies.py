@@ -503,6 +503,10 @@ def pointed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
+# a routine of another file, declared with no attribute
+PLAIN_EXTERN = r"^extern ([^;(]*?)\b(\w+)\s*\(([^()]*)\);"
+
+
 def registers(types: list[str]) -> list[str]:
     """The register of each parameter of these types: the k-th takes the
     doubleword k of the arguments, r3 on, and a float takes the next
@@ -567,6 +571,84 @@ def ignored(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
+def arguments(syntax: str, start: int, end: int) -> list[str]:
+    """The arguments between two positions of `syntax`, split at the commas
+    no parenthesis holds."""
+    out, depth, at = [], 0, start
+    for i in range(start, end):
+        depth += {"(": 1, ")": -1}.get(syntax[i], 0)
+        if syntax[i] == "," and not depth:
+            out.append(syntax[at:i].strip())
+            at = i + 1
+    last = syntax[at:end].strip()
+    return out + [last] if out or last else []
+
+
+def one_structure(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with the structure two functions hand one routine of
+    another file, each by a name of its own and with the same members,
+    declared once, by the first: the address of a local converted to
+    another pointer type at the call would be extended again."""
+    first: dict[tuple[str, int], str] = {}
+    layouts: dict[str, str] = {}
+    out = []
+    for name, code in members:
+        mine = {t: body for t, body in re.findall(r"^struct (\w+) (\{\n.*?^\});\n", code,
+                                                 re.M | re.S)}
+        for found in re.finditer(PLAIN_EXTERN, code, re.M):
+            for k, t in enumerate(found[3].split(",")):
+                tag = re.fullmatch(r"struct (\w+)(?: \*)?", t.strip())
+                if tag is None or tag[1] not in mine:
+                    continue
+                other = first.setdefault((found[2], k), tag[1])
+                if other in layouts and other not in mine and layouts[other] == mine[tag[1]]:
+                    code = code.replace("struct %s %s;\n" % (tag[1], mine.pop(tag[1])), "", 1)
+                    code = re.sub(r"\bstruct %s\b" % tag[1], "struct " + other, code)
+        layouts.update(mine)
+        out.append((name, code.lstrip("\n")))
+    return out
+
+
+def one_prototype(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a routine of another file that two functions declare
+    with two types declared once, by the rule the calls of one function
+    follow (`ppu_lift.agreeing`): the constant 0 is a pointer where the
+    other function hands one, two pointers are a `char *`, and a function
+    that drops the result agrees with one that uses it.  The codes as they
+    are where the declarations do not agree."""
+    names = {n for n, _ in members}
+    seen: dict[str, list[tuple]] = collections.defaultdict(list)
+    agreed: dict[str, tuple | None] = {}
+    for _name, code in members:
+        syntax = body_text.outside_literals(code)
+        for found in re.finditer(PLAIN_EXTERN, code, re.M):
+            result, callee, inner = found[1].strip(), found[2], found[3].strip()
+            if callee in names or found[0] in [s[0] for s in seen[callee]]:
+                continue
+            types = [] if inner in ("", "void") else [" ".join(t.split())
+                                                      for t in inner.split(",")]
+            handed = [arguments(syntax, lo, hi) for _c, lo, hi in calls(syntax, {callee})
+                      if not found.start() <= lo < found.end()]
+            zeros = tuple(bool(handed) and all(len(h) == len(types) and h[k] == "0"
+                                               for h in handed) for k in range(len(types)))
+            new = (result, tuple(types), zeros)
+            old = agreed.get(callee) if seen[callee] else None
+            agreed[callee] = None if seen[callee] and old is None else ppu_lift.agreeing(old, new)
+            seen[callee].append((found[0], new))
+    out = []
+    for name, code in members:
+        for callee, declared in seen.items():
+            if len(declared) < 2 or agreed[callee] is None:
+                continue
+            result, types, _zeros = agreed[callee]
+            text = "extern %s%s(%s);" % (result + ("" if result.endswith("*") else " "), callee,
+                                         ", ".join(types) or "void")
+            for old, _new in declared:
+                code = code.replace(old, text)
+        out.append((name, code))
+    return out
+
+
 def compose(members: list[tuple[str, str]]) -> str:
     """The code of one file from its functions' codes, (name, code) in the
     order of their addresses: the structures declared first, each callee
@@ -574,6 +656,7 @@ def compose(members: list[tuple[str, str]]) -> str:
     their definitions - without the hidden attribute: they are defined
     here -, then the functions."""
     members = handed_on(filled(ignored(pointed(viewed(shared_objects(members))))))
+    members = one_prototype(one_structure(members))
     names = {n for n, _ in members}
     fwd, decls, bodies = [], [], []
 

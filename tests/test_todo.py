@@ -32,6 +32,17 @@ class FakeElf:
         return self.segment.data[offset:offset + size]
 
 
+class ReachedTest(unittest.TestCase):
+    def test_calls_and_tail_branches_at_any_depth(self):
+        # 0x1000 calls 0x1008, which branches to 0x1010; 0x1018 is not reached
+        elf = FakeElf([0x48000009, BLR, 0x48000008, NOP, LWZ_R3_40_R3, BLR, BLR, NOP])
+        sizes = {0x1000: 8, 0x1008: 4, 0x1010: 8, 0x1018: 4}
+        self.assertEqual(todo.reached(elf, sizes, [0x1000]), {0x1000, 0x1008, 0x1010})
+        self.assertEqual(todo.reached(elf, sizes, [0x1018]), {0x1018})
+        # an address that starts no function is left out
+        self.assertEqual(todo.reached(elf, {0x1000: 8}, [0x1000]), {0x1000})
+
+
 class BoundedStartsTest(unittest.TestCase):
     def test_the_descriptor_s_others_bound(self):
         self.assertEqual(todo.bounded_starts([0x1000, 0x1010], {0x1000, 0x1008, 0x1010}, 0x1000, 0x2000),

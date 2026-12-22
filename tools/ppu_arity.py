@@ -7,12 +7,13 @@ reads before writing them, on some path from its entry, and from those it
 hands unchanged to a routine it calls that reads them: the highest of
 them, counted from r3, is the number of its arguments.  A call through a
 pointer hands nothing measured on; a routine that saves all eight
-registers (a variadic one) has eight.
+registers (a variadic one) has eight.  The floating point arguments are
+passed in f1 to f13, and counted the same way (`float_arities`).
 
 The lifter reads a caller's registers r3 to r10 at a call: those the
 caller wrote are its candidates for the arguments, and a temporary the
 caller left in one of them is not one.  The callee's arity, measured
-here, tells them apart (`ppu_lift.Target.arity`).
+here, tells them apart (`ppu_lift.Target.arity`, `float_arity`).
 
     python tools/ppu_arity.py <listing.json> [--disc <elf>] [<address hex>...]
 """
@@ -25,8 +26,13 @@ import re
 import sys
 
 ARGS = tuple(range(3, 11))
+FLOAT_ARGS = tuple(range(1, 14))
 VOLATILE = frozenset(range(0, 13))
+FLOAT_VOLATILE = frozenset(range(0, 14))
 REG = re.compile(r"(?<![\w.])r(\d+)\b")
+FLOAT_REG = re.compile(r"(?<![\w.])f(\d+)\b")
+SAVE = re.compile(r"(stdu?) r(\d+),(-?\d+)\(r1\)")
+HOME = 48                       # the first argument's place in the parameter area
 # the mnemonics that write no register of their first operand
 READ_ONLY = ("st", "cmp", "tw", "td", "mtctr", "mtlr", "mtcrf", "mtocrf", "mtspr",
              "dcb", "icbi", "sync", "lwsync", "isync", "eieio", "mtxer")
@@ -36,6 +42,20 @@ READ_WRITE = ("rlwimi", "rldimi", "insrwi", "insrdi", "inslwi")
 
 def registers(text: str) -> list[int]:
     return [int(x) for x in REG.findall(text)]
+
+
+def float_access(text: str) -> tuple[set[int], set[int]]:
+    """(the floating point registers an instruction reads, those it
+    writes): a store and an instruction whose first operand is no such
+    register, as a comparison, write none."""
+    body = (text or "").split("#")[0].strip()
+    mn, _, rest = body.partition(" ")
+    if not rest or mn.startswith("b"):
+        return set(), set()
+    first, _, others = rest.partition(",")
+    found = [int(x) for x in FLOAT_REG.findall(first)]
+    reads = {int(x) for x in FLOAT_REG.findall(others)}
+    return (reads | set(found), set()) if mn.startswith("st") else (reads, set(found))
 
 
 def access(text: str) -> tuple[set[int], set[int]]:
@@ -73,11 +93,29 @@ def branch_target(word: int, at: int) -> int:
     return at + (d - 0x10000 if d & 0x8000 else d)
 
 
+def jump_table(rows: list, at: int) -> list[int]:
+    """The rows a `switch` jumps to from its `bctr` at row `at`: the
+    compiler puts the table after it, the offset of each case from the
+    table's start, up to the first case; [] when no table is there."""
+    first = at + 1
+    out: list[int] = []
+    j = first
+    while j < len(rows) and j < min(out, default=len(rows)):
+        word = rows[j][0]
+        offset = word - (1 << 32) if word >= 0xFFFF0000 else word
+        row = first + offset // 4
+        if offset & 3 or abs(offset) >> 26 or not 0 <= row < len(rows) or first <= row <= j:
+            break
+        out.append(row)
+        j += 1
+    return sorted(set(out))
+
+
 def flow(rows: list, address: int):
     """For each instruction, (its successors in the routine, the routine it
     calls or jumps to outside, whether the volatile registers are the
     callee's after it); None when a branch goes through the count register
-    to an address the code does not give (a jump table)."""
+    to an address the code does not give."""
     end = address + 4 * len(rows)
     out = []
     for i, (word, _text) in enumerate(rows):
@@ -107,15 +145,21 @@ def flow(rows: list, address: int):
             if word & 1:
                 out.append((nxt, -1, True))             # a call through a pointer
             else:
-                return None
+                cases = jump_table(rows, i)
+                if not cases:
+                    return None
+                out.append((cases, None, False))
         else:
             out.append((nxt, None, False))
     return out
 
 
-def local_reads(rows: list, address: int):
+def local_reads(rows: list, address: int, floats: bool = False):
     """(the argument registers the routine reads before writing them, and
-    for each call, (its target, the argument registers not yet written))."""
+    for each call, (its target, the argument registers not yet written));
+    with `floats`, of the floating point ones."""
+    args, volatile, reader = (FLOAT_ARGS, FLOAT_VOLATILE, float_access) if floats \
+        else (ARGS, VOLATILE, access)
     edges = flow(rows, address)
     if edges is None:
         return None
@@ -128,17 +172,78 @@ def local_reads(rows: list, address: int):
         i = work.pop()
         have = written[i]
         succ, callee, clobbers = edges[i]
-        r, w = access(rows[i][1])
-        reads |= {x for x in r if x in ARGS and x not in have}
+        r, w = reader(rows[i][1])
+        reads |= {x for x in r if x in args and x not in have}
         if callee is not None:
-            calls[i] = (callee, frozenset(a for a in ARGS if a not in have))
-        after = have | (VOLATILE if clobbers else w)
+            calls[i] = (callee, frozenset(a for a in args if a not in have))
+        after = have | (volatile if clobbers else w)
         for j in succ:
             new = after if written[j] is None else written[j] & after
             if new != written[j]:
                 written[j] = new
                 work.append(j)
     return reads, list(calls.values())
+
+
+def named(rows: list) -> int:
+    """How many arguments a variadic routine names: it saves the others,
+    up to r10, in their places in its caller's parameter area, past its
+    own frame; 8 for a routine that saves none."""
+    frame, saved = 0, set()
+    for _word, text in rows:
+        found = SAVE.match(text or "")
+        if found and found.group(1) == "stdu":
+            frame = -int(found.group(3))
+        elif found and int(found.group(3)) == frame + HOME + 8 * (int(found.group(2)) - 3):
+            saved.add(int(found.group(2)))
+        elif (text or "").startswith("b"):
+            break
+    first = min((r for r in ARGS if all(x in saved for x in range(r, 11))), default=11)
+    return first - 3
+
+
+WORD_COPY = re.compile(r"(?:mr (r\d+),(r\d+)|(?:rldicl|rotldi|clrldi) (r\d+),(r\d+),32(?:,32)?)$")
+WORD_STORE = re.compile(r"(stw|std) (r\d+),(-?\d+)\(r1\)$")
+FLOAT_LOAD = re.compile(r"lfs f\d+,(-?\d+)\(r1\)$")
+
+
+def struct_words(rows: list) -> set[int]:
+    """The positions, from 0, of the structures of four floats the routine
+    takes by value, of those whose floats it reads before its first call:
+    the caller hands such a structure over in two registers, the first at
+    an even position (16 bytes aligned on 16), and the code moves its
+    words to the float registers through a slot of the stack below its
+    frame's saves, never the registers' places in its caller's frame."""
+    held = {"r%d" % (r): r - 3 for r in ARGS}
+    slots: dict[int, int | None] = {}
+    frame, found = 0, set()
+    for _word, text in rows:
+        text = (text or "").split("#")[0].strip()
+        if text.startswith(("bl ", "bctrl", "b ", "blr")):
+            break
+        if text.startswith("stdu r1,"):
+            frame = -int(text[8:text.index("(")])
+        store, load, copy = (x.match(text) for x in (WORD_STORE, FLOAT_LOAD, WORD_COPY))
+        if store:
+            kind, r, at = store.group(1), store.group(2), int(store.group(3))
+            if kind == "stw":
+                slots[at] = held.get(r) if at < frame + HOME else None
+            else:
+                slots[at] = slots[at + 4] = None
+        elif load:
+            i = slots.get(int(load.group(1)))
+            if i is not None:
+                found.add(i - i % 2)
+        elif copy:
+            to, source = copy.group(1) or copy.group(3), copy.group(2) or copy.group(4)
+            i = held.get(source)
+            held.pop(to, None)
+            if i is not None:
+                held[to] = i
+        else:
+            for r in access(text)[1]:
+                held.pop("r%d" % r, None)
+    return found
 
 
 def resolve(elf, target: int) -> int:
@@ -153,35 +258,52 @@ def resolve(elf, target: int) -> int:
     return target
 
 
-def arities(listing: dict, elf=None) -> dict[int, int]:
-    """Each routine's arity, by its address: the registers it reads, and
-    those it hands unchanged to a routine that reads them, to a fixed point."""
+def measure(listing: dict, elf=None, floats: bool = False) -> tuple[dict, dict]:
+    """(each routine's arity, the positions of the arguments its code
+    reads), by its address: the registers it reads, and those it hands
+    unchanged to a routine that reads them, to a fixed point; with
+    `floats`, of the floating point ones."""
+    first = FLOAT_ARGS[0] if floats else ARGS[0]
     local = {}
     for k, rows in listing.items():
         a = int(k, 16)
-        got = local_reads(rows, a)
+        got = local_reads(rows, a, floats)
         if got is not None:
             local[a] = got
-    count = {a: max((x - 2 for x in r), default=0) for a, (r, _c) in local.items()}
+    reads = {a: {x - first for x in r} for a, (r, _c) in local.items()}
+    count = {a: max(r, default=-1) + 1 for a, r in reads.items()}
+    # a caller of a variadic routine hands it its named arguments; past
+    # them, a register the caller did not write is no argument of its own
+    most = {} if floats else {int(k, 16): named(rows) for k, rows in listing.items() if rows}
     # A stub has one destination in this ELF, however many routines call it.
     resolved = {}
     if elf is not None:
         dests = {t for _, calls in local.values() for t, _ in calls if t >= 0}
         resolved = {t: resolve(elf, t) for t in dests}
-    targets = {a: [(resolved.get(t, t), free) for t, free in calls]
+    targets = {a: [(resolved.get(t, t), {x - first for x in free}) for t, free in calls]
                for a, (_, calls) in local.items()}
     changed = True
     while changed:
         changed = False
         for a, calls in targets.items():
-            n = count[a]
+            n, mine = count[a], len(reads[a])
             for t, free in calls:
-                for i in range(count.get(t, 0)):
-                    if 3 + i in free:
-                        n = max(n, i + 1)
-            if n != count[a]:
+                limit = most.get(t, len(FLOAT_ARGS))
+                n = max([n] + [i + 1 for i in free if i < min(count.get(t, 0), limit)])
+                reads[a] |= {i for i in free & reads.get(t, set()) if i < limit}
+            if n != count[a] or len(reads[a]) != mine:
                 count[a], changed = n, True
-    return count
+    return count, reads
+
+
+def arities(listing: dict, elf=None) -> dict[int, int]:
+    """Each routine's number of integer arguments, by its address."""
+    return measure(listing, elf)[0]
+
+
+def float_arities(listing: dict, elf=None) -> dict[int, int]:
+    """Each routine's number of floating point arguments, by its address."""
+    return measure(listing, elf, True)[0]
 
 
 def main(argv: list[str]) -> int:

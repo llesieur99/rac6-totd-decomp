@@ -357,6 +357,12 @@ prototype: where two calls of it pass on different numbers of floats,
 the lifter also lets the call with more pass on fewer, down to the
 number the other passes on, so that the two agree.
 
+The callee's own code settles most of this.  The floating point
+registers it reads before it writes them are counted as the integer ones
+are (the next section, `ppu_arity.float_arities`), and an argument
+register it never reads, below one it does, is a position a float can
+take: the lifter tries those positions first.
+
 ## A routine's arity
 
 At a call, the registers `r3` to `r10` hold what the caller last wrote
@@ -367,14 +373,22 @@ on some path from its entry, and those it hands unchanged to a routine
 it calls that reads them.  [`tools/ppu_arity.py`](../tools/ppu_arity.py)
 measures that over the listing, to a fixed point over the calls and
 through the TOC-adjusting stubs; a call through a pointer is not
-followed, a routine with a jump table is not measured, and a variadic
-one, which saves all eight registers, says nothing.  Over the 19,806
-routines of the disc's listing, each up to the next start the catalogue
-or the module descriptor gives (docs/TARGET.md), 18 not measured:
+followed.  The table of a `switch` lies after its `bctr` and holds the
+offset of each case from the table's start, so the code after the jump is
+read too.  A variadic routine saves the registers past its named
+arguments, up to `r10`, in their places in its caller's parameter area:
+a routine that calls it with registers of its own caller hands it the
+named ones only.  Over 23,908 stretches of the disc's code, each from a
+start the catalogue, the module descriptor or a call gives up to the next
+one, 2 not measured:
 
 | Arguments | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | all eight |
 |---|---|---|---|---|---|---|---|---|---|
-| Routines | 1,855 | 10,568 | 3,761 | 1,402 | 749 | 401 | 217 | 95 | 740 |
+| Routines | 2,805 | 13,314 | 4,166 | 1,540 | 785 | 427 | 222 | 90 | 557 |
+
+The callees of a function are measured whether a file claims them or
+not.  The lifter's chain used to decode the open functions only, and a
+call of a claimed routine then counted every register the caller wrote.
 
 The lifter tries the measured arity first and the registers the caller
 wrote after it - an argument the callee never reads is not measured -,
@@ -467,6 +481,18 @@ local whose address it hands on is copied from the slot to the local
 with two doublewords; the lifter writes the local as the struct, the
 call's result assigned to it and its words read as its fields.  Both
 forms reproduce the compiler's code: the slot, the copy and the frame.
+
+Such a struct passed by value takes two registers, the first at an even
+position: `0x143388` hands over a pointer in `r3` and a struct in `r5`
+and `r6`, and leaves `r4` alone.  The caller loads the two doublewords
+into them (`ld`), and a routine that takes one moves its words to float
+registers through the stack: `rldicl` for the high word, `stw`, `lfs`.
+67 routines of the disc read their arguments so
+(`ppu_arity.struct_words`).  The lifter writes the parameter as the
+struct, its words as `p2.x` to `p2.w`, and the argument as the struct
+read whole.  `0x24D9C0` matches with such a parameter.  At `0x3758E8` two
+64-bit integers give the same bytes as the struct: the caller alone does
+not tell them apart, and the callee does.
 
 ## The epilogue's two shapes
 

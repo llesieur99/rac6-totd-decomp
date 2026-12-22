@@ -828,6 +828,54 @@ of one word, `struct {fn}_word`, that the callee takes by value
 | the same | with it | 4 match |
 | the 291 written in the run on checks that fail into one block | without it | it writes the code that matched of 237 |
 
+## Two words handed on in one register
+
+Script functions of the disc pass handles of two words.  `0x2A96D8`
+loads the two with two `lwz`, writes them to its frame with two `stw`,
+the last word first, and loads the doubleword it hands to a callee in
+one register from there.  Measured on the compiler, the function alone
+in a file:
+
+| Source | Code |
+|---|---|
+| a structure of two words, `struct pair w0 = *p; f(w0);` | the disc's |
+| a copy of it, `struct pair w1 = w0; f(w1);` | the disc's |
+| a 64-bit integer, copied or not | one `ld` of the two words, no store in the frame |
+
+The first two do not always agree.  38 functions were written with the
+copy; 29 of them give the disc's bytes with one variable too, and 9 do
+not, `0x2AB188` and `0x2C56F0` among them.  The bytes of the 29 do not
+tell which form the authors wrote.
+
+### In the lifter
+
+Two `stw` of the halves of a doubleword that a call hands on are a
+structure of two words, written with the copy
+([`ppu_branch.paired`](../tools/ppu_branch.py)); the variant is tried
+after the others.
+
+## A structure returned in memory
+
+A callee that returns a structure writes it at an address the caller
+hands over in `r3`.  `0x2C6570` hands over `0x90(r1)`, past its other
+locals.  Measured on the compiler, the function alone in a file:
+
+| Source | The address |
+|---|---|
+| `struct s l2; l2 = f(x);` | `0x90(r1)`, the disc's |
+| `struct s l2; f(&l2, x);` | `0x74(r1)`, among the locals |
+
+The compiler gives the value the call returns a place of its own after
+the locals; a variable whose address the source passes is placed among
+them.
+
+### In the lifter
+
+A slot past the locals whose address a call takes first, and whose
+fields the code reads after it, is the structure the call returns: the
+call is written `l2 = f(x)`, and its prototype loses the hidden
+argument ([`ppu_branch.returned`](../tools/ppu_branch.py)).
+
 ## A condition held in a variable
 
 `0x1F4DA8` tests a byte of its argument and the result of a call, both

@@ -918,7 +918,7 @@ class Function:
         self.file_toc, self.file_slots = None, []
         # the frame, the arguments whose address is taken, where the
         # locals end (ppu_lift.Lifted)
-        self.frame, self.homes, self.area_end = None, {}, 0
+        self.frame, self.homes, self.area_end, self.temps = None, {}, 0, frozenset()
         info = {loop.n: {"carried": loop.vids, "written": loop.written} for loop in self.loops}
         reach = {loop.n: [] for loop in self.loops}     # (the loop event, the path's rest)
         # the variables where paths meet: (the value on each path, "r" or "f")
@@ -966,6 +966,9 @@ class Function:
                 if e[0] == "cond":
                     kind, a, c = e[1].args
                     evs[i] = ("cond", Node("CMP", kind, narrow(a), c), e[2], term[-1])
+        ppu_lift.stack_records(
+            list(self.events.values()), self.calls.values(),
+            [v for _w, _e, regs, _r in self.ends for v in regs.values()])
         for loop in self.loops:
             self.finish_loop(loop)
         for loop, g, side, chain in self.skips.values():
@@ -1014,6 +1017,7 @@ class Function:
             self.frame = lifted.frame
             self.homes.update(lifted.homes or {})
             self.area_end = min(self.area_end, lifted.area_end)
+            self.temps |= lifted.temps
         for s in lifted.slots:
             if s not in self.slots:
                 self.slots.append(s)
@@ -1455,8 +1459,8 @@ class Function:
                     walk(e[1].args[1])
                     walk(e[1].args[2])
         for c in self.calls.values():
-            if c.get("stacked"):
-                continue            # the arguments the stack holds fix the count
+            if c.get("stacked") or c.get("measured"):
+                continue            # the stack or the callee's own code fixes the count
             kept = [j for j in c["since"]
                     if key(c["snap"][j]) not in tested or j in c.get("unread", ())]
             lo = max(kept, default=-1) + 1
@@ -1834,8 +1838,8 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
                 for line in lines:
                     ctx.emit(body, line)
                 continue
-            if (local_mode == "all" or (local_mode == "ptr" and load in ptrloads)) \
-                    and load not in ctx.local:
+            if (local_mode == "all" or (local_mode == "ptr" and (
+                    load in ptrloads or key(load) in state["held"]))) and load not in ctx.local:
                 t = pointer_type(load, ctx) if load in ptrloads else load.args[0]
                 ctx.emit(body, "%sv%d = %s;" % (ppu_lift.ptr_name(t), state["v"],
                                              ppu_lift.load_expr(load, ctx, ptype=t)))
@@ -2090,7 +2094,29 @@ def render_inputs(fn: Function, items, calls, ret_kind):
         vtypes[v] = var_type((reg, 0), v, next(iter(values.values())), roles, ptrloads, ctype)
         if v in shifted and vtypes[v] == "int":
             vtypes[v] = "unsigned int"
-    return rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes
+    return (rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes,
+            held_loads(fn, calls, rets.values()))
+
+
+def held_loads(fn: Function, calls, returned) -> set:
+    """The keys of the loads whose value the code uses after a call that
+    follows them on a path (`ppu_lift.held_loads`)."""
+    held: set = set()
+    before = {b: (set(), set()) for b in fn.blocks}
+    work = list(fn.blocks)
+    while work:
+        b = work.pop(0)
+        seen, crossed = (set(x) for x in before[b])
+        ppu_lift.held_loads(fn.events.get(b, []), calls, key, seen, crossed, held)
+        into = [s for s in fn.blocks[b].succ if s in before]
+        if len(into) < len(fn.blocks[b].succ) or not into:
+            ppu_lift.held_loads([("return", n) for n in returned], calls, key, seen, crossed, held)
+        for s in into:
+            if not (seen <= before[s][0] and crossed <= before[s][1]):
+                before[s][0].update(seen)
+                before[s][1].update(crossed)
+                work.append(s)
+    return held
 
 
 def store_runs(fn: Function, every: bool = False) -> list[tuple[int, int]]:
@@ -2192,7 +2218,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
             prepared[signature] = inputs
     if inputs is None:
         return None
-    rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes = inputs
+    (rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes,
+     held) = inputs
     reg = ("r", 3) if ret_kind == "r3" else ("f", 1)
     roles = roles.copy()  # a stack layout can give an argument a name and type of its own
     ctype = ctype.copy()
@@ -2225,7 +2252,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     if choice is not None:
         on_stack = ppu_lift.stack_layout(events + tests, calls,
                                          list(rets.values()) + phi_values + loop_values,
-                                         fn.homes, fn.area_end, roles, pl, choice)
+                                         fn.homes, fn.area_end, roles, pl, choice, fn.temps)
         if on_stack is None:
             return None
         ctx.stack = on_stack.stack
@@ -2235,7 +2262,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         + [r for r in rets.values() if r is not None] + phi_values + loop_values)
     ctx.copies = Keyed()
     ctx.views = ppu_lift.struct_views(events)
-    state = {"v": 0, "q": 0, "copies": copies, "named": {}}
+    state = {"v": 0, "q": 0, "copies": copies, "named": {}, "held": held}
     rtype = ["void"]
     nulls = [False]
     decisions = iter(range(1000))
@@ -2515,7 +2542,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     if on_stack is not None:
         head = on_stack.structs + head
         body = ["    " + d for d in on_stack.decls] + body
-    head = ppu_lift.struct_values_head(events, ppu_lift.copied(copies), calls) \
+    head = ppu_lift.struct_values_head(events, ppu_lift.copied(copies), calls, roles,
+                                       "\n".join([head] + body)) \
         + ppu_lift.arrays_head(ctx) + head
     if rtype[0] == "void" and nulls[0]:
         rtype[0] = "int"
@@ -2820,10 +2848,15 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     several paths may take."""
     calls = [fn.calls[i] for i in range(len(fn.calls))]
     # the words loaded and copied, whole, to an argument register
-    whole = {(c["target"], i) for c in calls for i in c.get("copied", ())
-             if c.get("fnptr") is None and c["target"] is not None
-             and c["snap"].get(i) is not None and c["snap"][i].kind == "L"
-             and c["snap"][i].args[0] == "unsigned int"}
+    def words(field):
+        return {(c["target"], i) for c in calls for i in c.get(field, ())
+                if c.get("fnptr") is None and c["target"] is not None
+                and c["snap"].get(i) is not None and c["snap"][i].kind == "L"
+                and c["snap"][i].args[0] == "unsigned int"}
+    whole = words("copied")
+    # and those loaded in the argument register through an address computed
+    # there: a structure's word, or any word
+    direct = words("direct") - whole
     arity_sets = ppu_lift.agreeing_arities(calls)
     more = ppu_lift.agreeing_arities(calls, True, skip=arity_sets)
     rets = [None]
@@ -2836,8 +2869,11 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
             converted(e[2].get(("r", 3))) or constant(e[2].get(("r", 3))) for e in fn.ends) \
             else [None, "r3"]
     if ("f", 1) in fn.written:
-        # a float, or an integer the code converted from one
-        rets = [None, "f1"] + (["r3"] if ("r", 3) in fn.written else [])
+        # a float, or an integer the code converted from one; f1 holds a
+        # call's float argument or result too, and says nothing against a
+        # value the code sets in r3 to return it
+        rets = ["r3", None, "f1"] if rets[0] == "r3" \
+            else [None, "f1"] + (["r3"] if ("r", 3) in fn.written else [])
     n_if = count_ifs(fn.items)
     side_sets = Sides(n_if)
     values = [v for c in fn.calls.values() for v in list(c["snap"].values()) +
@@ -2906,7 +2942,18 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
             # the words handed on whole are structures in each form
             forms = [(kk + "|worded", w) if w else (kk, cc)
                      for kk, cc, w in ((kk, cc, worded(cc, whole)) for kk, cc in forms)]
+        if direct:
+            forms += [(kk + "|direct", w) for kk, w in
+                      ((kk, worded(cc, whole | direct)) for kk, cc in forms) if w]
+        if " << 32)" in code:
+            forms += [(kk + "|paired", w) for kk, w in
+                      ((kk, paired(cc)) for kk, cc in forms) if w]
+        if choice is not None:
+            forms += [(kk + "|returned", w) for kk, w in
+                      ((kk, returned(cc)) for kk, cc in forms) if w]
         for kk, cc in forms:
+            if " u0;" in cc:
+                continue                # a copy no form gives a structure
             for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None, fn.room):
                 if (flags, cc) in seen:
                     continue
@@ -3179,6 +3226,10 @@ def always_returns(lines: list[str], indent: int) -> bool:
     return False
 
 
+# a variable declared, outside any block
+DECLARED = re.compile(r"(?!return\b)[A-Za-z_][\w{} ]*[ *]\w+ = ")
+
+
 def failed(code: str) -> str | None:
     """The code with a chain of tests that all fail into one block - an
     `if` one side of which is that block and the other the next test, the
@@ -3259,8 +3310,11 @@ def failed(code: str) -> str | None:
         out += trailing
     elif not always_returns(passed, 0):
         out.append("    return;")
+    if any(DECLARED.match(line) for line in block):
+        # a label stands before a statement, not before a declaration
+        block = ["{"] + [line and "    " + line for line in block] + ["}"]
     out += ["e0:"] + [line and "    " + line for line in block]
-    if trailing and not always_returns(block, 0):
+    if trailing and not always_returns(found[1], 0):
         out += trailing
     return "\n".join(lines[:start] + out + ["}"]) + end
 
@@ -3279,6 +3333,185 @@ def split_args(text: str) -> list[str]:
     if text.strip():
         out.append(text[start:].strip())
     return out
+
+
+LOCAL = re.compile(r"^    ((?:struct )?[^\n;=(\[]*?[ *])(l\d+);$", re.M)
+
+
+def returned(code: str) -> str | None:
+    """The code with each local that only one callee fills - its address
+    the first argument of the calls of that callee, whose result nothing
+    reads, and handed to no other - read after the call as the structure
+    the callee returns.  A structure comes back in memory, at an address
+    the caller hands over as a hidden first argument: the compiler gives it
+    a temporary slot, after the locals.  None when no local is so."""
+    at = code.find("{fn}(")
+    protos = {int(m.group(2), 16): split_args(m.group(3)) for m in
+              re.finditer(r"^extern (.*?)\{callee:([0-9A-F]+)\}\((.*)\)", code[:at], re.M)}
+    out = code
+    for target, types in sorted(protos.items()):
+        callee = "{callee:%X}(" % target
+        body = out[out.find("{fn}("):]
+        calls = re.findall(r"(?m)^ *%s&(l\d+)(?=[,)])" % re.escape(callee), body)
+        if not calls or len(calls) != body.count(callee):
+            continue
+        kinds, ok = set(), True
+        for name in set(calls):
+            decl = re.search(LOCAL.pattern.replace(r"(l\d+)", "(%s)" % name), body, re.M)
+            kinds.add(decl.group(1).strip() if decl else None)
+            ok = ok and len(re.findall(r"&%s\b" % name, body)) == calls.count(name) \
+                and not re.search(r"(?m)^ *%s(\.\w+)? = " % name, body) \
+                and len(re.findall(r"\b%s\b" % name, body)) > calls.count(name) + 1
+        if not ok or len(kinds) != 1 or None in kinds:
+            continue
+        kind = kinds.pop()
+        head = ""
+        new = re.sub(r"(?m)^( *)%s&(l\d+)(?:, )?" % re.escape(callee),
+                     lambda m: "%s%s = %s" % (m.group(1), m.group(2), callee), body)
+        if not kind.startswith("struct "):
+            # a scalar: a structure of that one field
+            tag = "struct {fn}_%s" % min(set(calls))
+            if tag + " {" in out:
+                continue
+            head = "%s {\n    %sf_0;\n};\n\n" % (tag, ppu_lift.ptr_name(kind))
+            for name in set(calls):
+                new = re.sub(r"(?m)^    %s\b%s;$" % (re.escape(ppu_lift.ptr_name(kind)), name),
+                             "    %s @%s;" % (tag, name), new)
+                new = re.sub(r"(?<!@)\b%s\b(?! = \{callee)" % name, name + ".f_0", new)
+                new = new.replace("@" + name, name)
+            kind = tag
+        front = re.sub(r"(?m)^extern (.*?)(\{callee:%X\})\((.*?)\)(?=[ ;])" % target,
+                       lambda m: "extern %s %s(%s)" % (kind, m.group(2),
+                                                       ", ".join(types[1:]) or "void"),
+                       out[:out.find("{fn}(")])
+        # the slot holds the structure alone: the room after it is free
+        front = re.sub(r"(?m)^(%s \{\n(?:    .*\n)*?)    char pad_[0-9a-f]+\[\d+\];\n\};"
+                       % re.escape(kind), r"\1};", front)
+        out = head + front + new
+    return out if out != code else None
+
+
+WORD_AT = re.compile(r"\*\(unsigned int const \*\)\((\w+) \+ (0x[0-9a-f]+)\)$")
+WORD_ARG = re.compile(r"\*\((?:unsigned int|struct \{fn\}_word) const \*\)"
+                      r"(\(\w+ \+ 0x[0-9a-f]+\))$")
+HALF = r"(\*\(unsigned int const \*\)\(\w+ \+ 0x[0-9a-f]+\)|v\d+|[lu]\d+\.f_[0-9a-f]+)"
+PAIR_ARG = re.compile(r"\((?:%s|\(\(unsigned long long\)%s & 0xffffffffULL\)) \| "
+                      r"\(\(unsigned long long\)%s << 32\)\)" % (HALF, HALF, HALF))
+
+
+def paired(code: str) -> str | None:
+    """The code with each argument made of two words that lie next to each
+    other in memory passed as a structure of the two, by value: the
+    compiler loads such a structure word by word and puts the words in
+    one register.  Where the code also keeps the words on the stack, the
+    argument is a copy of the structure the code read: the compiler reads
+    the first in registers, the last word first, and the copy lies on the
+    stack.  None when no argument is so."""
+    start = code.find("{fn}(")
+    head, body = code[:start], code[start:]
+    held = {m.group(2): (m.group(3), m.group(0)) for m in re.finditer(
+        r"(?m)^( *)unsigned int (v\d+) = (\*\(.*\));\n", body)}
+    kept = {m.group(2): (m.group(3), m.group(0)) for m in re.finditer(
+        r"(?m)^( *)([lu]\d+\.f_[0-9a-f]+) = (.*);\n", body)}
+
+    def place(text: str):
+        """(base, offset, whether the stack keeps it) of the word."""
+        on_stack = text in kept
+        if on_stack:
+            text = kept[text][0]
+        if text in held:
+            text = held[text][0]
+        m = WORD_AT.match(text)
+        return (m.group(1), int(m.group(2), 16), on_stack) if m else None
+
+    calls = []
+    for m in PAIR_ARG.finditer(body):
+        lo, hi = place(m.group(1) or m.group(2)), place(m.group(3))
+        if lo is None or hi is None or lo[0] != hi[0] or lo[1] != hi[1] + 4:
+            return None
+        line = body[body.rfind("\n", 0, m.start()) + 1:m.start()]
+        callee = line.rfind("{callee:")
+        if callee < 0:
+            return None
+        target = line[callee:line.index("}", callee) + 1]
+        i = len(split_args(line[callee + len(target) + 1:] + "0")) - 1
+        calls.append((m, hi[0], hi[1], target, i))
+    if not calls or len({c[3:] for c in calls}) != 1 \
+            or body.count(calls[0][3] + "(") != len(calls):
+        return None
+    out, names, wholes = body, {}, set()
+    for m, base, at, target, _i in calls:
+        load = "*(struct {fn}_pair const *)(%s + %#x)" % (base, at)
+        words = {(base, at): 0, (base, at + 4): 4}
+        copies = [k for k in kept if (place(k) or ())[:2] in words]
+        if copies:
+            # the copy: the two fields next to each other, in the same order
+            spots = {words[place(k)[:2]]: k for k in copies}
+            if len(copies) != 2 or len(spots) != 2 \
+                    or spots[0].split(".")[0] != spots[4].split(".")[0] \
+                    or int(spots[4].split("_")[1], 16) != int(spots[0].split("_")[1], 16) + 4:
+                return None
+            if (base, at) in names:
+                return None
+            name = names.setdefault((base, at), "w%d" % (2 * len(names)))
+            copy = "w%d" % (2 * len(names) - 1)
+            text = "struct {fn}_pair %s = %s;\n" % (name, load)
+            lines = [kept[k][1] for k in copies]
+            lines += [held[v][1] for v in held if (place(v) or ())[:2] in words]
+            first = min(lines, key=out.find)
+            pad = first[:len(first) - len(first.lstrip())]
+            at = out.rindex("\n", 0, out.index(m.group(0))) + 1
+            line = out[at:out.index("\n", at)]
+            before = line[:len(line) - len(line.lstrip())]
+            new = line.replace(m.group(0), copy, 1)
+            # the words the call hands on too, structures of one word, it
+            # reads before the copy
+            others = []
+            start = line.index(target + "(") + len(target) + 1
+            for j, arg in enumerate(split_args(line[start:line.rindex(")")])):
+                load = WORD_ARG.match(arg)
+                if load:
+                    others.append("%sstruct {fn}_word t%d = *(struct {fn}_word const *)%s;\n"
+                                  % (before, len(others), load.group(1)))
+                    new = new.replace(arg, "t%d" % (len(others) - 1), 1)
+                    wholes.add(j)
+            out = out[:at] + "".join(others) + "%sstruct {fn}_pair %s = %s;\n" % (
+                before, copy, name) + new + out[at + len(line):]
+            out = out.replace(first, pad + text, 1)
+            for line in lines:
+                if line != first:
+                    out = out.replace(line, "", 1)
+            for k in copies:
+                local, field = k.split(".")
+                head = re.sub(r"(struct \{fn\}_%s \{\n(?:    .*\n)*?)    unsigned int %s;\n"
+                              % (local, field), r"\1", head)
+                if re.search(r"\b%s\.%s\b" % (local, field), out):
+                    return None
+        else:
+            out = out.replace(m.group(0), load)
+            for v in held:
+                if (place(v) or ())[:2] in words:
+                    out = out.replace(held[v][1], "", 1)
+        if any(re.search(r"\b%s\b" % v, out) and held[v][1] not in out for v in held):
+            return None                 # a word the code uses alone too
+    # a local that held only the copy
+    for m in re.finditer(r"struct (\{fn\}_([lu]\d+)) \{\n\};\n\n?", head):
+        if re.search(r"\b%s\b(?!;)" % m.group(2), out):
+            return None
+        head = head.replace(m.group(0), "")
+        out = out.replace("    struct %s %s;\n" % (m.group(1), m.group(2)), "")
+    target, i = calls[0][3:]
+    m = re.search(r"(?m)^extern .*?%s\((.*?)\)(?=[ ;])" % re.escape(target), head)
+    types = split_args(m.group(1)) if m else []
+    if i >= len(types):
+        return None
+    types[i] = "struct {fn}_pair"
+    for j in wholes:
+        types[j] = "struct {fn}_word"
+    head = head[:m.start(1)] + ", ".join(types) + head[m.end(1):]
+    if wholes and "struct {fn}_word {" not in head:
+        head = "struct {fn}_word {\n    unsigned int w;\n};\n\n" + head
+    return "struct {fn}_pair {\n    unsigned int f_0;\n    unsigned int f_4;\n};\n\n" + head + out
 
 
 WORD_LOAD = re.compile(r"^\*\(unsigned int const \*\)(\(.*\))$")

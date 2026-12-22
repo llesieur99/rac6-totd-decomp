@@ -245,7 +245,18 @@ class Target:
         # each routine's arity, measured from its own code (ppu_arity), when
         # the chain gives the listing; empty, the lifter reads the caller only
         self.arities: dict[int, int] = {}
+        self.float_arities: dict[int, int] = {}
+        self.positions: dict[int, set] = {}
+        self.structs: dict[int, set] = {}
         self.returns_twice: set[int] = set()
+
+    def measure(self, listing: dict) -> None:
+        """Measure the arity of each routine of the listing."""
+        import ppu_arity
+        self.arities, self.positions = ppu_arity.measure(listing, self.elf)
+        self.float_arities = ppu_arity.float_arities(listing, self.elf)
+        self.structs = {int(k, 16): found for k, rows in listing.items()
+                        if rows and (found := ppu_arity.struct_words(rows))}
 
     def arity(self, callee: int | None) -> int | None:
         """The number of arguments the routine at `callee` reads, through a
@@ -256,6 +267,36 @@ class Target:
         import ppu_arity
         n = self.arities.get(ppu_arity.resolve(self.elf, callee))
         return n if n is not None and n < 8 else None
+
+    def float_arity(self, callee: int | None) -> int | None:
+        """The number of floating point arguments the routine at `callee`
+        reads, through a TOC-adjusting stub; None when it is not measured,
+        or the routine may be variadic: one that reads the last integer
+        register but not all eight does not save them all."""
+        if callee is None or not self.float_arities:
+            return None
+        import ppu_arity
+        a = ppu_arity.resolve(self.elf, callee)
+        if self.arity(callee) is None and not 0 < len(self.positions.get(a, ())) < 8:
+            return None
+        return self.float_arities.get(a)
+
+    def read_positions(self, callee: int | None) -> set | None:
+        """The positions of the integer arguments the routine at `callee`
+        reads, None when `float_arity` is not measured: one it does not
+        read may be a float's, which takes the position too."""
+        if self.float_arity(callee) is None:
+            return None
+        import ppu_arity
+        return self.positions.get(ppu_arity.resolve(self.elf, callee))
+
+    def struct_args(self, callee: int | None) -> set:
+        """The positions at which the routine at `callee` takes a structure
+        of four floats by value, as its own code reads them."""
+        if callee is None or not self.structs:
+            return set()
+        import ppu_arity
+        return self.structs.get(ppu_arity.resolve(self.elf, callee), set())
 
     def entry(self, slot: int, size: int = 4) -> int:
         return int.from_bytes(self.elf.read_vaddr(slot, size), "big")
@@ -330,24 +371,33 @@ def wide_operand(n):
 
 class Since(set):
     """The registers written since the last call; `unread`, those of them
-    that no instruction read since it wrote them."""
+    that no instruction read since it wrote them; `ahead`, those of the
+    unread ones written before a branch the path took since, which may be
+    what the other side of it reads."""
 
     def __init__(self):
         super().__init__()
         self.unread = set()
+        self.ahead = set()
 
     def add(self, r):
         set.add(self, r)
         self.unread.add(r)
+        self.ahead.discard(r)
+
+    def branch(self):
+        self.ahead |= self.unread
 
     def clear(self):
         set.clear(self)
         self.unread.clear()
+        self.ahead.clear()
 
     def difference_update(self, rs):
         rs = set(rs)
         set.difference_update(self, rs)
         self.unread.difference_update(rs)
+        self.ahead.difference_update(rs)
 
 
 class Lifted(NamedTuple):
@@ -367,6 +417,7 @@ class Lifted(NamedTuple):
     file_slots: list | None = None  # (entry, "G", "KF" or "KD") of that TOC it reads, in order
     has_inserts: bool = False
     room: bool = False              # the frame holds the room -mminimal-toc keeps (toc_room)
+    temps: frozenset = frozenset()  # the slots of the frame conversions go through
 
 
 def float_literal(bits: int) -> str:
@@ -645,6 +696,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     # the registers whose value a `mr` copied there last from a register
     # a call preserves
     copied = set()
+    # the registers a word was loaded in through the address the code had
+    # computed in the same register
+    direct = set()
     has_inserts = False
     events, calls = [], []
     event_at = []
@@ -735,16 +789,35 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     def call(callee, at, tail=False, local=False, fnptr=None):
         snap = {i: regs.get(("r", 3 + i)) for i in range(8)}
         fsnap = {i: regs.get(("f", 1 + i)) for i in range(13)}
+        whole = struct_values(snap, target.struct_args(callee), events, event_at)
         nf = float_count(fsnap, since, events[mark[0]:])
         # and up to two more, that pass on floats the function received
         nfhi = nf
         while nfhi < min(nf + 2, 8) and fsnap[nfhi] is not None and fsnap[nfhi].kind == "F":
             nfhi += 1
+        # the callee's own code says how many it reads, as for the integers
+        # below: past them, a register the caller wrote is its temporary,
+        # and one it did not write is handed on, the result of the last
+        # call too; one no instruction read, that the compiler may have
+        # loaded ahead of a branch for the other side, comes after
+        reads = target.float_arity(callee)
+        if reads is not None and all(fsnap[i] is not None for i in range(reads)):
+            nf = nfhi = reads
+            unused = [r for r in since.unread if r[0] == "f" and 1 <= r[1] <= 13]
+            sure = max((r[1] for r in unused if r not in since.ahead), default=0)
+            if sure > nf and all(fsnap[i] is not None for i in range(sure)):
+                nf = nfhi = sure
+            top = max((r[1] for r in unused), default=0)
+            if top > nf and all(fsnap[i] is not None for i in range(top)):
+                nfhi = top
         # an integer register that only holds a value a float argument is
         # computed from is not an argument: the float takes its slot
         inner = {id(x) for i in range(nf) for x in nodes_in(fsnap[i])}
         # nor is a register that holds half of a struct the code built
         inner |= {id(v) for v in snap.values() if v is not None and v.kind in ("PAIR", "FW")}
+        # the register before a structure, skipped to align it, unless the
+        # caller wrote it for the call
+        pads = {j - 1 for j in whole if j and ("r", 2 + j) not in since.unread}
         ints = [r[1] - 3 for r in since if r[0] == "r" and 3 <= r[1] <= 10
                 and id(snap[r[1] - 3]) not in inner]
         # nor, first, is a register that only holds the value another
@@ -752,7 +825,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         # `clrldi r3,r7,32`): the compiler computes it in a free register
         widened = {id(extended(snap[i])) for i in ints if extended(snap[i]) is not None}
         temps = [i for i in ints if id(snap[i]) in widened]
-        whole = max(ints, default=-1) + 1
+        most = max(ints, default=-1) + 1
         if temps:
             ints = [i for i in ints if i not in temps]
         lo = max(ints, default=-1) + 1
@@ -763,14 +836,19 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         # (a copy, or a value just stored), not an argument: fewer arguments
         # are tried too, down to two less, and never past a register that
         # holds no value.
-        live = next((i for i in range(8) if snap[i] is None), 8)
+        # The position of a float is one the callee's own code does not
+        # read, and its register may hold no value.
+        read = target.read_positions(callee)
+        floating = [] if read is None else [i for i in range(8) if i not in read][:nf]
+        live = next((i for i in range(8) if snap[i] is None and i not in floating
+                     and i not in pads), 8)
         if lo > live:
             # a register past one that holds no value was written as a
             # temporary: the call cannot hand that register's argument
             lo = hi = live
         fewer = [n for n in range(lo - 1, lo - 3, -1) if 0 <= n <= live]
-        if whole > hi and whole <= live:
-            fewer.append(whole)       # the temporary may be an argument after all
+        if most > hi and most <= live:
+            fewer.append(most)        # the temporary may be an argument after all
         # the callee's own code says how many it reads: the registers the
         # caller wrote past them are its temporaries, and a register it did
         # not write that the callee reads is handed on unchanged
@@ -780,9 +858,12 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         # nothing uses
         unread = sorted(r[1] - 3 for r in since.unread if r[0] == "r" and 3 <= r[1] <= 10
                         and id(snap[r[1] - 3]) not in inner)
-        must = max(unread, default=-1) + 1
+        # - but one it wrote before a branch may be what the other side reads
+        prepared = [i for i in unread if ("r", 3 + i) in since.ahead]
+        must = max((i for i in unread if i not in prepared), default=-1) + 1
         if known is not None and known < must <= live:
             known = must
+        measured = known is not None and known <= live
         if known is not None and known != lo and known <= live:
             fewer = [n for n in dict.fromkeys(list(range(lo, hi + 1)) + fewer) if n != known]
             lo = hi = known
@@ -809,8 +890,11 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
                       "tail": tail, "local": local or tail, "at": at, "id": idx,
                       "fnptr": fnptr, "fsnap": fsnap, "nf": nf, "nfhi": nfhi,
-                      "since": sorted(ints), "unread": unread, "stacked": len(stacked),
-                      "copied": [i for i in range(8) if ("r", 3 + i) in copied]})
+                      "since": sorted(ints), "unread": unread, "prepared": prepared,
+                      "measured": measured, "stacked": len(stacked),
+                      "read": read, "pads": pads,
+                      "copied": [i for i in range(8) if ("r", 3 + i) in copied],
+                      "direct": [i for i in range(8) if ("r", 3 + i) in direct]})
         events.append(("call", idx))
         event_at.append(at)
         mark[0] = len(events)
@@ -820,6 +904,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         for r in VOLATILE:
             regs.pop(r, None)
             copied.discard(r)
+            direct.discard(r)
         regs[("r", 3)] = Node("C", idx)
         regs[("f", 1)] = Node("C", idx)     # a callee that returns a float
         written.add(("r", 3))
@@ -846,6 +931,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             else:
                 events.append(("cond", Node("CMP", *crs[cr]), bit, sense))
             event_at.append(here)
+            since.branch()
             continue
         if mn == "?ctr":
             continue
@@ -1074,6 +1160,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
                 node = Node("FW", fwords[e])
             elif mn == "lfs" and e in bits and bits[e].kind == "K":
                 node = Node("KF", bits[e].args[0] & 0xFFFFFFFF)
+            elif mn == "ld" and local(e):
+                node = stored_pair(events[mark[0]:], stack, e)
             if node is not None:
                 regs[r] = node
                 written.add(r)
@@ -1477,6 +1565,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             raise Unknown(mn)
         regs[dst] = node
         written.add(dst)
+        direct.discard(dst)
+        if mn == "lwz" and ops[1].endswith("(%s)" % ops[0]) and dst in since:
+            direct.add(dst)
         since.add(dst)
         if mn == "mr" and ops[1] in SAVED:
             copied.add(dst)
@@ -1492,6 +1583,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     returned_records(events, event_at, calls, regs)
     if start is None and not open_end:
         record_copies(events, event_at, pair_regs, calls, regs)
+        if len(events) == len(event_at):
+            stack_records([events], calls, [regs.get(("r", 3)), regs.get(("f", 1))], [event_at])
     if any(x.kind == "ROT" for e in events for a in e[1:] for x in nodes_in(a)):
         raise Unknown("rlwinm rotate")
     area_end = min([e for e in saved_at if e < 0], default=0)
@@ -1508,7 +1601,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
     return Lifted(address, events, regs, written, calls, base, slots, event_at,
                   frame, homes, area_end, fast_of([m for m, _o in insns]),
                   file_toc[0], file_slots, has_inserts,
-                  start is None and toc_room([t for _w, t in rows]))
+                  start is None and toc_room([t for _w, t in rows]),
+                  frozenset(e for kept in (conv, conv64, bits, fwords, sfields, sdwords)
+                            for e in kept if e < 0))
 
 
 # ---------------------------------------------------------------- types
@@ -1586,6 +1681,45 @@ def struct_word(n, target: "Target"):
     return n
 
 
+def struct_values(snap: dict, takes: set, events, event_at) -> set:
+    """The structures of four floats a call hands over by value, each in
+    two registers, the first at an even position: at the positions
+    `takes`, where the callee's own code reads one, and where the caller
+    built both halves.  The first register of each gets the structure in
+    `snap`, the second `TAIL`; returns the positions."""
+    found = set()
+    for j in range(0, 8, 2):
+        a, b = snap.get(j), snap.get(j + 1)
+        if a is None or b is None:
+            continue
+        built = a.kind == b.kind == "PAIR"
+        if built:
+            value = Node("SV", *(a.args + b.args))
+            if struct_kinds(value) != "ffff":
+                continue
+            SIZES[VEC4] = 16
+        elif j not in takes:
+            continue
+        elif a.kind == b.kind == "P" and not a.args[0] % 2 and b.args[0] == a.args[0] + 1:
+            value = Node("PS", a.args[0])
+        elif a.kind == b.kind == "L" and a.args[0] == b.args[0] == "unsigned long long" \
+                and not a.args[2] % 16 and b.args[2] == a.args[2] + 8 \
+                and same_value(a.args[1], b.args[1]):
+            SIZES[VEC4] = 16
+            value = Node("L", VEC4, *a.args[1:])
+            for i in [i for i, e in enumerate(events)
+                      if e[0] == "load" and (e[1] is a or e[1] is b)][::-1]:
+                if events[i][1] is a:
+                    events[i] = ("load", value)
+                else:
+                    del events[i], event_at[i]
+        else:
+            continue
+        snap[j], snap[j + 1] = value, TAIL
+        found.add(j)
+    return found
+
+
 def struct_field(n):
     """The float a word of a loaded doubleword is (`SF`: the doubleword,
     the word's offset in it), or None.  A word loaded alone is a float of
@@ -1599,9 +1733,26 @@ def struct_field(n):
         n, at = n.args[1], 0
     else:
         at = 4
+    if n.kind == "P":
+        # of a struct the caller handed over in two registers
+        return Node("SF", n, at)
     if n.kind == "L" and n.args[0] == "unsigned long long":
         return Node("SF", n, at)
     return None
+
+
+def stored_pair(events, stack, at: int):
+    """The doubleword read at `at` on the stack where `events`, those since
+    the last call, stored two words: the two in one register; None when
+    they did not."""
+    words = {}
+    for e in events:
+        if e[0] == "store" and e[2] is stack and at - 8 < e[3] < at + 8:
+            words[e[3]] = e[4] if e[1] == "unsigned int" else None
+    if sorted(words) != [at, at + 4] or None in words.values():
+        return None
+    return Node("OP", "|64", words[at + 4],
+                Node("OP", "field64", words[at], 32, 0xFFFFFFFF00000000))
 
 
 def returned_records(events, event_at, calls, regs) -> None:
@@ -1709,7 +1860,10 @@ def returned_records(events, event_at, calls, regs) -> None:
         c["arity"] = (max(lo - 1, 0), max(hi - 1, 0))
         c["fewer"] = [n - 1 for n in c["fewer"] if n >= 1]
         c["since"] = [i - 1 for i in c["since"] if i >= 1]
-        c["unread"] = [i - 1 for i in c["unread"] if i >= 1]
+        if c["read"] is not None:
+            c["read"] = {i - 1 for i in c["read"] if i >= 1}
+        for field in ("unread", "prepared"):
+            c[field] = [i - 1 for i in c[field] if i >= 1]
         c["sret"] = (x, kinds)
 
 
@@ -1720,7 +1874,8 @@ def struct_copies(nodes) -> list:
     loads = []
     for root in nodes:
         for n in nodes_in(root):
-            if n.kind == "SF" and all(n.args[0] is not x for x in loads):
+            if n.kind == "SF" and n.args[0].kind != "P" \
+                    and all(n.args[0] is not x for x in loads):
                 loads.append(n.args[0])
     out, firsts = [], []
     for ld in loads:
@@ -1832,6 +1987,100 @@ def record_copies(events, event_at, pair_regs, calls, regs) -> None:
                      if e is second or (e[0] == "load" and e[1] is hi)][::-1]:
             del events[gone]
             del event_at[gone]
+
+
+VEC4 = "struct " + "{fn}_vec4"
+# the second register of a structure of 16 bytes passed by value
+TAIL = Node("TAIL")
+
+
+def stack_records(blocks: list, calls, ends, sites=None) -> None:
+    """A struct of four floats in the frame the code copies whole, in the
+    events of `blocks`: the compiler moves it as two doublewords, in any
+    two registers (DImode), from 16 bytes to 16 bytes, one side or both a
+    local whose floats the code reads or writes, or that holds a struct
+    the code makes.  The two loads and the two stores become the copy of
+    the struct, when neither doubleword is used anywhere else.  `ends`
+    are the values the function returns, and `sites`, when given, the
+    addresses of the events of each block, kept in step."""
+    def slot(b, d):
+        return d if isinstance(b, Node) and b.kind == "SB" else None
+
+    def where(n):
+        return getattr(n, "at", None) or id(n)
+
+    def doubles(n):
+        return isinstance(n, Node) and n.kind == "L" and n.args[0] == "unsigned long long"
+    floats, uses = set(), collections.Counter()
+    for events in blocks:
+        for e in events:
+            if e[0] == "store" and e[1] in ("float", VEC4) and slot(e[2], e[3]) is not None:
+                floats.add(e[3] // 16 * 16)
+            roots = e[1].args[1:] if e[0] == "load" else e[1:]
+            if e[0] == "load" and e[1].args[0] == "float":
+                roots = (e[1],)
+            for a in roots:
+                for n in nodes_in(a) if isinstance(a, Node) else ():
+                    if n.kind != "L":
+                        continue
+                    uses[where(n)] += 1
+                    if n.args[0] == "float" and slot(*n.args[1:]) is not None:
+                        floats.add(n.args[2] // 16 * 16)
+    for c in calls:
+        snap = c.get("snap") or {}
+        roots = [v for i, v in snap.items() if i < max(c["arity"][1], 1)]
+        for v in roots + list((c.get("fsnap") or {}).values()) + [c.get("fnptr")]:
+            for n in nodes_in(v) if isinstance(v, Node) else ():
+                uses[where(n)] += 1
+    for v in ends:
+        for n in nodes_in(v) if isinstance(v, Node) else ():
+            uses[where(n)] += 1
+
+    def pair(events):
+        """(the two stores, the two loads) of a copy, or None."""
+        stores = [e for e in events if e[0] == "store" and e[1] == "unsigned long long"
+                  and doubles(e[4]) and uses[where(e[4])] == 1]
+        for first in stores:
+            _s, _t, b, y, lo = first
+            _u, source, d = lo.args
+            if y % 16 or d % 16:
+                continue
+            second = next((e for e in stores if e[3] == y + 8 and same_value(e[2], b)
+                           and e[4].args[2] == d + 8
+                           and same_value(e[4].args[1], source)), None)
+            if second is not None and {slot(b, y), slot(source, d)} & floats:
+                return first, second, lo, second[4]
+        return None
+    found = True
+    while found:
+        # a local a struct of floats is copied to is one too
+        found = False
+        for k, events in enumerate(blocks):
+            got = pair(events)
+            if got is None:
+                continue
+            found = True
+            first, second, lo, hi = got
+            SIZES[VEC4] = 16
+            whole = Node("L", VEC4, lo.args[1], lo.args[2])
+            whole.at = where(lo)
+            new, done = [], set()
+            for i, e in enumerate(events):
+                if e[0] == "load" and where(e[1]) in (where(lo), where(hi)):
+                    e = ("load", whole)
+                elif e is first or e is second:
+                    e = ("store", VEC4, first[2], first[3], whole)
+                else:
+                    new.append((i, e))
+                    continue
+                if e[0] not in done:            # where its first half is
+                    new.append((i, e))
+                done.add(e[0])
+            if sites is not None:
+                sites[k][:] = [sites[k][i] for i, _e in new]
+            events[:] = [e for _i, e in new]
+            floats |= {x for x in (slot(first[2], first[3]), slot(*lo.args[1:]))
+                       if x is not None}
 
 
 RETURNED = re.compile(r"^(?P<rt>char \*|struct \{fn\}_s\d+ \*)\{fn\}\((?P<t0>[^,()]*?)p0"
@@ -2034,18 +2283,32 @@ def call_args(c, layout="pack") -> list:
     """The arguments of a call in the callee's order, (node, whether a
     float).  An argument takes the doubleword slot of its position, an
     integer the register r3 + slot; a float takes the next floating point
-    register, and the slot of an integer that the code did not write -
-    the first ones (`pack`) or the last ones (`high`) - or one after the
+    register, and the slot of an integer that the callee's own code does
+    not read or, when that is not measured, that the caller did not write
+    - the first ones (`pack`) or the last ones (`high`) - or one after the
     integers (`after`)."""
     n, nf = c["n"], c.get("nfn", c.get("nf", 0))
-    slots = {j: (c["snap"][j], False) for j in range(n)}
-    free = [j for j in range(n) if j not in c["since"]] if layout != "after" else []
+    pads = c.get("pads") or set()
+    slots = {j: (c["snap"][j], False) for j in range(n) if j not in pads}
+    if n < 8 and c["snap"].get(n) is TAIL:
+        raise Unknown("half a structure")
+    if any(a is None for a, _f in slots.values()):
+        layout = "pack"         # a float's position, whose register holds no value
+    read = c.get("read")
+    taken = c["since"] if read is None else read | set(c["unread"]) - set(c["prepared"])
+    free = [j for j in range(n) if j not in taken] if layout != "after" else []
+    if pads & set(free):
+        # the register that aligns a structure is the last a float takes
+        some = [j for j in free if j not in pads][:nf]
+        free = sorted(some + sorted(pads & set(free))[:nf - len(some)])
     if layout == "high":
         free = free[-nf:] if nf else []
     for i in range(nf):
         j = free.pop(0) if free else max(slots, default=-1) + 1
         slots[j] = (c["fsnap"][i], True)
-    return [slots[j] for j in sorted(slots)]
+    if any(a is None for a, _f in slots.values()):
+        raise Unknown("an argument that holds no value")
+    return [slots[j] for j in sorted(slots) if slots[j][0] is not TAIL]
 
 
 def arity_choices(c, more=False) -> list:
@@ -2223,6 +2486,10 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                 walk(w, "float" if t == "f" else "unsigned int")
         elif k == "FW":
             walk(n.args[0], want)
+        elif k == "SF" and n.args[0].kind == "P" or k == "PS":
+            # a structure passed by value: one parameter, two registers
+            i = n.args[0] if k == "PS" else n.args[0].args[0] // 2 * 2
+            roles[i], roles[("tail", i + 1)] = VEC4, True
         elif k == "SF":
             walk(n.args[0], "load")
         elif k == "C":
@@ -2246,8 +2513,10 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             elif op == "frsp":
                 walk(n.args[1], "double")   # rounded to single: it was a double
             elif op == "fcfid":
-                # an integer the code did not sign-extend: an unsigned one
-                walk(n.args[1], "unsigned int")
+                # an integer the code did not sign-extend: an unsigned one,
+                # a call's result whose high word is cleared too
+                a = n.args[1]
+                walk(a.args[0] if a.kind == "Z" and a.args[0].kind == "C" else a, "unsigned int")
             elif op in ("sqrt", "sqrtf", "sel"):
                 # a `fsel` after a `fsub` compares doubles: -ffast-math
                 # computes the difference of floats in single precision
@@ -2381,6 +2650,10 @@ def arg_type(n, roles, ptrloads, ctype):
         return "unsigned long long"
     if k == "OP" and n.args[0] == "truth":
         return "_Bool"
+    if k == "OP" and n.args[0] in ("fctiwz", "fctiduz"):
+        # the word read back after the conversion, passed as it is: the
+        # compiler extends the sign of an `int` it passes
+        return "unsigned int"
     if k == "K" or k == "OP":
         return "int"
     if k == "L":
@@ -2395,6 +2668,8 @@ def arg_type(n, roles, ptrloads, ctype):
         return "double"
     if k in ("SA", "AP"):
         return roles[(k.lower(), n.args[0])]
+    if k in ("SV", "PS"):
+        return VEC4
     raise Unknown("arg " + k)
 
 
@@ -2459,7 +2734,7 @@ def c_expr(n, ctx):
     k = n.kind
     if n in ctx.local:
         return ctx.local[n]
-    if k == "P":
+    if k in ("P", "PS"):
         return "p%d" % n.args[0]
     if k == "F":
         return "f%d" % n.args[0]
@@ -2493,6 +2768,9 @@ def c_expr(n, ctx):
         raise Unknown("a struct word outside a struct value")
     if k == "ROT":
         raise Unknown("rlwinm rotate")
+    if k == "SF" and n.args[0].kind == "P":
+        i = n.args[0].args[0]
+        return "p%d.%s" % (i // 2 * 2, "xyzw"[i % 2 * 2 + n.args[1] // 4])
     if k == "SF":
         got = ctx.copies.get(n.args[0])
         if got is None:
@@ -2695,7 +2973,8 @@ def load_expr(n, ctx, as_ptr=False, ptype=None):
         if access is not None:
             return access
     if b.kind == "SB":
-        return ctx.stack[d]
+        return ctx.stack.get(("whole", d), ctx.stack.get(d)) if t.startswith("struct ") \
+            else ctx.stack[d]
     pointer = as_ptr or n in ctx.ptrloads
     indexed = index_access(t, b, d, ctx, (ptype or "char *") if pointer else None)
     if indexed is not None:
@@ -2995,7 +3274,9 @@ def params_of(roles, layout) -> list[str]:
     ints = {k: ("char *" if t in ("ptr", "load") else t) for k, t in roles.items()
             if isinstance(k, int)}
     flts = {k[1]: t for k, t in roles.items() if isinstance(k, tuple) and k[0] == "f"}
-    slots = {i: ("p", i, t) for i, t in ints.items()}
+    tails = {k[1] for k in roles if isinstance(k, tuple) and k[0] == "tail"}
+    slots = {i: ("p", i, t) for i, t in ints.items() if i not in tails}
+    slots.update((i, None) for i in tails)
     nxt = max(ints, default=-1) + 1 if layout == "after" else 0
     for i in range(max(flts, default=-1) + 1):
         while nxt in slots:
@@ -3005,6 +3286,8 @@ def params_of(roles, layout) -> list[str]:
         nxt += 1
     params = []
     for k in range(max(slots, default=-1) + 1):
+        if k in tails:
+            continue                    # the second register of a structure
         kind, i, t = slots.get(k, ("p", k, "int"))
         params.append("%s%s%d" % (ptr_name(t), kind, i))
     return params
@@ -3013,8 +3296,8 @@ def params_of(roles, layout) -> list[str]:
 def agreeing(old, new):
     """The prototype two calls of one callee agree on - (result type,
     argument types, which arguments are the constant 0) -, or None: a
-    call that drops the result agrees with one that uses it, and the
-    constant 0 with a pointer."""
+    call that drops the result agrees with one that uses it, the constant
+    0 with a pointer, and two pointers whose types differ on `char *`."""
     if old is None or old == new:
         return new
     (ra, ta, za), (rb, tb, zb) = old, new
@@ -3031,6 +3314,9 @@ def agreeing(old, new):
         elif zx and y.endswith("*"):
             types.append(y)
             zeros.append(zy)
+        elif x.endswith("*") and y.endswith("*"):
+            types.append("char *")      # the addresses of two locals
+            zeros.append(False)
         else:
             return None
     return (rb if ra == "void" else ra), tuple(types), tuple(zeros)
@@ -3098,13 +3384,20 @@ def views_text(views: list) -> str:
     return text
 
 
-def struct_values_head(events, copies: bool = False, calls=()) -> str:
+def struct_values_head(events, copies: bool = False, calls=(), roles=(), after: str = "") -> str:
     """The structs of four words the code builds or copies, or that its
-    callees return, and the functions that make them, first in the file."""
+    callees return, and the functions that make them, first in the file;
+    `after`, the declarations that follow, may have one as a field."""
     made = {struct_kinds(e[4]) for e in events
             if e[0] == "store" and isinstance(e[4], Node) and e[4].kind == "SV"}
-    whole = {"iiii"} if any(e[0] == "store" and e[1] == RECORD for e in events) else set()
+    whole = {ks for ks, t in (("iiii", RECORD), ("ffff", VEC4))
+             if any(e[0] == "store" and e[1] == t for e in events)}
     returned = {c["sret"][1] for c in calls if c.get("sret") is not None}
+    args = [a for c in calls for a, _f in c.get("args", ())]
+    made |= {"ffff" for a in args if a.kind == "SV"}
+    whole |= {"ffff" for a in args if a.kind == "PS" or a.kind == "L" and a.args[0] == VEC4}
+    whole |= {"ffff" for t in dict(roles).values() if t == VEC4}
+    whole |= {"ffff"} if VEC4 + " " in after else set()
     kinds = sorted(made | whole | returned | ({"ffff"} if copies else set()))
     return "".join(struct_decls(ks, ks in made) for ks in kinds) + \
         views_text(struct_views(events))
@@ -3137,6 +3430,39 @@ def nodes_in(n, seen=None):
             yield from nodes_in(a, seen)
 
 
+def held_loads(events, calls, key, seen: set, crossed: set, held: set) -> None:
+    """Add to `held` the loads whose value the events use after a call that
+    follows the load, by their `key`: the compiler moves no load across a
+    call, so the source keeps such a value in a variable.  `seen` are the
+    loads made so far and `crossed` those a call has followed, both kept
+    up to date."""
+    def use(n):
+        if not isinstance(n, Node):
+            return
+        if n.kind == "L":
+            # its address was used where it was loaded
+            if key(n) in crossed:
+                held.add(key(n))
+            return
+        for a in n.args:
+            use(a)
+
+    for e in events:
+        if e[0] == "load":
+            use(e[1].args[1])
+            seen.add(key(e[1]))
+            crossed.discard(key(e[1]))
+        elif e[0] == "call":
+            c = calls[e[1]]
+            for a, _f in c.get("args", ()):
+                use(a)
+            use(c.get("fnptr"))
+            crossed |= seen
+        else:
+            for a in e[1:]:
+                use(a)
+
+
 class StackLayout(NamedTuple):
     """The locals of a frame as C: the struct definitions, the declarations,
     and what Ctx.stack maps."""
@@ -3146,7 +3472,7 @@ class StackLayout(NamedTuple):
 
 
 def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
-                 choice) -> StackLayout | None:
+                 choice, temps=()) -> StackLayout | None:
     """The locals on the stack, from what the code does there: each address
     it takes starts a local, and the loads and stores from there up to the
     next one are its fields - one at the start, a scalar; more, a struct.
@@ -3155,7 +3481,8 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
     the code does not show); None when the code makes no sense as locals.
     The roles get the type of each address the code hands over; an
     argument whose address is taken becomes a parameter, read and written
-    as itself."""
+    as itself.  `temps` are the slots the conversions go through, which
+    the compiler places after the locals."""
     order, padded = choice
     starts, accesses = set(), []
     for e in events:
@@ -3166,6 +3493,8 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
                 starts.add(n.args[0])
             elif n.kind == "L" and n.args[1].kind == "SB":
                 accesses.append((n.args[2], "char *" if n in ptrloads else n.args[0]))
+    # so does each struct the code copies there or from there
+    starts |= {e for e, t in accesses if t == VEC4}
     for c in calls:
         for a, _f in c.get("args", ()):
             starts |= {n.args[0] for n in nodes_in(a) if n.kind == "SA"}
@@ -3205,6 +3534,16 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
         structs.append("struct %s {\n%s};\n" % (tag, "".join("    %s\n" % x for x in lines)))
         roles[i], roles[("ap", i)] = "struct %s" % tag, "struct %s *" % tag
     fields = {s: {} for s in starts}
+    # two words next to each other that the code stores and whose address
+    # it does not take: the copy of a structure (`ppu_branch.paired`)
+    loose = {e for e, t in accesses if e not in stack and not any(s <= e for s in starts)}
+    kinds = {t for e, t in accesses if e in loose}
+    pairs = [e for e in sorted(loose) if e + 4 in loose and (e - min(loose)) % 8 == 0]
+    if loose and (kinds != {"unsigned int"} or len(loose) != 2 * len(pairs)):
+        return None                         # a local whose address is not taken
+    for k, e in enumerate(pairs):
+        stack[e], stack[e + 4] = "u%d.f_0" % k, "u%d.f_4" % k
+        structs.append("struct {fn}_u%d {\n    unsigned int f_0;\n    unsigned int f_4;\n};\n" % k)
     # a local a struct of four floats is stored to whole, and its words
     # read or written as floats: the struct, the floats its fields
     vec4 = "struct " + struct_name("ffff")
@@ -3213,9 +3552,7 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
     for e, t in accesses:
         if e in stack:
             continue
-        owner = max((s for s in starts if s <= e), default=None)
-        if owner is None:
-            return None                     # a local whose address is not taken
+        owner = max(s for s in starts if s <= e)
         if owner in whole:
             if t == vec4 and e == owner or t == "float" and (e - owner) % 4 == 0 \
                     and e - owner < 16:
@@ -3231,9 +3568,12 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
         # the compiler gives the locals a multiple of 16 bytes: a local that
         # fills the room up to the saved registers ends where that keeps
         # the frame's size
-        end = starts[0] + (area_end - starts[0]) // 16 * 16
+        low = min(starts[:1] + pairs[:1])
+        end = low + (area_end - low) // 16 * 16
         if end > starts[-1]:
             bounds[-1] = end
+        # or at the first slot of a conversion
+        bounds[-1] = min([bounds[-1]] + [t for t in temps if t > starts[-1]])
     decls = []
     names = {s: "l%d" % k for k, s in enumerate(starts)}
     for s, end in zip(starts, bounds):
@@ -3281,6 +3621,7 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
         decls.append((s, "struct %s %s;" % (tag, name)))
         stack[("sa", s)], roles[("sa", s)] = "&" + name, "struct %s *" % tag
     decls = [decls[k][1] for k in order] if len(order) == len(decls) else [d for _s, d in decls]
+    decls += ["struct {fn}_u%d u%d;" % (k, k) for k in range(len(pairs))]
     return StackLayout("".join(structs) + ("\n" if structs else ""), decls, stack)
 
 
@@ -3323,7 +3664,7 @@ def render(lifted: Lifted, plan, bitfields=False, wide_globals=False, wide_regis
     on_stack = None
     if choice is not None:
         on_stack = stack_layout(events, calls, [ret], lifted.homes, lifted.area_end, roles,
-                                ptrloads, choice)
+                                ptrloads, choice, lifted.temps)
         if on_stack is None:
             return None
         ctx.stack = on_stack.stack
@@ -3342,6 +3683,8 @@ def render(lifted: Lifted, plan, bitfields=False, wide_globals=False, wide_regis
             cur = {"loads": [], "mats": [], "stores": [], "call": None}
     segs.append(cur)
     body, nv, nq = [], 0, 0
+    held, crossed = set(), set()
+    held_loads(events + [("return", ret)], calls, id, set(), crossed, held)
     if bitfields:
         ctx.field_statements = []
         ctx.overlaid_words = overlaid_words(events)
@@ -3358,7 +3701,8 @@ def render(lifted: Lifted, plan, bitfields=False, wide_globals=False, wide_regis
                 for line in lines:
                     ctx.emit(body, line)
                 continue
-            if local_mode == "all" or (local_mode == "ptr" and load in ptrloads):
+            if local_mode == "all" or (local_mode == "ptr"
+                                       and (load in ptrloads or id(load) in held)):
                 t = "char *" if load in ptrloads else load.args[0]
                 ctx.emit(body, "%sv%d = %s;" % (ptr_name(t), nv, load_expr(load, ctx)))
                 ctx.local[load] = "v%d" % nv
@@ -3393,7 +3737,8 @@ def render(lifted: Lifted, plan, bitfields=False, wide_globals=False, wide_regis
     if on_stack is not None:
         head = on_stack.structs + head
         body = on_stack.decls + body
-    head = struct_values_head(events, copied(copies), calls) + arrays_head(ctx) + head
+    head = struct_values_head(events, copied(copies), calls, roles,
+                              "\n".join([head] + body)) + arrays_head(ctx) + head
     if ctx.used_word_view:
         body = WORD_VIEW + body
     sig = "%s{fn}(%s)" % (ptr_name(rtype), ", ".join(params) or "void")

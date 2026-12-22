@@ -40,6 +40,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import verify_bodies as vb  # noqa: E402
+from ppu_arity import branch_target, resolve  # noqa: E402
 from ppu_elf import PpuElf, ElfError  # noqa: E402
 from ppu_modules import descriptor  # noqa: E402
 
@@ -120,6 +121,38 @@ def bounded_starts(catalogue: list[int], named: set[int], low: int, high: int) -
     return sorted(set(catalogue) | {a for a in named if low <= a < high})
 
 
+def every_start(elf: PpuElf, build: str) -> tuple[list[int], list[int], frozenset[int]]:
+    """(the catalogue's starts, those and the other functions the module
+    descriptor names, the linker's stubs) of the build."""
+    catalogue = read_catalogue(vb.CATALOGUES[build])
+    segment = elf.segment_for(catalogue[0])
+    starts = bounded_starts(catalogue, {a for a, _module in descriptor(elf)},
+                            segment.vaddr, segment.vaddr + segment.filesz)
+    return catalogue, starts, vb.stub_set(elf, catalogue[0])
+
+
+def every_size(elf: PpuElf, build: str = "disc") -> dict[int, int]:
+    """The size of every function of the build, claimed or not."""
+    _catalogue, starts, stubs = every_start(elf, build)
+    return {r["address"]: r["size"] for r in triage(elf, starts, {}, set(), stubs)}
+
+
+def reached(elf: PpuElf, sizes: dict[int, int], chosen) -> set[int]:
+    """The functions of `sizes` the chosen ones reach through calls and
+    branches, at any depth, themselves included."""
+    out, work = set(), list(chosen)
+    while work:
+        a = work.pop()
+        if a in out or a not in sizes:
+            continue
+        out.add(a)
+        words = body_words(elf.read_vaddr(a, sizes[a]))
+        # a branch of its own that leaves the function calls its tail
+        ends = [branch_target(w, a + 4 * i) for i, w in enumerate(words) if w >> 26 == 18]
+        work += [resolve(elf, t) for t in ends if not a <= t < a + sizes[a]]
+    return out
+
+
 def claimed(build: str) -> dict[int, tuple[str, int]]:
     """The addresses src/text claims in the build, with the file and the
     size of each."""
@@ -195,12 +228,8 @@ def main(argv: list[str] | None = None) -> int:
     except (OSError, ElfError) as exc:
         print("error: %s" % exc, file=sys.stderr)
         return 2
-    catalogue = read_catalogue(vb.CATALOGUES[args.build])
-    segment = elf.segment_for(catalogue[0])
-    starts = bounded_starts(catalogue, {a for a, _module in descriptor(elf)},
-                            segment.vaddr, segment.vaddr + segment.filesz)
+    catalogue, starts, stubs = every_start(elf, args.build)
     files = claimed(args.build)
-    stubs = vb.stub_set(elf, catalogue[0])
     rows = triage(elf, starts, files, parked_addresses(args.build, vb.read_table(vb.TABLE)), stubs)
 
     counts = collections.Counter(r["class"] for r in rows)

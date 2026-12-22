@@ -88,6 +88,15 @@ class FakeTarget:
     def arity(self, callee):
         return None
 
+    def float_arity(self, callee):
+        return None
+
+    def read_positions(self, callee):
+        return None
+
+    def struct_args(self, callee):
+        return set()
+
 
 def bc(at, target, true, bi):
     """A conditional branch: taken when the bit `bi` is set (`true`) or
@@ -150,6 +159,64 @@ CHOICE = program("cmpwi cr7,r3,0",
                  ("beq cr7,0x10", lambda at: bc(at, ADDRESS + 0x10, True, CR7_EQ)),
                  "li r3,2",
                  "blr")
+
+
+class ReturnTest(unittest.TestCase):
+    def test_a_constant_is_returned_though_the_code_writes_f1(self):
+        rows = program("cmpwi cr7,r4,0",
+                       ("beq cr7,0x18", lambda at: bc(at, ADDRESS + 0x18, True, CR7_EQ)),
+                       "lfs f1,0(r4)", "stfs f1,0(r3)", "li r3,1", "blr", "li r3,0", "blr")
+        _fn, variants = ppu_branch.lift_variants(rows, ADDRESS, FakeTarget())
+        self.assertTrue(variants[0][0].startswith("r3|"))
+        self.assertIn("return 1;", variants[0][2])
+        self.assertIn("return 0;", variants[0][2])
+
+
+class HeldTest(unittest.TestCase):
+    def test_a_load_used_after_a_call_is_held(self):
+        # r31 keeps the word loaded before the call, stored after it
+        rows = program("mflr r0", "std r0,16(r1)", "stdu r1,-128(r1)", "std r30,112(r1)",
+                       "std r31,120(r1)", "mr r30,r3", "cmpwi cr7,r4,0",
+                       ("beq cr7,0x30", lambda at: bc(at, ADDRESS + 0x30, True, CR7_EQ)),
+                       "lwz r31,4(r3)", ("bl f", lambda at: 0x48000001 | ((0x20000 - at) & 0x03FFFFFC)),
+                       "nop", "stw r31,0(r30)",
+                       "ld r30,112(r1)", "ld r31,120(r1)", "addi r1,r1,128", "ld r0,16(r1)",
+                       "mtlr r0", "blr")
+        _fn, variants = ppu_branch.lift_variants(rows, ADDRESS, FakeTarget())
+        self.assertIn("|ptr|", variants[0][0])
+        code = variants[0][2]
+        self.assertIn("unsigned int v0 = *(unsigned int const *)(p0 + 0x4);", code)
+        self.assertLess(code.index("v0 ="), code.index("{callee:20000}(", code.index("{fn}(")))
+
+
+class PreparedTest(unittest.TestCase):
+    def test_a_register_written_before_a_branch(self):
+        # r4 is written before the branch, for the call on the other side:
+        # the call that reads one argument is handed one
+        first, one, two = 0x20000, 0x20100, 0x20200
+
+        class Measured(FakeTarget):
+            def arity(self, callee):
+                return {first: 1, one: 1, two: 2}[callee]
+
+            def float_arity(self, callee):
+                return 0
+
+            def read_positions(self, callee):
+                return set(range(self.arity(callee)))
+
+        def call(target):
+            return lambda at: 0x48000001 | ((target - at) & 0x03FFFFFC)
+
+        end = ("addi r1,r1,112", "ld r0,16(r1)", "mtlr r0", "blr")
+        rows = program("mflr r0", "std r0,16(r1)", "stdu r1,-112(r1)",
+                       ("bl first", call(first)), "nop", "cmpwi cr7,r3,0", "li r4,2", "li r3,5",
+                       ("bne cr7,0x40", lambda at: bc(at, ADDRESS + 0x40, False, CR7_EQ)),
+                       ("bl one", call(one)), "nop", *end, "nop",
+                       ("bl two", call(two)), "nop", *end)
+        _fn, found = ppu_branch.lift_variants(rows, ADDRESS, Measured())
+        self.assertIn("{callee:20100}(5);", found[0][2])
+        self.assertIn("{callee:20200}(5, 2);", found[0][2])
 
 
 class BlocksTest(unittest.TestCase):
@@ -1290,6 +1357,16 @@ class Failed(unittest.TestCase):
         self.assertEqual(lines[lines.index("e0:") - 2:], [
             "    }", "    return;", "e0:", "    {callee:900}(p0, l0);", "}"])
 
+    def test_a_block_that_declares_a_variable_is_in_braces(self):
+        # C has no declaration right after a label
+        code = self.CODE.replace("{callee:900}(p0, l0);\n        return 0;",
+                                 "int r9 = {callee:900}(p0);\n        return r9;").replace(
+            "{callee:900}(p0, l0);\n            return 0;",
+            "int r9 = {callee:900}(p0);\n            return r9;")
+        lines = ppu_branch.failed(code).split("\n")
+        self.assertEqual(lines[lines.index("e0:"):], [
+            "e0:", "    {", "        int r9 = {callee:900}(p0);", "        return r9;", "    }", "}"])
+
     def test_no_chain(self):
         # the failing blocks differ
         self.assertIsNone(ppu_branch.failed(self.CODE.replace(
@@ -1381,6 +1458,153 @@ class Worded(unittest.TestCase):
         # no copy, or one to a call through a pointer
         self.assertIsNone(ppu_branch.worded(self.CODE, set()))
         self.assertIsNone(ppu_branch.worded(self.CODE, {(None, 0)}))
+
+
+class Paired(unittest.TestCase):
+    """Two words that lie next to each other, handed on in one register,
+    as a structure of the two passed by value."""
+
+    CODE = "\n".join([
+        "extern char *{callee:200}(int, int);",
+        "extern void {callee:300}(int, unsigned int);",
+        "",
+        "void {fn}(int p0)",
+        "{",
+        "    char *r0 = {callee:200}(p0, 1);",
+        "    unsigned int v0 = *(unsigned int const *)(r0 + 0x0);",
+        "    unsigned int v1 = *(unsigned int const *)(r0 + 0x4);",
+        "    char *r1 = {callee:200}(p0, 2);",
+        "    {callee:300}((v1 | ((unsigned long long)v0 << 32)), 7);",
+        "}",
+        ""])
+    # the same, with the two words on the stack too
+    KEPT = "\n".join([
+        "struct {fn}_u0 {",
+        "    unsigned int f_0;",
+        "    unsigned int f_4;",
+        "};",
+        "",
+        "extern char *{callee:200}(int, int);",
+        "extern void {callee:300}(int, unsigned int);",
+        "",
+        "void {fn}(int p0)",
+        "{",
+        "    struct {fn}_u0 u0;",
+        "    char *r0 = {callee:200}(p0, 1);",
+        "    unsigned int v0 = *(unsigned int const *)(r0 + 0x0);",
+        "    unsigned int v1 = *(unsigned int const *)(r0 + 0x4);",
+        "    char *r1 = {callee:200}(p0, 2);",
+        "    u0.f_4 = v1;",
+        "    u0.f_0 = v0;",
+        "    {callee:300}((v1 | ((unsigned long long)v0 << 32)), *(unsigned int const *)(r1 + 0x0));",
+        "}",
+        ""])
+
+    def test_the_two_words_are_a_structure(self):
+        self.assertEqual(ppu_branch.paired(self.CODE).split("\n"), [
+            "struct {fn}_pair {",
+            "    unsigned int f_0;",
+            "    unsigned int f_4;",
+            "};",
+            "",
+            "extern char *{callee:200}(int, int);",
+            "extern void {callee:300}(struct {fn}_pair, unsigned int);",
+            "",
+            "void {fn}(int p0)",
+            "{",
+            "    char *r0 = {callee:200}(p0, 1);",
+            "    char *r1 = {callee:200}(p0, 2);",
+            "    {callee:300}(*(struct {fn}_pair const *)(r0 + 0x0), 7);",
+            "}",
+            ""])
+
+    def test_the_words_on_the_stack_are_a_copy(self):
+        self.assertEqual(ppu_branch.paired(self.KEPT).split("\n"), [
+            "struct {fn}_pair {",
+            "    unsigned int f_0;",
+            "    unsigned int f_4;",
+            "};",
+            "",
+            "struct {fn}_word {",
+            "    unsigned int w;",
+            "};",
+            "",
+            "extern char *{callee:200}(int, int);",
+            "extern void {callee:300}(struct {fn}_pair, struct {fn}_word);",
+            "",
+            "void {fn}(int p0)",
+            "{",
+            "    char *r0 = {callee:200}(p0, 1);",
+            "    struct {fn}_pair w0 = *(struct {fn}_pair const *)(r0 + 0x0);",
+            "    char *r1 = {callee:200}(p0, 2);",
+            "    struct {fn}_word t0 = *(struct {fn}_word const *)(r1 + 0x0);",
+            "    struct {fn}_pair w1 = w0;",
+            "    {callee:300}(w1, t0);",
+            "}",
+            ""])
+
+    def test_no_structure(self):
+        # the words do not lie next to each other
+        self.assertIsNone(ppu_branch.paired(self.CODE.replace("(r0 + 0x4)", "(r0 + 0x8)")))
+        # they are read from two objects
+        self.assertIsNone(ppu_branch.paired(self.CODE.replace("(r0 + 0x4)", "(p0 + 0x4)")))
+        # the code reads one of them alone too
+        self.assertIsNone(ppu_branch.paired(self.CODE.replace(", 7);", ", v0);")))
+        # nothing is handed on in one register
+        self.assertIsNone(ppu_branch.paired(self.CODE.replace(
+            "(v1 | ((unsigned long long)v0 << 32))", "v1")))
+
+
+class Returned(unittest.TestCase):
+    """A local one callee fills through its first argument, as the
+    structure that callee returns."""
+
+    CODE = "\n".join([
+        "extern void {callee:200}(unsigned int *, char *);",
+        "extern void {callee:300}(unsigned int);",
+        "",
+        "void {fn}(char *p0)",
+        "{",
+        "    unsigned int l0;",
+        "    {callee:200}(&l0, p0);",
+        "    {callee:300}(l0);",
+        "}",
+        ""])
+
+    def test_a_word_the_callee_fills(self):
+        self.assertEqual(ppu_branch.returned(self.CODE).split("\n"), [
+            "struct {fn}_l0 {",
+            "    unsigned int f_0;",
+            "};",
+            "",
+            "extern struct {fn}_l0 {callee:200}(char *);",
+            "extern void {callee:300}(unsigned int);",
+            "",
+            "void {fn}(char *p0)",
+            "{",
+            "    struct {fn}_l0 l0;",
+            "    l0 = {callee:200}(p0);",
+            "    {callee:300}(l0.f_0);",
+            "}",
+            ""])
+
+    def test_a_structure_without_the_room_after_it(self):
+        code = "struct {fn}_l0 {\n    unsigned int f_0;\n    char pad_4[12];\n};\n\n" + \
+            self.CODE.replace("unsigned int *", "struct {fn}_l0 *").replace(
+                "    unsigned int l0;", "    struct {fn}_l0 l0;").replace("(l0)", "(l0.f_0)")
+        self.assertEqual(ppu_branch.returned(code), ppu_branch.returned(self.CODE))
+
+    def test_no_returned_structure(self):
+        # the code writes the local itself
+        self.assertIsNone(ppu_branch.returned(self.CODE.replace(
+            "    {callee:200}(&", "    l0 = 0;\n    {callee:200}(&")))
+        # another callee takes its address
+        self.assertIsNone(ppu_branch.returned(self.CODE.replace("300}(l0)", "300}(&l0)")))
+        # nothing reads it
+        self.assertIsNone(ppu_branch.returned(self.CODE.replace("300}(l0)", "300}(0)")))
+        # the callee's result is read: it returns something else
+        self.assertIsNone(ppu_branch.returned(self.CODE.replace(
+            "    {callee:200}(&", "    int r0 = {callee:200}(&")))
 
 
 if __name__ == "__main__":
