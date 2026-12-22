@@ -168,7 +168,24 @@ one of four things:
 | in the writable data: the segment at `0x10060000`, and the data section of the TOC's own segment, `0x840B00` to `0x856B18` | a global | the global, declared `extern` |
 | in the descriptors, `0x859408` to `0x887F38`: the code's address, then a TOC base | a function | the function's name |
 | in the read-only data at `0x10000000`, on eight bytes, printable up to a NUL and NULs after it up to the next eight | a string literal | the literal |
-| elsewhere in the read-only data | a constant object | - |
+| in the read-only data, in several entries of the TOC | a constant object several files name | the object, declared `extern` |
+| elsewhere in the read-only data | a constant object of one file | a table when the code indexes it with a variable; otherwise nothing yet |
+
+Two more cases are literals.  A constant on four bytes can follow a
+string of four characters or more: the NULs then go up to it.  And
+eight NULs right before a string literal are the empty string `""`,
+when the code hands their address on and reads nothing there: 78
+entries of the TOC hold the address `0x1002CE68`.
+
+The compiler writes one entry of the TOC for a name in a file, so an
+address in several entries is an object several files name.  The two
+tables at `0x10027BC0` and `0x10027BE0` are in 258 entries each: a mask
+and a shift, read together to take a handle out of a doubleword.  The
+code loads the two values at run time.  The compiler folds the element
+of a constant whose value it sees, so the files that read them hold a
+declaration alone.  A constant that one file names and reads whole can
+be the value the source gives a structure; it has no name then, and a
+body that names it is not claimed.
 
 The TOC's segment, from `0x840000`, holds other tables the linker and the
 loader read - the constructors and the destructors, the tables of the
@@ -406,6 +423,13 @@ the order of the instructions, without following the branches, the
 listing has 2,378 calls that hand such a register past the arity of
 their callee, in 1,654 of the functions the project has still to match.
 
+A call through a pointer names no callee, and the code before it is all
+there is to count by.  Its arguments are the registers written since the
+last call that nothing read, up to the last one; those above it led to
+the pointer or to a value stored before the call.  In 399 such calls of
+bodies already accepted, that count is the source's in 380, and one more
+in 17, where a parameter is handed on in its own register.
+
 A callee of more than eight integer arguments takes the ninth and the
 next ones on the stack: the caller sets all eight registers and stores
 the others, a doubleword each, from `0x70(r1)` up, which is why its
@@ -464,6 +488,14 @@ struct: through a cast of the pointer plus the offset, the compiler
 computes the address apart (`addi`, `clrldi`).  1,465 of the functions
 the project has still to match put two words in one register this way;
 the lifter writes 489 of them with such a struct.
+
+The fields' types show in their zeros.  The compiler sets the integer
+fields of a structure to 0 from one register, and gives a float field a
+copy of it: `li r6,0; mr r11,r6; mr r9,r6` before the four `rldimi` at
+`0x64ACC0`, whose source is four `0.0f`.  Written with four integers, the
+copies are missing.  A float moved to two words is stored twice in the
+frame and read back once; the second store does nothing, and is the
+compiler's.
 
 Read from memory, the second half of a struct whose last float the code
 does not read is loaded as a word (`lwz`), moved to a float register

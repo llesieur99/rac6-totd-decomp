@@ -45,8 +45,10 @@ The steps, in the order they are run (every path below is the default):
   functions of the file read the ones between them first - and entries
   the code first reads in another order than the disc lays them are
   claimed with a `Slots` line, which the gate places each at); a global
-  outside the writable data, except a typed read-only lookup table (a function's descriptor is written as the
-  function, which the header's `Function` line places by its descriptor;
+  outside the writable data, except a constant object of the read-only
+  data that several files name or that a variable indexes (a function's
+  descriptor is written as the function, which the header's `Function`
+  line places by its descriptor;
   a string literal is written as the literal, and the header's `Strings`
   line places the file's strings, whose bytes the gate compares); a
   string or a descriptor the code reads as a structure; entries of the
@@ -364,7 +366,9 @@ def literal(elf: PpuElf, address: int) -> bytes | None:
     """The text of the string literal at `address`, or None.  A literal of
     the compiler is in a read-only section, on eight bytes - its strings
     are aligned so, the room after each filled with NULs - and printable
-    up to its NUL; an empty string is not taken for one."""
+    up to its NUL; an empty string is not taken for one (`empty_string`).
+    A constant on four bytes can follow a string of four characters or
+    more: the NULs then go up to it."""
     if address % 8:
         return None
     section = next((s for s in elf.sections()
@@ -376,9 +380,66 @@ def literal(elf: PpuElf, address: int) -> bytes | None:
     end = data.find(b"\0")
     if end < 1 or not all(32 <= c < 127 or c in (9, 10) for c in data[:end]):
         return None
-    if data[end:end + 8 - end % 8].strip(b"\0"):
+    if data[end:end + 8 - end % 8].strip(b"\0") and (
+            end < 4 or data[end:end + 4 - end % 4].strip(b"\0")):
         return None
     return data[:end]
+
+
+def empty_string(elf: PpuElf, address: int, code: str) -> bool:
+    """Whether the object at `address`, which `code` names, is the empty
+    string: eight NULs on eight bytes of the read-only data, a string
+    literal right after them, and code that hands the address on and
+    never reads the object."""
+    if address % 8 or read_only(elf, address, 8) is None:
+        return False
+    uses = re.findall(r"(\(unsigned int\)|.?)\bg_%08X\b(?!\[\];)\s*(.?)" % address,
+                      body_text.outside_literals(code))
+    return (elf.read_vaddr(address, 8) == bytes(8) and literal(elf, address + 8) is not None
+            and bool(uses) and all(before in ("(", " ", "(unsigned int)") and after in (",", ")", ";")
+                              for before, after in uses))
+
+
+def read_only(elf: PpuElf, address: int, width: int = 1):
+    """The section of the read-only data that holds `width` bytes at
+    `address`, or None."""
+    return next((sh for sh in elf.sections()
+                 if sh.type == SHT_PROGBITS and sh.flags & SHF_ALLOC
+                 and not sh.flags & (SHF_WRITE | SHF_EXECINSTR)
+                 and sh.addr <= address and address + width <= sh.addr + sh.size), None)
+
+
+def toc_words(elf: PpuElf, bases: set[int]) -> collections.Counter:
+    """How many entries of the TOC hold each word.  The compiler writes
+    one entry for a name in a file: an address in several entries is an
+    object several files name."""
+    out: collections.Counter = collections.Counter()
+    for sh in elf.sections():
+        if sh.size and any(sh.addr <= b < sh.addr + sh.size for b in bases):
+            data = elf.read_vaddr(sh.addr, sh.size & ~3)
+            out.update(struct.unpack(">%dI" % (len(data) // 4), data))
+    return out
+
+
+def constant_object(elf: PpuElf, address: int, code: str, held: collections.Counter) -> str | None:
+    """Why the object at `address` of the read-only data is one the
+    source names, or None.  "shared": several entries of the TOC hold its
+    address, so that several files name it, and it is an external one.
+    "table": the code adds a variable to its address.  A constant one
+    file alone names and reads whole can be the value the source gives
+    a structure, which has no name."""
+    if read_only(elf, address) is None:
+        return None
+    if held[address] > 1:
+        return "shared"
+    symbol = "g_%08X" % address
+    uses = [line for line in body_text.outside_literals(code).split("\n")
+            if re.search(r"\b%s\b" % symbol, line) and not line.startswith("extern ")]
+    value = r"\b[a-z]+\d+\b"
+    if uses and all(re.search(r"\b%s\.a\[[^\]]*%s" % (symbol, value), line)
+                    or re.search(r"%s[^;,]*\) \+ %s\b" % (value, symbol), line) for line in uses):
+        return "table"
+    return None
 
 
 def function_at(elf: PpuElf, bases: set[int], address: int) -> int | None:
@@ -528,10 +589,7 @@ def readonly_indexed_table(match, rows, address, target, elf):
     g, width, code = candidate
     if g is None or code != match["code"]:
         return None
-    if any(sh.type == SHT_PROGBITS and sh.flags & SHF_ALLOC and not sh.flags & (SHF_WRITE | SHF_EXECINSTR)
-           and sh.addr <= g and g + width <= sh.addr + sh.size for sh in elf.sections()):
-        return g
-    return None
+    return g if read_only(elf, g, width) is not None else None
 
 
 def cmd_drafts(args: argparse.Namespace) -> int:
@@ -544,6 +602,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     sizes = {int(r["address"], 16): int(r["size"]) for r in read_todo(args.todo)}
     bases = set(target.bases.values())
     writable = writable_data(elf, bases)
+    held = toc_words(elf, bases)
     table = read_table()
     pairs = read_pairs(args.pairs)
     taken = set() if args.include_claimed else claimed(args.src)
@@ -568,6 +627,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         readonly = readonly_indexed_table(m, dis[k], a, target, elf)
         texts = {g: literal(elf, g) for g in globs if g != readonly}
         texts = {g: t for g, t in texts.items() if t is not None}
+        texts.update((g, b"") for g in globs - set(texts) if empty_string(elf, g, m["code"]))
         if texts:
             code = with_literals(m["code"], texts)
             if code is None:
@@ -575,6 +635,10 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                 continue
             m = dict(m, code=code, literals={"%X" % g: t.decode() for g, t in texts.items()})
             globs -= set(texts)
+        constants = {g: constant_object(elf, g, m["code"], held) for g in sorted(globs)
+                     if g != readonly}
+        constants = {g: held[g] if how == "shared" else 0
+                     for g, how in constants.items() if how is not None}
         # the slots in the order the code first reads them: in another order
         # than the disc lays them, each entry is placed at its own too
         m = dict(m, reordered=m["slots"] != sorted(m["slots"]))
@@ -588,7 +652,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             why["a string that names a path of one machine"] += 1
         elif a in taken:
             why["already claimed"] += 1
-        elif any(g != readonly and not any(lo <= g < hi for lo, hi in writable) for g in globs):
+        elif any(g != readonly and g not in constants
+                 and not any(lo <= g < hi for lo, hi in writable) for g in globs):
             why["an address outside the writable data segment"] += 1
         elif a in table:
             why["a function the package table places"] += 1
@@ -598,7 +663,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             why["a section padding the disc does not have"] += 1
         else:
             # the entries in the order the TOC lays them
-            keep[a] = dict(m, slots=sorted(m["slots"]), readonly=readonly)
+            keep[a] = dict(m, slots=sorted(m["slots"]), readonly=readonly, constants=constants)
     out = os.path.join(args.work, "drafts")
     clear(out)
     meta = {}
@@ -635,6 +700,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                           functions=functions, file_toc=m.get("file_toc"),
                           file_slots=m.get("file_slots", []),
                           flags=m["flags"], key=m["key"], code=code, readonly=m.get("readonly"),
+                          constants={"%X" % g: n for g, n in m.get("constants", {}).items()},
                           branches=m.get("branches", False))
     with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
         json.dump(meta, handle, indent=1)
@@ -669,7 +735,8 @@ def changed_string(code: str) -> str:
         if plain:
             pos = literal.start() + 1 + plain[-1].start()
             return code[:pos] + chr(ord(code[pos]) ^ 1) + code[pos + 1:]
-    return code
+    empty = next((m for m in body_text.QUOTED_TOKEN.finditer(code) if m[0] == '""'), None)
+    return code if empty is None else code[:empty.start()] + '" "' + code[empty.end():]
 
 
 STRUCT_DEFINITION = re.compile(r"^struct (\S+) \{\n(.*?)^\};", re.M | re.S)

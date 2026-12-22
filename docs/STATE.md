@@ -1191,7 +1191,14 @@
 > match alone and are left out: the shared header cannot hold them yet.
 > With seven functions the lifter gives, **384 bodies are promoted**, on
 > the disc only.
-> The project has **10,294 byte-exact bodies** on the disc, 780 of them
+> **Structures returned, and fields read together** (22 December 2026).  A
+> function that writes through `r3` and gives it back returns a structure
+> when it extends the address first and copies it back last
+> ([COMPILER.md](COMPILER.md#a-structure-returned-in-memory)): 12 of the
+> bodies added are of that form.  The others are ordinary functions with
+> calls and tests, 134 of them of files built with
+> `-fno-strict-aliasing`.  **240 bodies are promoted**, on the disc only.
+> The project has **10,534 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

@@ -56,7 +56,7 @@ def c_text(text: str) -> str:
 
 
 def what(t: str) -> str:
-    w = WIDTH.get(t, t)
+    w = "16-byte" if t.startswith("struct ") else WIDTH.get(t, t)
     return "the byte" if w == "byte" else "the %s field" % w
 
 
@@ -409,6 +409,27 @@ def stores_text(stores) -> str:
 POINTER_CALL = re.compile(r"\(\([^()]*\(\*\)\(([^()]*)\)\)")
 
 
+def returned_structure(code: str, name: str) -> str | None:
+    """The tag of the structure the function returns, whose address the
+    caller hands over in `r3` before the arguments the source declares;
+    None when the function returns none or takes the address itself."""
+    m = re.search(r"^struct (\S+) %s\(([^{]*)\)\n\{" % re.escape(name), code, re.M)
+    return m.group(1) if m and not re.search(r"\bp0\b", m.group(2)) else None
+
+
+def past_the_structure(text: str) -> str:
+    """The text of a function that returns a structure: the first argument
+    the code reads is that structure's address, and the source's first is
+    the second one the code reads."""
+    def said(m):
+        i = ORD.index(m.group(2))
+        return "its %s argument" % ORD[i - 1] if i else "the structure it returns"
+    text = re.sub(r"(the object )?its (%s) argument( points to)?" % "|".join(ORD),
+                  lambda m: said(m) if m.group(2) == "first" and m.group(1) and m.group(3)
+                  else (m.group(1) or "") + said(m) + (m.group(3) or ""), text)
+    return re.sub(r" ?It returns the structure it returns\.", "", text)
+
+
 def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
     """(title, what it does, facts) from the lifted structure."""
     events, regs, calls = lifted.events, lifted.regs, lifted.calls
@@ -471,6 +492,9 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
             sentences.append("It returns %s." % node_text(r))
     if not sentences:
         sentences.append("It returns at once.")
+    does = " ".join(sentences)
+    if returned_structure(code, name):
+        does = past_the_structure(does) or "It returns a structure."
     # the title
     if calls:
         if len(calls) == 1 and calls[0].get("fnptr") is not None:
@@ -486,10 +510,13 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
         title = "An accessor: it returns a value it reads or computes."
     elif not stores:
         title = "An empty function: it returns at once."
+    elif returned_structure(code, name):
+        title = "A leaf: it writes %s field%s and returns a structure." % (
+            num(len(stores)), "" if len(stores) == 1 else "s")
     else:
         title = "A leaf: it writes %s field%s and returns a value." % (
             num(len(stores)), "" if len(stores) == 1 else "s")
-    return title, " ".join(sentences), dict(
+    return title, does, dict(
         stores=len(stores), calls=len(calls), rtype=rtype,
         pointer=sum(c.get("fnptr") is not None for c in calls))
 
@@ -681,6 +708,11 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
     tests, called, stores = tree_counts(tree, callees)
     loops = count_loops(tree)
     sentences, plain = [], []
+    looks = len(re.findall(r"\b%s_find\(" % re.escape(name), code)) - 1
+    if looks > 0:
+        sentences.append("It looks %s up in a table by %s, with a routine the compiler put in "
+                         "line." % (("an entry", "its handle") if looks == 1 else
+                                    ("%s entries" % num(looks), "their handles")))
 
     def flush():
         if plain:
@@ -1071,6 +1103,8 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     if n_slots:
         lines += [" *", " * The TOC", " * -------", " * " + para(toc_text(m, first_toc, ctx))]
     frame = frame_text(m["code"], lifted)
+    if returned_structure(m["code"], name):
+        frame = past_the_structure(frame)
     if frame:
         lines += [" *", " * The frame", " * ---------", " * " + para(frame)]
     # the hypotheses
@@ -1095,6 +1129,18 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         hyp.append("The table. The indexed load gives its element width and the TOC gives "
                    "its address in read-only data. The array length and the meanings of "
                    "its elements remain unknown.")
+    shared = {int(g, 16): n for g, n in (m.get("constants") or {}).items()}
+    for g, entries in sorted(shared.items()):
+        if entries:
+            hyp.append("The constant.  `g_%08X` is in the read-only data, and %d entries of the "
+                       "TOC hold its address: several files name it, so it is declared "
+                       "`extern`, and the code reads it at run time.  Its extent and its "
+                       "meaning remain unknown (docs/ABI.md, what a TOC entry holds)."
+                       % (g, entries))
+        else:
+            hyp.append("The table.  `g_%08X` is in the read-only data, and the code adds a "
+                       "variable to its address.  Its length and the meanings of its elements "
+                       "remain unknown (docs/ABI.md, what a TOC entry holds)." % g)
     if NO_SUM in m["flags"]:
         hyp.append("The TOC. With `-mno-sum-in-toc`, the entry contains the global's base "
                    "and the code adds its offset. The source fails the gate without this option.")
@@ -1160,6 +1206,27 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                      "the copy, and others give the same bytes with one variable, so the "
                      "copy is not shown to be the authors'")
         hyp.append(said + " (docs/COMPILER.md, two words handed on in one register).")
+    halves = next((s for s in structs if s.endswith("_halves")), None)
+    if halves is not None:
+        # passed by value too: two halfwords, kept in memory
+        structs = [s for s in structs if s != halves and not s.endswith("_aligned")]
+        hyp.append("The two halfwords.  The code hands a callee a word it keeps in its frame "
+                   "first, or puts together there from two halfwords: the compiler does so "
+                   "for a structure of two halfwords passed by value.  `struct %s` stands "
+                   "for that structure, whose name and fields are not known "
+                   "(docs/COMPILER.md, a structure of two halfwords)." % halves)
+    item = next((s for s in structs if s.endswith("_item")), None)
+    if item is not None and "%s_find(" % name in m["code"]:
+        structs = [s for s in structs if s not in (item, "%s_table" % name)]
+        hyp.append("The routine in line.  `%s_find` stands for a routine whose body the "
+                   "compiler copied into its callers, this one among them: the low half of "
+                   "a handle is an index in a table, and a mask made of the two "
+                   "differences, not a test, gives 0 when the entry holds another handle.  "
+                   "Written with a test, or without a routine, the same work gives other "
+                   "bytes (docs/COMPILER.md, an entry looked up by its handle).  The disc "
+                   "has no copy of the routine on its own, so its name, the types of the "
+                   "table and of its entries, `struct %s_table` and `struct %s`, and the "
+                   "fields the code does not reach are not known." % (name, name, item))
     returned = sorted(set(re.findall(r"^extern struct (\w+_l\d+) (\w+)\(", m["code"], re.M)))
     for tag, callee in returned:
         if tag in structs:
@@ -1188,6 +1255,18 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                        "does; a function that takes the address as an argument of its own "
                        "and returns it gives other bytes (docs/COMPILER.md, a record copied "
                        "whole)." % record)
+    given = returned_structure(m["code"], name)
+    if given is not None and given in structs:
+        structs.remove(given)
+        hyp.append("The returned structure.  The function returns `struct %s`: GCC passes the "
+                   "address the caller receives it at as a hidden first argument, in `r3`, and "
+                   "%s.  It extends the address "
+                   "first and copies it back last, as the disc does; it extends one the "
+                   "function takes and returns last (docs/COMPILER.md, a structure returned in "
+                   "memory).  Its fields' types are those the code writes; its name is not "
+                   "known." % (given, "gives that place to the local every `return` names"
+                               if "return out;" in m["code"] else
+                               "each `return` writes its value there"))
     arrays = [s for s in structs if re.fullmatch(r"\w+_a\d+", s)]
     if arrays:
         structs = [s for s in structs if s not in arrays]

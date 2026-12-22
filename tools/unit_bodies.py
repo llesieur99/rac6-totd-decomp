@@ -760,6 +760,7 @@ class Inputs:
         self.elf = lb.load_elf(args.disc)
         self.target = ppu_lift.Target(self.elf)
         self.writable = lb.writable_data(self.elf, set(self.target.bases.values()))
+        self.held = lb.toc_words(self.elf, set(self.target.bases.values()))
         self.table = lb.read_table()
         claims, _problems = vb.read_claims(args.src)
         self.claims = collections.defaultdict(list)
@@ -812,12 +813,15 @@ class Inputs:
         texts = {g: lb.literal(self.elf, g) for g in globs
                  if not any(lo <= g < hi for lo, hi in self.writable)}
         texts = {g: t for g, t in texts.items() if t is not None}
+        texts.update((g, b"") for g in globs
+                     if g not in texts and lb.empty_string(self.elf, g, code))
         if texts:
             code = lb.with_literals(code, texts)
             if code is None:
                 return None, "a reference outside a single string literal"
             globs = [g for g in globs if g not in texts]
-        if any(not any(lo <= g < hi for lo, hi in self.writable) for g in globs):
+        if any(not any(lo <= g < hi for lo, hi in self.writable)
+               and lb.constant_object(self.elf, g, code, self.held) is None for g in globs):
             return None, "an address outside the writable data segment"
         pad = lb.padding(m, self.dis["%X" % a], a, self.sizes[a], self.elf)
         if pad is None:

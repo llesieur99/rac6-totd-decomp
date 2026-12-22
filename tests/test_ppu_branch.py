@@ -20,6 +20,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import body_text  # noqa: E402
 import lift_bodies  # noqa: E402
 import ppu_branch  # noqa: E402
+import ppu_inline  # noqa: E402
+import ppu_lift  # noqa: E402
 
 BLR = 0x4E800020
 
@@ -751,6 +753,17 @@ class StructsTest(unittest.TestCase):
             self.assertIn("|order:", key)
             # the other order than the code's
             self.assertLess(code.index("= p3;"), code.index("= p2;"))
+
+    def test_the_natural_order_of_many_stores(self):
+        rows = program("stw r4,12(r3)", "stw r4,4(r3)", "stw r4,16(r3)", "stw r4,0(r3)",
+                       "stw r4,8(r3)", "blr")
+        _fn, cs = codes(rows)
+        def order(c):
+            return [int(x, 16) for x in re.findall(r"f_([0-9a-f]+) = p1;", c)]
+        found = [order(c) for c in cs]
+        self.assertEqual(found[0], [0xC, 4, 0x10, 0, 8])
+        self.assertIn([0, 4, 8, 0xC, 0x10], found)
+        self.assertIn([0x10, 0xC, 8, 4, 0], found)
 
     def test_a_store_moved_keeps_its_run_between_the_calls(self):
         store = ("store", "unsigned int", ppu_branch.Node("P", 0), 0, ppu_branch.Node("K", 1))
@@ -1605,6 +1618,175 @@ class Returned(unittest.TestCase):
         # the callee's result is read: it returns something else
         self.assertIsNone(ppu_branch.returned(self.CODE.replace(
             "    {callee:200}(&", "    int r0 = {callee:200}(&")))
+
+
+class SharedFields(unittest.TestCase):
+    """Fields the code reaches as more than one type."""
+
+    def test_the_type_the_uses_agree_on(self):
+        shared, zero = ppu_branch.shared_field, ppu_branch.ZERO
+        # a store of 0 fits any word
+        self.assertEqual(shared(8, [(8, "float"), (8, zero)]), ("float", {}))
+        self.assertEqual(shared(8, [(8, zero)]), ("unsigned int", {}))
+        self.assertEqual(shared(8, [(8, "ptr"), (8, "unsigned int")]), ("ptr", {}))
+        # but no halfword
+        self.assertIsNone(shared(8, [(8, "unsigned short"), (8, zero)]))
+
+    def test_a_record_and_its_floats_are_one_field(self):
+        record = ppu_lift.RECORD
+        kind, said = ppu_branch.shared_field(16, [(16, record), (20, "float"), (28, ppu_branch.ZERO)])
+        self.assertEqual(kind, ppu_lift.VEC4)
+        self.assertEqual(said, {(20, "float"): "f_10.y", (28, ppu_branch.ZERO): "f_10.w"})
+
+    def test_a_union_when_they_do_not(self):
+        kind, said = ppu_branch.shared_field(8, [(8, "unsigned int"), (8, "float")])
+        self.assertEqual(kind[0], "union")
+        self.assertEqual(sorted(t for _m, t, _n in kind[1]), ["float", "unsigned int"])
+        self.assertEqual(len(set(said.values())), 2)
+        # the second byte of a word: the second element of the bytes
+        kind, said = ppu_branch.shared_field(8, [(8, "unsigned int"), (9, "unsigned char")])
+        letter = next(m for m, t, n in kind[1] if t == "unsigned char" and n == 2)
+        self.assertEqual(said[(9, "unsigned char")], "f_8.%s[1]" % letter)
+
+    def test_the_groups_that_share_bytes(self):
+        self.assertEqual(ppu_branch.clusters({0: {"unsigned int"}, 2: {"unsigned short"},
+                                              4: {"float"}}),
+                         [(0, [(0, "unsigned int"), (2, "unsigned short")]), (4, [(4, "float")])])
+        self.assertIsNone(ppu_branch.clusters({2: {"unsigned int"}}))   # off its alignment
+
+    def test_the_variants_of_a_function_that_shares_bytes(self):
+        rows = program("lfs f0,8(r3)", "lfs f13,4(r3)", "fcmpu cr7,f0,f13",
+                       ("beq cr7,0x18", lambda at: bc(at, ADDRESS + 0x18, True, CR7_EQ)),
+                       "li r0,0", "stw r0,8(r3)", "blr")
+        _fn, cs = codes(rows)
+        self.assertIn("    float f_4;\n    float f_8;\n", cs[0])
+        self.assertIn("p0->f_8 = 0;", cs[0])
+        rows = program("lwz r0,8(r3)", "cmpwi cr7,r0,0",
+                       ("beq cr7,0x14", lambda at: bc(at, ADDRESS + 0x14, True, CR7_EQ)),
+                       "lfs f0,8(r3)", "stfs f0,4(r3)", "blr")
+        _fn, cs = codes(rows)
+        self.assertIn("    union {\n", cs[0])
+        self.assertRegex(cs[0], r"p0->f_4 = p0->f_8\.\w;")
+
+
+class ByteSums(unittest.TestCase):
+    CODE = ("struct {fn}_s0 {\n    unsigned int f_0;\n    struct {fn}_s0 *f_4;\n};\n\n"
+            "char *{fn}(struct {fn}_s0 *p0, char *p1, int p2)\n{\n    return %s;\n}\n")
+
+    def sums(self, text):
+        out = ppu_branch.byte_sums(self.CODE % text)
+        return re.search(r"return (.*);", out).group(1)
+
+    def test_bytes_added_to_a_structure(self):
+        self.assertEqual(self.sums("(p0 + 0x10)"), "((char *)p0 + 0x10)")
+        self.assertEqual(self.sums("(p0->f_4 + 0x8)"), "((char *)p0->f_4 + 0x8)")
+        self.assertEqual(self.sums("((p2 << 2) + p0)"), "((p2 << 2) + (char *)p0)")
+
+    def test_what_counts_in_bytes_already(self):
+        for text in ("(p1 + 0x10)", "((char *)p0 + 0x10)", "(p0->f_0 + p2)",
+                     "((unsigned int)p0 + 1)"):
+            self.assertEqual(self.sums(text), text)
+
+
+class Pointed(unittest.TestCase):
+    CODE = ("extern void {callee:200}(%s);\n\nvoid {fn}(unsigned int p0)\n{\n"
+            "    if (p0 != 0) {\n        {callee:200}(p0);\n    }\n}\n")
+
+    def test_the_type_of_the_callee(self):
+        text = ppu_branch.pointed(self.CODE % "char *")
+        self.assertIn("void {fn}(char *p0)", text)
+        self.assertIsNone(ppu_branch.pointed(self.CODE % "unsigned int"))
+
+    def test_a_word_tested_and_passed(self):
+        text = ppu_branch.pointed(self.CODE % "unsigned int", "passed")
+        self.assertIn("extern void {callee:200}(char *);", text)
+        self.assertIn("void {fn}(char *p0)", text)
+        # tested, whatever it is passed to
+        text = ppu_branch.pointed(self.CODE % "unsigned int", "every")
+        self.assertIn("void {fn}(char *p0)", text)
+
+    def test_no_pointer_in_an_integer_operation(self):
+        code = (self.CODE % "char *").replace("        {callee", "        p0 = p0 & 3;\n        {callee")
+        self.assertIsNone(ppu_branch.pointed(code))
+
+
+class DeclaredResults(unittest.TestCase):
+    def test_a_result_read_after_its_block(self):
+        lines = ["    if (p0 != 0) {", "        unsigned int r0 = {callee:200}(p0);",
+                 "    } else {", "        unsigned int r0 = {callee:300}(p0);", "    }",
+                 "    return r0;"]
+        self.assertEqual(ppu_branch.declare_results(list(lines)),
+                         ["    unsigned int r0;", "    if (p0 != 0) {",
+                          "        r0 = {callee:200}(p0);", "    } else {",
+                          "        r0 = {callee:300}(p0);", "    }", "    return r0;"])
+        # read in its own block, it stays there
+        self.assertEqual(ppu_branch.declare_results(lines[:2] + ["        return r0;", "    }"]),
+                         lines[:2] + ["        return r0;", "    }"])
+        lines[3] = "        float r0 = {callee:300}(p0);"
+        self.assertRaises(ppu_branch.Unknown, ppu_branch.declare_results, lines)
+
+
+class Lookup(unittest.TestCase):
+    """The entry a handle names, an inline routine of the game read back
+    as one call (ppu_inline.py)."""
+    TABLE = 0x300000
+
+    class Target(FakeTarget):
+        bases = {ADDRESS: 0x200000}
+        elf = SimpleNamespace(segment_for=lambda a: SimpleNamespace(vaddr=0x300000, filesz=0),
+                              read_vaddr=lambda a, n: bytes(n))
+
+        def entry(self, slot, size=4):
+            return Lookup.TABLE
+
+        def file_toc(self, value):
+            return None
+
+    def rows(self, *end, shift="7", mask="24", either="or r7,r7,r12"):
+        return program(
+            "lwz r9,16(r2)", "clrlwi r8,r3,16", "lwz r7,16(r9)", "cmplw cr7,r7,r8",
+            "rlwinm r10,r8,9,0,22", "rlwinm r11,r8,%s,0,%s" % (shift, mask), "subf r10,r11,r10",
+            "li r6,0", ("blt cr7,0x48", lambda at: bc(at, ADDRESS + 0x48, True, CR7_LT)),
+            "lwz r5,0(r9)", "add r4,r10,r5", "clrldi r12,r4,32", "lwz r0,100(r12)",
+            "subf r12,r0,r3", "subf r7,r3,r0", either, "srawi r7,r7,31",
+            "andc r6,r4,r7", *(end or ("clrldi r3,r6,32", "blr")))
+
+    def found(self, rows):
+        return [t for _w, t in ppu_inline.lookups(rows) if t.startswith(ppu_inline.FIND)]
+
+    def test_the_rows_become_one(self):
+        rows = self.rows()
+        out = ppu_inline.lookups(rows)
+        self.assertEqual(len(out), len(rows))
+        self.assertEqual(self.found(rows), ["?find r100,r3,r200,16,0,100,384,0"])
+        # the test of the index is the routine's own
+        self.assertFalse([t for _w, t in out if t.startswith(("cmplw", "blt", "andc"))])
+
+    def test_the_order_of_the_differences(self):
+        """`subf x,a,b` is b - a: the handle less the entry's comes first."""
+        self.assertEqual(self.found(self.rows(either="or r7,r12,r7")),
+                         ["?find r100,r3,r200,16,0,100,384,1"])
+
+    def test_the_size_of_an_entry(self):
+        self.assertEqual(self.found(self.rows(shift="6", mask="25")),
+                         ["?find r100,r3,r200,16,0,100,448,0"])
+
+    def test_a_value_read_elsewhere_too_is_not_the_routines(self):
+        rows = self.rows("add r3,r6,r7", "clrldi r3,r3,32", "blr")
+        self.assertEqual(ppu_inline.lookups(rows), rows)
+
+    def test_the_text(self):
+        _fn, variants = ppu_branch.lift_variants(self.rows("lwz r3,64(r6)", "blr"), ADDRESS,
+                                                 self.Target())
+        found = [c for _k, _f, c in variants if "{fn}_find(" in c]
+        self.assertTrue(found)
+        for c in found:
+            self.assertIn("static inline char *{fn}_find(unsigned int h)\n", c)
+            self.assertIn("extern struct {fn}_table g_00300000[];", c)
+            self.assertIn("    char pad_0[0x64];\n    unsigned int f_64;\n    char pad_68[0x118];", c)
+            self.assertIn("& ~((int)((item->f_64 - h) | (h - item->f_64)) >> 31)", c)
+            self.assertEqual(c.count("{fn}_find("), 2)
+
 
 
 if __name__ == "__main__":

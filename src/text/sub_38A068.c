@@ -37,10 +37,10 @@
  * ------------------
  * It calls `sub_250D48` and passes it three arguments: the address of the
  * global `g_10731DA0`; the float field at 0x20 of the member 0x590 bytes
- * into the object pointed to by the pointer at 0x10 of its first
- * argument; and the float constant 1.0. It writes a value into the struct
- * {fn}_vec4 field at 0x0 of the member 0x590 bytes into the object
- * pointed to by the pointer at 0x10 of its first argument.
+ * into the object pointed to by the pointer at 0x10 of its first argument;
+ * and the float constant 1.0. It writes a value into the 16-byte field at
+ * 0x0 of the member 0x590 bytes into the object pointed to by the pointer
+ * at 0x10 of its first argument.
  *
  * The extent
  * ----------

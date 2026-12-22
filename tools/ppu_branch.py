@@ -72,6 +72,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ppu_arity  # noqa: E402
+import ppu_inline  # noqa: E402
 import ppu_lift  # noqa: E402
 from ppu_lift import Node, Unknown  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
@@ -794,7 +795,7 @@ class Function:
 
     def __init__(self, rows: list, address: int, target: ppu_lift.Target,
                  shared: bool = False, met: bool = False):
-        rows = ppu_lift.long_conversions(rows)
+        rows = ppu_inline.lookups(ppu_lift.long_conversions(rows))
         try:
             self.build(rows, address, target, True, shared, met)
         except Unknown:
@@ -1797,6 +1798,167 @@ def struct_fields(events, calls, rets, ptrloads, large=False) -> tuple[dict, dic
     return out, loaded
 
 
+# the name of a union's member of each type
+MEMBERS = {"float": "f", "unsigned int": "u", "int": "i", "ptr": "p", "unsigned short": "h",
+           "short": "s", "unsigned char": "b", "signed char": "c", "unsigned long long": "d",
+           "double": "g", "vector unsigned int": "q"}
+ZERO = "zero"                   # the type of a store of 0, which any word can hold
+
+
+def type_size(t: str) -> int | None:
+    if t in (ppu_lift.SHORTS, ppu_lift.SHORTS_ALIGNED, ZERO):
+        return 4
+    return 16 if t.startswith(("struct ", "vector ")) else SIZES.get(t)
+
+
+def field_uses(events, calls, rets, ptrloads, copies) -> tuple[dict, dict]:
+    """({base key: (base, {offset: types})}, {(base key, offset): the key of
+    the pointer loaded there}) of the fields the code reads and writes,
+    whatever their types: a record it copies whole and reads the floats
+    of is one field, and a store of 0 says nothing of its field's type."""
+    seen, loaded = {}, {}
+    made = {key(e[1]) for e in events if e[0] == "mat"}
+
+    def note(b, d, t):
+        while b.kind == "Z":
+            b = b.args[0]
+        if b.kind not in ("P", "L", "C", "G") and not (b.kind == "A" and key(b) in made):
+            return None
+        k = key(b)
+        seen.setdefault(k, (b, {}))[1].setdefault(d, set()).add(t)
+        return k
+
+    def walk(n):
+        if not isinstance(n, Node):
+            return
+        if n.kind == "L":
+            t, b, d = n.args
+            if ppu_lift.copy_of(copies, n) is not None:
+                t, d = ppu_lift.VEC4, d - d % 16
+            k = note(b, d, "ptr" if n in ptrloads else t)
+            if k is not None and n in ptrloads:
+                loaded[(k, d)] = key(n)
+        for a in n.args:
+            walk(a)
+    for e in events:
+        if e[0] == "store":
+            zero = e[1] == "unsigned int" and e[4].kind == "K" and e[4].args[0] == 0
+            note(e[2], e[3], ZERO if zero else e[1])
+        for a in e[1:]:
+            walk(a)
+    for c in calls:
+        for a, _f in c["args"]:
+            walk(a)
+        walk(c.get("fnptr"))
+    for r in rets:
+        walk(r)
+    return seen, loaded
+
+
+def clusters(uses: dict) -> list[tuple[int, list]] | None:
+    """The groups of fields that share bytes, in their order: [(start,
+    [(offset, type)])]; None when a type's size is not known or a field
+    sits off its alignment."""
+    out, end = [], 0
+    for d in sorted(uses):
+        for t in sorted(uses[d], key=lambda t: (-(type_size(t) or 0), t)):
+            size = type_size(t)
+            if size is None or d % (2 if t == ppu_lift.SHORTS else size) or d < 0:
+                return None
+            if not out or d >= end:
+                out.append((d, []))
+                end = d
+            out[-1][1].append((d, t))
+            end = max(end, d + size)
+    return out
+
+
+def shared_field(start: int, uses: list) -> tuple | None:
+    """(the field's type, {(offset, type): how the code names it}) of a
+    group of fields that share bytes: one type when the uses agree on it,
+    a record whose words the others are, or a union, ("union", [(member,
+    type, count)]); None when none of them fits."""
+    types = {t for _d, t in uses}
+    zeros = {d for d, t in uses if t == ZERO}
+    uses = [(d, t) for d, t in uses if t != ZERO]
+    if not uses:
+        return "unsigned int", {}
+    if types - {ZERO} == {"ptr", "unsigned int"} and len({d for d, _t in uses}) == 1:
+        return "ptr", {}
+    name = "f_%x" % start
+    record = {t for _d, t in uses if t.startswith("struct ")}
+    if record and record <= {ppu_lift.VEC4, ppu_lift.RECORD} and \
+            all(t in record or t == "float" for _d, t in uses) and \
+            all(d == start for d, t in uses if t in record) and \
+            (ppu_lift.VEC4 in record or len(uses) > 1 or zeros - {start}):
+        said = {(d, t): "%s.%s" % (name, "xyzw"[(d - start) // 4]) for d, t in uses if t == "float"}
+        said.update(((d, ZERO), "%s.%s" % (name, "xyzw"[(d - start) // 4])) for d in zeros)
+        return ppu_lift.VEC4, said
+    if len(uses) == 1:
+        (d, t), = uses
+        return (t, {}) if not zeros or zeros == {d} and type_size(t) == 4 else None
+    members, said = {}, {}
+    for d, t in uses:
+        size, at = type_size(t), d - start
+        if start % size or at % size or t not in MEMBERS and not t.startswith("struct "):
+            return None
+        letter = MEMBERS.get(t) or "r%d" % sorted(record).index(t)
+        members[t] = (letter, max(members.get(t, ("", 0))[1], at // size + 1))
+        said[(d, t)] = (letter, at // size)
+    for d in zeros:
+        t = next((t for x, t in uses if x == d and type_size(t) == 4), None)
+        if t is None:
+            t = next((t for t in ("float", "unsigned int") if t in members), "unsigned int")
+            letter = MEMBERS[t]
+            members[t] = (letter, max(members.get(t, ("", 0))[1], (d - start) // 4 + 1))
+            said[(d, ZERO)] = (letter, (d - start) // 4)
+        else:
+            said[(d, ZERO)] = said[(d, t)]
+    return ("union", [(letter, t, n) for t, (letter, n) in sorted(members.items())]), {
+        u: "%s.%s%s" % (name, letter, "[%d]" % i if members[
+            next(t for t, (x, _n) in members.items() if x == letter)][1] > 1 else "")
+        for u, (letter, i) in said.items()}
+
+
+def united_fields(events, calls, rets, ptrloads, copies) -> tuple[dict, dict, dict]:
+    """`struct_fields` for the code that reaches the same bytes as more
+    than one type, and the names of the fields it does not call after their
+    offset alone: {(base key, offset, type): name}.  `struct_fields` leaves
+    such a base out, and the code then adds the offset to a pointer, which
+    the compiler computes apart."""
+    seen, loaded = field_uses(events, calls, rets, ptrloads, copies)
+    out, names, shared = {}, {}, False
+    for k, (node, uses) in seen.items():
+        groups = clusters(uses)
+        fields = {}
+        for start, group in groups or ():
+            got = shared_field(start, group)
+            if got is None:
+                break
+            fields[start], said = got
+            names.update(((k, d, t), text) for (d, t), text in said.items())
+            shared |= len(group) > 1 and {t for _d, t in group} != {"ptr", "unsigned int"} \
+                or group[0][1] == ppu_lift.VEC4
+        else:
+            if groups:
+                out[k] = (node, fields)
+    return (out, loaded, names) if shared else ({}, {}, {})
+
+
+def shares_bytes(fn: Function) -> bool:
+    """Whether the code reaches the same bytes of an object as more than
+    one type: it then has the variants of `united_fields` too."""
+    events = [e for es in fn.events.values() for e in es]
+    copies = ppu_lift.struct_copies([a for e in events for a in e[1:] if isinstance(a, Node)])
+    return bool(united_fields(events, [], [], KeyedSet(), copies)[0])
+
+
+def union_lines(members: list, at: int) -> list[str]:
+    """A field that is a union, at the offset `at`."""
+    return ["union {"] + ["    %s%s%s;" % (ppu_lift.ptr_name(t), m, "[%d]" % n if n > 1 else "")
+                          for m, t, n in members] + ["} f_%x;" % at]
+
+
 def struct_text(structs: dict, loaded: dict, names: dict) -> str:
     """The declarations of the structs, the fields at their offsets."""
     text = "".join("struct %s;\n" % names[k] for k in sorted(structs, key=names.get))
@@ -1805,14 +1967,21 @@ def struct_text(structs: dict, loaded: dict, names: dict) -> str:
         text += "struct %s {\n" % names[k]
         at = 0
         for d in sorted(fields):
+            if d < at:
+                raise Unknown("a field inside the union before it")
             if d > at:
                 text += "    char pad_%x[%#x];\n" % (at, d - at)
             t = fields[d]
-            if t == "ptr":
-                inner = loaded.get((k, d))
-                t = "struct %s *" % names[inner] if inner in names else "char *"
-            text += "    %sf_%x;\n" % (ppu_lift.ptr_name(t), d)
-            at = d + SIZES.get(fields[d], ppu_lift.SIZES.get(fields[d]))
+            inner = loaded.get((k, d))
+            pointer = "struct %s *" % names[inner] if inner in names else "char *"
+            if t[0] == "union":
+                members = [(m, pointer if x == "ptr" else x, n) for m, x, n in t[1]]
+                text += "".join("    %s\n" % line for line in union_lines(members, d))
+                at = d + max(type_size(x) * n for _m, x, n in t[1])
+                at += -at % max(type_size(x) for _m, x, _n in t[1])
+                continue
+            text += "    %sf_%x;\n" % (ppu_lift.ptr_name(pointer if t == "ptr" else t), d)
+            at = d + (SIZES.get(t) or ppu_lift.SIZES.get(t) or type_size(t))
         text += "};\n"
     return text + "\n" if text else ""
 
@@ -1838,7 +2007,9 @@ def block_lines(events, fn: Function, ctx, roles, ptrloads, ctype, local_mode,
                 for line in lines:
                     ctx.emit(body, line)
                 continue
-            if (local_mode == "all" or (local_mode == "ptr" and (
+            if load.args[0] in (ppu_lift.SHORTS, ppu_lift.SHORTS_ALIGNED):
+                continue                # read where it is copied or handed over
+            if (local_mode == "all" or load.args[1].kind == "LK" or (local_mode == "ptr" and (
                     load in ptrloads or key(load) in state["held"]))) and load not in ctx.local:
                 t = pointer_type(load, ctx) if load in ptrloads else load.args[0]
                 ctx.emit(body, "%sv%d = %s;" % (ppu_lift.ptr_name(t), state["v"],
@@ -1878,7 +2049,8 @@ def render(fn: Function, plan, prepared=None) -> str | None:
     """One C variant for plan = (arities, ret_kind, local_mode, sides,
     early, cast, fields, join, the stack's choice, layout), or None when
     the plan makes no sense for the function; `fields` is "struct" when the code
-    names the fields of the structs its pointers point to, "cast" when it
+    names the fields of the structs its pointers point to, "united" when it
+    does so for bytes it reaches as more than one type, "cast" when it
     casts a pointer plus an offset; `join` sets a variable where the paths
     that meet before a return disagree on its value, rather than return
     from each side; the stack's choice is that of `ppu_lift.stack_layout`,
@@ -2119,10 +2291,10 @@ def held_loads(fn: Function, calls, returned) -> set:
     return held
 
 
-def store_runs(fn: Function, every: bool = False) -> list[tuple[int, int]]:
-    """(block, the number of its stores) for each run of stores between
-    the calls of the blocks of a function with one path, in order; with
-    `every`, of each block of a function with more, by block."""
+def store_runs(fn: Function, every: bool = False) -> list[tuple[int, list]]:
+    """(block, its stores) for each run of stores between the calls of the
+    blocks of a function with one path, in order; with `every`, of each
+    block of a function with more, by block."""
     if fn.one_path:
         blocks = [item[1] for item in fn.items if item[0] == "block"]
     elif every:
@@ -2131,14 +2303,14 @@ def store_runs(fn: Function, every: bool = False) -> list[tuple[int, int]]:
         return []
     out = []
     for b in blocks:
-        n = 0
+        run: list = []
         for e in fn.events.get(b, []):
             if e[0] == "call":
-                out.append((b, n))
-                n = 0
+                out.append((b, run))
+                run = []
             elif e[0] == "store":
-                n += 1
-        out.append((b, n))
+                run.append(e)
+        out.append((b, run))
     return out
 
 
@@ -2146,31 +2318,29 @@ def store_orders(fn: Function, every: bool = False) -> list:
     """The orders of the stores the variants try, for a function with one
     path: {block: the order of each of its runs}, the code's own first.
     The compiler's scheduler moves stores to different fields, so that the
-    source's order need not be the code's.  With `every`, a function with
-    more than one path tries them too, one run in another order at a time
-    (24 at most)."""
+    source's order need not be the code's.  The natural orders come first
+    (`ppu_lift.run_orders`).  With `every`, a function with more than one
+    path tries them too, then one run in another order at a time (24 at
+    most)."""
     runs = store_runs(fn, every)
-    if not any(n > 1 for _b, n in runs):
+    if not any(len(r) > 1 for _b, r in runs):
         return [None]
-    if not fn.one_path:
-        out = [None]
-        for i, (_b, n) in enumerate(runs):
-            for p in ppu_lift.seg_orders(n)[1:] if n > 1 else ():
-                order = {}
-                for j, (b, m) in enumerate(runs):
-                    order.setdefault(b, []).append(p if j == i else tuple(range(m)))
-                out.append({b: tuple(ps) for b, ps in order.items()})
-                if len(out) > 24:
-                    return out
-        return out
-    out = []
-    for perms in itertools.islice(itertools.product(*[ppu_lift.seg_orders(n) for _b, n in runs]),
-                                  24):
-        order = {}
-        for (b, _n), p in zip(runs, perms):
+    stores = [r for _b, r in runs]
+    if fn.one_path:
+        found = ppu_lift.run_orders(stores, 24)
+    else:
+        found = ppu_lift.natural_sets(stores)
+        own = found[0]
+        for i, r in enumerate(stores):
+            for p in (ppu_lift.natural_orders(r) + ppu_lift.seg_orders(len(r))) if len(r) > 1 else ():
+                found.append(own[:i] + (p,) + own[i + 1:])
+        found = list(dict.fromkeys(found))[:25]
+    out: list = [None]
+    for perms in found[1:]:
+        order: dict = {}
+        for (b, _r), p in zip(runs, perms):
             order.setdefault(b, []).append(p)
         out.append({b: tuple(ps) for b, ps in order.items()})
-    out[0] = None
     return out
 
 
@@ -2236,10 +2406,18 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
             return None
         ctx.field_statements = []
         ctx.overlaid_words = ppu_lift.overlaid_words(events)
-    if fields in ("struct", "packed", "large-fields"):
+    copies = ppu_lift.struct_copies(
+        [a for e in events + tests for a in e[1:] if isinstance(a, Node)]
+        + [a for c in calls for a, _f in c.get("args", ())]
+        + [r for r in rets.values() if r is not None] + phi_values + loop_values)
+    if fields in ("struct", "packed", "large-fields", "united"):
         ctx.large_fields = fields == "large-fields"
-        structs, loaded = struct_fields(events, calls, list(rets.values()) + phi_values, pl,
-                                       large=ctx.large_fields)
+        if fields == "united":
+            structs, loaded, ctx.fields = united_fields(
+                events, calls, list(rets.values()) + phi_values, pl, copies)
+        else:
+            structs, loaded = struct_fields(events, calls, list(rets.values()) + phi_values, pl,
+                                           large=ctx.large_fields)
         if not structs:
             return None
         names = {k: "{fn}_s%d" % i
@@ -2248,6 +2426,12 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         for k, name in names.items():
             dict.__setitem__(ctx.structs, k, name)
         structs_head = struct_text(structs, loaded, names)
+        ctx.key = key
+        if fields == "united":
+            ctx.records = {(k, d) for k, (_node, uses) in structs.items()
+                           for d, t in uses.items() if t == ppu_lift.VEC4}
+        ctx.pointees = {(k, d): names.get(loaded.get((k, d)), "char")
+                        for k, (_node, uses) in structs.items() for d, t in uses.items() if t == "ptr"}
     on_stack = None
     if choice is not None:
         on_stack = ppu_lift.stack_layout(events + tests, calls,
@@ -2256,10 +2440,6 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         if on_stack is None:
             return None
         ctx.stack = on_stack.stack
-    copies = ppu_lift.struct_copies(
-        [a for e in events + tests for a in e[1:] if isinstance(a, Node)]
-        + [a for c in calls for a, _f in c.get("args", ())]
-        + [r for r in rets.values() if r is not None] + phi_values + loop_values)
     ctx.copies = Keyed()
     ctx.views = ppu_lift.struct_views(events)
     state = {"v": 0, "q": 0, "copies": copies, "named": {}, "held": held}
@@ -2514,7 +2694,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
 
     phi_items = {item for item in return_items(items) if item[0] == "phi"
                  and ret_kind is not None}
-    body = prune(declare_loop_results(emit(items, 1, True), fn.loops))
+    body = prune(declare_results(declare_loop_results(emit(items, 1, True), fn.loops)))
     text = "\n".join(body)
     if any(re.search(r"\bx%d\b" % v, text) for v in fn.unset):
         return None                     # a variable the paths cannot set
@@ -2550,7 +2730,10 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     if ctx.used_word_view:
         body = ["    " + line for line in ppu_lift.WORD_VIEW] + body
     sig = "%s{fn}(%s)" % (ppu_lift.ptr_name(rtype[0]), ", ".join(params) or "void")
-    return ppu_lift.finish_arrays(head + sig + "\n{\n" + "".join(s + "\n" for s in body) + "}\n")
+    code = ppu_lift.finish_arrays(head + sig + "\n{\n" + "".join(s + "\n" for s in body) + "}\n")
+    if ctx.fields is not None and "struct {fn}_ivec4 {" in code and "struct {fn}_vec4 {" in code:
+        code = ppu_lift.one_record(code)
+    return ppu_lift.with_lookup(ppu_lift.with_halves(code), events)
 
 
 DEFINES = r"^\s*(?:(?:(?!return\b)[A-Za-z_]\w*\s+)+\**)?%s(?: = (.*)| \+= (.*)| -= (.*)|\+\+|--)?;$"
@@ -2583,6 +2766,35 @@ def declare_loop_results(lines, loops):
         if (not definitions or outside[0] < definitions[0][0]
                 or len({m[2] for _, m in definitions}) != 1 or any(not re.match(r"^ *x\d+ = ", lines[i]) for i in outside)):
             raise Unknown("a call result outside its defining path")
+        declarations.append("    %s%s;" % (definitions[0][1][2], name))
+        for i, m in definitions:
+            lines[i] = m[1] + lines[i][m.end(2):]
+    return declarations + lines
+
+
+def declare_results(lines: list[str]) -> list[str]:
+    """The lines with each call result the code reads outside the block
+    that makes the call declared first in the function: the paths meet
+    after the calls, and the code goes on with the result of one."""
+    results = {m.group(1) for line in lines for m in re.finditer(r"\b(r\d+) = ", line)}
+    declarations = []
+    for name in sorted(results, key=lambda r: int(r[1:])):
+        uses = re.compile(r"\b%s\b" % name)
+        definition = re.compile(r"^( *)([A-Za-z_][\w {}*]*?[ *])%s = " % name)
+        definitions = [(i, m) for i, line in enumerate(lines) if (m := definition.match(line))]
+        inside = set()
+        for i, m in definitions:
+            inside.update(range(i, next((j for j in range(i + 1, len(lines))
+                                         if len(lines[j]) - len(lines[j].lstrip()) < len(m[1])),
+                                        len(lines))))
+        if not definitions or all(i in inside or not uses.search(line)
+                                  for i, line in enumerate(lines)):
+            continue
+        if len({m[2] for _i, m in definitions}) != 1:
+            raise Unknown("a call result of two types")
+        if any(re.match(r" +(?!return\b)(?:[A-Za-z_][\w {}*]*?[ *])%s;$" % name, line)
+               for line in lines):
+            continue                    # declared already
         declarations.append("    %s%s;" % (definitions[0][1][2], name))
         for i, m in definitions:
             lines[i] = m[1] + lines[i][m.end(2):]
@@ -2883,6 +3095,8 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
                                 [e for evs in fn.events.values() for e in evs], values)
     layouts = ("pack", "after", "high") if any(c["nf"] or c["nfhi"] for c in calls)         else ("pack",)
     field_modes = ("cast",) if unnamed else ("struct",) if fn.one_path else ("cast", "struct")
+    if not unnamed and shares_bytes(fn):
+        field_modes = ("united",) + field_modes
     if fn.bitfields:
         field_modes += ("packed",)
     if fn.large_fields:
@@ -2901,6 +3115,9 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     # chains match at -O1 have few plans, or match the first, and the
     # others' plans run deeper in as many variants
     later = []
+    # the variants whose words are declared pointers (`pointed`), as many
+    # again: they take no place from the others
+    aside = []
     prepared = {}
     for arity, idx in ranked_plans((arity_sets + more,), sizes):
         if barren >= MAX_BARREN:
@@ -2951,20 +3168,27 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         if choice is not None:
             forms += [(kk + "|returned", w) for kk, w in
                       ((kk, returned(cc)) for kk, cc in forms) if w]
+        if len(aside) < MAX_VARIANTS:
+            for tests in ("", "passed", "every"):
+                forms += [("%s|pointed%s" % (kk, tests and "-" + tests), w) for kk, w in
+                          ((kk, pointed(cc, tests)) for kk, cc in forms if "|pointed" not in kk)
+                          if w]
         for kk, cc in forms:
             if " u0;" in cc:
                 continue                # a copy no form gives a structure
+            cc = byte_sums(cc)
             for flags in ppu_lift.flag_sets(fn.fast, fn.file_toc is not None, fn.room):
                 if (flags, cc) in seen:
                     continue
                 seen.add((flags, cc))
-                (later if flags.startswith("-O1") and not first else out).append((kk, flags, cc))
+                (aside if "|pointed" in kk else later if flags.startswith("-O1") and not first
+                 else out).append((kk, flags, cc))
                 barren = 0
                 if len(out) >= MAX_VARIANTS:
-                    return out
+                    return out + aside
     if not out and not later and fn.one_path and not unnamed:
         return variants(fn, every, unnamed=True)
-    return out + later[:MAX_VARIANTS - len(out)]
+    return out + later[:MAX_VARIANTS - len(out)] + aside
 
 
 STATEMENT = re.compile(r"( *)if \(.*\) \{$")
@@ -3389,6 +3613,139 @@ def returned(code: str) -> str | None:
                        % re.escape(kind), r"\1};", front)
         out = head + front + new
     return out if out != code else None
+
+
+STRUCT_POINTER = re.compile(r"\bstruct (\{fn\}_s\d+) \*(\w+)\b(?!\()")
+STRUCT_BODY = re.compile(r"^struct (\{fn\}_s\d+) \{\n((?:    .*\n)*)\}", re.M)
+# what a sum starts with: a name, and the fields read from it
+SUM_LEFT = re.compile(r"(?<![\w>)])(\(*)(\w+(?:\)*->f_[0-9a-f]+)*)(\)*) (?=[+-] (?:0x|\())")
+SUM_RIGHT = re.compile(r"(?<=\)) \+ (\w+(?:->f_[0-9a-f]+)*)(?=[);,])")
+
+
+def byte_sums(code: str) -> str:
+    """The code with every pointer to a structure it adds bytes to cast to
+    `char *`: C counts in structures there, and the offset is in bytes."""
+    if "struct {fn}_s" not in code:
+        return code
+    fields = {tag: {field: of for of, field in STRUCT_POINTER.findall(body)}
+              for tag, body in STRUCT_BODY.findall(code)}
+    start = code.rfind("\n", 0, code.find("{fn}(")) + 1
+    names = {name: tag for tag, name in STRUCT_POINTER.findall(code[start:])}
+    names.update((name, tag) for tag, name in re.findall(
+        r"^extern struct (\{fn\}_s\d+) \*(g_[0-9A-F]{8});", code[:start], re.M))
+
+    def structure(text: str) -> bool:
+        """Whether the expression is a pointer to a structure."""
+        parts = text.replace("(", "").replace(")", "").split("->")
+        tag = names.get(parts[0])
+        for field in parts[1:]:
+            tag = fields.get(tag, {}).get(field)
+        return tag is not None
+
+    def left(m):
+        opened, text, closed = m.groups()
+        before = body[:m.start()]
+        # the parentheses the operand closes itself
+        own = len(closed) + text.count(")")
+        if len(opened) < own or not structure(text) or \
+                re.search(r"\((?:char|unsigned int|int|unsigned long long)(?: const)? ?\*?\)\Z",
+                          before + opened[:len(opened) - own]):
+            return m.group(0)
+        cut = len(opened) - own
+        return opened[:cut] + "(char *)" + opened[cut:] + text + closed + " "
+
+    def right(m):
+        return " + (char *)" + m.group(1) if structure(m.group(1)) else m.group(0)
+    body = code[start:]
+    body = SUM_LEFT.sub(left, body)
+    return code[:start] + SUM_RIGHT.sub(right, body)
+
+
+INTEGER = r"(?:unsigned int|int)"
+# a word the code reads through a cast: `*(unsigned int const *)(p0 + 0x14)`
+WORD_READ = r"\*\(%s(?: const)? \*\)\((?:[^()]|\([^()]*\))*\)" % INTEGER
+ZERO_TEST = re.compile(r"((?:\w+->)?\w+|%s) [!=]= 0(?![\w.])" % WORD_READ)
+
+
+def callee_arguments(body: str, target: str) -> list[list[str]]:
+    """The arguments of each call of `target` in the function's text."""
+    out = []
+    for m in re.finditer(re.escape(target) + r"\(", body):
+        i, depth = m.end(), 1
+        while depth:
+            depth += {"(": 1, ")": -1}.get(body[i], 0)
+            i += 1
+        out.append(split_args(body[m.end():i - 1]))
+    return out
+
+
+def pointed(code: str, tests: str = "") -> str | None:
+    """The code with the words it uses as pointers declared so: those it
+    passes where the callee takes a pointer; with `tests` "passed", those
+    it tests against zero and passes, and the callee takes a pointer; with
+    "every", each word it tests against zero.  The compiler takes a
+    pointer to be other than zero, and says nothing of an integer: it
+    keeps the code behind `if (p != 0)` in line, and moves the call behind
+    `if (n != 0)` out of the way (docs/COMPILER.md).  None when no word
+    changes."""
+    start = code.rfind("\n", 0, code.find("{fn}(")) + 1
+    head, body = code[:start], code[start:]
+    protos = {m.group(1): split_args(m.group(2)) for m in re.finditer(
+        r"^extern .*?(\{callee:[0-9A-F]+\})\((.*?)\)(?=[ ;])", head, re.M)}
+    tested = {m.group(1) for m in ZERO_TEST.finditer(body)}
+    want, taken = sorted(tested) if tests == "every" else [], set()
+    for target, types in protos.items():
+        for args in callee_arguments(body, target):
+            if len(args) != len(types):
+                continue
+            for i, (arg, t) in enumerate(zip(args, types)):
+                if t.endswith("*"):
+                    want.append(arg)
+                elif tests and arg in tested and re.fullmatch(INTEGER, t):
+                    want.append(arg)
+                    taken.add((target, i))
+    done = set()
+    while want:
+        word = want.pop()
+        if word in done:
+            continue
+        done.add(word)
+        if re.search(r"(?<![\w>])%s(?:\([^()]*\))? (?:[&|^*/%%]|<<|>>) |(?:[|^*/%%-]| &|<<|>>) %s(?!\w|->)"
+                     % (re.escape(word), re.escape(word)), body):
+            return None                 # an operand of an integer operation
+        field = re.fullmatch(r"(\w+)->(f_[0-9a-f]+)", word)
+        called = re.match(r"(\{callee:[0-9A-F]+\})\(", word)
+        if field:
+            of = re.search(r"struct (\{fn\}_s\d+) \*%s\b" % field.group(1), code)
+            if of:
+                head = re.sub(r"(^struct %s \{\n(?:    .*\n)*?    )%s (%s;)" % (
+                    re.escape(of.group(1)), INTEGER, field.group(2)), r"\1char *\2", head,
+                    count=1, flags=re.M)
+        elif re.fullmatch(r"g_[0-9A-F]{8}", word):
+            head = re.sub(r"(?m)^(extern )%s (%s;)" % (INTEGER, word), r"\1char *\2", head)
+        elif re.fullmatch(r"[vr]\d+", word):
+            given = re.search(r"(?m)^( +)%s %s( = (.*))?;$" % (INTEGER, word), body)
+            if given:
+                body = "%s%schar *%s%s;%s" % (body[:given.start()], given.group(1), word,
+                                              given.group(2) or "", body[given.end():])
+                want += [given.group(3)] if given.group(3) else []
+                want += re.findall(r"(?m)^ +%s = (.*);$" % word, body)
+        elif re.fullmatch(r"p\d+", word):
+            body = re.sub(r"\A([^\n]*?)\b%s (%s)(?=[,)])" % (INTEGER, word), r"\1char *\2", body)
+        elif re.fullmatch(WORD_READ, word):
+            body = body.replace(word, re.sub(r"\A\*\(%s( const)? \*\)" % INTEGER,
+                                             lambda m: "*(char *%s*)" % ("const " if m.group(1) else ""),
+                                             word))
+        elif called:
+            head = re.sub(r"(?m)^(extern )%s (%s\()" % (INTEGER, re.escape(called.group(1))),
+                          r"\1char *\2", head)
+    for target, i in sorted(taken):
+        def taking(m, i=i):
+            types = split_args(m.group(2))
+            types[i] = "char *"
+            return "%s(%s)" % (m.group(1), ", ".join(types))
+        head = re.sub(r"(?m)^(extern .*?%s)\((.*?)\)(?=[ ;])" % re.escape(target), taking, head)
+    return head + body if head + body != code else None
 
 
 WORD_AT = re.compile(r"\*\(unsigned int const \*\)\((\w+) \+ (0x[0-9a-f]+)\)$")

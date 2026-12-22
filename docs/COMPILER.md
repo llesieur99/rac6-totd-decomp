@@ -869,6 +869,14 @@ The compiler gives the value the call returns a place of its own after
 the locals; a variable whose address the source passes is placed among
 them.
 
+The callee shows which of the two it is.  `0x23E4E0` writes four floats
+through `r3` and gives `r3` back.  Measured the same way:
+
+| Source | The address in the callee |
+|---|---|
+| `struct s f(x) { struct s out; ...; return out; }` | extended first, `clrldi rN,r3,32`, and copied back last, `mr r3,rN`: the disc's |
+| `struct s *f(struct s *out, x) { ...; return out; }` | copied first, `mr rN,r3`, and extended last, `clrldi r3,rN,32` |
+
 ### In the lifter
 
 A slot past the locals whose address a call takes first, and whose
@@ -985,6 +993,53 @@ with two `ld` and two `std`: `l = f(p); g(&l);`.
 only after the call, as such a record, and uses its address for nothing
 else: the call returns the record, and the slot is no local of the
 source.
+
+## An entry looked up by its handle
+
+The game names many of its objects by a handle of 32 bits: the low half
+is an index in a table, and the entry there holds the whole handle, so
+that a handle whose entry was given to another object finds nothing.
+The disc has no routine that does so: 1,043 functions hold the code, 1,375
+times, each copy with other registers and in another order.  Measured
+on the compiler with `0x345120`, the work written as
+
+| Source | Code |
+|---|---|
+| a `static inline` function that returns 0 for an index past the last, and masks the entry with `~(((e->h - h) \| (h - e->h)) >> 31)` | the disc's |
+| the same, the two differences the other way round | other bytes |
+| the same function, the handles compared with `==` | the compiler joins that test with the caller's own test of the result: other bytes |
+| the same work in the function itself | the arithmetic lands where the result is used: other bytes |
+
+How the index is tested, and where the `~` and the shift are written,
+does not matter.
+
+### In the lifter
+
+[`ppu_inline.py`](../tools/ppu_inline.py) finds the rows of such a copy,
+wherever the scheduler moved them, and puts one row in their place; the
+lifter writes it as the call of an inline function.  A copy whose values
+the code reads elsewhere too, or that reaches its table otherwise, is
+left as it is.
+
+## A structure of two halfwords
+
+A structure smaller than a doubleword, whose alignment is below a
+word's, is kept in memory and handed over as a word:
+
+| Source | Code |
+|---|---|
+| copied from an object the compiler knows to be aligned on 4 | `lwz`, a store in the frame nothing reads, `rldimi` in the argument's register after `li ...,0` |
+| copied from another object, or built from its halves | two `sth` in the frame, `lwz`, `rldimi` |
+| a parameter of the type | `stw` in its home, two `lhz` |
+
+An argument the code splits with `rlwinm rX,rN,16,16,31` before it
+stores both halves is an `unsigned int`: the caller extends a narrower
+one, and its upper half says nothing.
+
+### In the lifter
+
+The word handed over is written as a local of the structure, which the
+code copies or fills ([`ppu_lift.with_halves`](../tools/ppu_lift.py)).
 
 ## An element of an array member
 

@@ -32,9 +32,9 @@
  *
  * What the code does
  * ------------------
- * It writes a value into the struct {fn}_vec4 field at 0x40 of the object
- * its first argument points to; it writes its second argument into the
- * 32-bit field at 0x110 of the object its first argument points to.
+ * It writes a value into the 16-byte field at 0x40 of the object its first
+ * argument points to; it writes its second argument into the 32-bit field
+ * at 0x110 of the object its first argument points to.
  *
  * The extent
  * ----------

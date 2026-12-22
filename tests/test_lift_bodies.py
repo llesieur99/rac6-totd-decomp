@@ -382,6 +382,48 @@ class LiftTest(unittest.TestCase):
         self.assertEqual(len(ppu_lift.seg_orders(3)), 6)
         self.assertEqual(len(ppu_lift.seg_orders(5)), 8)
 
+    def test_an_argument_compared_in_64_bits_is_a_narrow_one(self):
+        """The caller extends it to the register; a word is compared in 32."""
+        node = ppu_lift.Node
+        p, zero = node("P", 0), node("K", 0)
+        for kind, t in (("d", "unsigned char"), ("w", "int")):
+            roles, _loads, _types = ppu_lift.analyse([("cond", node("cmp", kind, p, zero))], [], None)
+            self.assertEqual(roles[0], t)
+
+    def test_no_pointer_in_an_integer_operation(self):
+        """A word the code both reaches memory with and masks."""
+        _lifted, cs = codes(rows_of("lwz r9,0(r3)", "rlwinm r0,r3,0,0,27", "stw r0,4(r3)",
+                                    "stw r9,8(r3)", "blr"))
+        self.assertTrue(cs)
+        for c in cs:
+            self.assertIn("(unsigned int)p0 & ", c)
+
+    def test_natural_orders(self):
+        """The fields of each object upwards or downwards, the objects in
+        the code's order or the other."""
+        p, other = ppu_lift.Node("P", 0), ppu_lift.Node("P", 1)
+        inner = ppu_lift.Node("A", p, 0x14)         # an object inside the first one
+
+        def stores(*places):
+            return [("store", "float", base, offset, None) for base, offset in places]
+        run = stores((inner, 12), (inner, 0), (p, 4), (inner, 8), (p, 0x68))
+        self.assertEqual(ppu_lift.natural_orders(run), [(2, 1, 3, 0, 4), (4, 0, 3, 1, 2)])
+        run = stores((p, 4), (other, 8), (p, 0), (other, 0))
+        self.assertEqual(ppu_lift.natural_orders(run),
+                         [(2, 0, 3, 1), (3, 1, 2, 0), (0, 2, 1, 3), (1, 3, 0, 2)])
+        self.assertEqual(ppu_lift.natural_orders([]), [()])
+
+    def test_run_orders(self):
+        """Every run in its natural order comes before one run in another."""
+        p = ppu_lift.Node("P", 0)
+        run = [("store", "int", p, offset, None) for offset in (4, 0, 8, 16, 12)]
+        found = ppu_lift.run_orders([run, run[:2]], 60)
+        self.assertEqual(found[0], ((0, 1, 2, 3, 4), (0, 1)))
+        self.assertEqual(found[1], ((1, 0, 2, 4, 3), (1, 0)))
+        self.assertEqual(found[2], ((3, 4, 2, 0, 1), (0, 1)))
+        self.assertEqual(len(found), len(set(found)))
+        self.assertLessEqual(len(ppu_lift.run_orders([run] * 5, 60)), 60)
+
 
 # ---------------------------------------------------------------- objdump
 LISTING = """
@@ -744,6 +786,21 @@ class FrameTest(unittest.TestCase):
         self.assertEqual(lifted.calls[0]["arity"], (10, 10))
         self.assertTrue(any("{callee:10200}(1, 2, 3, 4, 5, 6, 7, 8, 9, 0xa);" in c and " l0" not in c
                             for c in cs))
+
+    def test_a_float_takes_the_place_of_an_argument(self):
+        """A float in a register has a slot too: the one the code leaves
+        out between two it stores."""
+        a = 0x10000
+        rows = [(0, "stdu r1,-144(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,160(r1)")] + \
+            [(0, "li r%d,%d" % (3 + i, i + 1)) for i in range(8)] + \
+            [(0, "li r0,9"), (0, "std r0,112(r1)"), (0, "li r11,10"), (0, "std r11,128(r1)"),
+             (0, "lfs f1,0(r12)"), (bl(a + 4 * 16, 0x10200), "bl 0x10200"), (NOP, "nop"),
+             (0, "ld r0,160(r1)"), (0, "addi r1,r1,144"), (0, "mtlr r0"), (BLR, "blr")]
+        rows[2:2] = [(0, "mr r12,r3")]
+        rows[-6] = (bl(a + 4 * 17, 0x10200), "bl 0x10200")
+        _lifted, cs = codes(rows, a)
+        self.assertTrue(any(re.search(r"\(1, 2, 3, 4, 5, 6, 7, 8, 9, [^,]+, (0xa|10)\);", c)
+                            for c in cs), cs[:1])
 
     def test_a_slot_the_code_reads_back_is_a_local(self):
         lifted, _cs = self.ten_arguments([(0, "ld r3,112(r1)")])
@@ -1764,6 +1821,50 @@ class ChainTest(unittest.TestCase):
         inside = code.replace("+ 32", "+ 2")
         self.assertIn('"name" + 2', lift_bodies.with_literals(inside, {0x1000: b"name"}))
 
+    @staticmethod
+    def image(data, flags=2):
+        section = SimpleNamespace(addr=0x10000000, size=len(data), flags=flags, type=1)
+        toc = SimpleNamespace(addr=0x20000, size=16, flags=3, type=1)
+        words = struct.pack(">4I", 0x10000000, 0x10000000, 0x10000008, 0)
+        return SimpleNamespace(
+            sections=lambda: [section, toc],
+            read_vaddr=lambda a, n: (words[a - 0x20000:][:n] if a < 0x10000000
+                                     else data[a - 0x10000000:][:n]))
+
+    def test_a_constant_on_four_bytes_follows_a_string(self):
+        elf = self.image(b"in the way.\0\0\0\0\x13" + b"abc\0\0\0\0\x13")
+        self.assertEqual(lift_bodies.literal(elf, 0x10000000), b"in the way.")
+        # three characters and a word: nothing tells them from a constant
+        self.assertIsNone(lift_bodies.literal(elf, 0x10000010))
+
+    def test_the_empty_string_is_handed_on_before_another_string(self):
+        elf = self.image(bytes(8) + b"a name\0\0" + bytes(16))
+        handed = "extern char g_10000000[];\nvoid f(void)\n{\n    take(1, g_10000000);\n}\n"
+        self.assertTrue(lift_bodies.empty_string(elf, 0x10000000, handed))
+        self.assertIn('take(1, "")', lift_bodies.with_literals(handed, {0x10000000: b""}))
+        read = handed.replace("g_10000000)", "*(int const *)(g_10000000 + 0x0))")
+        self.assertFalse(lift_bodies.empty_string(elf, 0x10000000, read))
+        # no string after it
+        self.assertFalse(lift_bodies.empty_string(elf, 0x10000010,
+                                                  handed.replace("10000000", "10000010")))
+        self.assertEqual(lift_bodies.changed_string('take(1, "");'), 'take(1, " ");')
+
+    def test_a_constant_several_files_name_is_an_object(self):
+        elf = self.image(bytes(4) + b"\1" + bytes(27))
+        held = lift_bodies.toc_words(elf, {0x20008})
+        self.assertEqual((held[0x10000000], held[0x10000008]), (2, 1))
+        code = "    return *(int const *)(g_%08X + 0x0);\n"
+        why = lift_bodies.constant_object
+        self.assertEqual(why(elf, 0x10000000, code % 0x10000000, held), "shared")
+        # one file alone names it: it can be the value of a structure
+        self.assertIsNone(why(elf, 0x10000008, code % 0x10000008, held))
+        self.assertEqual(why(elf, 0x10000008, "    return g_10000008.a[p0].f_0;\n", held), "table")
+        self.assertEqual(why(elf, 0x10000008, "    take(p0, ((p3 << 8) + g_10000008));\n", held),
+                         "table")
+        self.assertIsNone(why(elf, 0x10000008, "    return g_10000008.a[2];\n", held))
+        # an object the program can write is a global
+        self.assertIsNone(why(self.image(bytes(32), 3), 0x10000000, code % 0x10000000, held))
+
     def test_string_replacement_leaves_string_contents_intact(self):
         code = 'extern char g_00001000[];\nvoid f(void) { take("g_00001000", g_00001000); }'
         self.assertIn('take("g_00001000", "value")', lift_bodies.with_literals(code, {0x1000: b"value"}))
@@ -1941,6 +2042,43 @@ class RecordCopyTest(unittest.TestCase):
                 "    return p0;\n}\n")
         self.assertIsNone(ppu_lift.record_return(code))
 
+    def test_a_structure_filled_at_the_hidden_argument_is_returned(self):
+        code = ("struct {fn}_s0 {\n    unsigned int f_0;\n    float f_4;\n};\n\n"
+                "char *{fn}(struct {fn}_s0 *p0, unsigned int p1)\n{\n"
+                "    p0->f_0 = p1;\n    return (char *)p0;\n}\n")
+        self.assertIn("struct {fn}_s0 {fn}(unsigned int p1)\n{\n    struct {fn}_s0 out;\n"
+                      "    out.f_0 = p1;\n    return out;\n}\n", ppu_lift.struct_return(code))
+        # the argument passed on, or another value returned: an argument
+        self.assertIsNone(ppu_lift.struct_return(
+            code.replace("    return", "    {callee:200}(p0);\n    return")))
+        self.assertIsNone(ppu_lift.struct_return(code.replace("(char *)p0;", "0;")))
+
+    def test_a_record_returned_on_several_paths(self):
+        record = "struct {fn}_ivec4"
+        code = ("char *{fn}(char *p0, char *p1)\n{\n    if (p1 != 0) {\n"
+                "        *(%s *)(p0 + 0x0) = *(%s const *)(p1 + 0x10);\n        return p0;\n    }\n"
+                "    *(%s *)(p0 + 0x0) = *(%s const *)(p1 + 0x20);\n    return p0;\n}\n"
+                % ((record,) * 4))
+        forms = dict(ppu_lift.path_returns(code))
+        self.assertEqual(sorted(forms), ["each", "local"])
+        self.assertIn("%s {fn}(char *p1)\n" % record, forms["each"])
+        self.assertIn("        return *(%s const *)(p1 + 0x10);\n" % record, forms["each"])
+        self.assertIn("    %s out;\n" % record, forms["local"])
+        self.assertIn("        out = *(%s const *)(p1 + 0x10);\n        return out;\n" % record,
+                      forms["local"])
+        self.assertEqual(ppu_lift.path_returns(code.replace("return p0;\n}\n", "return 0;\n}\n")), [])
+
+    def test_the_text_of_a_returned_structure(self):
+        code = ("struct sub_1_s0 {\n    int f_0;\n};\n\nstruct sub_1_s0 sub_1(int p1)\n{\n"
+                "    struct sub_1_s0 out;\n    out.f_0 = p1;\n    return out;\n}\n")
+        self.assertEqual(body_text.returned_structure(code, "sub_1"), "sub_1_s0")
+        self.assertIsNone(body_text.returned_structure(code.replace("(int p1)", "(int p0)"), "sub_1"))
+        self.assertEqual(
+            body_text.past_the_structure("It writes its second argument in the object its first "
+                                         "argument points to. It returns its first argument."),
+            "It writes its first argument in the structure it returns.")
+        self.assertEqual(body_text.what("struct {fn}_vec4"), "the 16-byte field")
+
     def test_a_record_a_call_fills_on_the_stack_is_copied_whole(self):
         a = 0x10000
         # the callee fills a local of 16 bytes, which the code copies out
@@ -2036,6 +2174,166 @@ class StructByValueTest(unittest.TestCase):
     def test_two_doublewords_apart_are_not(self):
         cs = self.handed("ld r5,48(r3)", "ld r6,64(r3)")
         self.assertFalse(any("_vec4" in c for c in cs))
+
+    def built(self, *zeros):
+        """A structure of four zeros stored through the first argument."""
+        words = zeros or ("r11",) * 4
+        rows = ["li r11,0"] + ["mr %s,r11" % r for r in dict.fromkeys(words) if r != "r11"]
+        rows += ["li r7,0", "li r8,0"]
+        rows += ["rldimi %s,%s,%s" % (d, w, at) for w, (d, at) in
+                 zip(words, (("r7", "32,0"), ("r7", "0,32"), ("r8", "32,0"), ("r8", "0,32")))]
+        return codes(rows_of(*rows, "std r7,0(r3)", "std r8,8(r3)", "blr"))[1]
+
+    def test_a_copied_zero_is_a_float(self):
+        """The compiler gives integer fields the one register, and keeps a
+        copy of it for a float field."""
+        for c in self.built("r11", "r9", "r10", "r11"):
+            self.assertIn("{fn}_vec4(0.0f, 0.0f, 0.0f, 0.0f)", c)
+        for c in self.built():
+            self.assertIn("{fn}_ivec4(0, 0, 0, 0)", c)
+
+    def test_a_float_moved_twice_is_stored_twice_and_read_once(self):
+        """The second store does nothing."""
+        cs = codes(rows_of("stfs f1,-16(r1)", "li r7,0", "lwz r0,-16(r1)", "li r8,0",
+                           "rldimi r7,r0,0,32", "stfs f1,-16(r1)", "rldimi r8,r0,0,32",
+                           "rldimi r7,r0,32,0", "rldimi r8,r0,32,0", "std r7,0(r3)",
+                           "std r8,8(r3)", "blr"))[1]
+        self.assertTrue(cs)
+        for c in cs:
+            self.assertIn("{fn}_vec4(f0, f0, f0, f0)", c)
+            self.assertNotIn("l0", c)
+
+    def test_a_structure_of_floats_and_a_word_is_handed_over(self):
+        cs = self.handed("li r5,0", "li r6,0", "stfs f1,96(r1)", "lwz r0,96(r1)", "lwz r7,4(r3)",
+                         "rldimi r5,r0,32,0", "rldimi r5,r0,0,32", "rldimi r6,r0,32,0",
+                         "rldimi r6,r7,0,32")
+        self.assertTrue(any("struct {fn}_vec4_fffi {" in c
+                            and re.search(r"\{callee:10200\}\(.*\{fn\}_vec4_fffi\(f0, f0, f0, ", c)
+                            for c in cs), cs[:1])
+
+
+class ZeroFloatsTest(unittest.TestCase):
+    """The words set to 0 beside a structure whose floats are 0."""
+    CODE = """struct {fn}_s0 {
+    unsigned int f_0;
+    unsigned int f_4;
+    struct {fn}_vec4_iffi f_10;
+};
+
+void {fn}(struct {fn}_s0 *p0)
+{
+    p0->f_0 = 0;
+    p0->f_4 = 0;
+    p0->f_10 = {fn}_vec4_iffi(0, 0.0f, 0.0f, 0);
+}
+"""
+
+    def test_the_words_become_floats(self):
+        out = ppu_lift.zero_floats(self.CODE)
+        self.assertIn("p0->f_0 = 0.0f;", out)
+        self.assertIn("    float f_4;", out)
+        self.assertIn("{fn}_vec4_iffi(0, 0.0f, 0.0f, 0)", out)
+
+    def test_a_field_the_code_reads_keeps_its_type(self):
+        code = self.CODE.replace("    p0->f_4 = 0;\n", "    p0->f_4 = 0;\n    take(p0->f_4);\n")
+        out = ppu_lift.zero_floats(code)
+        self.assertIn("p0->f_0 = 0.0f;", out)
+        self.assertIn("    unsigned int f_4;", out)
+        self.assertIn("p0->f_4 = 0;", out)
+
+    def test_a_word_written_through_an_address(self):
+        code = "    *(unsigned int *)(p0 + 0x4) = 0;\n    *(struct {fn}_vec4 *)p0 = {fn}_vec4(0.0f);\n"
+        self.assertIn("*(float *)(p0 + 0x4) = 0.0f;", ppu_lift.zero_floats(code))
+
+    def test_without_a_float_of_a_structure_nothing_changes(self):
+        self.assertIsNone(ppu_lift.zero_floats("    *(unsigned int *)(p0 + 0x4) = 0;\n"))
+
+
+class PointerCallTest(unittest.TestCase):
+    """How many arguments a call through a pointer takes."""
+
+    def arguments(self, *rows):
+        rows = rows_of("stdu r1,-112(r1)", "mflr r0", "std r0,128(r1)", *rows,
+                       "lwz r0,0(r11)", "std r2,40(r1)", "mtctr r0", "lwz r2,4(r11)", "bctrl",
+                       "ld r2,40(r1)", "ld r0,128(r1)", "addi r1,r1,112", "mtlr r0", "blr")
+        lifted = codes(rows)[0]
+        c, = lifted.calls
+        return c["arity"], c["fewer"]
+
+    def test_the_registers_nothing_read_are_the_arguments(self):
+        # r9 leads to the table; r8 and r10 are read before the call
+        arity, others = self.arguments(
+            "lwz r10,8(r3)", "lwz r8,4(r10)", "stw r8,16(r3)", "li r4,5",
+            "lwz r9,0(r3)", "lwz r11,72(r9)")
+        self.assertEqual(arity[0], 2)
+        # the counts the registers above them give are tried after
+        self.assertTrue([n for n in others if n > arity[1]], others)
+
+
+class TwoHalfwordsTest(unittest.TestCase):
+    """A structure of two halfwords, which GCC keeps in memory and hands
+    over as a word (docs/COMPILER.md)."""
+
+    def handed(self, *build):
+        a = 0x10000
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,144(r1)")]
+        rows += [(0, t) for t in build]
+        rows += [(bl(a + 4 * len(rows), 0x10200), "bl 0x10200"), (NOP, "nop"),
+                 (0, "ld r0,144(r1)"), (0, "addi r1,r1,128"), (0, "mtlr r0"), (BLR, "blr")]
+        cs = codes(rows, a)[1]
+        # what built the structure is no argument of the call
+        self.assertFalse([c for c in cs if re.search(r"\{callee:10200\}\(.*(l0, l0|, \*\().*\);\n", c)])
+        cs = [c for c in cs if "{callee:10200}(p0, l0);" in c]
+        self.assertTrue(cs)
+        return cs
+
+    def test_copied_from_a_word_in_memory(self):
+        """The copy the code stores and never reads is the local's."""
+        cs = self.handed("lwz r5,4(r3)", "li r4,0", "clrldi r9,r5,32", "stw r5,112(r1)",
+                         "rldimi r4,r9,0,32")
+        for c in cs:
+            self.assertIn("struct {fn}_halves {\n    unsigned short f_0;\n    unsigned short f_2;\n};", c)
+            self.assertIn("__attribute__((aligned(4)))", c)
+            self.assertRegex(c, r"    l0 = .*\.h;\n    .*\{callee:10200\}")
+
+    def test_copied_from_two_halves(self):
+        """Of an object the compiler knows no word's alignment of."""
+        cs = self.handed("lhz r5,6(r3)", "lhz r6,4(r3)", "sth r5,114(r1)", "sth r6,112(r1)",
+                         "li r4,0", "lwz r9,112(r1)", "rldimi r4,r9,0,32")
+        for c in cs:
+            self.assertNotIn("aligned", c)
+            self.assertNotIn("unsigned short const *", c)
+            self.assertRegex(c, r"    l0 = \*?[^;]*;\n    .*\{callee:10200\}")
+
+    def test_built_from_its_halves(self):
+        """The argument whose upper half the code reads is a word."""
+        cs = self.handed("rlwinm r9,r4,16,16,31", "sth r4,114(r1)", "sth r9,112(r1)",
+                         "li r4,0", "lwz r9,112(r1)", "rldimi r4,r9,0,32")
+        for c in cs:
+            self.assertIn("unsigned int p1", c)
+            self.assertIn("    l0.f_2 = p1;\n", c)
+            self.assertIn("    l0.f_0 = (p1 >> 0x10);\n", c)
+
+    def test_a_parameter_of_the_type(self):
+        """Stored in its home, and read there by halves."""
+        cs = self.handed("stw r4,184(r1)", "lhz r5,186(r1)", "lhz r6,184(r1)", "sth r5,114(r1)",
+                         "sth r6,112(r1)", "li r4,0", "lwz r9,112(r1)", "rldimi r4,r9,0,32")
+        for c in cs:
+            self.assertIn("struct {fn}_halves p1", c)
+            self.assertIn("    l0 = p1;\n", c)
+
+    def test_a_word_the_code_uses_too_is_a_word(self):
+        a = 0x10000
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r0,144(r1)"),
+                (0, "lwz r5,4(r3)"), (0, "li r4,0"), (0, "clrldi r9,r5,32"), (0, "stw r5,112(r1)"),
+                (0, "stw r5,8(r3)"), (0, "rldimi r4,r9,0,32"), (bl(a + 36, 0x10200), "bl 0x10200"),
+                (NOP, "nop"), (0, "ld r0,144(r1)"), (0, "addi r1,r1,128"), (0, "mtlr r0"),
+                (BLR, "blr")]
+        try:
+            cs = codes(rows, a)[1]
+        except ppu_lift.Unknown:
+            cs = []
+        self.assertFalse(any("_halves" in c for c in cs))
 
 
 if __name__ == "__main__":

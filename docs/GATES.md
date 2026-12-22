@@ -577,7 +577,10 @@ indexed load must agree with the scale of the input index. The lifter
 checks the global's alignment and confirms that a complete element lies
 in an allocated, non-executable, read-only section. The C declares the
 array as external. Its address and the compiled access are verified.
-The array's contents remain in the retail image.
+The array's contents remain in the retail image.  The same holds for a
+constant object that several entries of the TOC hold, and for a table
+to whose address the code adds a variable (docs/ABI.md, what a TOC entry
+holds): the header's `Global` line gives the address.
 
 ## 2. The placement gate
 
