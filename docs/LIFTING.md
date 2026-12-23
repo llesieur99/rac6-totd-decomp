@@ -299,3 +299,24 @@ writes a file:
 
 The gate decides: the whole file is compiled, linked and compared, each
 function at its address.
+
+### A structure copied whole
+
+GCC 4.1.1 copies a structure of 12 to 64 bytes in place: four loads, their
+four stores, and again, by words, or by doublewords when the structure is
+aligned on 8 bytes.  Read one member at a time, the same words are
+scheduled in another way.  `tools/ppu_blocks.py` finds the runs of three
+words or more that go from one object to another in order, and writes each
+as one assignment; the members it covers become one member of a structure
+type.  A script's setter reads `r0->f_b9c = r3->f_0;`, with 56 bytes behind
+it, where the lifter wrote fourteen assignments.
+
+### A switch
+
+A `switch` of a few cases is a tree of comparisons, all made before the
+first way out.  The lifter reads it as nested `if`s, whose tests each wait
+for the jump of the one before.  `tools/ppu_switch.py` collects the tests
+of one value that follow each other, with any comparison, and works out
+which constants reach each part of the code: those are the cases, and what
+all the other values reach is the default.  Tests of a single constant
+stay an `if`.  A `switch` the compiler makes with a jump table is not read.

@@ -72,12 +72,14 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ppu_arity  # noqa: E402
+import ppu_blocks  # noqa: E402
 import ppu_inline  # noqa: E402
 import ppu_lift  # noqa: E402
 import ppu_copies  # noqa: E402
 import ppu_entries  # noqa: E402
 import ppu_second  # noqa: E402
 import ppu_signed  # noqa: E402
+import ppu_switch  # noqa: E402
 import ppu_zeros  # noqa: E402
 from ppu_lift import Node, Unknown  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
@@ -2734,7 +2736,9 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         if got in (("int", "0"), ("unsigned int", "0")) and rtype[0] not in ("float", "double"):
             nulls[0] = nulls[0] or got[0]   # a null pointer, or the integer zero
             return "return 0;"
-        if rtype[0] not in ("void", got[0]):
+        if {rtype[0], got[0]} == {"char *", "unsigned int"}:
+            got = ("unsigned int", got[1])      # a pointer returned as the word it is
+        elif rtype[0] not in ("void", got[0]):
             raise Unknown("two return types")
         if nulls[0] and got[0] in ("float", "double"):
             raise Unknown("two return types")
@@ -4661,6 +4665,7 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
     for way in ppu_zeros.float_zeros(rows, address) if fn is not None else ():
         found += [(k + "|float-zero", flags, code) for k, flags, code in
                   first_variants(way, address, target, orders)[1]]
+    found = ppu_switch.with_switches(ppu_blocks.with_blocks(found))
     if found and getattr(target, "compiler", None) == ppu_second.COMPILER:
         found = ppu_second.with_second(found, rows)
     return fn, found

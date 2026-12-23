@@ -257,6 +257,16 @@ class ReturnTest(unittest.TestCase):
         self.assertIn("return 1;", variants[0][2])
         self.assertIn("return 0;", variants[0][2])
 
+    def test_a_pointer_one_way_and_a_word_the_other(self):
+        # one path returns a pointer it reads through, the other a sum
+        rows = program("cmpwi cr7,r4,0",
+                       ("beq cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, CR7_EQ)),
+                       "lwz r9,0(r3)", "clrldi r11,r9,32", "lwz r0,4(r11)", "stw r0,0(r3)",
+                       "clrldi r3,r9,32", "blr",
+                       "lwz r9,4(r3)", "lwz r11,8(r3)", "add r3,r9,r11", "clrldi r3,r3,32", "blr")
+        self.assertTrue([c for c in codes(rows)[1] if "\nunsigned int {fn}(" in c
+                         and "return v0;" in c and " + " in c])
+
 
 class HeldTest(unittest.TestCase):
     def test_a_load_used_after_a_call_is_held(self):

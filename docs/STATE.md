@@ -1228,7 +1228,17 @@
 > floats, and the types the functions of one file agree on.  **614 bodies
 > are promoted**, on the disc only: 386 alone in their file, 228 with the
 > routines of their file.
-> The project has **11,728 byte-exact bodies** on the disc, 780 of them
+>
+> **Structures copied whole, and `switch`** (23 December 2026).  The
+> lifter writes a run of words that go from one object to another as the
+> copy of a structure, and the tests of one value against constants as a
+> `switch` ([LIFTING.md](LIFTING.md#a-structure-copied-whole)).  Others
+> were found by a longer search over the same changes to the closest
+> variant, which the published tool does not make yet.  **203 bodies are
+> promoted**, on the disc only: 165 alone in their file, 38 with the
+> routines of their file.  The bodies are 1,106,388 bytes of the disc's
+> 8,510,696 of code, 13.0 %.
+> The project has **11,931 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

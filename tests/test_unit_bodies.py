@@ -446,6 +446,17 @@ class Inline(unittest.TestCase):
             ub.compose([("sub_2000", routine),
                         ("sub_2040", self.caller("sub_2040", self.VALID, use))])
 
+    def test_the_inline_function_of_a_routine_is_read_back(self):
+        find = ("static inline char *sub_1000_find(unsigned int h)\n{\n    if (h > 4) {\n"
+                "        return 0;\n    }\n    return (char *)h;\n}\n")
+        text = (find + "\nchar *sub_1000(int p0)\n{\n    return sub_1000_find(p0);\n}\n"
+                "\nint sub_2000(int p0)\n{\n    return p0;\n}\n")
+        self.assertEqual([("test", "sub_1000_find"), ("function", "sub_1000"),
+                          ("function", "sub_2000")], [(k, n) for k, n, _t in ub.pieces(text)])
+        apart = ub.parted(text)
+        self.assertIn(find, apart["sub_1000"])
+        self.assertNotIn("_find", apart["sub_2000"])
+
     def test_a_declaration_the_tool_does_not_read(self):
         with self.assertRaises(ValueError):
             ub.pieces("typedef int word;\n")

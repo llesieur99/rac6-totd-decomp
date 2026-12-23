@@ -352,6 +352,27 @@ class LiftTest(unittest.TestCase):
         self.assertIn("extern char *{callee:10200}(void);", cs[0])
         self.assertIn("char *r0 = {callee:10200}();", cs[0])
 
+    def test_a_result_stored_then_read_through(self):
+        # the word a call returns is stored, and the code reads through it
+        a = 0x10000
+        rows = [(0, "stdu r1,-128(r1)"), (0x7C0802A6, "mflr r0"), (0, "std r31,120(r1)"),
+                (0, "std r0,144(r1)"), (0, "mr r31,r3"),
+                (bl(a + 20, 0x10200), "bl 0x10200"), (NOP, "nop"),
+                (0, "clrldi r9,r3,32"), (0, "stw r3,0(r31)"), (0, "lwz r3,4(r9)"),
+                (0, "ld r0,144(r1)"), (0, "ld r31,120(r1)"), (0, "mtlr r0"),
+                (0, "addi r1,r1,128"), (BLR, "blr")]
+        cs = codes(rows, a)[1]
+        self.assertTrue(cs)
+        self.assertFalse([c for c in cs if "extern unsigned int {callee:10200}" in c])
+
+    def test_a_pointer_turned_into_a_float(self):
+        # C converts no pointer to a float: the word it holds is an integer
+        cs = codes(rows_of("lwz r9,0(r3)", "clrldi r11,r9,32", "lwz r0,4(r11)", "stw r0,8(r3)",
+                           "extsw r0,r9", "std r0,-16(r1)", "lfd f0,-16(r1)", "fcfid f0,f0",
+                           "frsp f0,f0", "stfs f0,12(r3)", "blr"))[1]
+        self.assertTrue(cs)
+        self.assertIn("(float)(int)v0;", cs[0])
+
     def test_a_local_callee_is_hidden(self):
         a = 0x10000
         # no nop after the call: the compiler knew the callee bound locally

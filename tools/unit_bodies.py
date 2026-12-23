@@ -175,6 +175,11 @@ HELPER = re.compile(r"^static inline [^\n(]*?\b(\w+)_(valid|get)\([^()]*\)\n\{\n
                     r"    return \1\(h\)(?: != 0)?;\n\}\n\n?", re.M)
 
 
+# the other inline functions a chain writes, each named for the function that
+# uses it: `<routine>_find`, `<routine>_vec4`
+INLINED = re.compile(r"static inline [^;{}=(]*?\b(\w+)\s*\([^()]*\) \{")
+
+
 def with_helpers(protos: dict) -> dict:
     """The prototypes with those of the routines' inline functions, which
     take the same argument."""
@@ -184,7 +189,7 @@ def with_helpers(protos: dict) -> dict:
 def pieces(code: str) -> list[tuple[str, str, str]]:
     """The declarations and definitions of a file's code in their order,
     (kind, name, text): a `struct` declared or defined, an `extern`, a
-    `prototype`, an inline `test`, a `function`.  ValueError on another."""
+    `prototype`, an inline function (`test`), a `function`.  ValueError on another."""
     lines, out, i = code.strip("\n").splitlines(), [], 0
     while i < len(lines):
         first = lines[i]
@@ -212,6 +217,8 @@ def pieces(code: str) -> list[tuple[str, str, str]]:
         flat = " ".join(text.split())
         if HELPER.fullmatch(text + "\n"):
             out.append(("test", "%s_%s" % HELPER.fullmatch(text + "\n").groups(), text))
+        elif INLINED.match(flat) and text.endswith("}"):
+            out.append(("test", INLINED.match(flat)[1], text))
         elif flat.startswith("extern "):
             found = re.match(r"extern [^;(\[]*?\b(\w+)\s*(?:\(|\[|;)", flat)
             if not found:

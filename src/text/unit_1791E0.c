@@ -1,8 +1,10 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Three functions of one source file: `sub_1791E8` calls `sub_1791E0`;
- * `sub_1794E0` calls `sub_1791E0`, a routine of its own file.
+ * Six functions of one source file: `sub_1791E8` calls `sub_1791E0`;
+ * `sub_1794E0` calls `sub_1791E0`; `sub_1795D0` calls `sub_179320`;
+ * `sub_1795D0` calls `sub_179400`; `sub_1795D0` calls `sub_1794E0`, a
+ * routine of its own file.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -14,9 +16,18 @@
  * Symbol   : `sub_1791E8`
  * Address  : 0x001791E8
  * Extent   : 0x001791E8 .. 0x00179320 (312 bytes, 78 instructions)
+ * Symbol   : `sub_179320`
+ * Address  : 0x00179320
+ * Extent   : 0x00179320 .. 0x00179400 (224 bytes, 56 instructions)
+ * Symbol   : `sub_179400`
+ * Address  : 0x00179400
+ * Extent   : 0x00179400 .. 0x001794E0 (224 bytes, 56 instructions)
  * Symbol   : `sub_1794E0`
  * Address  : 0x001794E0
  * Extent   : 0x001794E0 .. 0x001795D0 (240 bytes, 60 instructions)
+ * Symbol   : `sub_1795D0`
+ * Address  : 0x001795D0
+ * Extent   : 0x001795D0 .. 0x00179650 (128 bytes, 32 instructions)
  * Callee   : `sub_11190`, at 0x00011190 (disc)
  * Callee   : `sub_11230`, at 0x00011230 (disc)
  * Callee   : `sub_11330`, at 0x00011330 (disc)
@@ -32,10 +43,9 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -fno-strict-aliasing -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 560 bytes of
- *            the three functions are reproduced at their addresses, and
- *            the linked TOC entries hold what the disc's hold at their
- *            slots.
+ * Result   : **byte-exact on the disc**, the target.  The 1136 bytes of
+ *            the six functions are reproduced at their addresses, and the
+ *            linked TOC entries hold what the disc's hold at their slots.
  *
  * The proof
  * ---------
@@ -50,7 +60,13 @@
  *       0x8930F8, 0x8930FC, 0x893100, 0x893104
  *     disc: match: 312 bytes at 0x1791E8, and its TOC entries at 0x8930F4,
  *       0x8930F8, 0x8930FC, 0x893100, 0x893104
+ *     disc: match: 224 bytes at 0x179320, and its TOC entries at 0x8930F4,
+ *       0x8930F8, 0x8930FC, 0x893100, 0x893104
+ *     disc: match: 224 bytes at 0x179400, and its TOC entries at 0x8930F4,
+ *       0x8930F8, 0x8930FC, 0x893100, 0x893104
  *     disc: match: 240 bytes at 0x1794E0, and its TOC entries at 0x8930F4,
+ *       0x8930F8, 0x8930FC, 0x893100, 0x893104
+ *     disc: match: 128 bytes at 0x1795D0, and its TOC entries at 0x8930F4,
  *       0x8930F8, 0x8930FC, 0x893100, 0x893104
  *
  * The file
@@ -73,9 +89,19 @@
  *   `q0 != 0`: when it holds, it calls `sub_11190` and tests again. It
  *   tests `r0->f_911 != 0`: when it holds, it calls `sub_11230` and
  *   writes two fields.
+ * * `sub_179320`.  It calls `sub_11330`. It tests
+ *   `r0 == 0 && p0->f_14 != -1`: when it holds, it returns `0`; otherwise
+ *   it calls a function through a pointer and `sub_BEE48`, tests again
+ *   and returns `(unsigned char)r3`. It returns an `int`.
+ * * `sub_179400`.  It calls `sub_11330`. It tests
+ *   `r0 == 0 && p0->f_14 != -1`: when it holds, it returns `0`; otherwise
+ *   it tests again. It returns an `int`.
  * * `sub_1794E0`.  It calls `sub_11330`. It tests `t0`: when it holds, it
  *   calls `sub_1791E0` and tests again; otherwise it returns `0`. It
  *   returns an `int`.
+ * * `sub_1795D0`.  It calls `sub_1794E0`. It tests `r0 != 0`: when it
+ *   holds, it returns `1`; otherwise it calls `sub_179400` and tests
+ *   again. It returns an `int`.
  *
  * The TOC
  * -------
@@ -92,9 +118,9 @@
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (two of its three functions differ).
+ *   it fails (five of its six functions differ).
  * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
- *   file without it fails (two of its three functions differ).
+ *   file without it fails (two of its six functions differ).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.  The disc lays the
@@ -105,7 +131,9 @@
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.
+ *   and uses.  A parameter `sub_1795D0` hands unchanged to a routine of
+ *   the file has the type of the routine's parameter: as an integer, the
+ *   compiler would extend it at the call, which the disc does not do.
  * * The names.  Each is an alias: it says the place on the disc, the
  *   target, where the function was found.
  *
@@ -121,14 +149,26 @@ struct sub_1791E8_s1;
 struct sub_1791E8_s2;
 struct sub_1791E8_s3;
 struct sub_1791E8_s4;
+struct sub_179320_s0;
+struct sub_179320_s1;
+struct sub_179320_s2;
+struct sub_179400_s0;
+struct sub_179400_s1;
+struct sub_179400_s2;
 struct sub_1794E0_s0;
 struct sub_1794E0_s1;
 struct sub_1794E0_s2;
 extern unsigned char sub_11190(char *);
 extern void sub_11230(char *, char *, float, float, float);
+extern unsigned char sub_11330(unsigned int);
+extern unsigned char sub_BEE48(char *, int, int);
+extern unsigned char sub_1CD5F8(char *);
 void *sub_1791E0(const char *object);
 void sub_1791E8(struct sub_1791E8_s4 *p0);
+int sub_179320(struct sub_179320_s2 *p0);
+int sub_179400(struct sub_179400_s2 *p0);
 int sub_1794E0(struct sub_1794E0_s2 *p0);
+int sub_1795D0(struct sub_1794E0_s2 *p0);
 
 void *sub_1791E0(const char *object)
 {
@@ -189,6 +229,83 @@ void sub_1791E8(struct sub_1791E8_s4 *p0)
     }
 }
 
+struct sub_179320_s0 {
+    struct sub_179320_s1 *f_0;
+};
+struct sub_179320_s1 {
+    char pad_0[0x58];
+    char *f_58;
+};
+struct sub_179320_s2 {
+    char pad_0[0x4];
+    unsigned int f_4;
+    char pad_8[0x8];
+    struct sub_179320_s0 *f_10;
+    unsigned int f_14;
+};
+
+
+int sub_179320(struct sub_179320_s2 *p0)
+{
+    unsigned char r0 = sub_11330(p0->f_4);
+    if (r0 == 0 && p0->f_14 != -1) {
+        return 0;
+    } else {
+        char *q0 = (char *)p0->f_10 + 0x258;
+        if (q0 != 0) {
+            unsigned char r1 = sub_11190(q0);
+            if (r1 == 0) {
+            } else {
+                return 0;
+            }
+        }
+        int r2 = ((int (*)(char *, int))((p0->f_10)->f_0)->f_58)(p0->f_10, 3);
+        unsigned char r3 = sub_BEE48(p0->f_10, (int)r2, 1);
+        return (unsigned char)r3;
+    }
+}
+
+struct sub_179400_s0 {
+    char pad_0[0x58];
+    char *f_58;
+};
+struct sub_179400_s1 {
+    struct sub_179400_s0 *f_0;
+};
+struct sub_179400_s2 {
+    char pad_0[0x4];
+    unsigned int f_4;
+    char pad_8[0x8];
+    struct sub_179400_s1 *f_10;
+    unsigned int f_14;
+};
+
+
+int sub_179400(struct sub_179400_s2 *p0)
+{
+    unsigned char r0 = sub_11330(p0->f_4);
+    if (r0 == 0 && p0->f_14 != -1) {
+        return 0;
+    } else {
+        char *q0 = (char *)p0->f_10 + 0x258;
+        if (q0 != 0) {
+            unsigned char r1 = sub_11190(q0);
+            if (r1 != 0) {
+                int r2 =
+                    ((int (*)(char *,
+                     int))((p0->f_10)->f_0)->f_58)(p0->f_10,
+                     0xF);
+                unsigned char r3 = sub_BEE48(p0->f_10, (int)r2, 1);
+                return (unsigned char)r3;
+            } else {
+                return 0;
+            }
+        } else {
+            return 0;
+        }
+    }
+}
+
 struct sub_1794E0_s0 {
     char pad_0[0x58];
     char *f_58;
@@ -203,10 +320,6 @@ struct sub_1794E0_s2 {
     struct sub_1794E0_s1 *f_10;
     unsigned int f_14;
 };
-
-extern unsigned char sub_11330(unsigned int);
-extern unsigned char sub_BEE48(unsigned int, int, int);
-extern unsigned char sub_1CD5F8(char *);
 
 int sub_1794E0(struct sub_1794E0_s2 *p0)
 {
@@ -238,5 +351,21 @@ int sub_1794E0(struct sub_1794E0_s2 *p0)
         }
     } else {
         return 0;
+    }
+}
+
+int sub_1795D0(struct sub_1794E0_s2 *p0)
+{
+    unsigned char r0 = sub_1794E0(p0);
+    if (r0 != 0) {
+        return 1;
+    } else {
+        unsigned char r1 = sub_179400((struct sub_179400_s2 *)p0);
+        if (r1 == 0) {
+            unsigned char r2 = sub_179320((struct sub_179320_s2 *)p0);
+            return (unsigned char)r2;
+        } else {
+            return 1;
+        }
     }
 }

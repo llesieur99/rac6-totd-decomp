@@ -1,7 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two functions of one source file: `sub_238680` calls `sub_238650`, a
+ * Four functions of one source file: `sub_238680` calls `sub_238650`;
+ * `sub_238708` calls `sub_238680`; `sub_238710` calls `sub_238680`, a
  * routine of its own file.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
@@ -14,6 +15,12 @@
  * Symbol   : `sub_238680`
  * Address  : 0x00238680
  * Extent   : 0x00238680 .. 0x00238708 (136 bytes, 34 instructions)
+ * Symbol   : `sub_238708`
+ * Address  : 0x00238708
+ * Extent   : 0x00238708 .. 0x0023870C (4 bytes, 1 instructions)
+ * Symbol   : `sub_238710`
+ * Address  : 0x00238710
+ * Extent   : 0x00238710 .. 0x00238714 (4 bytes, 1 instructions)
  * TOC      : 0x0088FF38 (disc), the base the module descriptor
  *            gives the functions
  * Slots    : 0x00897800, 0x00897804, 0x00897808 (disc),
@@ -24,9 +31,10 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -fno-strict-aliasing -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 184 bytes of
- *            the two functions are reproduced at their addresses, and the
- *            linked TOC entries hold what the disc's hold at their slots.
+ * Result   : **byte-exact on the disc**, the target.  The 192 bytes of
+ *            the four functions are reproduced at their addresses, and
+ *            the linked TOC entries hold what the disc's hold at their
+ *            slots.
  *
  * The proof
  * ---------
@@ -40,6 +48,10 @@
  *     disc: match: 48 bytes at 0x238650, and its TOC entries at 0x897800,
  *       0x897804, 0x897808
  *     disc: match: 136 bytes at 0x238680, and its TOC entries at 0x897800,
+ *       0x897804, 0x897808
+ *     disc: match: 4 bytes at 0x238708, and its TOC entries at 0x897800,
+ *       0x897804, 0x897808
+ *     disc: match: 4 bytes at 0x238710, and its TOC entries at 0x897800,
  *       0x897804, 0x897808
  *
  * The file
@@ -62,6 +74,10 @@
  * * `sub_238680`.  It calls `sub_238650` and writes one field. It tests
  *   `r0 != 0`: when it holds, it writes one field; otherwise it writes
  *   one field.
+ * * `sub_238708`.  It forwards its arguments and return value to
+ *   `sub_238680` with a single relative branch.
+ * * `sub_238710`.  It forwards its arguments and return value to
+ *   `sub_238680` with a single relative branch.
  *
  * The TOC
  * -------
@@ -78,9 +94,9 @@
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (one of its two functions differs).
+ *   it fails (one of its four functions differs).
  * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
- *   file without it fails (one of its two functions differs).
+ *   file without it fails (one of its four functions differs).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.  The disc lays the
@@ -91,10 +107,7 @@
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.  A routine of the file a caller hands more arguments than
- *   it reads - `sub_238650` - takes them all: a parameter the code does
- *   not read changes none of its bytes, and C does not let a call hand
- *   more arguments than the definition takes.
+ *   and uses.
  * * The names.  Each is an alias: it says the place on the disc, the
  *   target, where the function was found.
  *
@@ -110,6 +123,8 @@ struct sub_238680_s1;
 extern char g_10731D00[];
 int sub_238650(char *p0);
 void sub_238680(struct sub_238680_s1 *p0);
+void sub_238708(struct sub_238680_s1 *p0);
+void sub_238710(struct sub_238680_s1 *p0);
 
 int sub_238650(char *p0)
 {
@@ -131,7 +146,6 @@ struct sub_238680_s1 {
     float f_18;
 };
 
-
 void sub_238680(struct sub_238680_s1 *p0)
 {
     p0->f_14 = ((struct sub_238680_s0 *)g_10731D00)->f_0;
@@ -143,4 +157,14 @@ void sub_238680(struct sub_238680_s1 *p0)
     } else {
         p0->f_18 = 1.0f;
     }
+}
+
+void sub_238708(struct sub_238680_s1 *p0)
+{
+    sub_238680(p0);
+}
+
+void sub_238710(struct sub_238680_s1 *p0)
+{
+    sub_238680(p0);
 }

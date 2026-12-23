@@ -42,6 +42,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import ppu_blocks  # noqa: E402
 import ppu_inline  # noqa: E402
 import ppu_second  # noqa: E402
 import ppu_signed  # noqa: E402
@@ -2879,6 +2880,7 @@ COMPARE_TYPES = {"w": "int", "lw": "unsigned int", "d": "ptr", "ld": "ptr", "f":
 
 # the types a caller extends to the register
 NARROW = ("unsigned char", "signed char", "unsigned short", "short", "_Bool")
+WORDS = ("unsigned int", "unsigned long long")
 
 
 def wide_arguments(events, calls, rets) -> set:
@@ -3094,6 +3096,8 @@ def analyse(events, calls, ret, more_rets=(), extra=(), counters=None):
     for i in range(len(calls)):
         ctype.setdefault(i, "void")
         # the type its own code returns, for a routine of the same file
+        if ctype[i] in WORDS and i in pointed_at(events):
+            ctype[i] = "char *"         # stored as a word, and read through
         known = calls[i].get("result")
         if known and (ctype[i] in ("int", "unsigned int") or ctype[i] == "char *"
                       and known == "int" and i not in pointed_at(events)):
@@ -3402,7 +3406,8 @@ def c_expr(n, ctx):
         return "(%s)%s" % ({"extsw": "int", "extsh": "short", "extsb": "signed char"}[op],
                            c_expr(n.args[1], ctx))
     if op == "frsp" and n.args[1].kind == "OP" and n.args[1].args[0] == "fcfid":
-        return "(float)%s" % c_expr(n.args[1].args[1], ctx)
+        word = n.args[1].args[1]        # C converts no pointer to a float
+        return "(float)%s%s" % ("(int)" if is_pointer(word, ctx) else "", c_expr(word, ctx))
     if op in ("fneg", "fabs", "frsp"):
         return {"fneg": "-%s", "fabs": "__builtin_fabsf(%s)", "frsp": "(float)%s"}[op] % \
             c_expr(n.args[1], ctx)
@@ -3570,9 +3575,14 @@ def base_expr(b, ctx):
         # a field declared as the pointer another load of it gives
         given = (ctx.pointees or {}).get((ctx.key(unwidened(b.args[1])), b.args[2])) \
             if ctx.pointees and b.args[1].kind != "SB" else None
-        if given is not None and given != tag:
+        if given is not None and given != tag or b.args[1].kind == "LK":
             text = "(struct %s *)%s" % (tag, text)
         return "(%s)" % text
+    if b.kind in ("A", "LK", "X", "OP"):
+        # no variable holds it: the code computes the address where it reads
+        tag = struct_of(b, ctx)
+        if tag is not None:
+            return "((struct %s *)%s)" % (tag, c_expr(b, ctx))
     return c_expr(b, ctx)
 
 
@@ -4763,6 +4773,7 @@ def lift_variants(rows: list, address: int,
             pass
     found += [(k + "|bool-result", flags, w) for k, flags, w in
               ((k, flags, bool_results(c)) for k, flags, c in found) if w]
+    found = ppu_blocks.with_blocks(found)
     if getattr(target, "compiler", None) == ppu_second.COMPILER:
         found = ppu_second.with_second(found, rows)
     return lifted, found

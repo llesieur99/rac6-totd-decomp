@@ -1,10 +1,10 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * 182 functions of one source file: routines of the file and the
- * functions that call them.  `sub_276D48`, which 162 of them call;
- * `sub_278878`, which 17 of them call; `sub_276E28`, which three of them
- * call; three others.
+ * 212 functions of one source file: routines of the file and the
+ * functions that call them.  `sub_276D48`, which 190 of them call;
+ * `sub_278878`, which 18 of them call; `sub_276E28`, which three of them
+ * call; four others.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -16,6 +16,9 @@
  * Symbol   : `sub_276D48`
  * Address  : 0x00276D48
  * Extent   : 0x00276D48 .. 0x00276D9C (84 bytes, 21 instructions)
+ * Symbol   : `sub_276DE8`
+ * Address  : 0x00276DE8
+ * Extent   : 0x00276DE8 .. 0x00276E18 (48 bytes, 12 instructions)
  * Symbol   : `sub_276E28`
  * Address  : 0x00276E28
  * Extent   : 0x00276E28 .. 0x00276E50 (40 bytes, 10 instructions)
@@ -61,6 +64,9 @@
  * Symbol   : `sub_2793C8`
  * Address  : 0x002793C8
  * Extent   : 0x002793C8 .. 0x002794A0 (216 bytes, 54 instructions)
+ * Symbol   : `sub_2794A0`
+ * Address  : 0x002794A0
+ * Extent   : 0x002794A0 .. 0x00279500 (96 bytes, 24 instructions)
  * Symbol   : `sub_279500`
  * Address  : 0x00279500
  * Extent   : 0x00279500 .. 0x00279578 (120 bytes, 30 instructions)
@@ -250,21 +256,36 @@
  * Symbol   : `sub_282048`
  * Address  : 0x00282048
  * Extent   : 0x00282048 .. 0x00282118 (208 bytes, 52 instructions)
+ * Symbol   : `sub_282118`
+ * Address  : 0x00282118
+ * Extent   : 0x00282118 .. 0x002821E8 (208 bytes, 52 instructions)
  * Symbol   : `sub_282AF8`
  * Address  : 0x00282AF8
  * Extent   : 0x00282AF8 .. 0x00282BCC (212 bytes, 53 instructions)
  * Symbol   : `sub_282BD0`
  * Address  : 0x00282BD0
  * Extent   : 0x00282BD0 .. 0x00282CB8 (232 bytes, 58 instructions)
+ * Symbol   : `sub_282CB8`
+ * Address  : 0x00282CB8
+ * Extent   : 0x00282CB8 .. 0x00282DD8 (288 bytes, 72 instructions)
  * Symbol   : `sub_282DD8`
  * Address  : 0x00282DD8
  * Extent   : 0x00282DD8 .. 0x00282EBC (228 bytes, 57 instructions)
+ * Symbol   : `sub_282EC0`
+ * Address  : 0x00282EC0
+ * Extent   : 0x00282EC0 .. 0x00282F84 (196 bytes, 49 instructions)
  * Symbol   : `sub_282F88`
  * Address  : 0x00282F88
  * Extent   : 0x00282F88 .. 0x0028305C (212 bytes, 53 instructions)
+ * Symbol   : `sub_283060`
+ * Address  : 0x00283060
+ * Extent   : 0x00283060 .. 0x0028313C (220 bytes, 55 instructions)
  * Symbol   : `sub_283140`
  * Address  : 0x00283140
  * Extent   : 0x00283140 .. 0x00283238 (248 bytes, 62 instructions)
+ * Symbol   : `sub_283238`
+ * Address  : 0x00283238
+ * Extent   : 0x00283238 .. 0x00283330 (248 bytes, 62 instructions)
  * Symbol   : `sub_283330`
  * Address  : 0x00283330
  * Extent   : 0x00283330 .. 0x002833F8 (200 bytes, 50 instructions)
@@ -283,12 +304,27 @@
  * Symbol   : `sub_283A60`
  * Address  : 0x00283A60
  * Extent   : 0x00283A60 .. 0x00283AF8 (152 bytes, 38 instructions)
+ * Symbol   : `sub_2849F8`
+ * Address  : 0x002849F8
+ * Extent   : 0x002849F8 .. 0x00284AC0 (200 bytes, 50 instructions)
  * Symbol   : `sub_284AC0`
  * Address  : 0x00284AC0
  * Extent   : 0x00284AC0 .. 0x00284B98 (216 bytes, 54 instructions)
+ * Symbol   : `sub_284B98`
+ * Address  : 0x00284B98
+ * Extent   : 0x00284B98 .. 0x00284C60 (200 bytes, 50 instructions)
  * Symbol   : `sub_284C60`
  * Address  : 0x00284C60
  * Extent   : 0x00284C60 .. 0x00284D28 (200 bytes, 50 instructions)
+ * Symbol   : `sub_284D28`
+ * Address  : 0x00284D28
+ * Extent   : 0x00284D28 .. 0x00284DF0 (200 bytes, 50 instructions)
+ * Symbol   : `sub_285018`
+ * Address  : 0x00285018
+ * Extent   : 0x00285018 .. 0x00285100 (232 bytes, 58 instructions)
+ * Symbol   : `sub_285228`
+ * Address  : 0x00285228
+ * Extent   : 0x00285228 .. 0x002852FC (212 bytes, 53 instructions)
  * Symbol   : `sub_285300`
  * Address  : 0x00285300
  * Extent   : 0x00285300 .. 0x00285400 (256 bytes, 64 instructions)
@@ -349,36 +385,78 @@
  * Symbol   : `sub_2866D0`
  * Address  : 0x002866D0
  * Extent   : 0x002866D0 .. 0x002867C0 (240 bytes, 60 instructions)
+ * Symbol   : `sub_287550`
+ * Address  : 0x00287550
+ * Extent   : 0x00287550 .. 0x00287628 (216 bytes, 54 instructions)
+ * Symbol   : `sub_287628`
+ * Address  : 0x00287628
+ * Extent   : 0x00287628 .. 0x00287700 (216 bytes, 54 instructions)
+ * Symbol   : `sub_287700`
+ * Address  : 0x00287700
+ * Extent   : 0x00287700 .. 0x002877D0 (208 bytes, 52 instructions)
+ * Symbol   : `sub_2877D0`
+ * Address  : 0x002877D0
+ * Extent   : 0x002877D0 .. 0x002878C0 (240 bytes, 60 instructions)
+ * Symbol   : `sub_2878C0`
+ * Address  : 0x002878C0
+ * Extent   : 0x002878C0 .. 0x002879AC (236 bytes, 59 instructions)
+ * Symbol   : `sub_2879B0`
+ * Address  : 0x002879B0
+ * Extent   : 0x002879B0 .. 0x00287A94 (228 bytes, 57 instructions)
+ * Symbol   : `sub_287A98`
+ * Address  : 0x00287A98
+ * Extent   : 0x00287A98 .. 0x00287B7C (228 bytes, 57 instructions)
  * Symbol   : `sub_288170`
  * Address  : 0x00288170
  * Extent   : 0x00288170 .. 0x002882B8 (328 bytes, 82 instructions)
  * Symbol   : `sub_2883F0`
  * Address  : 0x002883F0
  * Extent   : 0x002883F0 .. 0x00288538 (328 bytes, 82 instructions)
+ * Symbol   : `sub_288538`
+ * Address  : 0x00288538
+ * Extent   : 0x00288538 .. 0x00288638 (256 bytes, 64 instructions)
  * Symbol   : `sub_288888`
  * Address  : 0x00288888
  * Extent   : 0x00288888 .. 0x00288988 (256 bytes, 64 instructions)
  * Symbol   : `sub_288988`
  * Address  : 0x00288988
  * Extent   : 0x00288988 .. 0x00288A98 (272 bytes, 68 instructions)
+ * Symbol   : `sub_288A98`
+ * Address  : 0x00288A98
+ * Extent   : 0x00288A98 .. 0x00288B80 (232 bytes, 58 instructions)
  * Symbol   : `sub_288B80`
  * Address  : 0x00288B80
  * Extent   : 0x00288B80 .. 0x00288C54 (212 bytes, 53 instructions)
  * Symbol   : `sub_288C58`
  * Address  : 0x00288C58
  * Extent   : 0x00288C58 .. 0x00288D40 (232 bytes, 58 instructions)
+ * Symbol   : `sub_288D40`
+ * Address  : 0x00288D40
+ * Extent   : 0x00288D40 .. 0x00288E14 (212 bytes, 53 instructions)
  * Symbol   : `sub_288E18`
  * Address  : 0x00288E18
  * Extent   : 0x00288E18 .. 0x00288ED4 (188 bytes, 47 instructions)
+ * Symbol   : `sub_288ED8`
+ * Address  : 0x00288ED8
+ * Extent   : 0x00288ED8 .. 0x00288FD0 (248 bytes, 62 instructions)
+ * Symbol   : `sub_288FD0`
+ * Address  : 0x00288FD0
+ * Extent   : 0x00288FD0 .. 0x00289108 (312 bytes, 78 instructions)
  * Symbol   : `sub_289270`
  * Address  : 0x00289270
  * Extent   : 0x00289270 .. 0x00289358 (232 bytes, 58 instructions)
+ * Symbol   : `sub_289358`
+ * Address  : 0x00289358
+ * Extent   : 0x00289358 .. 0x00289440 (232 bytes, 58 instructions)
  * Symbol   : `sub_28B858`
  * Address  : 0x0028B858
  * Extent   : 0x0028B858 .. 0x0028B93C (228 bytes, 57 instructions)
  * Symbol   : `sub_28B940`
  * Address  : 0x0028B940
  * Extent   : 0x0028B940 .. 0x0028BA04 (196 bytes, 49 instructions)
+ * Symbol   : `sub_28BA08`
+ * Address  : 0x0028BA08
+ * Extent   : 0x0028BA08 .. 0x0028BB10 (264 bytes, 66 instructions)
  * Symbol   : `sub_28C3E8`
  * Address  : 0x0028C3E8
  * Extent   : 0x0028C3E8 .. 0x0028C488 (160 bytes, 40 instructions)
@@ -409,12 +487,18 @@
  * Symbol   : `sub_28D760`
  * Address  : 0x0028D760
  * Extent   : 0x0028D760 .. 0x0028D824 (196 bytes, 49 instructions)
+ * Symbol   : `sub_28DD50`
+ * Address  : 0x0028DD50
+ * Extent   : 0x0028DD50 .. 0x0028DE58 (264 bytes, 66 instructions)
  * Symbol   : `sub_28DE58`
  * Address  : 0x0028DE58
  * Extent   : 0x0028DE58 .. 0x0028DF30 (216 bytes, 54 instructions)
  * Symbol   : `sub_28E4D8`
  * Address  : 0x0028E4D8
  * Extent   : 0x0028E4D8 .. 0x0028E570 (152 bytes, 38 instructions)
+ * Symbol   : `sub_28E570`
+ * Address  : 0x0028E570
+ * Extent   : 0x0028E570 .. 0x0028E678 (264 bytes, 66 instructions)
  * Symbol   : `sub_28E678`
  * Address  : 0x0028E678
  * Extent   : 0x0028E678 .. 0x0028E744 (204 bytes, 51 instructions)
@@ -463,6 +547,9 @@
  * Symbol   : `sub_28F658`
  * Address  : 0x0028F658
  * Extent   : 0x0028F658 .. 0x0028F6FC (164 bytes, 41 instructions)
+ * Symbol   : `sub_28F700`
+ * Address  : 0x0028F700
+ * Extent   : 0x0028F700 .. 0x0028F828 (296 bytes, 74 instructions)
  * Symbol   : `sub_28F828`
  * Address  : 0x0028F828
  * Extent   : 0x0028F828 .. 0x0028F910 (232 bytes, 58 instructions)
@@ -478,6 +565,9 @@
  * Symbol   : `sub_290770`
  * Address  : 0x00290770
  * Extent   : 0x00290770 .. 0x00290810 (160 bytes, 40 instructions)
+ * Symbol   : `sub_290810`
+ * Address  : 0x00290810
+ * Extent   : 0x00290810 .. 0x002908F0 (224 bytes, 56 instructions)
  * Symbol   : `sub_290A18`
  * Address  : 0x00290A18
  * Extent   : 0x00290A18 .. 0x00290AF8 (224 bytes, 56 instructions)
@@ -557,6 +647,9 @@
  * Address  : 0x00293900
  * Extent   : 0x00293900 .. 0x002939D8 (216 bytes, 54 instructions)
  * Callee   : `sub_24EC28`, at 0x0024EC28 (disc)
+ * Callee   : `sub_24EED8`, at 0x0024EED8 (disc)
+ * Callee   : `sub_24EF38`, at 0x0024EF38 (disc)
+ * Callee   : `sub_24F058`, at 0x0024F058 (disc)
  * Callee   : `sub_24F088`, at 0x0024F088 (disc)
  * Callee   : `sub_24F098`, at 0x0024F098 (disc)
  * Callee   : `sub_24F0E8`, at 0x0024F0E8 (disc)
@@ -568,10 +661,12 @@
  * Callee   : `sub_24F628`, at 0x0024F628 (disc)
  * Callee   : `sub_24F658`, at 0x0024F658 (disc)
  * Callee   : `sub_24F6D8`, at 0x0024F6D8 (disc)
+ * Callee   : `sub_24F7B8`, at 0x0024F7B8 (disc)
  * Callee   : `sub_24F8A8`, at 0x0024F8A8 (disc)
  * Callee   : `sub_24F9D8`, at 0x0024F9D8 (disc)
  * Callee   : `sub_24FB88`, at 0x0024FB88 (disc)
  * Callee   : `sub_24FBA8`, at 0x0024FBA8 (disc)
+ * Callee   : `sub_24FC58`, at 0x0024FC58 (disc)
  * Callee   : `sub_24FC78`, at 0x0024FC78 (disc)
  * Callee   : `sub_24FC88`, at 0x0024FC88 (disc)
  * Callee   : `sub_24FCF8`, at 0x0024FCF8 (disc)
@@ -580,11 +675,17 @@
  * Callee   : `sub_2500A8`, at 0x002500A8 (disc)
  * Callee   : `sub_250188`, at 0x00250188 (disc)
  * Callee   : `sub_2503E8`, at 0x002503E8 (disc)
+ * Callee   : `sub_2503F8`, at 0x002503F8 (disc)
  * Callee   : `sub_2504D8`, at 0x002504D8 (disc)
  * Callee   : `sub_2507D8`, at 0x002507D8 (disc)
  * Callee   : `sub_250848`, at 0x00250848 (disc)
  * Callee   : `sub_250928`, at 0x00250928 (disc)
+ * Callee   : `sub_250998`, at 0x00250998 (disc)
+ * Callee   : `sub_2509B8`, at 0x002509B8 (disc)
  * Callee   : `sub_2509D8`, at 0x002509D8 (disc)
+ * Callee   : `sub_2509F8`, at 0x002509F8 (disc)
+ * Callee   : `sub_250B58`, at 0x00250B58 (disc)
+ * Callee   : `sub_250BF8`, at 0x00250BF8 (disc)
  * Callee   : `sub_250CE8`, at 0x00250CE8 (disc)
  * Callee   : `sub_250D18`, at 0x00250D18 (disc)
  * Callee   : `sub_250D58`, at 0x00250D58 (disc)
@@ -592,8 +693,10 @@
  * Callee   : `sub_2510E8`, at 0x002510E8 (disc)
  * Callee   : `sub_251188`, at 0x00251188 (disc)
  * Callee   : `sub_251708`, at 0x00251708 (disc)
+ * Callee   : `sub_251808`, at 0x00251808 (disc)
  * Callee   : `sub_251818`, at 0x00251818 (disc)
  * Callee   : `sub_251848`, at 0x00251848 (disc)
+ * Callee   : `sub_2518D8`, at 0x002518D8 (disc)
  * Callee   : `sub_251A08`, at 0x00251A08 (disc)
  * Callee   : `sub_251A88`, at 0x00251A88 (disc)
  * Callee   : `sub_251AF8`, at 0x00251AF8 (disc)
@@ -604,9 +707,11 @@
  * Callee   : `sub_251F08`, at 0x00251F08 (disc)
  * Callee   : `sub_251F58`, at 0x00251F58 (disc)
  * Callee   : `sub_251F98`, at 0x00251F98 (disc)
+ * Callee   : `sub_252278`, at 0x00252278 (disc)
  * Callee   : `sub_252618`, at 0x00252618 (disc)
  * Callee   : `sub_252B08`, at 0x00252B08 (disc)
  * Callee   : `sub_252BB8`, at 0x00252BB8 (disc)
+ * Callee   : `sub_252BF8`, at 0x00252BF8 (disc)
  * Callee   : `sub_252CE8`, at 0x00252CE8 (disc)
  * Callee   : `sub_252E28`, at 0x00252E28 (disc)
  * Callee   : `sub_252ED8`, at 0x00252ED8 (disc)
@@ -633,6 +738,11 @@
  * Callee   : `sub_3B4F68`, at 0x003B4F68 (disc)
  * Callee   : `sub_3B5038`, at 0x003B5038 (disc)
  * Callee   : `sub_3B5BD0`, at 0x003B5BD0 (disc)
+ * Callee   : `sub_3BAD48`, at 0x003BAD48 (disc)
+ * Callee   : `sub_3BB9C0`, at 0x003BB9C0 (disc)
+ * Callee   : `sub_3BBBC0`, at 0x003BBBC0 (disc)
+ * Callee   : `sub_3BBCC0`, at 0x003BBCC0 (disc)
+ * Callee   : `sub_3BC2B8`, at 0x003BC2B8 (disc)
  * Callee   : `sub_3BE988`, at 0x003BE988 (disc)
  * Callee   : `sub_3BEA00`, at 0x003BEA00 (disc)
  * Callee   : `sub_3C32C0`, at 0x003C32C0 (disc)
@@ -659,20 +769,24 @@
  * Callee   : `sub_51F9E0`, at 0x0051F9E0 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the functions
- * Slots    : 0x00898F3C, 0x00898F44, 0x00898F74, 0x00898FA0,
- *            0x00898FC8, 0x00898FDC, 0x00899004, 0x0089907C,
- *            0x0089909C, 0x008990B8, 0x008990C0, 0x008990C4,
- *            0x008990C8, 0x008990CC, 0x008990D0, 0x008990D4,
- *            0x008990D8, 0x008990DC, 0x008990E0, 0x008990E4,
- *            0x008990F8, 0x0089911C, 0x00899130, 0x00899134,
- *            0x00899180, 0x00899184, 0x00899188, 0x00899198,
- *            0x0089919C, 0x008991A0, 0x008991A4, 0x008991A8,
- *            0x008991B0, 0x008991B4, 0x008991B8, 0x008991BC,
- *            0x008991C0, 0x008991C4, 0x008991D0, 0x008991E0,
- *            0x008991E4, 0x008991E8, 0x008991EC, 0x008991F4,
- *            0x008991F8, 0x00899200, 0x00899208, 0x0089920C,
- *            0x00899214, 0x00899218, 0x00899220, 0x00899224,
- *            0x00899228, 0x0089922C, 0x0089926C, 0x00899274,
+ * Slots    : 0x00898F3C, 0x00898F40, 0x00898F44, 0x00898F74,
+ *            0x00898FA0, 0x00898FC8, 0x00898FDC, 0x00898FFC,
+ *            0x00899000, 0x00899004, 0x00899008, 0x0089900C,
+ *            0x0089907C, 0x0089909C, 0x008990B8, 0x008990C0,
+ *            0x008990C4, 0x008990C8, 0x008990CC, 0x008990D0,
+ *            0x008990D4, 0x008990D8, 0x008990DC, 0x008990E0,
+ *            0x008990E4, 0x008990F8, 0x0089911C, 0x00899130,
+ *            0x00899134, 0x00899180, 0x00899184, 0x00899188,
+ *            0x00899198, 0x0089919C, 0x008991A0, 0x008991A4,
+ *            0x008991A8, 0x008991B0, 0x008991B4, 0x008991B8,
+ *            0x008991BC, 0x008991C0, 0x008991C4, 0x008991C8,
+ *            0x008991D0, 0x008991E0, 0x008991E4, 0x008991E8,
+ *            0x008991EC, 0x008991F0, 0x008991F4, 0x008991F8,
+ *            0x008991FC, 0x00899200, 0x00899204, 0x00899208,
+ *            0x0089920C, 0x00899210, 0x00899214, 0x00899218,
+ *            0x00899220, 0x00899224, 0x00899228, 0x0089922C,
+ *            0x00899268, 0x0089926C, 0x00899270, 0x00899274,
+ *            0x00899278, 0x00899280, 0x00899288, 0x00899290,
  *            0x00899294, 0x00899298, 0x0089929C, 0x008992A0,
  *            0x008992A4, 0x008992A8, 0x008992AC, 0x008992B0,
  *            0x008992B4, 0x008992B8, 0x008992BC, 0x008992C0,
@@ -680,37 +794,45 @@
  *            0x008992DC, 0x008992E4, 0x008992EC, 0x008992F0,
  *            0x008992F4, 0x008992F8, 0x008992FC, 0x00899300,
  *            0x00899304, 0x00899308, 0x0089930C, 0x00899310,
- *            0x00899314, 0x00899378, 0x00899380, 0x00899388,
- *            0x00899390, 0x00899394, 0x0089939C, 0x008993A0,
- *            0x008993AC, 0x0089940C, 0x00899410, 0x00899434,
- *            0x00899438, 0x0089943C, 0x00899444, 0x00899448,
- *            0x0089944C, 0x00899450, 0x00899454, 0x00899458,
- *            0x0089945C, 0x0089946C, 0x00899478, 0x0089947C,
- *            0x00899480, 0x00899484, 0x00899488, 0x0089948C,
- *            0x00899490, 0x00899494, 0x00899498, 0x0089949C,
- *            0x008994A0, 0x008994A4, 0x008994AC, 0x008994BC,
- *            0x008994C0, 0x008994C8, 0x008994D4, 0x008994E8,
- *            0x008994EC, 0x008994F8, 0x00899508, 0x0089951C,
- *            0x00899520, 0x00899524, 0x0089952C, 0x00899538,
- *            0x00899550, 0x00899554, 0x00899558, 0x00899568,
- *            0x0089956C, 0x00899570, 0x00899574, 0x00899578,
- *            0x00899580, 0x00899584, 0x00899588, 0x00899590,
- *            0x00899594, 0x008995A0, 0x008995A4, 0x008995A8,
- *            0x008995C0, 0x008995C4 (disc),
- *            the slots of the 150 TOC entries the file reads
+ *            0x00899314, 0x0089933C, 0x00899344, 0x00899348,
+ *            0x0089934C, 0x00899350, 0x00899354, 0x00899358,
+ *            0x0089935C, 0x00899360, 0x00899378, 0x00899380,
+ *            0x00899384, 0x00899388, 0x0089938C, 0x00899390,
+ *            0x00899394, 0x00899398, 0x0089939C, 0x008993A0,
+ *            0x008993A4, 0x008993AC, 0x008993B0, 0x0089940C,
+ *            0x00899410, 0x00899414, 0x00899434, 0x00899438,
+ *            0x0089943C, 0x00899444, 0x00899448, 0x0089944C,
+ *            0x00899450, 0x00899454, 0x00899458, 0x0089945C,
+ *            0x00899464, 0x00899468, 0x0089946C, 0x00899478,
+ *            0x0089947C, 0x00899480, 0x00899484, 0x00899488,
+ *            0x0089948C, 0x00899490, 0x00899494, 0x00899498,
+ *            0x0089949C, 0x008994A0, 0x008994A4, 0x008994AC,
+ *            0x008994BC, 0x008994C0, 0x008994C4, 0x008994C8,
+ *            0x008994D4, 0x008994E8, 0x008994EC, 0x008994F8,
+ *            0x008994FC, 0x00899508, 0x0089951C, 0x00899520,
+ *            0x00899524, 0x0089952C, 0x00899538, 0x00899550,
+ *            0x00899554, 0x00899558, 0x00899568, 0x0089956C,
+ *            0x00899570, 0x00899574, 0x00899578, 0x00899580,
+ *            0x00899584, 0x00899588, 0x00899590, 0x00899594,
+ *            0x008995A0, 0x008995A4, 0x008995A8, 0x008995C0,
+ *            0x008995C4 (disc),
+ *            the slots of the 185 TOC entries the file reads
  * Global   : `g_100292B4`, at 0x100292B4 (disc)
  * Global   : `g_100632F8`, at 0x100632F8 (disc)
  * Global   : `g_101E8190`, at 0x101E8190 (disc)
  * Global   : `g_103698E0`, at 0x103698E0 (disc)
  * Global   : `g_1064FC80`, at 0x1064FC80 (disc)
+ * Global   : `g_10675540`, at 0x10675540 (disc)
+ * Global   : `g_10723AC0`, at 0x10723AC0 (disc)
+ * Global   : `g_10723ACC`, at 0x10723ACC (disc)
  * Global   : `g_10723AD4`, at 0x10723AD4 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -fno-strict-aliasing -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 32564 bytes of
- *            the 182 functions are reproduced at their addresses, the
+ * Result   : **byte-exact on the disc**, the target.  The 39288 bytes of
+ *            the 212 functions are reproduced at their addresses, the
  *            linked TOC entries hold what the disc's hold at their slots
  *            and the linked strings are the disc's bytes at the addresses
  *            the entries hold.
@@ -725,105 +847,79 @@
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_276D28.c
  *     disc: match: 32 bytes at 0x276D28, and its TOC entries at 0x898F3C,
- *       0x898F44, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC, 0x899004, 0x89907C,
- *       0x89909C, 0x8990B8, 0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0,
- *       0x8990D4, 0x8990D8, 0x8990DC, 0x8990E0, 0x8990E4, 0x8990F8, 0x89911C,
- *       0x899130, 0x899134, 0x899180, 0x899184, 0x899188, 0x899198, 0x89919C,
- *       0x8991A0, 0x8991A4, 0x8991A8, 0x8991B0, 0x8991B4, 0x8991B8, 0x8991BC,
- *       0x8991C0, 0x8991C4, 0x8991D0, 0x8991E0, 0x8991E4, 0x8991E8, 0x8991EC,
- *       0x8991F4, 0x8991F8, 0x899200, 0x899208, 0x89920C, 0x899214, 0x899218,
- *       0x899220, 0x899224, 0x899228, 0x89922C, 0x89926C, 0x899274, 0x899294,
- *       0x899298, 0x89929C, 0x8992A0, 0x8992A4, 0x8992A8, 0x8992AC, 0x8992B0,
- *       0x8992B4, 0x8992B8, 0x8992BC, 0x8992C0, 0x8992C4, 0x8992D0, 0x8992D4,
- *       0x8992D8, 0x8992DC, 0x8992E4, 0x8992EC, 0x8992F0, 0x8992F4, 0x8992F8,
- *       0x8992FC, 0x899300, 0x899304, 0x899308, 0x89930C, 0x899310, 0x899314,
- *       0x899378, 0x899380, 0x899388, 0x899390, 0x899394, 0x89939C, 0x8993A0,
- *       0x8993AC, 0x89940C, 0x899410, 0x899434, 0x899438, 0x89943C, 0x899444,
- *       0x899448, 0x89944C, 0x899450, 0x899454, 0x899458, 0x89945C, 0x89946C,
- *       0x899478, 0x89947C, 0x899480, 0x899484, 0x899488, 0x89948C, 0x899490,
- *       0x899494, 0x899498, 0x89949C, 0x8994A0, 0x8994A4, 0x8994AC, 0x8994BC,
- *       0x8994C0, 0x8994C8, 0x8994D4, 0x8994E8, 0x8994EC, 0x8994F8, 0x899508,
+ *       0x898F40, 0x898F44, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC, 0x898FFC,
+ *       0x899000, 0x899004, 0x899008, 0x89900C, 0x89907C, 0x89909C, 0x8990B8,
+ *       0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0, 0x8990D4, 0x8990D8,
+ *       0x8990DC, 0x8990E0, 0x8990E4, 0x8990F8, 0x89911C, 0x899130, 0x899134,
+ *       0x899180, 0x899184, 0x899188, 0x899198, 0x89919C, 0x8991A0, 0x8991A4,
+ *       0x8991A8, 0x8991B0, 0x8991B4, 0x8991B8, 0x8991BC, 0x8991C0, 0x8991C4,
+ *       0x8991C8, 0x8991D0, 0x8991E0, 0x8991E4, 0x8991E8, 0x8991EC, 0x8991F0,
+ *       0x8991F4, 0x8991F8, 0x8991FC, 0x899200, 0x899204, 0x899208, 0x89920C,
+ *       0x899210, 0x899214, 0x899218, 0x899220, 0x899224, 0x899228, 0x89922C,
+ *       0x899268, 0x89926C, 0x899270, 0x899274, 0x899278, 0x899280, 0x899288,
+ *       0x899290, 0x899294, 0x899298, 0x89929C, 0x8992A0, 0x8992A4, 0x8992A8,
+ *       0x8992AC, 0x8992B0, 0x8992B4, 0x8992B8, 0x8992BC, 0x8992C0, 0x8992C4,
+ *       0x8992D0, 0x8992D4, 0x8992D8, 0x8992DC, 0x8992E4, 0x8992EC, 0x8992F0,
+ *       0x8992F4, 0x8992F8, 0x8992FC, 0x899300, 0x899304, 0x899308, 0x89930C,
+ *       0x899310, 0x899314, 0x89933C, 0x899344, 0x899348, 0x89934C, 0x899350,
+ *       0x899354, 0x899358, 0x89935C, 0x899360, 0x899378, 0x899380, 0x899384,
+ *       0x899388, 0x89938C, 0x899390, 0x899394, 0x899398, 0x89939C, 0x8993A0,
+ *       0x8993A4, 0x8993AC, 0x8993B0, 0x89940C, 0x899410, 0x899414, 0x899434,
+ *       0x899438, 0x89943C, 0x899444, 0x899448, 0x89944C, 0x899450, 0x899454,
+ *       0x899458, 0x89945C, 0x899464, 0x899468, 0x89946C, 0x899478, 0x89947C,
+ *       0x899480, 0x899484, 0x899488, 0x89948C, 0x899490, 0x899494, 0x899498,
+ *       0x89949C, 0x8994A0, 0x8994A4, 0x8994AC, 0x8994BC, 0x8994C0, 0x8994C4,
+ *       0x8994C8, 0x8994D4, 0x8994E8, 0x8994EC, 0x8994F8, 0x8994FC, 0x899508,
  *       0x89951C, 0x899520, 0x899524, 0x89952C, 0x899538, 0x899550, 0x899554,
  *       0x899558, 0x899568, 0x89956C, 0x899570, 0x899574, 0x899578, 0x899580,
  *       0x899584, 0x899588, 0x899590, 0x899594, 0x8995A0, 0x8995A4, 0x8995A8,
  *       0x8995C0, 0x8995C4, and its strings at 0x10019DE0, 0x10019E38,
- *       0x10019E80, 0x1001A170, 0x1001A188, 0x1001A198, 0x1001A1A0,
- *       0x1001A1D8, 0x1001A1E8, 0x1001A1F8, 0x1001A200, 0x1001A210,
- *       0x1001A220, 0x1001A228, 0x1001A2B8, 0x1001A350, 0x1001A370,
- *       0x1001A520, 0x1001A530, 0x1001A540, 0x1001A608, 0x1001A628,
- *       0x1001A640, 0x1001A680, 0x1001A690, 0x1001A6A8, 0x1001A6C0,
- *       0x1001A6E0, 0x1001A6F8, 0x1001A758, 0x1001A7D8, 0x1001A7F0,
- *       0x1001A808, 0x1001A820, 0x1001A850, 0x1001A860, 0x1001A890,
- *       0x1001A8C0, 0x1001A8D8, 0x1001A8F8, 0x1001A910, 0x1001A940,
- *       0x1001A950, 0x1001A960, 0x1001A970, 0x1001AA98, 0x1001AAD0,
- *       0x1001AB78, 0x1001AB90, 0x1001ABB8, 0x1001ABD8, 0x1001AC00,
- *       0x1001AC20, 0x1001AC38, 0x1001AC58, 0x1001AC78, 0x1001AC98,
- *       0x1001ACB0, 0x1001ACD0, 0x1001AD30, 0x1001AD58, 0x1001AD78,
- *       0x1001ADA0, 0x1001ADE0, 0x1001AE18, 0x1001AE38, 0x1001AE60,
- *       0x1001AE80, 0x1001AEB0, 0x1001AED8, 0x1001AF00, 0x1001AF10,
- *       0x1001AF28, 0x1001AF38, 0x1001AF48, 0x1001B148, 0x1001B190,
- *       0x1001B1D0, 0x1001B200, 0x1001B218, 0x1001B238, 0x1001B270,
- *       0x1001B430, 0x1001B448, 0x1001B528, 0x1001B530, 0x1001B550,
- *       0x1001B580, 0x1001B590, 0x1001B5A0, 0x1001B5B0, 0x1001B5C8,
- *       0x1001B5D8, 0x1001B5E8, 0x1001B640, 0x1001B670, 0x1001B688,
- *       0x1001B6A0, 0x1001B6B0, 0x1001B6C8, 0x1001B6E0, 0x1001B6F8,
- *       0x1001B710, 0x1001B728, 0x1001B740, 0x1001B760, 0x1001B780,
- *       0x1001B7B0, 0x1001B7F0, 0x1001B808, 0x1001B830, 0x1001B870,
- *       0x1001B8D0, 0x1001B8E8, 0x1001B930, 0x1001B9A0, 0x1001BA10,
- *       0x1001BA28, 0x1001BA48, 0x1001BA88, 0x1001BAD8, 0x1001BB58,
- *       0x1001BB70, 0x1001BB88, 0x1001BBC8, 0x1001BBE0, 0x1001BBF8,
- *       0x1001BC20, 0x1001BC30, 0x1001BC48, 0x1001BC70, 0x1001BC80,
- *       0x1001BCA8, 0x1001BCC0, 0x1001BCD8, 0x1001BD68, 0x1001BD80
+ *       0x10019EB0, 0x1001A608, 0x1001A640, 0x1001A690, 0x1001A6E0,
+ *       0x1001A720, 0x1001A7F0, 0x1001A820, 0x1001A838, 0x1001A860,
+ *       0x1001A878, 0x1001A8A8, 0x1001A8C0, 0x1001A8E8, 0x1001AA88,
+ *       0x1001AAB8, 0x1001AAE8, 0x1001AB10, 0x1001AB38, 0x1001AB60,
+ *       0x1001AFF8, 0x1001B020, 0x1001B038, 0x1001B048, 0x1001B060,
+ *       0x1001B078, 0x1001B090, 0x1001B0A8, 0x1001B0C0, 0x1001B1B8,
+ *       0x1001B1E8, 0x1001B228, 0x1001B250, 0x1001B280, 0x1001B460,
+ *       0x1001B618, 0x1001B630, 0x1001B670, 0x1001B688, 0x1001B7B0,
+ *       0x1001B820, 0x1001B948
  *     disc: match: 84 bytes at 0x276D48, and its TOC entries at 0x898F3C,
- *       0x898F44, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC, 0x899004, 0x89907C,
- *       0x89909C, 0x8990B8, 0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0,
- *       0x8990D4, 0x8990D8, 0x8990DC, 0x8990E0, 0x8990E4, 0x8990F8, 0x89911C,
- *       0x899130, 0x899134, 0x899180, 0x899184, 0x899188, 0x899198, 0x89919C,
- *       0x8991A0, 0x8991A4, 0x8991A8, 0x8991B0, 0x8991B4, 0x8991B8, 0x8991BC,
- *       0x8991C0, 0x8991C4, 0x8991D0, 0x8991E0, 0x8991E4, 0x8991E8, 0x8991EC,
- *       0x8991F4, 0x8991F8, 0x899200, 0x899208, 0x89920C, 0x899214, 0x899218,
- *       0x899220, 0x899224, 0x899228, 0x89922C, 0x89926C, 0x899274, 0x899294,
- *       0x899298, 0x89929C, 0x8992A0, 0x8992A4, 0x8992A8, 0x8992AC, 0x8992B0,
- *       0x8992B4, 0x8992B8, 0x8992BC, 0x8992C0, 0x8992C4, 0x8992D0, 0x8992D4,
- *       0x8992D8, 0x8992DC, 0x8992E4, 0x8992EC, 0x8992F0, 0x8992F4, 0x8992F8,
- *       0x8992FC, 0x899300, 0x899304, 0x899308, 0x89930C, 0x899310, 0x899314,
- *       0x899378, 0x899380, 0x899388, 0x899390, 0x899394, 0x89939C, 0x8993A0,
- *       0x8993AC, 0x89940C, 0x899410, 0x899434, 0x899438, 0x89943C, 0x899444,
- *       0x899448, 0x89944C, 0x899450, 0x899454, 0x899458, 0x89945C, 0x89946C,
- *       0x899478, 0x89947C, 0x899480, 0x899484, 0x899488, 0x89948C, 0x899490,
- *       0x899494, 0x899498, 0x89949C, 0x8994A0, 0x8994A4, 0x8994AC, 0x8994BC,
- *       0x8994C0, 0x8994C8, 0x8994D4, 0x8994E8, 0x8994EC, 0x8994F8, 0x899508,
+ *       0x898F40, 0x898F44, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC, 0x898FFC,
+ *       0x899000, 0x899004, 0x899008, 0x89900C, 0x89907C, 0x89909C, 0x8990B8,
+ *       0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0, 0x8990D4, 0x8990D8,
+ *       0x8990DC, 0x8990E0, 0x8990E4, 0x8990F8, 0x89911C, 0x899130, 0x899134,
+ *       0x899180, 0x899184, 0x899188, 0x899198, 0x89919C, 0x8991A0, 0x8991A4,
+ *       0x8991A8, 0x8991B0, 0x8991B4, 0x8991B8, 0x8991BC, 0x8991C0, 0x8991C4,
+ *       0x8991C8, 0x8991D0, 0x8991E0, 0x8991E4, 0x8991E8, 0x8991EC, 0x8991F0,
+ *       0x8991F4, 0x8991F8, 0x8991FC, 0x899200, 0x899204, 0x899208, 0x89920C,
+ *       0x899210, 0x899214, 0x899218, 0x899220, 0x899224, 0x899228, 0x89922C,
+ *       0x899268, 0x89926C, 0x899270, 0x899274, 0x899278, 0x899280, 0x899288,
+ *       0x899290, 0x899294, 0x899298, 0x89929C, 0x8992A0, 0x8992A4, 0x8992A8,
+ *       0x8992AC, 0x8992B0, 0x8992B4, 0x8992B8, 0x8992BC, 0x8992C0, 0x8992C4,
+ *       0x8992D0, 0x8992D4, 0x8992D8, 0x8992DC, 0x8992E4, 0x8992EC, 0x8992F0,
+ *       0x8992F4, 0x8992F8, 0x8992FC, 0x899300, 0x899304, 0x899308, 0x89930C,
+ *       0x899310, 0x899314, 0x89933C, 0x899344, 0x899348, 0x89934C, 0x899350,
+ *       0x899354, 0x899358, 0x89935C, 0x899360, 0x899378, 0x899380, 0x899384,
+ *       0x899388, 0x89938C, 0x899390, 0x899394, 0x899398, 0x89939C, 0x8993A0,
+ *       0x8993A4, 0x8993AC, 0x8993B0, 0x89940C, 0x899410, 0x899414, 0x899434,
+ *       0x899438, 0x89943C, 0x899444, 0x899448, 0x89944C, 0x899450, 0x899454,
+ *       0x899458, 0x89945C, 0x899464, 0x899468, 0x89946C, 0x899478, 0x89947C,
+ *       0x899480, 0x899484, 0x899488, 0x89948C, 0x899490, 0x899494, 0x899498,
+ *       0x89949C, 0x8994A0, 0x8994A4, 0x8994AC, 0x8994BC, 0x8994C0, 0x8994C4,
+ *       0x8994C8, 0x8994D4, 0x8994E8, 0x8994EC, 0x8994F8, 0x8994FC, 0x899508,
  *       0x89951C, 0x899520, 0x899524, 0x89952C, 0x899538, 0x899550, 0x899554,
  *       0x899558, 0x899568, 0x89956C, 0x899570, 0x899574, 0x899578, 0x899580,
  *       0x899584, 0x899588, 0x899590, 0x899594, 0x8995A0, 0x8995A4, 0x8995A8,
  *       0x8995C0, 0x8995C4, and its strings at 0x10019DE0, 0x10019E38,
- *       0x10019E80, 0x1001A170, 0x1001A188, 0x1001A198, 0x1001A1A0,
- *       0x1001A1D8, 0x1001A1E8, 0x1001A1F8, 0x1001A200, 0x1001A210,
- *       0x1001A220, 0x1001A228, 0x1001A2B8, 0x1001A350, 0x1001A370,
- *       0x1001A520, 0x1001A530, 0x1001A540, 0x1001A608, 0x1001A628,
- *       0x1001A640, 0x1001A680, 0x1001A690, 0x1001A6A8, 0x1001A6C0,
- *       0x1001A6E0, 0x1001A6F8, 0x1001A758, 0x1001A7D8, 0x1001A7F0,
- *       0x1001A808, 0x1001A820, 0x1001A850, 0x1001A860, 0x1001A890,
- *       0x1001A8C0, 0x1001A8D8, 0x1001A8F8, 0x1001A910, 0x1001A940,
- *       0x1001A950, 0x1001A960, 0x1001A970, 0x1001AA98, 0x1001AAD0,
- *       0x1001AB78, 0x1001AB90, 0x1001ABB8, 0x1001ABD8, 0x1001AC00,
- *       0x1001AC20, 0x1001AC38, 0x1001AC58, 0x1001AC78, 0x1001AC98,
- *       0x1001ACB0, 0x1001ACD0, 0x1001AD30, 0x1001AD58, 0x1001AD78,
- *       0x1001ADA0, 0x1001ADE0, 0x1001AE18, 0x1001AE38, 0x1001AE60,
- *       0x1001AE80, 0x1001AEB0, 0x1001AED8, 0x1001AF00, 0x1001AF10,
- *       0x1001AF28, 0x1001AF38, 0x1001AF48, 0x1001B148, 0x1001B190,
- *       0x1001B1D0, 0x1001B200, 0x1001B218, 0x1001B238, 0x1001B270,
- *       0x1001B430, 0x1001B448, 0x1001B528, 0x1001B530, 0x1001B550,
- *       0x1001B580, 0x1001B590, 0x1001B5A0, 0x1001B5B0, 0x1001B5C8,
- *       0x1001B5D8, 0x1001B5E8, 0x1001B640, 0x1001B670, 0x1001B688,
- *       0x1001B6A0, 0x1001B6B0, 0x1001B6C8, 0x1001B6E0, 0x1001B6F8,
- *       0x1001B710, 0x1001B728, 0x1001B740, 0x1001B760, 0x1001B780,
- *       0x1001B7B0, 0x1001B7F0, 0x1001B808, 0x1001B830, 0x1001B870,
- *       0x1001B8D0, 0x1001B8E8, 0x1001B930, 0x1001B9A0, 0x1001BA10,
- *       0x1001BA28, 0x1001BA48, 0x1001BA88, 0x1001BAD8, 0x1001BB58,
- *       0x1001BB70, 0x1001BB88, 0x1001BBC8, 0x1001BBE0, 0x1001BBF8,
- *       0x1001BC20, 0x1001BC30, 0x1001BC48, 0x1001BC70, 0x1001BC80,
- *       0x1001BCA8, 0x1001BCC0, 0x1001BCD8, 0x1001BD68, 0x1001BD80
+ *       0x10019EB0, 0x1001A608, 0x1001A640, 0x1001A690, 0x1001A6E0,
+ *       0x1001A720, 0x1001A7F0, 0x1001A820, 0x1001A838, 0x1001A860,
+ *       0x1001A878, 0x1001A8A8, 0x1001A8C0, 0x1001A8E8, 0x1001AA88,
+ *       0x1001AAB8, 0x1001AAE8, 0x1001AB10, 0x1001AB38, 0x1001AB60,
+ *       0x1001AFF8, 0x1001B020, 0x1001B038, 0x1001B048, 0x1001B060,
+ *       0x1001B078, 0x1001B090, 0x1001B0A8, 0x1001B0C0, 0x1001B1B8,
+ *       0x1001B1E8, 0x1001B228, 0x1001B250, 0x1001B280, 0x1001B460,
+ *       0x1001B618, 0x1001B630, 0x1001B670, 0x1001B688, 0x1001B7B0,
+ *       0x1001B820, 0x1001B948
  *
  * and a line like these for each of the others.
  *
@@ -841,11 +937,14 @@
  *
  * What the code does
  * ------------------
- * * `sub_276D28`.  It tests `(char *)p1 != 0`: when it holds, it writes
- *   one field; otherwise it writes one field.
+ * * `sub_276D28`.  It tests `(char *)(char *)p1 != 0`: when it holds, it
+ *   writes one field; otherwise it writes one field.
  * * `sub_276D48`.  It tests `g_1064FC80->f_10 >= (*p0 & 0xFFFF)`: when it
  *   holds, it returns a value; otherwise it returns `0`. It returns a
  *   `void *`.
+ * * `sub_276DE8`.  It tests `*(const unsigned int *)p0 != -1`: when it
+ *   holds, it returns a value; otherwise it returns `0`. It returns an
+ *   `unsigned int`.
  * * `sub_276E28`.  It tests `*(const unsigned int *)p0 != -1`: when it
  *   holds, it returns a value; otherwise it returns `0`. It returns a
  *   `void *`.
@@ -875,6 +974,13 @@
  * * `sub_279310`.
  * * `sub_2793C8`.  It calls `sub_276D48`. It tests `r0 != 0`: when it
  *   holds, it calls `sub_24F208` and tests again.
+ * * `sub_2794A0`.  It calls `sub_276DE8` and passes it the address of its
+ *   first argument. It then calls `sub_250BF8` and passes it five
+ *   arguments: 0; 0x48F; the address 0x30 bytes into the result of the
+ *   first call; the address of the global `g_10675540`; and the float
+ *   constant 1.0. It writes the result of the first call into the 32-bit
+ *   field at 0x20 of the object pointed to by the pointer at 0x40 of the
+ *   object the second call returns.
  * * `sub_279500`.  It calls `sub_276D48`. It tests `r0 != 0`: when it
  *   holds, it calls a function through a pointer and tests again.
  * * `sub_279578`.  It calls `sub_276D48`. It tests `r0 != 0`: when it
@@ -1057,6 +1163,9 @@
  *   calls `sub_24F9D8`. It tests `v1 == 0 || sub_24F208(v1, 0x16D) == 0`:
  *   when it holds, it calls `sub_24F9D8`. It calls `sub_276D48` and
  *   `sub_4583B8`. It returns an `unsigned long long`.
+ * * `sub_282118`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_4583B8`.
  * * `sub_282AF8`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests `v1 == 0 || sub_24F208(v1, 0xB9) == 0`: when
  *   it holds, it calls `sub_24F9D8`. It calls `sub_39DEA8` and
@@ -1065,18 +1174,34 @@
  *   calls `sub_24F9D8`. It tests `v1 == 0 || sub_24F208(v1, 0x1D0) == 0`:
  *   when it holds, it calls `sub_24F9D8`. It calls `sub_276D48` and a
  *   function through a pointer. It returns an `unsigned long long`.
+ * * `sub_282CB8`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and a function through a pointer.
+ *   It tests `r5 >= 1.0f`: when it holds, it does nothing more. It
+ *   returns an `int`.
  * * `sub_282DD8`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and a function through a pointer.
  *   It returns an `unsigned char`.
+ * * `sub_282EC0`.  It tests `r0 == 0`: when it holds, it calls
+ *   `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and writes one field.
  * * `sub_282F88`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests `v1 == 0 || sub_24F208(v1, 0x2D7) == 0`: when
  *   it holds, it calls `sub_24F9D8`. It calls `sub_276D48` and
  *   `sub_3C32C0`. It returns an `unsigned long long`.
+ * * `sub_283060`.  It tests `r0 == 0`: when it holds, it calls
+ *   `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48`. It tests `v0->f_20 == 0`: when
+ *   it holds, it returns `1`; otherwise it returns `0`. It returns an
+ *   `int`.
  * * `sub_283140`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests `v1 == 0 || sub_24F208(v1, 0x3C1) == 0`:
  *   when it holds, it calls `sub_24F9D8`. It calls `sub_276D48` and a
  *   function through a pointer. It returns an `unsigned long long`.
+ * * `sub_283238`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and a function through a pointer.
  * * `sub_283330`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
  *   tests again. It returns an `int`.
@@ -1093,14 +1218,30 @@
  *   holds, it tests again.
  * * `sub_283A60`.  It calls `sub_276D48`. It tests `r0 != 0`: when it
  *   holds, it tests again; otherwise it returns `0`. It returns an `int`.
+ * * `sub_2849F8`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_251808`.
  * * `sub_284AC0`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests `v1 == 0 || sub_24F208(v1, 0x73) == 0`:
  *   when it holds, it calls `sub_24F9D8`. It calls `sub_276D48` and
  *   `sub_250928`. It returns an `unsigned long long`.
+ * * `sub_284B98`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_2509F8`.
  * * `sub_284C60`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests `v1 == 0 || sub_24F208(v1, 0x73) == 0`:
  *   when it holds, it calls `sub_24F9D8`. It calls `sub_276D48` and
  *   `sub_250D18`. It returns an `unsigned long long`.
+ * * `sub_284D28`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_24F058`.
+ * * `sub_285018`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and a function through a pointer.
+ *   It returns an `unsigned char`.
+ * * `sub_285228`.  It tests `r0 == 0`: when it holds, it calls
+ *   `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_250998`.
  * * `sub_285300`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It calls `sub_24F208`. It tests `t0`: when it
  *   holds, it calls `sub_24F9D8`. It calls `sub_276D48`. It tests
@@ -1170,6 +1311,28 @@
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
  *   `sub_24F318` and `sub_251CB8` and `sub_4057A4` and tests again;
  *   otherwise it returns `0`. It returns an `int`.
+ * * `sub_287550`.  It calls `sub_276D48`. It tests
+ *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
+ *   `sub_252BF8` and tests again.
+ * * `sub_287628`.  It calls `sub_276D48`. It tests
+ *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
+ *   `sub_2503F8` and tests again.
+ * * `sub_287700`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_3BAD48`. It returns an
+ *   `unsigned char`.
+ * * `sub_2877D0`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_3BC2B8`.
+ * * `sub_2878C0`.  It tests `r0 == 0`: when it holds, it calls
+ *   `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_3BB9C0`.
+ * * `sub_2879B0`.  It tests `r0 == 0`: when it holds, it calls
+ *   `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_3BBBC0`.
+ * * `sub_287A98`.  It tests `r0 == 0`: when it holds, it calls
+ *   `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_3BBCC0`.
  * * `sub_288170`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests `r1->f_40 != 0`: when it holds, it calls
  *   `sub_24F208` and tests again; otherwise it calls `sub_24F9D8`. It
@@ -1182,6 +1345,11 @@
  *   calls `sub_276D48`. It tests `r3->f_40 != 0`: when it holds, it calls
  *   `sub_24F208` and tests again; otherwise it returns `0`. It returns an
  *   `int`.
+ * * `sub_288538`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests `r1->f_40 != 0`: when it holds, it calls
+ *   `sub_24F208` and tests again; otherwise it calls `sub_24F9D8`. It
+ *   calls `sub_276D48`. It tests `r3->f_40 != 0`: when it holds, it calls
+ *   `sub_24F208` and tests again.
  * * `sub_288888`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests `r1->f_40 != 0`: when it holds, it calls
  *   `sub_24F208` and tests again; otherwise it calls `sub_24F9D8`. It
@@ -1192,6 +1360,9 @@
  *   `sub_24F208` and tests again; otherwise it calls `sub_24F9D8`. It
  *   calls `sub_276D48` and `sub_24F208`. It tests `r4 != 0`: when it
  *   holds, it calls `sub_252B08`.
+ * * `sub_288A98`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_2509B8`.
  * * `sub_288B80`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and `sub_24FC88`. It returns an
@@ -1199,15 +1370,33 @@
  * * `sub_288C58`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and `sub_252F78`.
+ * * `sub_288D40`.  It tests `r0 == 0`: when it holds, it calls
+ *   `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48` and `sub_24F7B8`. It returns an
+ *   `unsigned char`.
  * * `sub_288E18`.  It calls `sub_276D48`. It tests `r0 == 0`: when it
  *   holds, it calls `sub_24F9D8`. It calls `sub_276D48`. It tests
  *   `v1 == 0 || sub_24F208(v1, 0xB9) == 0`: when it holds, it calls
  *   `sub_24F9D8`. It writes one field.
+ * * `sub_288ED8`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It calls `sub_24F208`. It tests `t0`: when it
+ *   holds, it calls `sub_24F9D8`. It calls `sub_24F208`. It tests
+ *   `r4 != 0`: when it holds, it writes one field.
+ * * `sub_288FD0`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It calls `sub_24F208`. It tests `t0`: when it
+ *   holds, it calls `sub_24F9D8`. It calls `sub_24F208`. It tests
+ *   `r4 != 0`: when it holds, it calls a function through a pointer and
+ *   writes one field.
  * * `sub_289270`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests `r1->f_40 != 0`: when it holds, it calls
  *   `sub_24F208` and tests again; otherwise it calls `sub_24F9D8`. It
  *   calls `sub_276D48` and `sub_251F98`. It tests `r4 != 0`: when it
  *   holds, it writes one field.
+ * * `sub_289358`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It calls `sub_24F208`. It tests `t0`: when it
+ *   holds, it calls `sub_24F9D8`. It calls `sub_276D48` and `sub_251F98`.
+ *   It tests `r4 != 0`: when it holds, it returns `r4->f_4`; otherwise it
+ *   returns `0.0f`. It returns a `float`.
  * * `sub_28B858`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and a function through a pointer.
@@ -1215,6 +1404,11 @@
  * * `sub_28B940`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and `sub_3A2768`.
+ * * `sub_28BA08`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests `r1->f_40 != 0`: when it holds, it calls
+ *   `sub_24F208` and tests again; otherwise it calls `sub_24F9D8`. It
+ *   calls `sub_276D48` and `sub_24EF38` and `sub_24EED8`. It tests
+ *   `r5 != 0`: when it holds, it calls `sub_250B58` and `sub_252278`.
  * * `sub_28C3E8`.  It calls `sub_276D48`. It tests `r0 != 0`: when it
  *   holds, it tests again.
  * * `sub_28C488`.  It calls `sub_276D48`. It tests `r0 != 0`: when it
@@ -1249,11 +1443,19 @@
  * * `sub_28D760`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and `sub_2503E8`.
+ * * `sub_28DD50`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48`. It tests `v0->f_20 == 3`: when
+ *   it holds, it does nothing more. It returns an `int`.
  * * `sub_28DE58`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and writes one field.
  * * `sub_28E4D8`.  It calls `sub_276D48`. It tests `r0 != 0`: when it
  *   holds, it tests again; otherwise it returns `0`. It returns an `int`.
+ * * `sub_28E570`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
+ *   `sub_24F9D8`. It calls `sub_276D48`. It tests `v0->f_20 == 6`: when
+ *   it holds, it does nothing more. It returns an `int`.
  * * `sub_28E678`.  It tests `r0 == 0`: when it holds, it calls
  *   `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and writes one field.
@@ -1298,6 +1500,10 @@
  * * `sub_28F658`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48`, writes
  *   one field and tests again.
+ * * `sub_28F700`.  It calls `sub_276D48`. It tests
+ *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
+ *   `sub_276DE8` and `sub_2518D8` and a function through a pointer and
+ *   `sub_2500A8` and tests again.
  * * `sub_28F828`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
  *   tests again.
@@ -1313,6 +1519,9 @@
  * * `sub_290770`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
  *   `sub_251AF8` and tests again.
+ * * `sub_290810`.  It calls `sub_276D48`. It tests
+ *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_278878` and
+ *   `sub_276D48` and `sub_24FC58` and tests again.
  * * `sub_290A18`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_278878` and
  *   `sub_276D48` and `sub_2510E8` and tests again.
@@ -1390,7 +1599,7 @@
  *
  * The TOC
  * -------
- * The functions read 150 entries of the TOC; they do not follow each
+ * The functions read 185 entries of the TOC; they do not follow each
  * other.  The compiler writes a file's entries in the order of their
  * first use, function after function, so other functions of the game's
  * file read the entries between them first.  The gate compiles the file
@@ -1402,9 +1611,9 @@
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (181 of its 182 functions differ).
+ *   it fails (211 of its 212 functions differ).
  * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
- *   file without it fails (14 of its 182 functions differ).
+ *   file without it fails (15 of its 212 functions differ).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.  Those other
@@ -1413,20 +1622,12 @@
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.  A parameter `sub_288B80`, `sub_288C58`, `sub_28CC40` and
- *   `sub_28E748` hands unchanged to a routine of the file has the type of
+ *   and uses.  A parameter `sub_2877D0`, `sub_2878C0`, `sub_288A98` and
+ *   `sub_288D40` hands unchanged to a routine of the file has the type of
  *   the routine's parameter: as an integer, the compiler would extend it
- *   at the call, which the disc does not do.  A pointer parameter of
- *   `sub_2788B8` has the type its callers give it, which its code reads
- *   only through a cast, as bytes or as the one field of a structure:
- *   converted to another pointer type at the call, the address of a local
- *   would be extended again, which the disc does not do.  `sub_276E28`
- *   returns `void *`: each caller of the file takes its result as a
- *   pointer, and an integer converted to a pointer in the caller is
- *   tested as the integer, on which the compiler lays out the branch
- *   otherwise than the disc.  The functions view `g_101E8190` through two
- *   structs; one C file declares an object once, so its struct has the
- *   members of both, at their offsets.
+ *   at the call, which the disc does not do.  The functions view
+ *   `g_101E8190` through two structs; one C file declares an object once,
+ *   so its struct has the members of both, at their offsets.
  * * The names.  Each is an alias: it says the place on the disc, the
  *   target, where the function was found.
  *
@@ -1438,7 +1639,6 @@
  */
 
 struct sub_276D48_s0;
-struct sub_281340_p1;
 struct sub_2793C8_s0;
 struct sub_279578_s0;
 struct sub_279578_s1;
@@ -1449,28 +1649,40 @@ struct sub_279618_s1;
 struct sub_27C358_s0;
 struct sub_27C358_s1;
 struct sub_27C3F0_s1;
+struct sub_27C3F0_p0;
+struct sub_27C6B8_p0;
 struct sub_27C7C0_s0;
 struct sub_27C7C0_s2;
 struct sub_27C7C0_s3;
 struct sub_27C7C0_s4;
+struct sub_27C7C0_p0;
 struct sub_27C928_s1;
+struct sub_27C928_p0;
 struct sub_27CA28_s1;
+struct sub_27CA28_p0;
 struct sub_27CB20_s1;
 struct sub_27CB20_s2;
+struct sub_27CB20_p0;
 struct sub_27CC90_s1;
 struct sub_27CC90_s2;
 struct sub_27CC90_s3;
+struct sub_27CC90_p0;
+struct sub_27CE18_p0;
+struct sub_27CF20_p0;
 struct sub_27D028_s1;
 struct sub_27D028_s2;
+struct sub_27D028_p0;
 struct sub_27D278_s0;
 struct sub_27D278_s1;
 struct sub_27D278_s2;
 struct sub_27D490_s1;
 struct sub_27D490_s2;
+struct sub_27D490_p0;
 struct sub_27DFC8_s0;
 struct sub_27DFC8_s2;
 struct sub_27DFC8_s3;
 struct sub_27DFC8_s4;
+struct sub_27DFC8_p0;
 struct sub_27E3D0_s0;
 struct sub_27E3D0_s1;
 struct sub_27E3D0_s2;
@@ -1496,8 +1708,11 @@ struct sub_280998_s0;
 struct sub_280998_s1;
 struct sub_280998_s3;
 struct sub_280998_s4;
+struct sub_280AE0_p0;
+struct sub_280B58_p0;
 struct sub_280E88_s0;
 struct sub_280E88_s1;
+struct sub_281340_p1;
 struct sub_281340_s0;
 struct sub_281340_s1;
 struct sub_281340_s3;
@@ -1519,22 +1734,38 @@ struct sub_281F78_s0;
 struct sub_281F78_s1;
 struct sub_282048_s0;
 struct sub_282048_s1;
+struct sub_282118_s0;
+struct sub_282118_s1;
 struct sub_282AF8_s0;
 struct sub_282AF8_s1;
 struct sub_282BD0_s0;
 struct sub_282BD0_s1;
 struct sub_282BD0_s3;
 struct sub_282BD0_s4;
+struct sub_282CB8_s0;
+struct sub_282CB8_s1;
+struct sub_282CB8_s3;
+struct sub_282CB8_s4;
 struct sub_282DD8_s0;
 struct sub_282DD8_s1;
 struct sub_282DD8_s3;
 struct sub_282DD8_s4;
+struct sub_282EC0_s0;
+struct sub_282EC0_s1;
+struct sub_282EC0_s3;
 struct sub_282F88_s0;
 struct sub_282F88_s1;
+struct sub_283060_s0;
+struct sub_283060_s1;
+struct sub_283060_s3;
 struct sub_283140_s0;
 struct sub_283140_s1;
 struct sub_283140_s3;
 struct sub_283140_s4;
+struct sub_283238_s0;
+struct sub_283238_s1;
+struct sub_283238_s3;
+struct sub_283238_s4;
 struct sub_283330_s0;
 struct sub_283330_s1;
 struct sub_283330_s3;
@@ -1551,10 +1782,21 @@ struct sub_283910_s3;
 struct sub_283910_s4;
 struct sub_2839D8_s0;
 struct sub_283A60_s0;
+struct sub_2849F8_s0;
+struct sub_2849F8_s1;
 struct sub_284AC0_s0;
 struct sub_284AC0_s1;
+struct sub_284B98_s0;
+struct sub_284B98_s1;
 struct sub_284C60_s0;
 struct sub_284C60_s1;
+struct sub_284D28_s0;
+struct sub_284D28_s1;
+struct sub_285018_s0;
+struct sub_285018_s1;
+struct sub_285018_s3;
+struct sub_285018_s4;
+struct sub_285228_s0;
 struct sub_285300_s0;
 struct sub_285400_s0;
 struct sub_285400_s1;
@@ -1604,29 +1846,64 @@ struct sub_2865D8_s0;
 struct sub_2865D8_s1;
 struct sub_2866D0_s0;
 struct sub_2866D0_s1;
+struct sub_287550_s0;
+struct sub_287550_s1;
+struct sub_287628_s0;
+struct sub_287628_s1;
+struct sub_287700_s0;
+struct sub_287700_s1;
+struct sub_2877D0_s0;
+struct sub_2877D0_s1;
+struct sub_2878C0_s0;
+struct sub_2878C0_s1;
+struct sub_2879B0_s0;
+struct sub_2879B0_s1;
+struct sub_287A98_s0;
+struct sub_287A98_s1;
 struct sub_288170_s0;
 struct sub_288170_s1;
 struct sub_2883F0_s0;
 struct sub_2883F0_s1;
+struct sub_288538_s0;
+struct sub_288538_s1;
+struct sub_288538_s3;
 struct sub_288888_s0;
 struct sub_288888_s1;
 struct sub_288988_s0;
 struct sub_288988_s1;
+struct sub_288A98_s0;
+struct sub_288A98_s1;
 struct sub_288B80_s0;
 struct sub_288B80_s1;
 struct sub_288C58_s0;
 struct sub_288C58_s1;
+struct sub_288D40_s0;
+struct sub_288D40_s1;
 struct sub_288E18_s0;
 struct sub_288E18_s2;
+struct sub_288ED8_s0;
+struct sub_288ED8_s1;
+struct sub_288ED8_s2;
+struct sub_288ED8_s4;
+struct sub_288FD0_s0;
+struct sub_288FD0_s1;
+struct sub_288FD0_s2;
+struct sub_288FD0_s3;
+struct sub_288FD0_s5;
 struct sub_289270_s0;
 struct sub_289270_s1;
 struct sub_289270_s2;
+struct sub_289358_s0;
+struct sub_289358_s1;
+struct sub_289358_s2;
 struct sub_28B858_s0;
 struct sub_28B858_s1;
 struct sub_28B858_s3;
 struct sub_28B858_s4;
 struct sub_28B940_s0;
 struct sub_28B940_s1;
+struct sub_28BA08_s0;
+struct sub_28BA08_s1;
 struct sub_28C3E8_s0;
 struct sub_28C488_s0;
 struct sub_28C610_s0;
@@ -1649,10 +1926,16 @@ struct sub_28CC40_s0;
 struct sub_28CC40_s1;
 struct sub_28D760_s0;
 struct sub_28D760_s1;
+struct sub_28DD50_s0;
+struct sub_28DD50_s1;
+struct sub_28DD50_s3;
 struct sub_28DE58_s0;
 struct sub_28DE58_s1;
 struct sub_28DE58_s3;
 struct sub_28E4D8_s0;
+struct sub_28E570_s0;
+struct sub_28E570_s1;
+struct sub_28E570_s3;
 struct sub_28E678_s0;
 struct sub_28E678_s1;
 struct sub_28E678_s3;
@@ -1705,6 +1988,10 @@ struct sub_28F658_s0;
 struct sub_28F658_s1;
 struct sub_28F658_s3;
 struct sub_28F658_s4;
+struct sub_28F700_s0;
+struct sub_28F700_s1;
+struct sub_28F700_s4;
+struct sub_28F700_s5;
 struct sub_28F828_s0;
 struct sub_28F828_s1;
 struct sub_28F828_s3;
@@ -1719,10 +2006,14 @@ struct sub_290410_s2;
 struct sub_2904B8_s0;
 struct sub_2904B8_s1;
 struct sub_2904B8_s3;
+struct sub_2904B8_p1;
 struct sub_290770_s0;
 struct sub_290770_s1;
+struct sub_290810_s0;
+struct sub_290810_s1;
 struct sub_290A18_s0;
 struct sub_290A18_s1;
+struct sub_290A18_p1;
 struct sub_290D58_s0;
 struct sub_290D58_s1;
 struct sub_290D58_s3;
@@ -1752,6 +2043,7 @@ struct sub_2925A0_s0;
 struct sub_2925A0_s2;
 struct sub_2925A0_s3;
 struct sub_2925A0_s4;
+struct sub_2925A0_p0;
 struct sub_292730_s0;
 struct sub_292730_s1;
 struct sub_292730_s2;
@@ -1782,23 +2074,8 @@ struct sub_293838_s0;
 struct sub_293838_s1;
 struct sub_293900_s0;
 struct sub_293900_s1;
-struct sub_27C3F0_p0;
-struct sub_27C6B8_p0;
-struct sub_27C7C0_p0;
-struct sub_27C928_p0;
-struct sub_27CA28_p0;
-struct sub_27CB20_p0;
-struct sub_27CC90_p0;
-struct sub_27CE18_p0;
-struct sub_27CF20_p0;
-struct sub_27D028_p0;
-struct sub_27D490_p0;
-struct sub_27DFC8_p0;
-struct sub_280AE0_p0;
-struct sub_280B58_p0;
-struct sub_2904B8_p1;
-struct sub_290A18_p1;
-struct sub_2925A0_p0;
+struct sub_290810_p1;
+extern char g_10723AC0[];
 extern char g_10723AD4[];
 extern void sub_251F08(unsigned int);
 extern char *sub_24F1E8(int);
@@ -1814,9 +2091,28 @@ extern unsigned char sub_24F208(char *, int);
 extern void sub_251E88(void *);
 extern void sub_250188(void *, int);
 extern void sub_2504D8(void *);
+extern void sub_24FE88(unsigned int, float);
+extern void sub_2507D8(unsigned int, float);
+extern char g_10675540[];
+extern char *sub_250BF8(int, int, char *, char *, float);
 extern void sub_44DA08(char *);
+extern int sub_24F9D8(unsigned int, char *, ...);
+extern void sub_251C58(char *);
 extern void sub_24FBA8(char *, int, int);
 extern unsigned long long sub_24F098(unsigned long long, int, int, int);
+extern void sub_2DD588(unsigned int, int);
+extern char *sub_2509D8(unsigned short, void *);
+extern void sub_251F58(char *);
+extern void sub_49DE38(unsigned int,
+                       unsigned int,
+                       unsigned int,
+                       unsigned int,
+                       char *,
+                       char *,
+                       float,
+                       unsigned int);
+extern void sub_4A7170(unsigned int, unsigned int, unsigned int);
+extern void sub_49E428(char *, char *);
 extern void sub_24F658(char *, char *);
 extern char *sub_24FB88(void);
 extern char *sub_251848(int);
@@ -1828,14 +2124,73 @@ extern char g_100292B4[];
 extern void sub_24F628(char *, unsigned int, int);
 extern void sub_24EC28(char *, int);
 extern void sub_24F4F8(char *, int);
-extern void sub_251F58(char *);
-extern int sub_24F9D8(unsigned int, char *, ...);
-extern unsigned char sub_251818(char *, char *, int);
+extern void sub_250D58(char *, float, int, int, int, float);
+extern void sub_251C18(char *);
+extern void sub_252CE8(unsigned short, unsigned int);
+extern void sub_252618(unsigned short, unsigned int);
 extern char *sub_251F98(unsigned int, int);
+extern unsigned char sub_251818(char *, char *, int);
+extern void sub_24F328(char *, int);
 extern void sub_24F0E8(char *, void *);
 extern void sub_252E28(void *, void *);
+extern unsigned long long sub_459228(unsigned int);
+extern unsigned long long sub_4583B8(unsigned int, int);
+extern void sub_39DEA8(void);
+extern unsigned long long sub_3C32C0(unsigned int, int);
+extern void sub_435C60(unsigned int);
+extern unsigned char sub_435A30(unsigned int);
+extern unsigned long long sub_250928(unsigned int, int);
+extern unsigned long long sub_250D18(unsigned int);
+extern void sub_24FCF8(char *, char *, float, float);
+extern void sub_374C28(unsigned int);
+extern void sub_387498(unsigned int);
+extern void sub_3855C0(unsigned int, float, float, float, float);
+extern void sub_3694C0(char *, float, float);
+extern void sub_3698E0(char *, float, float, float, float);
+extern void sub_3662F0(unsigned int, void *);
+extern float g_100632F8;
+extern char *sub_24F318(char *);
+extern int sub_251CB8(char *);
+extern unsigned char sub_4057A4(int, int);
+extern int sub_251708(char *, unsigned int);
+extern unsigned char sub_24FD18(char *);
+extern unsigned char sub_250CE8(char *);
+extern void sub_252ED8(char *, int);
+extern void sub_252B08(char *, int, int);
+extern int sub_24FC88(unsigned int, char *);
+extern void sub_252F78(unsigned int, char *, int);
+extern void sub_3A2768(unsigned int);
+extern void sub_460750(unsigned int, float);
+extern void sub_461110(unsigned int);
+extern void sub_3BEA00(unsigned int);
+extern void sub_2FE218(unsigned int);
+extern void sub_3BE988(unsigned int, char *, float, float, char *);
+extern void sub_2503E8(unsigned int);
+extern unsigned char sub_3B5BD0(unsigned int);
+extern void sub_3B4F68(unsigned int, char *, char *, char *, char *);
+extern void sub_3B5038(char *);
+extern void sub_2E6C08(unsigned int);
+extern void sub_2500A8(char *, int, int);
+extern void sub_251AF8(char *);
+extern void sub_2510E8(char *, int);
+extern char *sub_2530C8(unsigned int);
+extern unsigned char sub_45A460(unsigned int);
+extern void sub_45A490(char *);
+extern void sub_45A480(char *);
+extern void sub_459DE0(char *);
+extern void sub_459DD0(char *);
+extern void sub_251A08(char *);
+extern unsigned char sub_454920(unsigned int);
+extern unsigned char sub_2FB850(unsigned int);
+extern void sub_2FB828(unsigned int);
+extern unsigned char sub_2FB878(unsigned int);
+extern void sub_3A0518(unsigned int);
+extern void sub_252BB8(unsigned int);
+extern void sub_251A88(unsigned int);
+extern void sub_24FC78(unsigned int, float);
 void sub_276D28(void *p0, char *p1);
 void *sub_276D48(unsigned int *p0);
+unsigned int sub_276DE8(unsigned int *p0);
 void *sub_276E28(void *p0);
 void sub_277130(unsigned int p0, float f0);
 void sub_277948(unsigned int p0);
@@ -1851,6 +2206,7 @@ char *sub_279158(unsigned int p0);
 void sub_2791A8(unsigned int p0);
 void sub_279310(unsigned int p0);
 void sub_2793C8(unsigned int p0, float f0);
+void sub_2794A0(unsigned int p0);
 void sub_279500(unsigned int p0);
 void sub_279578(unsigned int p0);
 int sub_279618(unsigned int p0);
@@ -1914,19 +2270,29 @@ int sub_281DD0(unsigned int p0);
 unsigned long long sub_281EB0(unsigned int p0);
 unsigned long long sub_281F78(unsigned int p0);
 unsigned long long sub_282048(unsigned int p0);
+void sub_282118(unsigned int p0);
 unsigned long long sub_282AF8(unsigned int p0);
 unsigned long long sub_282BD0(unsigned int p0);
+int sub_282CB8(unsigned int p0);
 unsigned char sub_282DD8(unsigned int p0);
+void sub_282EC0(unsigned int p0);
 unsigned long long sub_282F88(unsigned int p0, int p1);
+int sub_283060(unsigned int p0);
 unsigned long long sub_283140(unsigned int p0, unsigned char p1);
+void sub_283238(unsigned int p0, unsigned char p1);
 int sub_283330(unsigned int p0);
 int sub_2834B0(unsigned int p0);
 void sub_2836E0(unsigned int p0, unsigned char p1);
 void sub_283910(unsigned int p0, unsigned char p1);
 void sub_2839D8(unsigned int p0);
 int sub_283A60(unsigned int p0);
+void sub_2849F8(unsigned int p0);
 unsigned long long sub_284AC0(unsigned int p0, unsigned char p1);
+void sub_284B98(unsigned int p0);
 unsigned long long sub_284C60(unsigned int p0);
+void sub_284D28(unsigned int p0);
+unsigned char sub_285018(unsigned int p0);
+void sub_285228(unsigned int p0, unsigned int p1);
 void sub_285300(unsigned int p0, unsigned int p1, float f0);
 void sub_285400(unsigned int p0);
 void sub_2854B8(unsigned int p0, int p1, float f0);
@@ -1973,16 +2339,30 @@ int sub_286448(unsigned int p0);
 int sub_286510(unsigned int p0);
 int sub_2865D8(unsigned int p0, unsigned int p1);
 int sub_2866D0(unsigned int p0);
+void sub_287550(unsigned int p0, char *p1);
+void sub_287628(unsigned int p0, char *p1);
+unsigned char sub_287700(unsigned int p0);
+void sub_2877D0(unsigned int p0, char *p1, char *p2);
+void sub_2878C0(unsigned int p0, char *p1, char *p2);
+void sub_2879B0(unsigned int p0, unsigned char p1, unsigned char p2);
+void sub_287A98(unsigned int p0, unsigned char p1, unsigned char p2);
 int sub_288170(unsigned int p0);
 int sub_2883F0(unsigned int p0);
+void sub_288538(unsigned int p0, float f0);
 void sub_288888(unsigned int p0, int p1);
 void sub_288988(unsigned int p0, int p1, int p2);
+void sub_288A98(unsigned int p0, char *p1, char *p2);
 int sub_288B80(unsigned int p0, char *p1);
 void sub_288C58(unsigned int p0, char *p1, int p2);
+unsigned char sub_288D40(unsigned int p0, char *p1);
 void sub_288E18(unsigned int p0, int p1);
+void sub_288ED8(unsigned int p0);
+void sub_288FD0(unsigned int p0, unsigned int p1);
 void sub_289270(unsigned int p0);
+float sub_289358(unsigned int p0);
 unsigned char sub_28B858(unsigned int p0);
 void sub_28B940(unsigned int p0);
+void sub_28BA08(unsigned int p0);
 void sub_28C3E8(unsigned int p0, float f0);
 void sub_28C488(unsigned int p0);
 int sub_28C610(unsigned int p0);
@@ -1993,8 +2373,10 @@ int sub_28CA98(unsigned int p0);
 void sub_28CB78(unsigned int p0);
 void sub_28CC40(unsigned int p0, char *p1, float f0, float f1, char *p4);
 void sub_28D760(unsigned int p0);
+int sub_28DD50(unsigned int p0);
 void sub_28DE58(unsigned int p0, int p1);
 int sub_28E4D8(unsigned int p0);
+int sub_28E570(unsigned int p0);
 void sub_28E678(unsigned int p0, float f0);
 void sub_28E748(unsigned int p0, char *p1, char *p2, char *p3, char *p4);
 void sub_28E850(unsigned int p0, float f0);
@@ -2011,11 +2393,13 @@ int sub_28F258(unsigned int p0);
 int sub_28F2E8(unsigned int p0);
 void sub_28F5B0(unsigned int p0, float f0);
 void sub_28F658(unsigned int p0, float f0);
+void sub_28F700(unsigned int p0, unsigned int p1);
 void sub_28F828(unsigned int p0, unsigned char p1);
 void sub_28FB00(unsigned int p0, unsigned char p1);
 void sub_290410(unsigned int p0);
 void sub_2904B8(unsigned int p0, struct sub_2904B8_p1 p1);
 void sub_290770(unsigned int p0);
+void sub_290810(unsigned int p0, struct sub_290810_p1 p1);
 void sub_290A18(unsigned int p0, struct sub_290A18_p1 p1);
 void sub_290D58(unsigned int p0, unsigned int p1);
 char *sub_290E20(unsigned int p0);
@@ -2060,10 +2444,11 @@ static inline _Bool sub_276E28_valid(void *h)
 
 void sub_276D28(void *p0, char *p1)
 {
-    if ((char *)p1 != 0) {
-        *(unsigned int *)p0 = *(const unsigned int *)((char *)p1 + 0x64);
+    if ((char *)(char *)p1 != 0) {
+        *(unsigned int *)p0 =
+            *(const unsigned int *)((char *)(char *)p1 + 0x64);
     } else {
-        *(unsigned int *)p0 = (char *)p1;
+        *(unsigned int *)p0 = (char *)(char *)p1;
     }
 }
 
@@ -2083,6 +2468,16 @@ void *sub_276D48(unsigned int *p0)
                 | (*p0
                 - *(const unsigned int *)((((*p0 & 0xFFFF) * 0x180)
                 + g_1064FC80->f_0) + 0x64))) >> 0x1F))));
+    } else {
+        return 0;
+    }
+}
+
+unsigned int sub_276DE8(unsigned int *p0)
+{
+    if (*(const unsigned int *)p0 != -1) {
+        return ((*(const unsigned int *)p0 * 0x90)
+                + *(const unsigned int *)g_10723AC0);
     } else {
         return 0;
     }
@@ -2169,11 +2564,6 @@ int sub_2781E0(unsigned int p0)
     }
 }
 
-struct sub_281340_p1 {
-    unsigned int f_0;
-    char pad_4[4];
-};
-
 int sub_278878(void *p0)
 {
     int r0 = sub_253078(*(const unsigned short *)((char *)p0 + 0x2));
@@ -2239,9 +2629,6 @@ struct sub_2793C8_s0 {
     unsigned int f_40;
 };
 
-extern void sub_24FE88(unsigned int, float);
-extern void sub_2507D8(unsigned int, float);
-
 void sub_2793C8(unsigned int p0, float f0)
 {
     struct sub_2793C8_s0 *r0 = sub_276D48(&p0);
@@ -2256,6 +2643,15 @@ void sub_2793C8(unsigned int p0, float f0)
             }
         }
     }
+}
+
+void sub_2794A0(unsigned int p0)
+{
+    unsigned int r0 = sub_276DE8(&p0);
+    char *q0 = r0 + 0x30;
+    char *r1 = sub_250BF8(0, 0x48F, q0, g_10675540, 1.0f);
+    char *v0 = *(char *const *)(r1 + 0x40);
+    *(unsigned int *)(v0 + 0x20) = r0;
 }
 
 void sub_279500(unsigned int p0)
@@ -2287,9 +2683,115 @@ struct sub_279578_s2 {
 struct sub_279578_s3 {
     struct sub_279578_s2 *f_0;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_251C58(char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_279578(unsigned int p0)
 {
@@ -2316,7 +2818,6 @@ struct sub_279618_s1 {
     char pad_0[0x20];
     unsigned int f_20;
 };
-
 
 int sub_279618(unsigned int p0)
 {
@@ -2376,18 +2877,17 @@ void sub_27B050(unsigned int p0)
     sub_24F098(r0->value, 3, 0, 0);
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
 struct sub_27C358_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27C358_table {
     struct sub_27C358_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27C358_s0 {
     char pad_0[0xC];
     unsigned char f_c;
@@ -2398,8 +2898,6 @@ struct sub_27C358_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern void sub_2DD588(unsigned int, int);
 
 static inline char *sub_27C358_find(unsigned int h)
 {
@@ -2424,31 +2922,135 @@ void sub_27C358(unsigned int p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27C3F0_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27C3F0_table {
     struct sub_27C3F0_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27C3F0_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27C3F0_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27C3F0_find(unsigned int h)
 {
@@ -2488,27 +3090,131 @@ void sub_27C3F0(struct sub_27C3F0_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27C6B8_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27C6B8_table {
     struct sub_27C6B8_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27C6B8_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27C6B8_find(unsigned int h)
 {
@@ -2544,24 +3250,25 @@ void sub_27C6B8(struct sub_27C6B8_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27C7C0_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27C7C0_table {
     struct sub_27C7C0_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27C7C0_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27C7C0_s0 {
     unsigned char f_0;
 };
@@ -2576,9 +3283,112 @@ struct sub_27C7C0_s3 {
 struct sub_27C7C0_s4 {
     struct sub_27C7C0_s2 *f_0;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27C7C0_find(unsigned int h)
 {
@@ -2625,18 +3435,21 @@ void sub_27C7C0(struct sub_27C7C0_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27C928_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27C928_table {
     struct sub_27C928_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27C928_p0 {
     char pad_0[2];
     unsigned short f_2;
@@ -2646,14 +3459,115 @@ struct sub_27C928_l0 {
     unsigned int f_0;
     char pad_4[12];
 };
-
 struct sub_27C928_s1 {
     char pad_0[0x68];
     unsigned int f_68;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27C928_find(unsigned int h)
 {
@@ -2688,31 +3602,135 @@ void sub_27C928(struct sub_27C928_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27CA28_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27CA28_table {
     struct sub_27CA28_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27CA28_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27CA28_s1 {
     char pad_0[0x68];
     unsigned int f_68;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27CA28_find(unsigned int h)
 {
@@ -2747,24 +3765,28 @@ void sub_27CA28(struct sub_27CA28_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27CB20_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27CB20_table {
     struct sub_27CB20_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27CB20_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27CB20_s1 {
     char pad_0[0x50];
     unsigned short f_50;
@@ -2784,18 +3806,109 @@ struct sub_27CB20_s2 {
     unsigned int f_48;
     unsigned int f_4c;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
-extern void sub_49DE38(unsigned int,
-                       unsigned int,
-                       unsigned int,
-                       unsigned int,
-                       char *,
-                       char *,
-                       float,
-                       unsigned int);
-extern void sub_4A7170(unsigned int, unsigned int, unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27CB20_find(unsigned int h)
 {
@@ -2841,24 +3954,29 @@ void sub_27CB20(struct sub_27CB20_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27CC90_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27CC90_table {
     struct sub_27CC90_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27CC90_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27CC90_s1 {
     char pad_0[0x50];
     unsigned short f_50;
@@ -2875,10 +3993,108 @@ struct sub_27CC90_s3 {
     char pad_0[0x79];
     unsigned char f_79;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
-extern void sub_49E428(char *, char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27CC90_find(unsigned int h)
 {
@@ -2922,27 +4138,131 @@ void sub_27CC90(struct sub_27CC90_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27CE18_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27CE18_table {
     struct sub_27CE18_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27CE18_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27CE18_find(unsigned int h)
 {
@@ -2978,27 +4298,131 @@ void sub_27CE18(struct sub_27CE18_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27CF20_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27CF20_table {
     struct sub_27CF20_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27CF20_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27CF20_find(unsigned int h)
 {
@@ -3034,24 +4458,32 @@ void sub_27CF20(struct sub_27CF20_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27D028_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27D028_table {
     struct sub_27D028_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27D028_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27D028_s1 {
     char pad_0[0x40];
     struct sub_27D028_s2 *f_40;
@@ -3060,9 +4492,105 @@ struct sub_27D028_s2 {
     char pad_0[0x1C];
     unsigned char f_1c;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27D028_find(unsigned int h)
 {
@@ -3098,18 +4626,17 @@ void sub_27D028(struct sub_27D028_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
 struct sub_27D278_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27D278_table {
     struct sub_27D278_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27D278_s0 {
     char pad_0[0x20];
     unsigned int f_20;
@@ -3122,7 +4649,6 @@ struct sub_27D278_s2 {
     char pad_0[0x1D];
     unsigned char f_1d;
 };
-
 
 static inline char *sub_27D278_find(unsigned int h)
 {
@@ -3149,24 +4675,33 @@ int sub_27D278(unsigned int p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27D490_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27D490_table {
     struct sub_27D490_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27D490_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27D490_s1 {
     char pad_0[0x40];
     struct sub_27D490_s2 *f_40;
@@ -3175,9 +4710,104 @@ struct sub_27D490_s2 {
     char pad_0[0x1C];
     unsigned char f_1c;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27D490_find(unsigned int h)
 {
@@ -3213,24 +4843,34 @@ void sub_27D490(struct sub_27D490_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27DFC8_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27DFC8_table {
     struct sub_27DFC8_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27DFC8_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27DFC8_s0 {
     unsigned char f_0;
     char pad_1[0x3];
@@ -3248,9 +4888,103 @@ struct sub_27DFC8_s3 {
 struct sub_27DFC8_s4 {
     struct sub_27DFC8_s2 *f_0;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27DFC8_find(unsigned int h)
 {
@@ -3462,16 +5196,6 @@ struct sub_280150_s1 {
     unsigned int f_4c;
 };
 
-extern void sub_49DE38(unsigned int,
-                       unsigned int,
-                       unsigned int,
-                       unsigned int,
-                       char *,
-                       char *,
-                       float,
-                       unsigned int);
-extern void sub_4A7170(unsigned int, unsigned int, unsigned int);
-
 void sub_280150(unsigned int p0)
 {
     struct sub_280150_s0 *r0 = sub_276D48(&p0);
@@ -3506,8 +5230,6 @@ struct sub_2801F0_s2 {
     char pad_0[0x79];
     unsigned char f_79;
 };
-
-extern void sub_49E428(char *, char *);
 
 void sub_2801F0(unsigned int p0)
 {
@@ -3585,6 +5307,7 @@ struct sub_2807E0_vec4 {
     float z;
     float w;
 } __attribute__((aligned(16)));
+extern void sub_24F088(char *, char *, struct sub_2807E0_vec4, int);
 
 static inline struct sub_2807E0_vec4 sub_2807E0_vec4(float x,
                                                      float y,
@@ -3598,10 +5321,6 @@ static inline struct sub_2807E0_vec4 sub_2807E0_vec4(float x,
     v.w = w;
     return v;
 }
-
-extern void sub_24F088(char *, char *, struct sub_2807E0_vec4, int);
-extern void sub_250D58(char *, float, int, int, int, float);
-extern void sub_251C18(char *);
 
 void sub_2807E0(unsigned int p0, float f0)
 {
@@ -3622,6 +5341,19 @@ void sub_2808B8(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2808F8_s0 {
     char pad_0[0x40];
     struct sub_2808F8_s4 *f_40;
@@ -3636,7 +5368,101 @@ struct sub_2808F8_s3 {
 struct sub_2808F8_s4 {
     struct sub_2808F8_s3 *f_0;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2808F8(unsigned int p0)
@@ -3658,6 +5484,20 @@ void sub_2808F8(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_280998_s0 {
     char pad_0[0x40];
     struct sub_280998_s4 *f_40;
@@ -3675,7 +5515,100 @@ struct sub_280998_s3 {
 struct sub_280998_s4 {
     struct sub_280998_s3 *f_0;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_280998(unsigned int p0)
@@ -3719,15 +5652,120 @@ void sub_280AA0(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_280AE0_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252CE8(unsigned short, unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_280AE0(struct sub_280AE0_p0 p0, unsigned int p1)
 {
@@ -3743,15 +5781,120 @@ void sub_280AE0(struct sub_280AE0_p0 p0, unsigned int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_280B58_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252618(unsigned short, unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_280B58(struct sub_280B58_p0 p0, unsigned int p1)
 {
@@ -3779,6 +5922,23 @@ int sub_280E30(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_280E88_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -3786,7 +5946,97 @@ struct sub_280E88_s0 {
 struct sub_280E88_s1 {
     unsigned char f_0;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_280E88(unsigned int p0)
@@ -3819,6 +6069,114 @@ int sub_280F18(unsigned int p0)
 }
 
 extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_280F60(unsigned int p0, unsigned long long p1)
 {
@@ -3846,6 +6204,29 @@ void sub_2812F8(unsigned int p0, float f0)
     }
 }
 
+struct sub_281340_p1 {
+    unsigned int f_0;
+    char pad_4[4];
+};
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_281340_s0 {
     char pad_0[0x40];
     struct sub_281340_s3 *f_40;
@@ -3864,6 +6245,95 @@ struct sub_281340_s4 {
     char pad_0[0x68];
     unsigned int f_68;
 };
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_281340(unsigned int p0, struct sub_281340_p1 p1, unsigned int p2)
@@ -3922,7 +6392,6 @@ struct sub_281508_s1 {
     unsigned int f_34;
 };
 
-
 void sub_281508(unsigned int p0, int p1)
 {
     struct sub_281508_s0 *r0 = sub_276D48(&p0);
@@ -3958,7 +6427,6 @@ struct sub_281620_s1 {
     unsigned int f_78;
 };
 
-
 void sub_281620(unsigned int p0, int p1)
 {
     struct sub_281620_s0 *r0 = sub_276D48(&p0);
@@ -3979,7 +6447,6 @@ struct sub_2816A0_s1 {
     unsigned int f_78;
 };
 
-
 void sub_2816A0(unsigned int p0, int p1)
 {
     struct sub_2816A0_s0 *r0 = sub_276D48(&p0);
@@ -3993,6 +6460,26 @@ void sub_2816A0(unsigned int p0, int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_281968_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4001,9 +6488,95 @@ struct sub_281968_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24F328(char *, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_281968(unsigned int p0, unsigned int p1)
 {
@@ -4057,6 +6630,27 @@ void sub_281A58(void *p0, unsigned int p1, unsigned int p2, unsigned short p3)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_281DD0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4069,7 +6663,93 @@ struct sub_281DD0_s3 {
     char pad_0[0xB0];
     unsigned char f_b0;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_281DD0(unsigned int p0)
@@ -4100,6 +6780,28 @@ int sub_281DD0(unsigned int p0)
     return rv0;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_281EB0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4108,9 +6810,93 @@ struct sub_281EB0_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned long long sub_459228(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_281EB0(unsigned int p0)
 {
@@ -4136,6 +6922,29 @@ unsigned long long sub_281EB0(unsigned int p0)
     return r5;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_281F78_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4144,9 +6953,92 @@ struct sub_281F78_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned long long sub_4583B8(unsigned int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_281F78(unsigned int p0)
 {
@@ -4171,6 +7063,30 @@ unsigned long long sub_281F78(unsigned int p0)
     return r5;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_282048_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4179,9 +7095,91 @@ struct sub_282048_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned long long sub_4583B8(unsigned int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_282048(unsigned int p0)
 {
@@ -4206,6 +7204,60 @@ unsigned long long sub_282048(unsigned int p0)
     return r5;
 }
 
+struct sub_282118_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_282118_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+void sub_282118(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "pirate_barge_spawn_skinny_melee");
+    }
+    struct sub_282118_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x16D) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "pirate_barge_spawn_skinny_melee",
+                   "PirateBarge_CLASS");
+    }
+    struct sub_282118_s1 *r4 = sub_276D48(&p0);
+    sub_4583B8(r4->f_40, 0x1AD);
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_282AF8_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4214,9 +7266,90 @@ struct sub_282AF8_s1 {
     char pad_0[0x48];
     unsigned long long f_48;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_39DEA8(void);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_282AF8(unsigned int p0)
 {
@@ -4241,6 +7374,32 @@ unsigned long long sub_282AF8(unsigned int p0)
     return r6;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_282BD0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4256,7 +7415,88 @@ struct sub_282BD0_s4 {
     char pad_0[0x54];
     char *f_54;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_282BD0(unsigned int p0)
@@ -4282,6 +7522,77 @@ unsigned long long sub_282BD0(unsigned int p0)
     return r5;
 }
 
+struct sub_282CB8_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_282CB8_s1 {
+    char pad_0[0x40];
+    struct sub_282CB8_s3 *f_40;
+};
+struct sub_282CB8_s3 {
+    struct sub_282CB8_s4 *f_0;
+};
+struct sub_282CB8_s4 {
+    char pad_0[0x58];
+    char *f_58;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+int sub_282CB8(unsigned int p0)
+{
+    int z = 0;
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "crank_is_complete");
+    }
+    struct sub_282CB8_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x1D0) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "crank_is_complete",
+                   "BoltCrankBase_CLASS");
+    }
+    struct sub_282CB8_s1 *r4 = sub_276D48(&p0);
+    struct sub_282CB8_s3 *v0 = r4->f_40;
+    struct sub_282CB8_s4 *v1 = v0->f_0;
+    char *v2 = v1->f_58;
+    float r5 = ((float (*)(char *))v2)(v0);
+    if (r5 >= 1.0f) {
+        z = 1;
+    }
+    return z;
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_282DD8_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4297,7 +7608,87 @@ struct sub_282DD8_s4 {
     char pad_0[0x4C];
     char *f_4c;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 unsigned char sub_282DD8(unsigned int p0)
@@ -4323,6 +7714,69 @@ unsigned char sub_282DD8(unsigned int p0)
     return r5;
 }
 
+struct sub_282EC0_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_282EC0_s1 {
+    char pad_0[0x40];
+    struct sub_282EC0_s3 *f_40;
+};
+struct sub_282EC0_s3 {
+    char pad_0[0xB0];
+    unsigned char f_b0;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+void sub_282EC0(unsigned int p0)
+{
+    char *r0 = sub_276D48_get(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "elevator_warp_to_node");
+    }
+    struct sub_282EC0_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x5C2) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "elevator_warp_to_node",
+                   "ElevatorCranked_CLASS");
+    }
+    struct sub_282EC0_s1 *r4 = sub_276D48(&p0);
+    struct sub_282EC0_s3 *v0 = r4->f_40;
+    v0->f_b0 = 0;
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_282F88_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4331,9 +7785,87 @@ struct sub_282F88_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned long long sub_3C32C0(unsigned int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_282F88(unsigned int p0, int p1)
 {
@@ -4357,6 +7889,74 @@ unsigned long long sub_282F88(unsigned int p0, int p1)
     return r5;
 }
 
+struct sub_283060_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_283060_s1 {
+    char pad_0[0x40];
+    struct sub_283060_s3 *f_40;
+};
+struct sub_283060_s3 {
+    char pad_0[0x20];
+    unsigned int f_20;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+int sub_283060(unsigned int p0)
+{
+    char *r0 = sub_276D48_get(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "bridge_is_extended");
+    }
+    struct sub_283060_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x3C1) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "bridge_is_extended",
+                   "BridgeBase_CLASS");
+    }
+    struct sub_283060_s1 *r4 = sub_276D48(&p0);
+    struct sub_283060_s3 *v0 = r4->f_40;
+    if (v0->f_20 == 0) {
+        return 1;
+    } else {
+        return 0;
+    }
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_283140_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4372,7 +7972,85 @@ struct sub_283140_s4 {
     char pad_0[0x4C];
     char *f_4c;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_283140(unsigned int p0, unsigned char p1)
@@ -4399,6 +8077,75 @@ unsigned long long sub_283140(unsigned int p0, unsigned char p1)
     return r5;
 }
 
+struct sub_283238_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_283238_s1 {
+    char pad_0[0x40];
+    struct sub_283238_s3 *f_40;
+};
+struct sub_283238_s3 {
+    struct sub_283238_s4 *f_0;
+};
+struct sub_283238_s4 {
+    char pad_0[0x48];
+    char *f_48;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+void sub_283238(unsigned int p0, unsigned char p1)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "bridge_extend");
+    }
+    struct sub_283238_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x3C1) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "bridge_extend",
+                   "BridgeBase_CLASS");
+    }
+    struct sub_283238_s1 *r4 = sub_276D48(&p0);
+    struct sub_283238_s3 *v0 = r4->f_40;
+    struct sub_283238_s4 *v1 = v0->f_0;
+    char *v2 = v1->f_48;
+    ((void (*)(char *, int))v2)(v0, (unsigned char)p1);
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_283330_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4411,7 +8158,84 @@ struct sub_283330_s3 {
     char pad_0[0x24];
     unsigned int f_24;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_283330(unsigned int p0)
@@ -4438,6 +8262,37 @@ int sub_283330(unsigned int p0)
     return z;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2834B0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4450,7 +8305,83 @@ struct sub_2834B0_s3 {
     char pad_0[0x20];
     unsigned int f_20;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_2834B0(unsigned int p0)
@@ -4477,6 +8408,38 @@ int sub_2834B0(unsigned int p0)
     return z;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2836E0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4492,7 +8455,82 @@ struct sub_2836E0_s4 {
     char pad_0[0x50];
     char *f_50;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2836E0(unsigned int p0, unsigned char p1)
@@ -4517,6 +8555,39 @@ void sub_2836E0(unsigned int p0, unsigned char p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_283910_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4532,7 +8603,81 @@ struct sub_283910_s4 {
     char pad_0[0x4C];
     char *f_4c;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_283910(unsigned int p0, unsigned char p1)
@@ -4562,8 +8707,6 @@ struct sub_2839D8_s0 {
     char *f_40;
 };
 
-extern void sub_435C60(unsigned int);
-
 void sub_2839D8(unsigned int p0)
 {
     struct sub_2839D8_s0 *r0 = sub_276D48(&p0);
@@ -4581,8 +8724,6 @@ struct sub_283A60_s0 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern unsigned char sub_435A30(unsigned int);
 
 int sub_283A60(unsigned int p0)
 {
@@ -4604,6 +8745,69 @@ int sub_283A60(unsigned int p0)
     }
 }
 
+struct sub_2849F8_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_2849F8_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_251808(unsigned int);
+
+void sub_2849F8(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "kboss_do_hover");
+    }
+    struct sub_2849F8_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x73) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a KERCHUU BOSS.",
+                   "kboss_do_hover");
+    }
+    struct sub_2849F8_s1 *r4 = sub_276D48(&p0);
+    sub_251808(r4->f_40);
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_284AC0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4612,9 +8816,81 @@ struct sub_284AC0_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned long long sub_250928(unsigned int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_284AC0(unsigned int p0, unsigned char p1)
 {
@@ -4638,6 +8914,70 @@ unsigned long long sub_284AC0(unsigned int p0, unsigned char p1)
     return r5;
 }
 
+struct sub_284B98_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_284B98_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_2509F8(unsigned int);
+
+void sub_284B98(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "kboss_start_arena_fight");
+    }
+    struct sub_284B98_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x73) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a KERCHUU BOSS.",
+                   "kboss_start_arena_fight");
+    }
+    struct sub_284B98_s1 *r4 = sub_276D48(&p0);
+    sub_2509F8(r4->f_40);
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_284C60_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -4646,9 +8986,80 @@ struct sub_284C60_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned long long sub_250D18(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned long long sub_284C60(unsigned int p0)
 {
@@ -4670,13 +9081,214 @@ unsigned long long sub_284C60(unsigned int p0)
     return r5;
 }
 
-struct sub_285300_s0 {
+struct sub_284D28_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_284D28_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
 
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24FCF8(char *, char *, float, float);
+extern void sub_24F058(unsigned int);
+
+void sub_284D28(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "kboss_do_intro");
+    }
+    struct sub_284D28_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x73) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a KERCHUU BOSS.",
+                   "kboss_do_intro");
+    }
+    struct sub_284D28_s1 *r4 = sub_276D48(&p0);
+    sub_24F058(r4->f_40);
+}
+
+struct sub_285018_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_285018_s1 {
+    char pad_0[0x40];
+    struct sub_285018_s3 *f_40;
+};
+struct sub_285018_s3 {
+    struct sub_285018_s4 *f_0;
+};
+struct sub_285018_s4 {
+    char pad_0[0x50];
+    char *f_50;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+unsigned char sub_285018(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "boss_finished_path");
+    }
+    struct sub_285018_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x70) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a BOSS.",
+                   "boss_finished_path");
+    }
+    struct sub_285018_s1 *r4 = sub_276D48(&p0);
+    struct sub_285018_s3 *v0 = r4->f_40;
+    struct sub_285018_s4 *v1 = v0->f_0;
+    char *v2 = v1->f_50;
+    unsigned char r5 = ((unsigned char (*)(char *))v2)(v0);
+    return r5;
+}
+
+struct sub_285228_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_250998(char *, char *);
+
+void sub_285228(unsigned int p0, unsigned int p1)
+{
+    char *r0 = sub_276D48_get(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "boss_unregister_cam");
+    }
+    struct sub_285228_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0xB9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "boss_unregister_cam");
+    }
+    char *r4 = sub_276D48(&p0);
+    char *r5 = sub_276D48(&p1);
+    sub_250998(r4, r5);
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+struct sub_285300_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285300(unsigned int p0, unsigned int p1, float f0)
 {
@@ -4699,6 +9311,43 @@ void sub_285300(unsigned int p0, unsigned int p1, float f0)
     sub_24FCF8(r4, r3, f0, 2.5f);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_285400_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4714,7 +9363,77 @@ struct sub_285400_s4 {
     char pad_0[0x80];
     char *f_80;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285400(unsigned int p0)
@@ -4739,6 +9458,44 @@ void sub_285400(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2854B8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4754,7 +9511,76 @@ struct sub_2854B8_s4 {
     char pad_0[0x7C];
     char *f_7c;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2854B8(unsigned int p0, int p1, float f0)
@@ -4779,6 +9605,45 @@ void sub_2854B8(unsigned int p0, int p1, float f0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_285590_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4794,7 +9659,75 @@ struct sub_285590_s4 {
     char pad_0[0x88];
     char *f_88;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285590(unsigned int p0,
@@ -4831,6 +9764,46 @@ void sub_285590(unsigned int p0,
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2856A8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4839,9 +9812,75 @@ struct sub_2856A8_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_374C28(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2856A8(unsigned int p0)
 {
@@ -4862,6 +9901,47 @@ void sub_2856A8(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_285740_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4870,9 +9950,74 @@ struct sub_285740_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_387498(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285740(unsigned int p0)
 {
@@ -4893,6 +10038,48 @@ void sub_285740(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2857D8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4901,9 +10088,73 @@ struct sub_2857D8_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3855C0(unsigned int, float, float, float, float);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2857D8(unsigned int p0, float f0, float f1, float f2, float f3)
 {
@@ -4924,6 +10175,49 @@ void sub_2857D8(unsigned int p0, float f0, float f1, float f2, float f3)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2859B8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4939,9 +10233,72 @@ struct sub_2859B8_s4 {
     char pad_0[0x7C];
     char *f_7c;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3694C0(char *, float, float);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2859B8(unsigned int p0, float f0, float f1)
 {
@@ -4966,6 +10323,50 @@ void sub_2859B8(unsigned int p0, float f0, float f1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_285AA0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -4981,9 +10382,71 @@ struct sub_285AA0_s4 {
     char pad_0[0x7C];
     char *f_7c;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3698E0(char *, float, float, float, float);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285AA0(unsigned int p0, float f0, float f1, float f2, float f3)
 {
@@ -5008,6 +10471,51 @@ void sub_285AA0(unsigned int p0, float f0, float f1, float f2, float f3)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_285DA0_l0 {
     char pad_0[16];
     unsigned int f_10;
@@ -5017,7 +10525,6 @@ struct sub_285DA0_l0 {
     unsigned short f_1e;
     unsigned int f_20;
 };
-
 struct sub_285DA0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5026,9 +10533,70 @@ struct sub_285DA0_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3662F0(unsigned int, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285DA0(unsigned int p0, float f0)
 {
@@ -5055,6 +10623,52 @@ void sub_285DA0(unsigned int p0, float f0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_285E68_l0 {
     float f_0;
     float f_4;
@@ -5067,7 +10681,6 @@ struct sub_285E68_l0 {
     unsigned short f_1e;
     unsigned int f_20;
 };
-
 struct sub_285E68_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5076,10 +10689,69 @@ struct sub_285E68_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern float g_100632F8;
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3662F0(unsigned int, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285E68(unsigned int p0,
                 float f0,
@@ -5115,6 +10787,53 @@ void sub_285E68(unsigned int p0,
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_285F80_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5123,9 +10842,68 @@ struct sub_285F80_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3662F0(unsigned int, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_285F80(unsigned int p0, float f0)
 {
@@ -5152,6 +10930,54 @@ void sub_285F80(unsigned int p0, float f0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_286048_l0 {
     float f_0;
     float f_4;
@@ -5164,7 +10990,6 @@ struct sub_286048_l0 {
     unsigned short f_1e;
     unsigned int f_20;
 };
-
 struct sub_286048_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5173,10 +10998,67 @@ struct sub_286048_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern float g_100632F8;
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3662F0(unsigned int, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_286048(unsigned int p0,
                 float f0,
@@ -5212,6 +11094,55 @@ void sub_286048(unsigned int p0,
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_286160_l0 {
     float f_0;
     float f_4;
@@ -5224,7 +11155,6 @@ struct sub_286160_l0 {
     unsigned short f_1e;
     unsigned int f_20;
 };
-
 struct sub_286160_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5233,10 +11163,66 @@ struct sub_286160_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern float g_100632F8;
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3662F0(unsigned int, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_286160(unsigned int p0,
                 float f0,
@@ -5271,6 +11257,56 @@ void sub_286160(unsigned int p0,
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_286270_l0 {
     float f_0;
     float f_4;
@@ -5283,7 +11319,6 @@ struct sub_286270_l0 {
     unsigned short f_1e;
     unsigned int f_20;
 };
-
 struct sub_286270_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5292,10 +11327,65 @@ struct sub_286270_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern float g_100632F8;
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3662F0(unsigned int, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_286270(unsigned int p0,
                 float f0,
@@ -5330,6 +11420,57 @@ void sub_286270(unsigned int p0,
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_286380_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5338,11 +11479,64 @@ struct sub_286380_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F318(char *);
-extern int sub_251CB8(char *);
-extern unsigned char sub_4057A4(int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_286380(unsigned int p0)
 {
@@ -5370,6 +11564,58 @@ int sub_286380(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_286448_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5378,11 +11624,63 @@ struct sub_286448_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F318(char *);
-extern int sub_251CB8(char *);
-extern unsigned char sub_4057A4(int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_286448(unsigned int p0)
 {
@@ -5410,6 +11708,59 @@ int sub_286448(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_286510_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5418,11 +11769,62 @@ struct sub_286510_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F318(char *);
-extern int sub_251CB8(char *);
-extern unsigned char sub_4057A4(int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_286510(unsigned int p0)
 {
@@ -5459,10 +11861,6 @@ struct sub_2865D8_s1 {
     unsigned int f_4;
 };
 
-extern char *sub_24F318(char *);
-extern int sub_251708(char *, unsigned int);
-extern int sub_251CB8(char *);
-
 int sub_2865D8(unsigned int p0, unsigned int p1)
 {
     struct sub_2865D8_s0 *r0 = sub_276D48(&p0);
@@ -5489,6 +11887,60 @@ int sub_2865D8(unsigned int p0, unsigned int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2866D0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5497,11 +11949,61 @@ struct sub_2866D0_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F318(char *);
-extern int sub_251CB8(char *);
-extern unsigned char sub_4057A4(int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_2866D0(unsigned int p0)
 {
@@ -5534,6 +12036,291 @@ int sub_2866D0(unsigned int p0)
     }
 }
 
+struct sub_287550_s0 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_287550_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_252BF8(unsigned int, char *);
+
+void sub_287550(unsigned int p0, char *p1)
+{
+    struct sub_287550_s0 *r0 = sub_276D48(&p0);
+    if (sub_276D48_valid(&p0)) {
+        _Bool t0 = 0;
+        if (r0->f_40 != 0) {
+            t0 = sub_24F208(r0->f_40, 0x465) != 0;
+        }
+        if (!t0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a %s.",
+                       "cbot_set_patrol_mode",
+                       "EnemyConsumerBot_CLASS");
+        }
+        if (p1 > 2) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Number is out of valid range (%d-%d).",
+                       "cbot_set_patrol_mode",
+                       0,
+                       2);
+        }
+        struct sub_287550_s1 *r3 = sub_276D48(&p0);
+        sub_252BF8(r3->f_40, p1);
+    }
+}
+
+struct sub_287628_s0 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_287628_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_2503F8(unsigned int, char *);
+
+void sub_287628(unsigned int p0, char *p1)
+{
+    struct sub_287628_s0 *r0 = sub_276D48(&p0);
+    if (sub_276D48_valid(&p0)) {
+        _Bool t0 = 0;
+        if (r0->f_40 != 0) {
+            t0 = sub_24F208(r0->f_40, 0x465) != 0;
+        }
+        if (!t0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a %s.",
+                       "cbot_set_mode",
+                       "EnemyConsumerBot_CLASS");
+        }
+        if (p1 > 3) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Number is out of valid range (%d-%d).",
+                       "cbot_set_mode",
+                       0,
+                       3);
+        }
+        struct sub_287628_s1 *r3 = sub_276D48(&p0);
+        sub_2503F8(r3->f_40, p1);
+    }
+}
+
+struct sub_287700_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_287700_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern unsigned char sub_3BAD48(unsigned int);
+
+unsigned char sub_287700(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "is_hero_ship_introing");
+    }
+    struct sub_287700_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x3E9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "is_hero_ship_introing",
+                   "PromptSpaceShip_CLASS");
+    }
+    struct sub_287700_s1 *r4 = sub_276D48(&p0);
+    unsigned char r5 = sub_3BAD48(r4->f_40);
+    return r5;
+}
+
+struct sub_2877D0_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_2877D0_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_3BC2B8(unsigned int, char *, char *, int);
+
+void sub_2877D0(unsigned int p0, char *p1, char *p2)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_ship_set_fmv");
+    }
+    struct sub_2877D0_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x3E9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "hero_ship_set_fmv",
+                   "PromptSpaceShip_CLASS");
+    }
+    struct sub_2877D0_s1 *r4 = sub_276D48(&p0);
+    sub_3BC2B8(r4->f_40, p1, p2, 0);
+}
+
+struct sub_2878C0_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_2878C0_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_3BB9C0(unsigned int, char *, char *, int, int);
+
+void sub_2878C0(unsigned int p0, char *p1, char *p2)
+{
+    char *r0 = sub_276D48_get(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_ship_set_cinematic");
+    }
+    struct sub_2878C0_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x3E9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "hero_ship_set_cinematic",
+                   "PromptSpaceShip_CLASS");
+    }
+    struct sub_2878C0_s1 *r4 = sub_276D48(&p0);
+    sub_3BB9C0(r4->f_40, p1, p2, 0, 0);
+}
+
+struct sub_2879B0_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_2879B0_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_3BBBC0(unsigned int, int, int);
+
+void sub_2879B0(unsigned int p0, unsigned char p1, unsigned char p2)
+{
+    char *r0 = sub_276D48_get(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_ship_flyout");
+    }
+    struct sub_2879B0_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x3E9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "hero_ship_flyout",
+                   "PromptSpaceShip_CLASS");
+    }
+    struct sub_2879B0_s1 *r4 = sub_276D48(&p0);
+    sub_3BBBC0(r4->f_40, (unsigned char)p1, (unsigned char)p2);
+}
+
+struct sub_287A98_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_287A98_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_3BBCC0(unsigned int, int, int);
+
+void sub_287A98(unsigned int p0, unsigned char p1, unsigned char p2)
+{
+    char *r0 = sub_276D48_get(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_ship_flyin");
+    }
+    struct sub_287A98_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x3E9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "hero_ship_flyin",
+                   "PromptSpaceShip_CLASS");
+    }
+    struct sub_287A98_s1 *r4 = sub_276D48(&p0);
+    sub_3BBCC0(r4->f_40, (unsigned char)p1, (unsigned char)p2);
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_288170_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5542,11 +12329,60 @@ struct sub_288170_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F318(char *);
-extern unsigned char sub_24FD18(char *);
-extern int sub_251CB8(char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_288170(unsigned int p0)
 {
@@ -5591,6 +12427,62 @@ int sub_288170(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2883F0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5599,11 +12491,59 @@ struct sub_2883F0_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F318(char *);
-extern unsigned char sub_250CE8(char *);
-extern int sub_251CB8(char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_2883F0(unsigned int p0)
 {
@@ -5648,6 +12588,108 @@ int sub_2883F0(unsigned int p0)
     }
 }
 
+struct sub_288538_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_288538_s1 {
+    char pad_0[0x40];
+    struct sub_288538_s3 *f_40;
+};
+struct sub_288538_s3 {
+    char pad_0[0x216C];
+    float f_216c;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+void sub_288538(unsigned int p0, float f0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_lockout_control");
+    }
+    struct sub_288538_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 != 0) {
+        unsigned char r2 = sub_24F208(r1->f_40, 0xB9);
+        if (r2 == 0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a HERO.",
+                       "hero_lockout_control");
+        }
+    } else {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "hero_lockout_control");
+    }
+    struct sub_288538_s1 *r3 = sub_276D48(&p0);
+    if (r3->f_40 != 0) {
+        unsigned char r4 = sub_24F208(r3->f_40, 0x211);
+        if (r4 != 0) {
+            struct sub_288538_s3 *v0 = r3->f_40;
+            v0->f_216c = f0;
+        }
+    }
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_288888_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5656,9 +12698,58 @@ struct sub_288888_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252ED8(char *, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_288888(unsigned int p0, int p1)
 {
@@ -5688,6 +12779,64 @@ void sub_288888(unsigned int p0, int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_288988_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5696,9 +12845,57 @@ struct sub_288988_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252B08(char *, int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_288988(unsigned int p0, int p1, int p2)
 {
@@ -5728,6 +12925,94 @@ void sub_288988(unsigned int p0, int p1, int p2)
     }
 }
 
+struct sub_288A98_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_288A98_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_2509B8(unsigned int, char *, char *);
+
+void sub_288A98(unsigned int p0, char *p1, char *p2)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_set_num_objects");
+    }
+    struct sub_288A98_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0xB9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "hero_set_num_objects");
+    }
+    struct sub_288A98_s1 *r4 = sub_276D48(&p0);
+    sub_2509B8(r4->f_40, p1, p2);
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_288B80_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5736,9 +13021,56 @@ struct sub_288B80_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern int sub_24FC88(unsigned int, char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 int sub_288B80(unsigned int p0, char *p1)
 {
@@ -5759,6 +13091,66 @@ int sub_288B80(unsigned int p0, char *p1)
     return r5;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_288C58_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5767,9 +13159,55 @@ struct sub_288C58_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252F78(unsigned int, char *, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_288C58(unsigned int p0, char *p1, int p2)
 {
@@ -5788,6 +13226,98 @@ void sub_288C58(unsigned int p0, char *p1, int p2)
     sub_252F78(r4->f_40, p1, (int)p2);
 }
 
+struct sub_288D40_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_288D40_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern unsigned char sub_24F7B8(unsigned int, char *);
+
+unsigned char sub_288D40(unsigned int p0, char *p1)
+{
+    char *r0 = sub_276D48_get(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_has_object");
+    }
+    struct sub_288D40_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0xB9) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "hero_has_object");
+    }
+    struct sub_288D40_s1 *r4 = sub_276D48(&p0);
+    unsigned char r5 = sub_24F7B8(r4->f_40, p1);
+    return r5;
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_288E18_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5795,9 +13325,55 @@ struct sub_288E18_s0 {
 struct sub_288E18_s2 {
     unsigned int f_0;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_288E18_s2 g_103698E0[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_288E18(unsigned int p0, int p1)
 {
@@ -5815,6 +13391,163 @@ void sub_288E18(unsigned int p0, int p1)
     g_103698E0->f_0 = (p1 & 0xFF);
 }
 
+struct sub_288ED8_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_288ED8_s1 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_288ED8_s2 {
+    char pad_0[0x40];
+    struct sub_288ED8_s4 *f_40;
+};
+struct sub_288ED8_s4 {
+    char pad_0[0x1F60];
+    unsigned int f_1f60;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+void sub_288ED8(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_lock_equip");
+    }
+    struct sub_288ED8_s0 *r1 = sub_276D48_get(&p0);
+    _Bool t0 = r1->f_40 == 0 || sub_24F208(r1->f_40, 0xB9) == 0;
+    if (t0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "hero_lock_equip");
+    }
+    struct sub_288ED8_s1 *r3 = sub_276D48_get(&p0);
+    char *v0 = r3->f_40;
+    unsigned char r4 = sub_24F208(v0, 0x211);
+    if (r4 != 0) {
+        struct sub_288ED8_s2 *r5 = sub_276D48_get(&p0);
+        struct sub_288ED8_s4 *v1 = r5->f_40;
+        v1->f_1f60 = -1;
+    }
+}
+
+struct sub_288FD0_s0 {
+    struct sub_288FD0_s5 *f_0;
+    char pad_4[0x15C];
+    unsigned int f_160;
+};
+struct sub_288FD0_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_288FD0_s2 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_288FD0_s3 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_288FD0_s5 {
+    char pad_0[0x1C];
+    char *f_1c;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+void sub_288FD0(unsigned int p0, unsigned int p1)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_lock_equip");
+    }
+    struct sub_288FD0_s1 *r1 = sub_276D48_get(&p0);
+    _Bool t0 = r1->f_40 == 0 || sub_24F208(r1->f_40, 0xB9) == 0;
+    if (t0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "hero_lock_equip");
+    }
+    struct sub_288FD0_s2 *r3 = sub_276D48_get(&p0);
+    char *v0 = r3->f_40;
+    unsigned char r4 = sub_24F208(v0, 0x211);
+    if (r4 != 0) {
+        struct sub_288FD0_s3 *r5 = sub_276D48_get(&p0);
+        char *v1 = r5->f_40;
+        struct sub_288FD0_s0 *q0 = (struct sub_288FD0_s0 *)(v1 + 0x1E00);
+        struct sub_288FD0_s5 *v2 = q0->f_0;
+        char *v3 = v2->f_1c;
+        ((void (*)(char *, int, int))v3)(q0, (int)p1, 0);
+        q0->f_160 = p1;
+    }
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_289270_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5828,7 +13561,52 @@ struct sub_289270_s2 {
     float f_4;
     float f_8;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_289270(unsigned int p0)
@@ -5854,6 +13632,107 @@ void sub_289270(unsigned int p0)
     }
 }
 
+struct sub_289358_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_289358_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_289358_s2 {
+    char pad_0[0x4];
+    float f_4;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+float sub_289358(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "hero_get_health");
+    }
+    struct sub_289358_s0 *r1 = sub_276D48_get(&p0);
+    _Bool t0 = r1->f_40 == 0 || sub_24F208(r1->f_40, 0xB9) == 0;
+    if (t0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "hero_get_health");
+    }
+    struct sub_289358_s1 *r3 = sub_276D48(&p0);
+    struct sub_289358_s2 *r4 = sub_251F98(r3->f_40, 0x6C);
+    if (r4 != 0) {
+        return r4->f_4;
+    } else {
+        return 0.0f;
+    }
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28B858_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5869,7 +13748,51 @@ struct sub_28B858_s4 {
     char pad_0[0x48];
     char *f_48;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 unsigned char sub_28B858(unsigned int p0)
@@ -5895,6 +13818,70 @@ unsigned char sub_28B858(unsigned int p0)
     return r5;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28B940_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5903,9 +13890,51 @@ struct sub_28B940_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3A2768(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28B940(unsigned int p0)
 {
@@ -5926,12 +13955,54 @@ void sub_28B940(unsigned int p0)
     sub_3A2768(r4->f_40);
 }
 
+struct sub_28BA08_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_28BA08_s1 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern char *sub_24EED8(char *);
+extern char *sub_24EF38(unsigned int);
+extern char *sub_250B58(char *);
+extern void sub_252278(char *, char *, char *);
+
+void sub_28BA08(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "default_follow_cam_pos");
+    }
+    struct sub_28BA08_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 != 0) {
+        unsigned char r2 = sub_24F208(r1->f_40, 0xB9);
+        if (r2 == 0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a HERO.",
+                       "default_follow_cam_pos");
+        }
+    } else {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "default_follow_cam_pos");
+    }
+    struct sub_28BA08_s1 *r3 = sub_276D48(&p0);
+    char *r4 = sub_24EF38(r3->f_40);
+    char *r5 = sub_24EED8(r4);
+    if (r5 != 0) {
+        char *r6 = sub_250B58(r4);
+        sub_252278(r5, r4, r6);
+    }
+}
+
 struct sub_28C3E8_s0 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern void sub_460750(unsigned int, float);
 
 void sub_28C3E8(unsigned int p0, float f0)
 {
@@ -5951,8 +14022,6 @@ struct sub_28C488_s0 {
     char *f_40;
 };
 
-extern void sub_461110(unsigned int);
-
 void sub_28C488(unsigned int p0)
 {
     struct sub_28C488_s0 *r0 = sub_276D48(&p0);
@@ -5966,6 +14035,71 @@ void sub_28C488(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28C610_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -5978,7 +14112,49 @@ struct sub_28C610_s3 {
     char pad_0[0x1C];
     unsigned char f_1c;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_28C610(unsigned int p0)
@@ -6011,6 +14187,72 @@ int sub_28C610(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28C6F0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6023,7 +14265,48 @@ struct sub_28C6F0_s3 {
     char pad_0[0x30];
     float f_30;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28C6F0(unsigned int p0, float f0)
@@ -6046,6 +14329,73 @@ void sub_28C6F0(unsigned int p0, float f0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28C8F0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6054,9 +14404,48 @@ struct sub_28C8F0_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3BEA00(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28C8F0(unsigned int p0)
 {
@@ -6077,6 +14466,74 @@ void sub_28C8F0(unsigned int p0)
     sub_3BEA00(r4->f_40);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28C9B8_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6089,7 +14546,46 @@ struct sub_28C9B8_s3 {
     char pad_0[0x24A];
     unsigned char f_24a;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_28C9B8(unsigned int p0)
@@ -6116,6 +14612,75 @@ int sub_28C9B8(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28CA98_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6128,7 +14693,45 @@ struct sub_28CA98_s3 {
     char pad_0[0x642];
     unsigned char f_642;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_28CA98(unsigned int p0)
@@ -6155,6 +14758,76 @@ int sub_28CA98(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28CB78_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6163,9 +14836,45 @@ struct sub_28CB78_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2FE218(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28CB78(unsigned int p0)
 {
@@ -6186,6 +14895,77 @@ void sub_28CB78(unsigned int p0)
     sub_2FE218(r4->f_40);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28CC40_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6194,9 +14974,44 @@ struct sub_28CC40_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3BE988(unsigned int, char *, float, float, char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28CC40(unsigned int p0, char *p1, float f0, float f1, char *p4)
 {
@@ -6217,6 +15032,78 @@ void sub_28CC40(unsigned int p0, char *p1, float f0, float f1, char *p4)
     sub_3BE988(r4->f_40, p1, f0, f1, p4);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28D760_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6225,9 +15112,43 @@ struct sub_28D760_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2503E8(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28D760(unsigned int p0)
 {
@@ -6248,6 +15169,117 @@ void sub_28D760(unsigned int p0)
     sub_2503E8(r4->f_40);
 }
 
+struct sub_28DD50_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_28DD50_s1 {
+    char pad_0[0x40];
+    struct sub_28DD50_s3 *f_40;
+};
+struct sub_28DD50_s3 {
+    char pad_0[0x20];
+    unsigned int f_20;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+int sub_28DD50(unsigned int p0)
+{
+    int z = 0;
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "switch_from_pirate");
+    }
+    struct sub_28DD50_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x4CE) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "switch_from_pirate",
+                   "ClankIRIS_CLASS");
+    }
+    struct sub_28DD50_s1 *r4 = sub_276D48(&p0);
+    struct sub_28DD50_s3 *v0 = r4->f_40;
+    if (v0->f_20 == 3) {
+        z = 1;
+    }
+    return z;
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28DE58_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6260,7 +15292,41 @@ struct sub_28DE58_s3 {
     char pad_0[0x1FB5];
     unsigned char f_1fb5;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28DE58(unsigned int p0, int p1)
@@ -6287,8 +15353,6 @@ struct sub_28E4D8_s0 {
     char *f_40;
 };
 
-extern unsigned char sub_3B5BD0(unsigned int);
-
 int sub_28E4D8(unsigned int p0)
 {
     struct sub_28E4D8_s0 *r0 = sub_276D48(&p0);
@@ -6309,6 +15373,118 @@ int sub_28E4D8(unsigned int p0)
     }
 }
 
+struct sub_28E570_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_28E570_s1 {
+    char pad_0[0x40];
+    struct sub_28E570_s3 *f_40;
+};
+struct sub_28E570_s3 {
+    char pad_0[0x20];
+    unsigned int f_20;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+int sub_28E570(unsigned int p0)
+{
+    int z = 0;
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "dc_set_spark_speed");
+    }
+    struct sub_28E570_s0 *r1 = sub_276D48_get(&p0);
+    if (r1->f_40 == 0 || sub_24F208(r1->f_40, 0x471) == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a %s.",
+                   "dc_set_spark_speed",
+                   "PromptDecryptor_CLASS");
+    }
+    struct sub_28E570_s1 *r4 = sub_276D48(&p0);
+    struct sub_28E570_s3 *v0 = r4->f_40;
+    if (v0->f_20 == 6) {
+        z = 1;
+    }
+    return z;
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28E678_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6321,7 +15497,40 @@ struct sub_28E678_s3 {
     char pad_0[0x51DC];
     float f_51dc;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28E678(unsigned int p0, float f0)
@@ -6344,6 +15553,81 @@ void sub_28E678(unsigned int p0, float f0)
     v0->f_51dc = f0;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28E748_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6352,9 +15636,40 @@ struct sub_28E748_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3B4F68(unsigned int, char *, char *, char *, char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28E748(unsigned int p0, char *p1, char *p2, char *p3, char *p4)
 {
@@ -6373,6 +15688,82 @@ void sub_28E748(unsigned int p0, char *p1, char *p2, char *p3, char *p4)
     sub_3B4F68(r4->f_40, p1, p2, p3, p4);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28E850_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6385,7 +15776,38 @@ struct sub_28E850_s3 {
     char pad_0[0x51C8];
     float f_51c8;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28E850(unsigned int p0, float f0)
@@ -6408,6 +15830,83 @@ void sub_28E850(unsigned int p0, float f0)
     v0->f_51c8 = f0;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28E920_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6421,7 +15920,37 @@ struct sub_28E920_s3 {
     float f_51cc;
     float f_51d0;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28E920(unsigned int p0, float f0, float f1)
@@ -6445,6 +15974,84 @@ void sub_28E920(unsigned int p0, float f0, float f1)
     v0->f_51d0 = f1;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28EA00_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6458,7 +16065,36 @@ struct sub_28EA00_s3 {
     unsigned int f_51c0;
     unsigned int f_51c4;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28EA00(unsigned int p0, unsigned int p1, unsigned int p2)
@@ -6482,6 +16118,85 @@ void sub_28EA00(unsigned int p0, unsigned int p1, unsigned int p2)
     v0->f_51c4 = p2;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28EAE0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6495,9 +16210,36 @@ struct sub_28EAE0_s3 {
     unsigned int f_51b8;
     unsigned int f_51bc;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3B5038(char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28EAE0(unsigned int p0, unsigned int p1, unsigned int p2)
 {
@@ -6520,6 +16262,86 @@ void sub_28EAE0(unsigned int p0, unsigned int p1, unsigned int p2)
     sub_3B5038(v0);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28EBD0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6534,7 +16356,34 @@ struct sub_28EBD0_s3 {
     char pad_b0[0x8];
     float f_b8;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28EBD0(unsigned int p0, float f0, float f1)
@@ -6558,6 +16407,87 @@ void sub_28EBD0(unsigned int p0, float f0, float f1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28EC90_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6570,7 +16500,33 @@ struct sub_28EC90_s3 {
     char pad_0[0xA4];
     float f_a4;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28EC90(unsigned int p0, float f0)
@@ -6593,6 +16549,88 @@ void sub_28EC90(unsigned int p0, float f0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28ED30_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6605,7 +16643,32 @@ struct sub_28ED30_s3 {
     char pad_0[0xC3];
     unsigned char f_c3;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28ED30(unsigned int p0, unsigned char p1)
@@ -6628,13 +16691,95 @@ void sub_28ED30(unsigned int p0, unsigned char p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28EDD0_l1 {
     unsigned int f_0;
     char pad_4[96];
     unsigned int f_64;
     char pad_68[24];
 };
-
 struct sub_28EDD0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6688,7 +16833,31 @@ struct sub_28EDD0_s9 {
     char pad_0[0x6C];
     struct sub_28EDD0_s12 *f_6c;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28EDD0(unsigned int p0)
@@ -6732,6 +16901,90 @@ void sub_28EDD0(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28EF30_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6746,7 +16999,30 @@ struct sub_28EF30_s3 {
     char pad_40[0x82];
     unsigned char f_c2;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28EF30(unsigned int p0, unsigned long long p1)
@@ -6779,8 +17055,6 @@ struct sub_28F1D0_s0 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern void sub_2E6C08(unsigned int);
 
 void sub_28F1D0(unsigned int p0)
 {
@@ -6835,6 +17109,91 @@ e0:
     return 0;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28F5B0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6851,7 +17210,29 @@ struct sub_28F5B0_s4 {
     char pad_0[0x30];
     float f_30;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28F5B0(unsigned int p0, float f0)
@@ -6875,6 +17256,92 @@ void sub_28F5B0(unsigned int p0, float f0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28F658_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6891,7 +17358,28 @@ struct sub_28F658_s4 {
     char pad_0[0x4];
     float f_4;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28F658(unsigned int p0, float f0)
@@ -6915,6 +17403,144 @@ void sub_28F658(unsigned int p0, float f0)
     }
 }
 
+struct sub_28F700_s0 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_28F700_s1 {
+    char pad_0[0x40];
+    struct sub_28F700_s4 *f_40;
+};
+struct sub_28F700_s4 {
+    struct sub_28F700_s5 *f_0;
+};
+struct sub_28F700_s5 {
+    char pad_0[0x4C];
+    char *f_4c;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern unsigned int g_10723ACC;
+extern void sub_2518D8(char *, char *, char *);
+
+void sub_28F700(unsigned int p0, unsigned int p1)
+{
+    struct sub_28F700_s0 *r0 = sub_276D48(&p0);
+    if (sub_276D48_valid(&p0)) {
+        _Bool t0 = 0;
+        if (0 != r0->f_40) {
+            t0 = sub_24F208(r0->f_40, 0x461) != 0;
+        }
+        if (!t0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a %s.",
+                       "ally_warp",
+                       "AllyBase_CLASS");
+        }
+        if (p1 >= g_10723ACC) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Invalid volume handle.",
+                       "ally_warp");
+        }
+        struct sub_28F700_s1 *r3 = sub_276D48(&p0);
+        struct sub_28F700_s4 *v0 = r3->f_40;
+        char *r4 = sub_276DE8(&p1);
+        char *q0 = r4 + 0x30;
+        sub_2518D8(v0, q0, r4);
+        struct sub_28F700_s5 *v1 = v0->f_0;
+        char *v2 = v1->f_4c;
+        int r6 = ((int (*)(char *, int))v2)(v0, 1);
+        sub_2500A8(v0, (int)r6, 1);
+    }
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28F828_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6932,9 +17558,28 @@ struct sub_28F828_s4 {
     char pad_0[0x4C];
     char *f_4c;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2500A8(char *, int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28F828(unsigned int p0, unsigned char p1)
 {
@@ -6962,6 +17607,94 @@ void sub_28F828(unsigned int p0, unsigned char p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28FB00_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -6979,9 +17712,27 @@ struct sub_28FB00_s4 {
     char pad_0[0x4C];
     char *f_4c;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2500A8(char *, int, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_28FB00(unsigned int p0, unsigned char p1)
 {
@@ -7009,6 +17760,95 @@ void sub_28FB00(unsigned int p0, unsigned char p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_290410_s0 {
     unsigned int f_0;
     unsigned int f_4;
@@ -7021,7 +17861,25 @@ struct sub_290410_s2 {
     char pad_0[0x40];
     char *f_40;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_290410(unsigned int p0)
@@ -7046,11 +17904,100 @@ void sub_290410(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2904B8_p1 {
     unsigned int f_0;
     char pad_4[4];
 };
-
 struct sub_2904B8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7063,7 +18010,24 @@ struct sub_2904B8_s3 {
     char pad_0[0x90];
     unsigned int f_90;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2904B8(unsigned int p0, struct sub_2904B8_p1 p1)
@@ -7091,6 +18055,97 @@ void sub_2904B8(unsigned int p0, struct sub_2904B8_p1 p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_290770_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7099,9 +18154,24 @@ struct sub_290770_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_251AF8(char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_290770(unsigned int p0)
 {
@@ -7124,11 +18194,146 @@ void sub_290770(unsigned int p0)
     }
 }
 
-struct sub_290A18_p1 {
+struct sub_290810_p1 {
     unsigned int f_0;
     char pad_4[4];
 };
 
+struct sub_290810_s0 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_290810_s1 {
+    char pad_0[0x40];
+    char *f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_24FC58(char *, int);
+
+void sub_290810(unsigned int p0, struct sub_290810_p1 p1)
+{
+    struct sub_290810_s0 *r0 = sub_276D48(&p0);
+    if (sub_276D48_valid(&p0)) {
+        _Bool t0 = 0;
+        if (r0->f_40 != 0) {
+            t0 = sub_24F208(r0->f_40, 0x461) != 0;
+        }
+        if (!t0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a %s.",
+                       "ally_removetarget",
+                       "AllyBase_CLASS");
+        }
+        unsigned char r3 = sub_278878(&p1);
+        if (r3 == 0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Invalid pod handle.",
+                       "ally_removetarget");
+        }
+        struct sub_290810_s1 *r4 = sub_276D48(&p0);
+        char *v0 = r4->f_40;
+        char *q0 = v0 + 0x70;
+        sub_24FC58(q0, (int)p1.f_0);
+    }
+}
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+struct sub_290A18_p1 {
+    unsigned int f_0;
+    char pad_4[4];
+};
 struct sub_290A18_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7137,9 +18342,23 @@ struct sub_290A18_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2510E8(char *, int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_290A18(unsigned int p0, struct sub_290A18_p1 p1)
 {
@@ -7168,6 +18387,99 @@ void sub_290A18(unsigned int p0, struct sub_290A18_p1 p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_290D58_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7180,7 +18492,21 @@ struct sub_290D58_s3 {
     char pad_0[0x38C];
     unsigned int f_38c;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_290D58(unsigned int p0, unsigned int p1)
@@ -7210,6 +18536,100 @@ void sub_290D58(unsigned int p0, unsigned int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_290E20_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7218,9 +18638,21 @@ struct sub_290E20_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2530C8(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 char *sub_290E20(unsigned int p0)
 {
@@ -7248,8 +18680,6 @@ struct sub_290EC8_s0 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern unsigned char sub_45A460(unsigned int);
 
 int sub_290EC8(unsigned int p0)
 {
@@ -7280,8 +18710,6 @@ struct sub_290F60_s1 {
     char *f_40;
 };
 
-extern void sub_45A490(char *);
-
 void sub_290F60(unsigned int p0)
 {
     struct sub_290F60_s0 *r0 = sub_276D48_get(&p0);
@@ -7300,8 +18728,6 @@ struct sub_291000_s0 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern void sub_45A480(char *);
 
 void sub_291000(unsigned int p0)
 {
@@ -7323,8 +18749,6 @@ struct sub_291080_s0 {
     char *f_40;
 };
 
-extern void sub_459DE0(char *);
-
 void sub_291080(unsigned int p0)
 {
     struct sub_291080_s0 *r0 = sub_276D48(&p0);
@@ -7345,8 +18769,6 @@ struct sub_291100_s0 {
     char *f_40;
 };
 
-extern void sub_459DD0(char *);
-
 void sub_291100(unsigned int p0)
 {
     struct sub_291100_s0 *r0 = sub_276D48(&p0);
@@ -7362,6 +18784,101 @@ void sub_291100(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_291180_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7370,9 +18887,20 @@ struct sub_291180_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_251A08(char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_291180(unsigned int p0)
 {
@@ -7395,6 +18923,102 @@ void sub_291180(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_291898_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7407,10 +19031,19 @@ struct sub_291898_s2 {
     char pad_0[0x58];
     float f_58;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F318(char *);
-extern int sub_251CB8(char *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_291898(unsigned int p0, float f0)
 {
@@ -7438,6 +19071,103 @@ void sub_291898(unsigned int p0, float f0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_291EA0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7450,7 +19180,17 @@ struct sub_291EA0_s3 {
     char pad_0[0x640];
     unsigned int f_640;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_291EA0(unsigned int p0)
@@ -7473,6 +19213,104 @@ void sub_291EA0(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_291F38_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7485,7 +19323,16 @@ struct sub_291F38_s3 {
     char pad_0[0x640];
     unsigned int f_640;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 void sub_291F38(unsigned int p0)
@@ -7521,7 +19368,6 @@ struct sub_292280_s2 {
     unsigned int f_4f4;
 };
 
-
 void sub_292280(unsigned int p0, unsigned int p1)
 {
     struct sub_292280_s0 *r0 = sub_276D48_get(&p0);
@@ -7537,24 +19383,121 @@ void sub_292280(unsigned int p0, unsigned int p1)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2925A0_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_2925A0_table {
     struct sub_2925A0_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_2925A0_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_2925A0_s0 {
     char pad_0[0x10];
     unsigned int f_10;
@@ -7574,9 +19517,16 @@ struct sub_2925A0_s4 {
     char pad_0[0x68];
     unsigned int f_68;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_2509D8(unsigned short, void *);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_2925A0_find(unsigned int h)
 {
@@ -7648,7 +19598,6 @@ struct sub_292730_s4 {
     unsigned int f_68;
 };
 
-
 void sub_292730(unsigned int p0)
 {
     struct sub_292730_s0 *r0 = sub_276D48_get(&p0);
@@ -7682,7 +19631,6 @@ struct sub_292808_s2 {
     unsigned int f_b4;
 };
 
-
 void sub_292808(unsigned int p0, int p1)
 {
     struct sub_292808_s0 *r0 = sub_276D48_get(&p0);
@@ -7709,7 +19657,6 @@ struct sub_2928A0_s2 {
     unsigned int f_b4;
 };
 
-
 void sub_2928A0(unsigned int p0, int p1)
 {
     struct sub_2928A0_s0 *r0 = sub_276D48_get(&p0);
@@ -7725,6 +19672,106 @@ void sub_2928A0(unsigned int p0, int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_292938_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7733,9 +19780,15 @@ struct sub_292938_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned char sub_454920(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned char sub_292938(unsigned int p0)
 {
@@ -7756,6 +19809,107 @@ unsigned char sub_292938(unsigned int p0)
     return r5;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_292B30_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7764,9 +19918,14 @@ struct sub_292B30_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned char sub_2FB850(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned char sub_292B30(unsigned int p0)
 {
@@ -7787,6 +19946,108 @@ unsigned char sub_292B30(unsigned int p0)
     return r5;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_292BF8_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7795,9 +20056,13 @@ struct sub_292BF8_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2FB828(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_292BF8(unsigned int p0)
 {
@@ -7816,6 +20081,109 @@ void sub_292BF8(unsigned int p0)
     sub_2FB828(r4->f_40);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_292CC0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7824,9 +20192,12 @@ struct sub_292CC0_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern unsigned char sub_2FB878(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 unsigned char sub_292CC0(unsigned int p0)
 {
@@ -7847,6 +20218,110 @@ unsigned char sub_292CC0(unsigned int p0)
     return r5;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_292ED0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7855,9 +20330,11 @@ struct sub_292ED0_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_3A0518(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_292ED0(unsigned int p0)
 {
@@ -7878,6 +20355,111 @@ void sub_292ED0(unsigned int p0)
     sub_3A0518(r4->f_40);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_293230_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7890,7 +20472,9 @@ struct sub_293230_s3 {
     char pad_0[0xA8];
     unsigned int f_a8;
 };
-
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 extern struct sub_279578_s1 g_101E8190[];
 
 int sub_293230(unsigned int p0)
@@ -7917,6 +20501,112 @@ int sub_293230(unsigned int p0)
     return z;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2932F8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7925,9 +20615,9 @@ struct sub_2932F8_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252BB8(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2932F8(unsigned int p0)
 {
@@ -7948,6 +20638,113 @@ void sub_2932F8(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_293838_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7956,9 +20753,8 @@ struct sub_293838_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_251A88(unsigned int);
+extern struct sub_279578_s1 g_101E8190[];
 
 void sub_293838(unsigned int p0)
 {
@@ -7977,6 +20773,114 @@ void sub_293838(unsigned int p0)
     sub_251A88(r4->f_40);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_293900_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7985,9 +20889,7 @@ struct sub_293900_s1 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
 extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24FC78(unsigned int, float);
 
 void sub_293900(unsigned int p0, float f0)
 {
