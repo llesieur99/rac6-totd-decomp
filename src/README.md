@@ -9566,8 +9566,107 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_1F0D78.c`](text/sub_1F0D78.c) | an accessor with a switch and one test | `0x1F0D78` | - | 144 | **byte-exact on the disc** |
 | [`text/sub_24E4C0.c`](text/sub_24E4C0.c) | an accessor with a switch | `0x24E4C0` | - | 296 | **byte-exact on the disc** |
 | [`text/sub_3619C0.c`](text/sub_3619C0.c) | an accessor with a loop, a switch and two tests | `0x3619C0` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_39EE8.c`](text/sub_39EE8.c) | a routine of two calls | `0x39EE8` | - | 120 | **byte-exact on the disc** |
+| [`text/sub_6B090.c`](text/sub_6B090.c) | a routine of two calls | `0x6B090` | - | 68 | **byte-exact on the disc** |
+| [`text/sub_294068.c`](text/sub_294068.c) | a routine of nine calls | `0x294068` | - | 272 | **byte-exact on the disc** |
+| [`text/sub_2F07A0.c`](text/sub_2F07A0.c) | a routine with a loop and three tests | `0x2F07A0` | - | 384 | **byte-exact on the disc** |
+| [`text/sub_2FA1B0.c`](text/sub_2FA1B0.c) | a routine of eight calls | `0x2FA1B0` | - | 196 | **byte-exact on the disc** |
+| [`text/sub_3571B0.c`](text/sub_3571B0.c) | a routine with one test | `0x3571B0` | - | 260 | **byte-exact on the disc** |
+| [`text/sub_365F50.c`](text/sub_365F50.c) | a routine with two tests | `0x365F50` | - | 232 | **byte-exact on the disc** |
+| [`text/sub_38DCF8.c`](text/sub_38DCF8.c) | a routine of two calls | `0x38DCF8` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_391DE0.c`](text/sub_391DE0.c) | a routine of five calls | `0x391DE0` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_5C3F18.c`](text/sub_5C3F18.c) | a routine with two tests | `0x5C3F18` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_5E65B8.c`](text/sub_5E65B8.c) | a routine of five calls | `0x5E65B8` | - | 268 | **byte-exact on the disc** |
+| [`text/sub_60C568.c`](text/sub_60C568.c) | a routine of 16 calls | `0x60C568` | - | 416 | **byte-exact on the disc** |
+| [`text/sub_60C708.c`](text/sub_60C708.c) | a routine of three calls | `0x60C708` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_60C778.c`](text/sub_60C778.c) | a routine of three calls | `0x60C778` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_6337B0.c`](text/sub_6337B0.c) | a routine of 23 calls | `0x6337B0` | - | 564 | **byte-exact on the disc** |
+| [`text/sub_633D40.c`](text/sub_633D40.c) | a routine of 46 calls | `0x633D40` | - | 940 | **byte-exact on the disc** |
+| [`text/sub_635478.c`](text/sub_635478.c) | a routine of 15 calls | `0x635478` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_635AF8.c`](text/sub_635AF8.c) | a routine of 17 calls | `0x635AF8` | - | 360 | **byte-exact on the disc** |
+| [`text/sub_639C90.c`](text/sub_639C90.c) | a routine of two calls | `0x639C90` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_64F318.c`](text/sub_64F318.c) | a routine of four calls | `0x64F318` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_668370.c`](text/sub_668370.c) | a routine with one test | `0x668370` | - | 120 | **byte-exact on the disc** |
+| [`text/sub_66E2B0.c`](text/sub_66E2B0.c) | a routine with one test | `0x66E2B0` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_66F6D8.c`](text/sub_66F6D8.c) | a routine with two tests | `0x66F6D8` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_6A84D0.c`](text/sub_6A84D0.c) | a routine with one test | `0x6A84D0` | - | 244 | **byte-exact on the disc** |
+| [`text/sub_6C79C0.c`](text/sub_6C79C0.c) | a routine of three calls | `0x6C79C0` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_6CC9B0.c`](text/sub_6CC9B0.c) | an accessor with three tests | `0x6CC9B0` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_7E43B0.c`](text/sub_7E43B0.c) | a setter | `0x7E43B0` | - | 20 | **byte-exact on the disc** |
+| [`text/sub_7E43C8.c`](text/sub_7E43C8.c) | a setter | `0x7E43C8` | - | 20 | **byte-exact on the disc** |
+| [`text/sub_7E73A0.c`](text/sub_7E73A0.c) | a routine with a loop and one test | `0x7E73A0` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_8122C8.c`](text/sub_8122C8.c) | a routine with three tests | `0x8122C8` | - | 256 | **byte-exact on the disc** |
+| [`text/sub_812488.c`](text/sub_812488.c) | a routine with one test | `0x812488` | - | 220 | **byte-exact on the disc** |
+| [`text/sub_813088.c`](text/sub_813088.c) | a routine with five tests | `0x813088` | - | 496 | **byte-exact on the disc** |
+| [`text/sub_813998.c`](text/sub_813998.c) | a routine with four tests | `0x813998` | - | 616 | **byte-exact on the disc** |
+| [`text/sub_815D80.c`](text/sub_815D80.c) | an accessor with one test | `0x815D80` | - | 88 | **byte-exact on the disc** |
+| [`text/sub_81F638.c`](text/sub_81F638.c) | an accessor with one test | `0x81F638` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_81F668.c`](text/sub_81F668.c) | an accessor with one test | `0x81F668` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_81FB18.c`](text/sub_81FB18.c) | a setter with two loops and one test | `0x81FB18` | - | 168 | **byte-exact on the disc** |
+| [`text/sub_8267A8.c`](text/sub_8267A8.c) | a routine with one test | `0x8267A8` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_8281C0.c`](text/sub_8281C0.c) | a routine with two tests | `0x8281C0` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_18AB8.c`](text/sub_18AB8.c) | an initialiser | `0x18AB8` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_19230.c`](text/sub_19230.c) | a wrapper | `0x19230` | - | 92 | **byte-exact on the disc** |
+| [`text/sub_4D6E8.c`](text/sub_4D6E8.c) | a setter with two tests | `0x4D6E8` | - | 244 | **byte-exact on the disc** |
+| [`text/sub_4D7E0.c`](text/sub_4D7E0.c) | a setter with two tests | `0x4D7E0` | - | 244 | **byte-exact on the disc** |
+| [`text/sub_C6D88.c`](text/sub_C6D88.c) | a setter with one test | `0xC6D88` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_C6DE0.c`](text/sub_C6DE0.c) | a setter with one test | `0xC6DE0` | - | 88 | **byte-exact on the disc** |
+| [`text/sub_10CE38.c`](text/sub_10CE38.c) | a routine with three tests | `0x10CE38` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_112D10.c`](text/sub_112D10.c) | a routine with two tests | `0x112D10` | - | 168 | **byte-exact on the disc** |
+| [`text/sub_149840.c`](text/sub_149840.c) | an accessor with three tests | `0x149840` | - | 264 | **byte-exact on the disc** |
+| [`text/sub_168220.c`](text/sub_168220.c) | an accessor with three tests | `0x168220` | - | 264 | **byte-exact on the disc** |
+| [`text/sub_177DF8.c`](text/sub_177DF8.c) | a routine with two tests | `0x177DF8` | - | 132 | **byte-exact on the disc** |
+| [`text/sub_19D1A8.c`](text/sub_19D1A8.c) | a routine with one test | `0x19D1A8` | - | 248 | **byte-exact on the disc** |
+| [`text/sub_2093A8.c`](text/sub_2093A8.c) | a wrapper | `0x2093A8` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_22B140.c`](text/sub_22B140.c) | a routine with two tests | `0x22B140` | - | 288 | **byte-exact on the disc** |
+| [`text/sub_244B50.c`](text/sub_244B50.c) | a routine with one test | `0x244B50` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_24CB18.c`](text/sub_24CB18.c) | a leaf with a loop and one test | `0x24CB18` | - | 72 | **byte-exact on the disc** |
+| [`text/sub_34F600.c`](text/sub_34F600.c) | a setter with a loop | `0x34F600` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_3885A0.c`](text/sub_3885A0.c) | an accessor with one test | `0x3885A0` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_491EF8.c`](text/sub_491EF8.c) | a setter with two tests | `0x491EF8` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_495CB8.c`](text/sub_495CB8.c) | a routine with two tests | `0x495CB8` | - | 264 | **byte-exact on the disc** |
+| [`text/sub_4EDB00.c`](text/sub_4EDB00.c) | an accessor | `0x4EDB00` | - | 44 | **byte-exact on the disc** |
+| [`text/sub_4EDB30.c`](text/sub_4EDB30.c) | an accessor | `0x4EDB30` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_4F3250.c`](text/sub_4F3250.c) | a setter with one test | `0x4F3250` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_533F00.c`](text/sub_533F00.c) | an accessor | `0x533F00` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_5412D0.c`](text/sub_5412D0.c) | a setter with three tests | `0x5412D0` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_59CC88.c`](text/sub_59CC88.c) | an accessor | `0x59CC88` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_59CCC0.c`](text/sub_59CCC0.c) | an accessor | `0x59CCC0` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_5B4900.c`](text/sub_5B4900.c) | a leaf | `0x5B4900` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_5BE380.c`](text/sub_5BE380.c) | a leaf with one test | `0x5BE380` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_5E5BA0.c`](text/sub_5E5BA0.c) | a setter with one test | `0x5E5BA0` | - | 80 | **byte-exact on the disc** |
+| [`text/sub_5E5BF0.c`](text/sub_5E5BF0.c) | a leaf | `0x5E5BF0` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_5FD2B0.c`](text/sub_5FD2B0.c) | a setter with one test | `0x5FD2B0` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_602368.c`](text/sub_602368.c) | a leaf | `0x602368` | - | 40 | **byte-exact on the disc** |
+| [`text/sub_602430.c`](text/sub_602430.c) | a setter | `0x602430` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_604F48.c`](text/sub_604F48.c) | a routine with two tests | `0x604F48` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_6128F0.c`](text/sub_6128F0.c) | an accessor | `0x6128F0` | - | 100 | **byte-exact on the disc** |
+| [`text/sub_615C40.c`](text/sub_615C40.c) | a setter with two tests | `0x615C40` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_61C618.c`](text/sub_61C618.c) | an initialiser | `0x61C618` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_61E678.c`](text/sub_61E678.c) | a wrapper | `0x61E678` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_626AE0.c`](text/sub_626AE0.c) | an initialiser | `0x626AE0` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_626B18.c`](text/sub_626B18.c) | an initialiser | `0x626B18` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_626F50.c`](text/sub_626F50.c) | a setter | `0x626F50` | - | 36 | **byte-exact on the disc** |
+| [`text/sub_627588.c`](text/sub_627588.c) | an initialiser | `0x627588` | - | 156 | **byte-exact on the disc** |
+| [`text/sub_63CD08.c`](text/sub_63CD08.c) | a wrapper | `0x63CD08` | - | 108 | **byte-exact on the disc** |
+| [`text/sub_63FBD0.c`](text/sub_63FBD0.c) | a leaf | `0x63FBD0` | - | 88 | **byte-exact on the disc** |
+| [`text/sub_6645D0.c`](text/sub_6645D0.c) | a setter | `0x6645D0` | - | 28 | **byte-exact on the disc** |
+| [`text/sub_674E10.c`](text/sub_674E10.c) | a routine of two calls | `0x674E10` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_6787D0.c`](text/sub_6787D0.c) | an accessor with a loop | `0x6787D0` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_68D190.c`](text/sub_68D190.c) | an accessor with one test | `0x68D190` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_68F6B8.c`](text/sub_68F6B8.c) | a routine with two tests | `0x68F6B8` | - | 304 | **byte-exact on the disc** |
+| [`text/sub_696530.c`](text/sub_696530.c) | an accessor | `0x696530` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_6BF620.c`](text/sub_6BF620.c) | a setter with one test | `0x6BF620` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_6C51A8.c`](text/sub_6C51A8.c) | a routine with one test | `0x6C51A8` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_6C7738.c`](text/sub_6C7738.c) | an initialiser | `0x6C7738` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_6C9668.c`](text/sub_6C9668.c) | a wrapper | `0x6C9668` | - | 60 | **byte-exact on the disc** |
+| [`text/sub_6C96A8.c`](text/sub_6C96A8.c) | a wrapper | `0x6C96A8` | - | 60 | **byte-exact on the disc** |
+| [`text/sub_7E4668.c`](text/sub_7E4668.c) | a leaf | `0x7E4668` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_7E46B8.c`](text/sub_7E46B8.c) | a leaf | `0x7E46B8` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_7E7AD8.c`](text/sub_7E7AD8.c) | a setter | `0x7E7AD8` | - | 20 | **byte-exact on the disc** |
+| [`text/sub_81F940.c`](text/sub_81F940.c) | a routine with two tests | `0x81F940` | - | 120 | **byte-exact on the disc** |
 
-**11,951 byte-exact bodies on the disc, the target; 780 of them matched in
+**12,050 byte-exact bodies on the disc, the target; 780 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,

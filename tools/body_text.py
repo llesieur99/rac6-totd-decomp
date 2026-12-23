@@ -40,13 +40,15 @@ FUNCTIONS: dict[int, str] = {}
 
 class Context:
     """What the text needs from the build: its stubs, which of them are
-    import stubs, how many TOC bases its module descriptor gives, and the
-    number of arguments a routine's own code reads (`ppu_lift.Target.arity`,
-    None when it is not measured)."""
+    import stubs, how many TOC bases its module descriptor gives, the number
+    of arguments a routine's own code reads (`ppu_lift.Target.arity`, None
+    when it is not measured), and what shows that a routine returns a value
+    (`ppu_lift.Target.returns`, None when nothing does)."""
 
-    def __init__(self, stubs: set[int], imports: set[int], bases: int, arity=None):
+    def __init__(self, stubs: set[int], imports: set[int], bases: int, arity=None, returns=None):
         self.stubs, self.imports, self.bases = stubs, imports, bases
         self.arity = arity or (lambda _address: None)
+        self.returns = returns or (lambda _address: None)
 
 
 def c_text(text: str) -> str:
@@ -1239,6 +1241,7 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                                     if "?" in m["code"] else "a square root in line, "
                                     "with no call for the cases it cannot compute"))
     hyp += arity_text(m, lifted, ctx)
+    hyp += returns_text(m, ctx)
     if m.get("compiler") == SECOND:
         hyp.append("The compiler.  Only GCC %s, the compiler of the SDK's previous generation, "
                    "gives these bytes: the same source compiled with GCC 4.1.1, the one of the "
@@ -1493,7 +1496,9 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     if info["calls"] - info.get("pointer", 0):
         hyp.append("The callees' prototypes.  They are read from what the code hands over and "
                    "uses: an argument a callee ignores, or a result nothing uses, does not show; "
-                   "`void` is written for a result the code drops.")
+                   "`void` is written for a result the code drops%s." % (
+                       ", but where the program shows that the routine returns one"
+                       if returns_text(m, ctx) else ""))
     if info["rtype"] == "void" and info["calls"]:
         hyp.append("The return.  `void` is written.  Handing on a 64-bit result gives the same "
                    "bytes and is not ruled out; an `int` or pointer result would be extended, and "
@@ -1547,6 +1552,30 @@ def arity_text(m: dict, lifted, ctx: Context) -> list[str]:
                    "reads (docs/ABI.md, a routine's arity); what the caller wrote in %s is its "
                    "own." % (alias, num(given) if given else "none",
                              ", ".join("`r%d`" % (3 + i) for i in past)))
+    return out
+
+
+RETURNS = {"caller": "another caller reads `%s` after it calls it",
+           "code": "its own code writes `%s` last, and nothing reads it before the return",
+           "kept": "it calls nothing, works on a copy of its first argument and leaves "
+                   "the argument itself in `%s`"}
+
+
+def returns_text(m: dict, ctx: Context) -> list[str]:
+    """For each callee whose result the code ignores though it is declared
+    with one, what shows that the routine returns a value."""
+    out = []
+    code = m["code"][m["code"].rfind("\n{\n"):]
+    for alias, address in m["callees"]:
+        decl = re.search(r"^extern ([^;(]*?)\b%s\(" % re.escape(alias), m["code"], re.M)
+        known = ctx.returns(address)
+        calls = re.findall(r"\b%s\(" % re.escape(alias), code)
+        if not decl or decl.group(1).strip() == "void" or not known or not calls \
+                or len(re.findall(r"^ *%s\(" % re.escape(alias), code, re.M)) != len(calls):
+            continue
+        out.append("The result of `%s`, which the code ignores.  The routine returns a value: "
+                   "%s (docs/COMPILER.md, an ignored result); the type of the value is not known."
+                   % (alias, RETURNS[known[1]] % known[0]))
     return out
 
 

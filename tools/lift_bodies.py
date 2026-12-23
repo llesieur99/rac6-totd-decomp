@@ -991,7 +991,8 @@ def cmd_write(args: argparse.Namespace) -> int:
     target = ppu_lift.Target(elf)
     target.measure(dis)
     stubs, imports = stub_sets(elf)
-    ctx = body_text.Context(stubs, imports, len(set(target.bases.values())), target.arity)
+    ctx = body_text.Context(stubs, imports, len(set(target.bases.values())), target.arity,
+                            target.returns)
     mine_path = os.path.join(args.work, "written.json")
     mine = set()
     if os.path.exists(mine_path):

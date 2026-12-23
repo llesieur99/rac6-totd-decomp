@@ -910,6 +910,54 @@ of one word, `struct {fn}_word`, that the callee takes by value
 | the same | with it | 4 match |
 | the 291 written in the run on checks that fail into one block | without it | it writes the code that matched of 237 |
 
+## An ignored result
+
+`0x668370` calls a routine and reads nothing of what it returns.  Before
+that call the disc has `li r4,-1` then `mr r3,r31`; before the calls
+around it, the `mr` comes first.  Measured on the compiler:
+
+| The routine declared | Code before the call |
+|---|---|
+| `void` | `mr r3,r31`, `li r4,-1` |
+| with any integer or pointer type | `li r4,-1`, `mr r3,r31`, as the disc |
+
+A call that gives a value sets `r3`, and the scheduler counts what waits
+for each instruction: the two calls take the same instructions in another
+order.  Nothing in the caller says which one it is; the rest of the
+program does ([`tools/ppu_returns.py`](../tools/ppu_returns.py)).  A
+routine returns a value when
+
+* a caller reads `r3` (`f1` for a floating point value) after the call and
+  before it writes it, or hands it on to a routine that reads it;
+* its own code writes `r3` (`f1`) and no path reads it before the return:
+  the compiler removes a write nothing reads;
+* it calls nothing, copies its first argument to another register to work
+  on the copy, and never writes `r3`: it returns the argument, as `memset`
+  does.
+
+| Shown by | Routines, of 23,908 |
+|---|---|
+| a caller, `r3` | 3,230 |
+| the routine's code, `r3` | 4,923 |
+| the first argument kept | 529 |
+| a caller, `f1` | 285 |
+| the routine's code, `f1` | 157 |
+
+### In the lifter
+
+Each variant that ignores the result of such a routine is written a second
+time with its type (`ppu_returns.with_returns`); the first one stays, for
+a caller may have seen the routine without it.
+
+| Run | Declared | Result |
+|---|---|---|
+| 30 open functions found so | with the value | 30 match |
+| the same | `void` | none matches |
+| 628 bodies that matched with `void` | with the value | 558 still match |
+
+Of the other 70, 61 call one routine, `0x5F54E8`, which returns its first
+argument; why its callers do not see it is not known.
+
 ## Two words handed on in one register
 
 Script functions of the disc pass handles of two words.  `0x2A96D8`

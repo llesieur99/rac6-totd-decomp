@@ -334,3 +334,13 @@ is given all the values the table sends to it.  The tests of a table have one
 way to be written only, where another `if` has two.  The header's `Slot` line
 gives the TOC entry of the table's address, which the gate checks as the
 others.  A table whose address is in the TOC of the file itself is not read.
+
+### A result nothing reads
+
+A call whose result the code ignores does not say whether the routine
+returns one, but the compiler schedules the two calls differently.
+`tools/ppu_returns.py` asks the rest of the program: another caller reads
+the result, or the routine's own code writes it last, or the routine keeps
+its first argument in `r3` to the end.  The variants are written with
+`void` first, then with the type the program shows
+([COMPILER.md](COMPILER.md#an-ignored-result)).

@@ -260,6 +260,8 @@ class Target:
         self.results: dict[int, str | None] = {}        # what these return
         self.variadic: dict[int, int] = {}      # the arguments these name
         self.structs: dict[int, set] = {}
+        # the register a routine returns its value in, and what shows it
+        self.returned: dict[int, tuple] = {}
         self.returns_twice: set[int] = set()
         # the compiler of the function's file; the second one has its forms
         self.compiler = "4.1.1"
@@ -268,12 +270,14 @@ class Target:
         """Measure the arity of each routine of the listing."""
         import ppu_arity
         import ppu_pure
+        import ppu_returns
         self.pure = ppu_pure.found(listing)
         self.results = {a: ppu_pure.result(listing["%X" % a]) for a in self.pure}
         self.arities, self.positions = ppu_arity.measure(listing, self.elf)
         self.variadic = {int(k, 16): n for k, rows in listing.items()
                          if rows and 0 < (n := ppu_arity.named(rows)) < 8}
-        self.float_arities = ppu_arity.float_arities(listing, self.elf)
+        self.float_arities, floats = ppu_arity.measure(listing, self.elf, True)
+        self.returned = ppu_returns.measure(listing, self.elf, self.positions, floats)
         self.structs = {int(k, 16): found for k, rows in listing.items()
                         if rows and (found := ppu_arity.struct_words(rows))}
 
@@ -316,6 +320,15 @@ class Target:
             return None
         import ppu_arity
         return self.positions.get(ppu_arity.resolve(self.elf, callee))
+
+    def returns(self, callee: int | None) -> tuple[str, str] | None:
+        """The register the routine at `callee` returns its value in and what
+        of the program shows it (ppu_returns), through a TOC-adjusting stub;
+        None when nothing shows that it returns one."""
+        if callee is None or not self.returned:
+            return None
+        import ppu_arity
+        return self.returned.get(ppu_arity.resolve(self.elf, callee))
 
     def struct_args(self, callee: int | None) -> set:
         """The positions at which the routine at `callee` takes a structure

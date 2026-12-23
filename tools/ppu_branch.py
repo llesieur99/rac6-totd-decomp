@@ -77,6 +77,7 @@ import ppu_inline  # noqa: E402
 import ppu_lift  # noqa: E402
 import ppu_copies  # noqa: E402
 import ppu_entries  # noqa: E402
+import ppu_returns  # noqa: E402
 import ppu_second  # noqa: E402
 import ppu_signed  # noqa: E402
 import ppu_switch  # noqa: E402
@@ -4699,7 +4700,7 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                  if (new := ppu_tables.labelled(code, tables)) is not None]
     if found and getattr(target, "compiler", None) == ppu_second.COMPILER:
         found = ppu_second.with_second(found, rows)
-    return fn, found
+    return fn, ppu_returns.with_returns(found, getattr(target, "returns", None))
 
 
 def with_tables(fn: Function, rows: list, tables: list, target: ppu_lift.Target) -> None:

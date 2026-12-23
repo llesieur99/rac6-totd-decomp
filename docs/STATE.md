@@ -1244,9 +1244,19 @@
 > ([LIFTING.md](LIFTING.md#a-jump-table)).  **20 bodies are promoted**, on
 > the disc only, each alone in its file.  Most of the rest are long: they
 > have a form elsewhere that the lifter does not write yet, a loop or a
-> large number of paths.  The bodies are 1,111,084 bytes of the disc's
-> 8,510,696 of code, 13.1 %.
-> The project has **11,951 byte-exact bodies** on the disc, 780 of them
+> large number of paths.
+>
+> **Ignored results** (23 December 2026).  The compiler schedules a call
+> that gives a value and one that gives none differently, and a caller
+> that ignores the result does not say which one it is.  The rest of the
+> program does: `tools/ppu_returns.py` finds 9,124 of the 23,908 routines
+> to return a value ([COMPILER.md](COMPILER.md#an-ignored-result)).  29 of
+> the bodies promoted need it: with `void`, none of them matches.  A
+> longer search over the changes to the closest variant gives 60 others.
+> **99 bodies are promoted**, on the disc only, each alone in its file; 16
+> are of files compiled without `-frename-registers`.  The bodies are
+> 1,127,148 bytes of the disc's 8,510,696 of code, 13.2 %.
+> The project has **12,050 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
