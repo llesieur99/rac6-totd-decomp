@@ -1,0 +1,133 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * An initialiser: it writes ten fields.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x004EEC58
+ * Extent   : 0x004EEC58 .. 0x004EECC8 (112 bytes, 28 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ *            gives the function
+ * Slot     : 0x008A7214 (disc), the TOC entry it reads
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
+ * Result   : **byte-exact on the disc**, the target.  The 112 bytes at
+ *            0x004EEC58 are reproduced, and the linked TOC entry holds
+ *            what the disc's holds at 0x008A7214.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family and linked at the measured address, with its TOC entry
+ * at the slot and the TOC base at the disc's; the code is compared with
+ * the disc's bytes, and so is the entry:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_4EEC58.c
+ *     disc: match: 112 bytes at 0x4EEC58, and its TOC entries at 0x8A7214
+ *
+ * What the code does
+ * ------------------
+ * It writes ten fields, at offsets from 0x0 to 0x90 of the object its
+ * first argument points to.
+ *
+ * The extent
+ * ----------
+ * A leaf: no frame and no call, so no call for the link step to rewrite.
+ * The start is in the module descriptor; the extent ends at the return,
+ * and every byte of it is compared.
+ *
+ * The TOC
+ * -------
+ * The function reads one entry of the TOC, the first time with
+ * `lfs f12,0x72F4(r2)`.  The base is the module descriptor's for this
+ * function - one of the disc's three - and the gate checks it; the slot
+ * is the base plus the displacement.  The compiler writes one four-byte
+ * entry (`.tc32`) for the file, the link lays it from the slot, and the
+ * SDK's linker computes the displacements from the base, which it takes
+ * 0x8000 past the start of the output's `.got`.  The bytes of the entry
+ * are compared too: an entry that holds a constant is the constant
+ * itself, so the literal of the source is checked bit for bit.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flags.  `-fno-strict-aliasing` is the file's: the compiler keeps
+ *   the loads and stores in the order the source gives them, as the disc
+ *   has them, and the same source fails with every set of flags without
+ *   it (docs/COMPILER.md, aliasing).  `-frename-registers` is the file's
+ *   too: the same source without it fails.
+ * * The types.  The widths of the loads and stores are the code's, and a
+ *   pointer and a 32-bit integer often give the same bytes.
+ *   `struct sub_4EEC58_s0`, `struct sub_4EEC58_s1` stand for what a
+ *   pointer points to: only the fields the code reaches are written, at
+ *   their offsets, named by them, with padding between them; the rest of
+ *   the layout is unknown.  The code reaches the fields through the
+ *   structure because the compiler then keeps each field's offset in the
+ *   load or store that uses it, as the disc does; a byte pointer plus an
+ *   offset makes it compute the address apart when the code reaches the
+ *   same field twice.
+ * * The constants.  `lfs` loads a single-precision float from the TOC;
+ *   the literal is written as a `float`, and the gate compares the
+ *   entry's bits.
+ * * The order of the stores.  The compiler's scheduler moves stores: the
+ *   source writes them in an order that gives the retail one, which need
+ *   not be the authors' order.
+ * * The name.  `sub_4EEC58` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+struct sub_4EEC58_s0;
+struct sub_4EEC58_s1;
+struct sub_4EEC58_s0 {
+    unsigned int f_0;
+    unsigned int f_4;
+    char pad_8[0x5C];
+    float f_64;
+    float f_68;
+    char pad_6c[0x4];
+    unsigned int f_70;
+    char pad_74[0x4];
+    unsigned int f_78;
+    unsigned int f_7c;
+    char pad_80[0x4];
+    unsigned int f_84;
+    unsigned int f_88;
+    char pad_8c[0x4];
+    unsigned int f_90;
+};
+struct sub_4EEC58_s1 {
+    unsigned char f_0;
+    char pad_1[0x3];
+    unsigned int f_4;
+    unsigned int f_8;
+    unsigned char f_c;
+    char pad_d[0x3];
+    float f_10;
+    float f_14;
+    float f_18;
+    unsigned char f_1c;
+};
+
+void sub_4EEC58(struct sub_4EEC58_s0 *p0, struct sub_4EEC58_s1 *p1)
+{
+    p0->f_64 = p1->f_10;
+    p0->f_68 = p1->f_14;
+    p0->f_70 = p1->f_c;
+    p0->f_78 = (long long)(p1->f_18 * 8.0f);
+    p0->f_7c = p1->f_1c;
+    p0->f_84 = p1->f_4;
+    p0->f_88 = p1->f_8;
+    p0->f_90 = p1->f_0;
+    p0->f_0 = (p0->f_0 | 0x20);
+    p0->f_4 = (p0->f_4 | 0x20);
+}

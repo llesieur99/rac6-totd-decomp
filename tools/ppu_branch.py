@@ -74,7 +74,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ppu_arity  # noqa: E402
 import ppu_inline  # noqa: E402
 import ppu_lift  # noqa: E402
+import ppu_copies  # noqa: E402
+import ppu_entries  # noqa: E402
 import ppu_second  # noqa: E402
+import ppu_signed  # noqa: E402
+import ppu_zeros  # noqa: E402
 from ppu_lift import Node, Unknown  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
 
@@ -84,6 +88,7 @@ BLR_WORD = 0x4E800020
 # seconds to a minute
 MAX_PATHS = 32
 MAX_VARIANTS = 400
+MAX_BLOCKS = 200
 # the plans a function renders before it gives up when none gives a
 # source: over 216 functions of the disc that give one, the first came
 # by the 137th plan, while the 24 that give none took 88% of the time,
@@ -598,6 +603,29 @@ def substitute(n, table: dict, refuse: set):
     return result
 
 
+def reckoned(n):
+    """The value with the operations on constants done, in 32 bits."""
+    if not isinstance(n, Node) or n.kind not in ("OP", "Z"):
+        return n
+    parts = [reckoned(a) for a in n.args]
+    ks = [a.args[0] for a in parts if isinstance(a, Node) and a.kind == "K"]
+    if n.kind == "Z" and ks:
+        return parts[0]
+    if n.kind == "OP" and len(ks) == len(parts) - 1:
+        op = parts[0]
+        if op in ("extsw", "~", "neg") and len(ks) == 1:
+            x = {"extsw": ks[0], "~": ~ks[0], "neg": -ks[0]}[op]
+        elif len(ks) == 2 and op in ("&", "|", "^", "+", "-", "*") \
+                or len(ks) == 2 and op in ("<<", ">>") and 0 <= ks[1] < 32:
+            a, b = ks
+            x = {"&": a & b, "|": a | b, "^": a ^ b, "+": a + b, "-": a - b, "*": a * b,
+                 "<<": a << (b & 31), ">>": (a & 0xFFFFFFFF) >> (b & 31)}[op]
+        else:
+            return Node(n.kind, *parts)
+        return Node("K", ((x & 0xFFFFFFFF) ^ 0x80000000) - 0x80000000)
+    return Node(n.kind, *parts)
+
+
 def count_bound(n, positive=False) -> tuple:
     """(the bound, whether it counts as unsigned) of a counted loop that
     the count register `n` starts: a constant, a value, or a value less
@@ -795,22 +823,22 @@ class Function:
     show which variables a round reads and what it leaves in them."""
 
     def __init__(self, rows: list, address: int, target: ppu_lift.Target,
-                 shared: bool = False, met: bool = False):
+                 shared: bool = False, met: bool = False, folded: bool = False):
         rows = ppu_inline.lookups(ppu_lift.long_conversions(rows))
         try:
-            self.build(rows, address, target, True, shared, met)
+            self.build(rows, address, target, True, shared, met, folded)
         except Unknown:
             if not getattr(self, "skips", None):
                 raise
             self.__dict__.clear()
-            self.build(rows, address, target, False, shared, met)
+            self.build(rows, address, target, False, shared, met, folded)
         # an instruction only -ffast-math writes (ppu_lift.FAST_ONLY)
         self.fast = ppu_lift.fast_of([t for _w, t in rows])
         # the room -mminimal-toc keeps in the frame (ppu_lift.toc_room)
         self.room = ppu_lift.toc_room([t for _w, t in rows])
 
     def build(self, rows: list, address: int, target: ppu_lift.Target, guards_too: bool,
-              shared: bool = False, met: bool = False) -> None:
+              shared: bool = False, met: bool = False, folded: bool = False) -> None:
         """Lift the function.  With `guards_too`, the test that only lets
         the code into a loop when the loop's own test holds is the loop's:
         the way around the loop (a block of its own, a byte after the
@@ -818,11 +846,20 @@ class Function:
         start, as a loop that runs no round would.  With `shared`, the
         copies of one return are one block (`shared_tails`).  With `met`,
         the code after an `if` one side of which returns is where the paths
-        that do not return meet (`meet`), not written on each side."""
+        that do not return meet (`meet`), not written on each side.  With
+        `folded`, the copies of a loop's code before it are the loop's
+        (ppu_copies)."""
         self.address = address
         self.met = met
         self.skips: dict[int, tuple] = {}
+        rows = list(rows)
         every = blocks(rows, address, loops=True)
+        if folded:
+            if len(every) > MAX_BLOCKS:
+                raise Unknown("no copy of a loop's code")
+            copied = ppu_copies.fold(every, rows, address, address, Block)
+            if not ppu_entries.enter(every, rows, address, address, Block) and not copied:
+                raise Unknown("no copy of a loop's code")
         if shared and not shared_tails(every, rows, address):
             raise Unknown("no copy of a return")
         live = reachable(every, address)
@@ -2203,6 +2240,65 @@ def phi_types(wrappers: list, inner: list, ret_kind, ctx, roles, pl, ctype,
     return var, var
 
 
+def starts(loop: Loop, v: int) -> bool:
+    """Whether a round, or the code after the loop when it may run none,
+    reads the value the variable has before the loop."""
+    first = set(loop.first)
+    if loop.kind == "top" and loop.cond is not None:
+        vids_in(loop.cond[1], first)
+    return v in first or v in loop.outer and (loop.kind != "cond" or loop.middle)
+
+
+def live_vars(fn: Function, nodes) -> set:
+    """The variables of the loops that the values given read, with those
+    their rounds read in turn.  The register of a float result, or r3, may
+    go round a loop where no code reads it."""
+    live, left = set(), set()
+    for n in nodes:
+        if isinstance(n, Node):
+            vids_in(n, left)
+    for values, _reg in fn.phis.values():
+        for n in values.values():
+            vids_in(n, left)
+    while left:
+        v = left.pop()
+        if v in live:
+            continue
+        live.add(v)
+        for loop in fn.loops:
+            for n in (loop.init.get(v), loop.update.get(v)):
+                if n is not None:
+                    vids_in(n, left)
+    return live
+
+
+def counters(fn: Function, events) -> dict:
+    """The type of each loop variable that starts from a number and through
+    which the code reaches no memory: a counter, or a sum.  A test of the
+    whole register is one of an unsigned counter - the compiler knows its
+    high word is clear -, and so is a logical compare."""
+    found = {v for loop in fn.loops for v, i in loop.init.items() if unzext(i).kind == "K"}
+    types = dict.fromkeys(found, "int")
+    for e in events:
+        if e[0] in ("load", "store"):
+            base = e[1].args[1] if e[0] == "load" else e[2]
+            while base.kind in ("A", "Z"):
+                base = base.args[0]
+            if base.kind == "V":
+                types.pop(base.args[0], None)
+        elif e[0] == "cond" and e[1].args[0] in ("lw", "d", "ld"):
+            for n in e[1].args[1:]:
+                while n.kind in ("A", "Z"):
+                    n = n.args[0]
+                if n.kind == "V" and n.args[0] in types:
+                    types[n.args[0]] = "unsigned int"
+    for loop in fn.loops:
+        for v, n in loop.update.items():
+            if v in types and ppu_lift.wide_value(n):
+                types[v] = "unsigned long long"
+    return types
+
+
 def render_inputs(fn: Function, items, calls, ret_kind):
     """Values and types shared by renderings of the same calls and returns."""
     reg = ("r", 3) if ret_kind == "r3" else ("f", 1)
@@ -2231,11 +2327,18 @@ def render_inputs(fn: Function, items, calls, ret_kind):
     # the loops: their tests read as conditions, where their variables
     # start and what a round leaves in them as the values they are
     tests = [loop.cond for loop in fn.loops if loop.cond is not None]
-    loop_values = [n for loop in fn.loops for v in loop.init
-                   for n in (loop.init[v], loop.update[v])]
-    loop_values += [loop.count[0] for loop in fn.loops if loop.count is not None]
+    counts = [loop.count[0] for loop in fn.loops if loop.count is not None]
+    live = live_vars(fn, [n for e in events + tests for n in e[1:]] + counts + phi_values
+                     + [r for r in rets.values()]
+                     + [a for c in calls for a, _f in c.get("args", ())]
+                     + [c.get("fnptr") for c in calls])
+    loop_values = [n for loop in fn.loops for v in loop.init if v in live
+                   for n in (loop.init[v], loop.update[v])
+                   if n is not loop.init[v] or starts(loop, v)] + counts
+    numbers = counters(fn, events + tests)
     roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
-                                              [r for r in rets.values()] + phi_values)
+                                              [r for r in rets.values()] + phi_values,
+                                              counters=numbers if fn.loops else None)
     extra = []
     addresses = [("v", v) for v, (values, reg) in fn.phis.items()
                  if reg != "f" and any(unzext(n).kind in ("A", "G") for n in values.values())]
@@ -2245,13 +2348,24 @@ def render_inputs(fn: Function, items, calls, ret_kind):
         extra += [(n, want) for n in values.values()]
     for loop in fn.loops:
         for v in loop.init:
-            want = "ptr" if roles.get(("v", v)) == "char *" else "int"
-            extra += [(loop.init[v], want), (loop.update[v], want)]
+            if v not in live:
+                continue
+            reg = next(r for r, w in loop.carried.items() if w == v)
+            want = "float" if reg[0] == "f" else \
+                "ptr" if roles.get(("v", v)) == "char *" else "int"
+            extra += [(loop.init[v], want)] * starts(loop, v) + [(loop.update[v], want)]
         if loop.count is not None:
             extra.append((loop.count[0], "unsigned int" if loop.count[1] else "int"))
+    given = [unzext(n) for n in rets.values() if n is not None]
+    if ret_kind == "r3" and any(
+            n.kind in ("A", "G") and not ppu_lift.number(n, roles) or n.kind == "L" and n in ptrloads
+            or n.kind == "V" and roles.get(("v", n.args[0])) == "char *" for n in given):
+        # a pointer one path returns is one on every path
+        extra += [(n, "ptr") for n in given if n.kind in ("V", "L", "C", "P")]
     if extra:
         roles, ptrloads, ctype = ppu_lift.analyse(events + tests, calls, None,
-                                                  list(rets.values()) + phi_values, extra)
+                                                  list(rets.values()) + phi_values, extra,
+                                                  counters=numbers if fn.loops else None)
         # a variable that holds an address on one path is a pointer on all
         roles.update(dict.fromkeys(addresses, "char *"))
     for loop in fn.loops:
@@ -2273,7 +2387,7 @@ def render_inputs(fn: Function, items, calls, ret_kind):
         if v in shifted and vtypes[v] == "int":
             vtypes[v] = "unsigned int"
     return (rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes,
-            held_loads(fn, calls, rets.values()))
+            held_loads(fn, calls, rets.values()), live)
 
 
 def held_loads(fn: Function, calls, returned) -> set:
@@ -2395,7 +2509,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     if inputs is None:
         return None
     (rets, phis, phi_values, events, tests, loop_values, roles, ptrloads, ctype, vtypes,
-     held) = inputs
+     held, live) = inputs
     reg = ("r", 3) if ret_kind == "r3" else ("f", 1)
     roles = roles.copy()  # a stack layout can give an argument a name and type of its own
     ctype = ctype.copy()
@@ -2481,6 +2595,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         if (folded or loop.kind == "top") and loop.cond is not None:
             vids_in(loop.cond[1], first)
         for v in sorted(loop.carried.values()):
+            if v not in live:
+                continue            # no code reads what goes round in it
             if key(loop.init[v]) == key(Node("V", v)):
                 continue            # set on each path, declared with the function
             if v not in first and (once or v not in loop.outer):
@@ -2521,7 +2637,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
                 raise Unknown("loop condition needs the saved load")
             out.append(pad + "    again%d = %s;" %
                        (loop.n, cond_text(loop.cond, ctx, False, cast)))
-        out += [pad + "    " + line for line in update_lines(loop, ctx)]
+        out += [pad + "    " + line for line in update_lines(loop, ctx, live)]
         ctx.local = outside             # the test of a `do` sees no variable of the round
         if (not loop.test_before_update and loop.cond is not None
                 and loop.kind == "cond" and reads_again(loop.cond[1], loop, ctx)):
@@ -2543,7 +2659,11 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         b, sense = terms[0]
         cond = next(e for e in fn.events[b] if e[0] == "cond")
         for side_items, other, holds in ((taken, fall, True), (fall, taken, False)):
-            if any(x[0] != "block" or x[1] not in fn.skips for x in other) \
+            while side_items and side_items[-1][0] == "block" \
+                    and not fn.events.get(side_items[-1][1]):
+                side_items = side_items[:-1]
+            if any(x[0] != "block" or x[1] not in fn.skips and fn.events.get(x[1])
+                   for x in other) \
                     or not side_items or side_items[-1][0] != "loop":
                 continue
             if any(x[0] != "block" or any(e[0] not in ("cond", "load", "mat")
@@ -2554,6 +2674,37 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
             value = cond[3] if sense == holds else not cond[3]
             if guards(loop, cond[1], cond[2], value):
                 return side_items[-1]
+        return None
+
+    def no_round(item):
+        """(the loop, the return after it) of an `if` with the loop's own
+        test around it, whose other way returns what the loop's variables
+        start with: one return after the loop.  None for another `if`."""
+        _, terms, fall, taken, _ways, phi = item
+        if phi is not None or len(terms) != 1:
+            return None
+        b, sense = terms[0]
+        cond = next(e for e in fn.events[b] if e[0] == "cond")
+        for inside, other, holds in ((taken, fall, True), (fall, taken, False)):
+            if not (inside and other and inside[-1][0] == other[-1][0] == "return"):
+                continue
+            quiet = [x for x in inside[:-1] + other[:-1] if x[0] != "loop"]
+            loops = [x for x in inside if x[0] == "loop"]
+            if len(loops) != 1 or any(x[0] == "loop" for x in other) or any(
+                    x[0] != "block" or any(e[0] not in ("cond", "load", "mat")
+                                           for e in fn.events.get(x[1], [])) for x in quiet):
+                continue
+            loop = fn.loops[loops[0][1]]
+            value, start = rets.get(inside[-1]), rets.get(other[-1])
+            if not guards(loop, cond[1], cond[2], cond[3] if sense == holds else not cond[3]):
+                continue
+            if value is None or start is None:
+                if value is start:
+                    return loops[0], inside[-1]
+                continue
+            table = {key(Node("V", v)): n for v, n in loop.init.items()}
+            if key(reckoned(substitute(value, table, set()))) == key(reckoned(start)):
+                return loops[0], inside[-1]
         return None
 
     def ret_line(item):
@@ -2580,8 +2731,8 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
         got = ppu_lift.return_text(r, ret_kind, ctx, roles, pl, ctype, fn.written)
         if got is None:
             raise Unknown("return")
-        if got == ("int", "0") and rtype[0] not in ("float", "double"):
-            nulls[0] = True             # a null pointer, or the integer zero
+        if got in (("int", "0"), ("unsigned int", "0")) and rtype[0] not in ("float", "double"):
+            nulls[0] = nulls[0] or got[0]   # a null pointer, or the integer zero
             return "return 0;"
         if rtype[0] not in ("void", got[0]):
             raise Unknown("two return types")
@@ -2633,6 +2784,11 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
                 out += loop_lines(item, depth, False)
             elif folds(item) is not None:
                 out += loop_lines(folds(item), depth, True)
+            elif last and no_round(item) is not None:
+                loop_item, returned = no_round(item)
+                out += loop_lines(loop_item, depth, True)
+                if not (rets.get(returned) is None and tail):
+                    out.append(pad + ret_line(returned))
             elif item[5] is not None and ret_kind is not None:
                 # the sides set the variable the return after them gives
                 _, terms, fall, taken, (w_no, w_yes), phi = item
@@ -2732,7 +2888,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
                                        "\n".join([head] + body)) \
         + ppu_lift.arrays_head(ctx) + head
     if rtype[0] == "void" and nulls[0]:
-        rtype[0] = "int"
+        rtype[0] = nulls[0]
     if ctx.used_word_view:
         body = ["    " + line for line in ppu_lift.WORD_VIEW] + body
     sig = "%s{fn}(%s)" % (ppu_lift.ptr_name(rtype[0]), ", ".join(params) or "void")
@@ -2937,12 +3093,12 @@ def unsigned_vars(nodes) -> set:
     return out
 
 
-def update_lines(loop: Loop, ctx) -> list[str]:
+def update_lines(loop: Loop, ctx, live: set) -> list[str]:
     """The statements that leave in the loop's variables what a round
     makes of them, each before the ones whose old value it reads."""
-    if any(reads_again(u, loop, ctx) for u in loop.update.values()):
+    if any(reads_again(u, loop, ctx) for v, u in loop.update.items() if v in live):
         raise Unknown("an update that reads again what the round read before its stores")
-    left = {v: u for v, u in loop.update.items() if key(u) != key(Node("V", v))}
+    left = {v: u for v, u in loop.update.items() if v in live and key(u) != key(Node("V", v))}
     order = []
     while left:
         ready = [v for v in sorted(left)
@@ -3052,9 +3208,24 @@ def converted(n) -> bool:
         and n.args[2].args[0] in (1, 3, 7, 15, 0xFF, 0xFFFF)
 
 
+def computed(n) -> bool:
+    """Whether r3 holds a variable a loop leaves, a word made of one, or
+    what a logical operation gives, where the function returns; a pointer
+    plus a constant may be left there by a loop that goes through memory."""
+    return n is not None and (n.kind in ("Z", "V") or n.kind == "OP" and n.args[0] in (
+        "&", "|", "^", "~", "<<", ">>", ">>s", "equal", "nonzero", "neg", "*"))
+
+
 def constant(n) -> bool:
     """Whether a value returned in r3 is a constant the code sets."""
     return n is not None and n.kind == "K"
+
+
+# what the plans of `variants` choose from; a first look at many functions
+# takes the choices most matches have, `ptr`, `struct` and no cast
+LOCALS = ("ptr", "none", "all")     # the values a local holds: pointers, none, all
+FIELDS = ("cast", "struct")         # a field: through a cast, or of a structure
+CASTS = (False, True)               # a call's result converted where it is used
 
 
 def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[tuple[str, str, str]]:
@@ -3062,7 +3233,8 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     `every`, the orders of the stores of a function with more than one
     path among them (`store_orders`).  A function of one path names the
     fields of its structures; one that has none to name - its code
-    reaches no field - is written `unnamed`, with the casts a function of
+    reaches no field, or the choice is of structures alone and it has
+    several paths - is written `unnamed`, with the casts a function of
     several paths may take."""
     calls = [fn.calls[i] for i in range(len(fn.calls))]
     # the words loaded and copied, whole, to an argument register
@@ -3083,8 +3255,9 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         # its low bits kept -, or a constant every path sets after its
         # last call, is returned: those variants come first, in what
         # MAX_VARIANTS leaves
-        rets = ["r3", None] if fn.ends and all(
-            converted(e[2].get(("r", 3))) or constant(e[2].get(("r", 3))) for e in fn.ends) \
+        given = [e[2].get(("r", 3)) for e in fn.ends if e[1][0] == "ret"]
+        rets = ["r3", None] if given and all(
+            converted(n) or constant(n) or fn.loops and computed(n) for n in given) \
             else [None, "r3"]
     if ("f", 1) in fn.written:
         # a float, or an integer the code converted from one; f1 holds a
@@ -3100,7 +3273,7 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
     stack = ppu_lift.choices_of(fn.frame, fn.homes,
                                 [e for evs in fn.events.values() for e in evs], values)
     layouts = ("pack", "after", "high") if any(c["nf"] or c["nfhi"] for c in calls)         else ("pack",)
-    field_modes = ("cast",) if unnamed else ("struct",) if fn.one_path else ("cast", "struct")
+    field_modes = ("cast",) if unnamed else ("struct",) if fn.one_path else FIELDS
     if not unnamed and shares_bytes(fn):
         field_modes = ("united",) + field_modes
     if fn.bitfields:
@@ -3109,7 +3282,7 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         field_modes += ("large-fields",)
     results = [regs.get(("r", 3)) for _, _, regs, _ in fn.ends]
     wide_modes = ppu_lift.offset_modes(calls, results)
-    choices = [rets, side_sets, (False, True), (False, True), ("ptr", "none", "all"),
+    choices = [rets, side_sets, (False, True), CASTS, LOCALS,
                field_modes, (False, True) if fn.joined else (False,), stack, layouts, wide_modes,
                store_orders(fn, every)]
     # Python's len() cannot represent all side masks for 63 or more tests.
@@ -3157,6 +3330,18 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
             ([(k + "|booled", both)] if both else []) + \
             ([(k + "|failed", tail)] if tail else []) + \
             ([(k + "|terms", terms)] if terms else [])
+        once = asserted(code)
+        if once:
+            forms += [(k + "|asserted-terms", termed(once)), (k + "|asserted", once)]
+        value = tested(code)
+        if value:
+            forms.append((k + "|tested", value))
+        held = checked(code)
+        if held:
+            forms.append((k + "|checked", held))
+        if calls and ret == "r3":
+            forms += [(kk + "|one-result", w) for kk, w in
+                      ((kk, one_result(cc)) for kk, cc in forms) if w]
         if ret == "f1" and not calls and not fn.loops:
             scale = signed_scale(code)
             if scale:
@@ -3168,9 +3353,23 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         if direct:
             forms += [(kk + "|direct", w) for kk, w in
                       ((kk, worded(cc, whole | direct)) for kk, cc in forms) if w]
+        if fn.loops:
+            forms += [(kk + "|long-count", w) for kk, w in
+                      ((kk, long_counted(cc, fn.loops)) for kk, cc in forms) if w]
+            forms += [(kk + "|after", w) for kk, w in
+                      ((kk, tested_after(cc)) for kk, cc in forms) if w]
+            forms += [(kk + "|stepped", w) for kk, w in
+                      ((kk, stepped(cc)) for kk, cc in forms) if w]
         if " << 32)" in code:
             forms += [(kk + "|paired", w) for kk, w in
                       ((kk, paired(cc)) for kk, cc in forms) if w]
+        if any(c.get("pure") for c in calls):
+            forms += [(kk + "|bool-result", w) for kk, w in
+                      ((kk, ppu_lift.bool_results(cc)) for kk, cc in forms) if w]
+            forms = [f for kk, cc in forms for f in (
+                [(kk + "|got", ppu_lift.accessed(cc, calls)), (kk, cc)]) if f[1]]
+            forms = [f for kk, cc in forms for f in (
+                [(kk, cc), (kk + "|valid", ppu_lift.validated(cc))]) if f[1]]
         if choice is not None:
             forms += [(kk + "|returned", w) for kk, w in
                       ((kk, returned(cc)) for kk, cc in forms) if w]
@@ -3187,14 +3386,95 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
                 if (flags, cc) in seen:
                     continue
                 seen.add((flags, cc))
-                (aside if "|pointed" in kk else later if flags.startswith("-O1") and not first
+                (aside if ASIDE.search(kk) else later if flags.startswith("-O1") and not first
                  else out).append((kk, flags, cc))
                 barren = 0
                 if len(out) >= MAX_VARIANTS:
                     return out + aside
-    if not out and not later and fn.one_path and not unnamed:
+    if not out and not later and not aside and field_modes[0] != "cast":
         return variants(fn, every, unnamed=True)
     return out + later[:MAX_VARIANTS - len(out)] + aside
+
+
+STEP = re.compile(r"( +)(x\d+)(?:(\+\+)|(--)| ([+-])= (0x[0-9a-f]+|\d+));$")
+AGAIN = re.compile(r"( +)(again\d+) = (x\d+) (!=|<) (-?(?:0x[0-9a-f]+|\d+));$")
+
+
+def step_of(m) -> int:
+    """The constant an update line adds to its variable."""
+    return 1 if m[3] else -1 if m[4] else int(m[6], 0) * (1 if m[5] == "+" else -1)
+
+
+def tested_after(code: str) -> str | None:
+    """The code with the test of a counter against a constant made on the
+    value the round leaves, not on the one it starts with; None when no
+    loop makes one: `for (i = 0; i < 60; i++)` compares `i` with 59 before
+    it adds one, whatever the source compares."""
+    lines = code.split("\n")
+    changed = False
+    for k, line in enumerate(lines):
+        m = AGAIN.match(line)
+        if not m:
+            continue
+        end = next((j for j in range(k, len(lines)) if lines[j] == "%s} while (%s);"
+                    % (m[1][4:], m[2])), None)
+        steps = [u for u in map(STEP.match, lines[k:end]) if u and u[2] == m[3]] if end else []
+        if len(steps) != 1 or step_of(steps[0]) <= 0:
+            continue
+        lines[end] = "%s} while (%s < %s);" % (
+            m[1][4:], m[3], ppu_lift.const(int(m[5], 0) + step_of(steps[0])))
+        lines[k] = None
+        for j in range(k):
+            if lines[j] is not None and lines[j].strip() == "_Bool %s;" % m[2]:
+                lines[j] = None
+        changed = True
+    return "\n".join(x for x in lines if x is not None) if changed else None
+
+
+def stepped(code: str) -> str | None:
+    """The code with a loop's variable stepped where the round first reads
+    its next value, `*++p`, and not at the end of the round; None when no
+    round reads one."""
+    lines = code.split("\n")
+    changed = False
+    for k in range(len(lines)):
+        m = STEP.match(lines[k])
+        if not m:
+            continue
+        pad, var, step = m[1], m[2], step_of(m)
+        top = k
+        while top > 0 and lines[top - 1].startswith(pad):
+            top -= 1
+        # the last line of a loop's body, among its updates
+        if not re.match(r" *(?:do|while \(.*\)|for \(.*\)) \{$", lines[top - 1]) or not all(
+                STEP.match(x) for x in itertools.takewhile(lambda x: x.startswith(pad),
+                                                           lines[k:])):
+            continue
+        later = re.compile(r"\(%s \+ (-?(?:0x[0-9a-f]+|\d+))\)" % var)
+
+        def after(text):
+            return later.sub(lambda f: var if int(f[1], 0) == step else f[0], text)
+        plain = [j for j in range(top, k) if re.search(r"\b%s\b" % var, later.sub(
+            lambda f: "" if int(f[1], 0) == step else f[0], lines[j]))]
+        at = plain[-1] + 1 if plain else top
+        while at < k and (lines[at].startswith(pad + " ") or lines[at].startswith(pad + "}")):
+            at += 1             # not within a statement
+        if at >= k or not any(after(x) != x for x in lines[at:k]):
+            continue
+        lines[at:k + 1] = [lines[k]] + [after(x) for x in lines[at:k]]
+        changed = True
+    return "\n".join(lines) if changed else None
+
+
+def long_counted(code: str, loops: list) -> str | None:
+    """The code with the counters whose whole register a loop tests held in
+    64 bits; None when it has none."""
+    found = {n.args[0] for loop in loops if loop.cond is not None and loop.cond[1].args[0] == "d"
+             for n in map(unzext, loop.cond[1].args[1:]) if n.kind == "V"}
+    out = code
+    for v in found:
+        out = re.sub(r"^( +)unsigned int x%d\b" % v, r"\1long long x%d" % v, out, flags=re.M)
+    return out if out != code else None
 
 
 STATEMENT = re.compile(r"( *)if \(.*\) \{$")
@@ -3958,6 +4238,282 @@ def joined_terms(cond: str) -> bool:
     return False
 
 
+# the forms written besides the others, which take no place from them
+ASIDE = re.compile(r"\|(?:one-result|tested|pointed|asserted|checked|valid|got|bool-result|after|stepped|long-count)")
+
+
+RETURNED_TEST = re.compile(
+    r"^( *)if \((.*)\) \{\n +return \(unsigned char\)([01]);\n"
+    r"(?:\1\} else \{\n +return \(unsigned char\)([01]);\n\1\}\n"
+    r"|\1\}\n\1return \(unsigned char\)([01]);\n)", re.M)
+
+
+def tested(code: str) -> str | None:
+    """The code with a test whose two ways return the bytes 0 and 1 written
+    as the truth value it is, held in a byte: what returning the result of
+    an inline function that returns `a == b` leaves.  None when no test
+    is one."""
+    count = [0]
+
+    def value(m):
+        pad, cond, yes, no = m[1], m[2], m[3], m[4] or m[5]
+        if yes == no:
+            return m[0]
+        count[0] += 1
+        return "%sunsigned char b%d = %s;\n%sreturn b%d;\n" % (
+            pad, count[0], cond if yes == "1" else negated(cond), pad, count[0])
+    changed = RETURNED_TEST.sub(value, code)
+    return changed if count[0] else None
+
+
+RETURN = re.compile(r"( *)return (.*);$")
+SET_RESULT = re.compile(r"(?:\(unsigned char\))?(-?(?:0x[0-9a-f]+|\d+))$")
+
+
+def opposite(cond: str) -> str:
+    """`negated`, but of `!(cond)`, which is `cond`."""
+    inner = cond[2:-1] if cond.startswith("!(") and cond.endswith(")") else ""
+    depth = 0
+    for ch in inner:
+        depth += (ch == "(") - (ch == ")")
+        if depth < 0:
+            return negated(cond)
+    return inner or negated(cond)
+
+
+def one_result(code: str) -> str | None:
+    """The code with one return, of a variable that starts as the constant
+    a way returns and that the other ways set: `int z = 0; if (a) { z = 1;
+    } return z;`.  The compiler keeps such a value in one register through
+    the calls, and each way that sets it keeps its own copy of the return.
+    None when the code has one return, returns no constant, or returns
+    from within a loop."""
+    lines = code.split("\n")
+    if "{" not in lines or "}" not in lines[lines.index("{"):]:
+        return None
+    start = lines.index("{") + 1
+    end = len(lines) - 1 - lines[::-1].index("}")
+    values = [m[2] for m in map(RETURN.match, lines[start:end]) if m]
+    constants = [SET_RESULT.match(v)[1] for v in values if SET_RESULT.match(v)]
+    if len(values) < 2 or not constants or re.search(r"\bz\b", code):
+        return None
+    first = "0" if "0" in constants else max(constants, key=constants.count)
+    kind = "unsigned char" if any(v.startswith("(unsigned char)") for v in values) else "int"
+    left = [len(values)]
+
+    def walk(body: list[str], n: int) -> list[str] | None:
+        """The statements up to and with their return, None when they reach
+        their end without one."""
+        out = []
+        found = statements(body, n)
+        for k, stmt in enumerate(found):
+            m = RETURN.match(stmt[0])
+            if m:
+                left[0] -= 1
+                same = SET_RESULT.match(m[2])
+                return out if same and same[1] == first else out + [
+                    " " * n + "z = %s;" % (same[1] if same else m[2])]
+            got = side_lines(stmt, " " * n) if STATEMENT.match(stmt[0]) else None
+            if got is None or not any(RETURN.match(x) for x in stmt):
+                out += stmt
+                continue
+            cond, then, other = got[0], got[1], got[2] or []
+            rest = [" " * 4 + x if x else x for s in found[k + 1:] for x in s]
+            then, other = (walk(side if ends(side) else side + rest, n + 4)
+                           for side in (then, other))
+            if then is None or other is None:
+                return None
+            if not then:
+                cond, then, other = opposite(cond), other, then
+            if then:
+                out += [" " * n + "if (%s) {" % cond] + then
+                out += [" " * n + "} else {"] + other if other else []
+                out.append(" " * n + "}")
+            return out
+        return None
+
+    def ends(side: list[str]) -> bool:
+        """True when every way through the side returns."""
+        found = statements(side, len(side[0]) - len(side[0].lstrip())) if side else []
+        if not found:
+            return False
+        if RETURN.match(found[-1][0]):
+            return True
+        got = side_lines(found[-1], found[-1][0][:len(found[-1][0]) - len(found[-1][0].lstrip())]) \
+            if STATEMENT.match(found[-1][0]) else None
+        return bool(got and got[2]) and ends(got[1]) and ends(got[2])
+
+    body = walk(lines[start:end], 4)
+    if body is None or left[0]:
+        return None
+    return "\n".join(lines[:start] + ["    %s z = %s;" % (kind, first)] + body
+                     + ["    return z;"] + lines[end:])
+
+
+def renumbered(lines: list[str]) -> list[str]:
+    """The lines with their locals `v<n>` numbered from 0 on."""
+    names: dict[str, str] = {}
+    return [re.sub(r"\bv\d+\b", lambda m: names.setdefault(m[0], "v%d" % len(names)), x)
+            for x in lines]
+
+
+def asserted(code: str) -> str | None:
+    """The code with each block that two tests of a chain fail into, written
+    on a side of both, written once: `if (a != 0) { r = f(a); if (r == 0) {
+    fail } } else { fail }` is `if (a == 0 || f(a) == 0) { fail }`, what an
+    assertion of `a && f(a)` expands to.  None when no block is shared."""
+    lines = code.split("\n")
+    if "{" not in lines or "}" not in lines[lines.index("{"):]:
+        return None
+    start = lines.index("{") + 1
+    end = len(lines) - 1 - lines[::-1].index("}")
+    changed = [False]
+
+    def chained(side: list[str], n: int):
+        """(the condition, the two sides) of the `if` that is all of a side
+        - after, it may be, the call whose result only that `if` reads."""
+        found = statements(side, n)
+        if not found or not STATEMENT.match(found[-1][0]) or len(found) > 2:
+            return None
+        got = side_lines(found[-1], " " * n)
+        if got is None:
+            return None
+        cond, then, other = got
+        if len(found) == 2:
+            result = RESULT.match(found[0][0]) if len(found[0]) == 1 else None
+            if not result or len(re.findall(r"\b%s\b" % result[2], "\n".join(lines))) \
+                    != 1 + len(re.findall(r"\b%s\b" % result[2], cond)) \
+                    or len(re.findall(r"\b%s\b" % result[2], cond)) != 1:
+                return None
+            cond = re.sub(r"\b%s\b" % result[2], lambda _m: result[3], cond)
+        return cond, dedent(then, 4), dedent(other or [], 4)
+
+    def term(cond: str) -> str:
+        return "(%s)" % cond if "&&" in cond or "?" in cond else cond
+
+    def merged(cond: str, then: list[str], other: list[str], n: int):
+        for fails, block, rest in ((cond, then, other), (negated(cond), other, then)):
+            got = chained(rest, n + 4) if block and rest else None
+            if got is None:
+                continue
+            inner, yes, no = got
+            for fails2, block2, passed in ((inner, yes, no), (negated(inner), no, yes)):
+                if renumbered(block2) == renumbered(block):
+                    changed[0] = True
+                    return "%s || %s" % (term(fails), term(fails2)), block, passed
+        return None
+
+    def walk(body: list[str], n: int) -> list[str]:
+        out = []
+        for stmt in statements(body, n):
+            got = side_lines(stmt, " " * n) if STATEMENT.match(stmt[0]) else None
+            if got is None:
+                out += stmt             # a loop's body stays as it is
+                continue
+            cond, then, other = got[0], walk(got[1], n + 4), walk(got[2] or [], n + 4)
+            once = merged(cond, then, other, n)
+            while once:
+                cond, then, other = once
+                once = merged(cond, then, other, n)
+            out += [" " * n + "if (%s) {" % cond] + then
+            out += [" " * n + "} else {"] + other if other else []
+            out.append(" " * n + "}")
+        return out
+
+    body = walk(lines[start:end], 4)
+    return "\n".join(lines[:start] + body + lines[end:]) if changed[0] else None
+
+
+def last_term(cond: str) -> tuple[str | None, str]:
+    """(the terms before the last, the last one) of terms joined by `&&`."""
+    depth, at = 0, None
+    for k, ch in enumerate(cond):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and cond.startswith(" && ", k):
+            at = k
+        elif depth == 0 and cond.startswith(" || ", k):
+            return None, cond
+    return (None, cond) if at is None else (cond[:at], cond[at + 4:])
+
+
+def checked(code: str) -> str | None:
+    """The code with a test of a value and of a call that takes it, both
+    failing into the same code, held in one variable: `_Bool t = 0; if (a
+    != 0) { t = f(a) != 0; } if (t) { ... }` is what an inline function
+    `is(a) { if (!a) return 0; return f(a); }` leaves, and the compiler
+    lays out the failure where that function returns 0.  None when the
+    code has no such pair of tests."""
+    lines = code.split("\n")
+    if "{" not in lines or "}" not in lines[lines.index("{"):]:
+        return None
+    start = lines.index("{") + 1
+    end = len(lines) - 1 - lines[::-1].index("}")
+    count = [0]
+
+    def pair(cond: str, then: list[str], other: list[str], n: int) -> list[str] | None:
+        """The statements for one `if`, its sides indented by n + 4."""
+        for holds, side, fail in ((cond, then, other), (negated(cond), other, then)):
+            found = statements(side, n + 4) if side else []
+            if len(found) != 2 or len(found[0]) != 1 or not STATEMENT.match(found[1][0]):
+                continue
+            result, got = RESULT.match(found[0][0]), side_lines(found[1], " " * (n + 4))
+            if not result or got is None:
+                continue
+            name = r"\b%s\b" % result[2]
+            if len(re.findall(name, code)) != 2 or len(re.findall(name, got[0])) != 1:
+                continue
+            test = re.sub(name, lambda _m: result[3], got[0])
+            yes, no = dedent(got[1], 4), dedent(got[2] or [], 4)
+            if renumbered(no) == renumbered(fail):
+                passed = yes
+            elif renumbered(yes) == renumbered(fail):
+                test, passed = negated(test), no
+            else:
+                continue
+            before, last = last_term(holds)
+            if before is not None and fail or joined_terms(last):
+                continue
+            pad = " " * (n if before is None else n + 4)
+            t = "t%d" % count[0]
+            count[0] += 1
+            out = [pad + "_Bool %s = 0;" % t, pad + "if (%s) {" % last,
+                   pad + "    %s = %s;" % (t, test), pad + "}"]
+            if before is not None:
+                passed = ["    " + x for x in passed]
+            if passed:
+                out += [pad + "if (%s) {" % t] + passed
+                out += [pad + "} else {"] + fail if fail else []
+            else:
+                out += [pad + "if (!%s) {" % t] + fail
+            out.append(pad + "}")
+            if before is not None:
+                out = [" " * n + "if (%s) {" % before] + out + [" " * n + "}"]
+            return out
+        return None
+
+    def walk(body: list[str], n: int) -> list[str]:
+        out = []
+        for stmt in statements(body, n):
+            got = side_lines(stmt, " " * n) if STATEMENT.match(stmt[0]) else None
+            if got is None:
+                out += stmt
+                continue
+            cond, then, other = got[0], walk(got[1], n + 4), walk(got[2] or [], n + 4)
+            new = pair(cond, then, other, n)
+            if new is None:
+                new = [" " * n + "if (%s) {" % cond] + then
+                new += [" " * n + "} else {"] + other if other else []
+                new.append(" " * n + "}")
+            out += new
+        return out
+
+    body = walk(lines[start:end], 4)
+    return "\n".join(lines[:start] + body + lines[end:]) if count[0] else None
+
+
 def termed(code: str) -> str | None:
     """The code with the condition of each `if` that joins tests with `&&`
     or `||` held first in a variable, `_Bool tN = a && b; if (tN)`: the
@@ -4100,10 +4656,25 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                   orders: bool = False) -> tuple[Function | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants (`first_variants`), with the
     forms of the second compiler when it is the target's."""
+    rows = ppu_signed.signed_bytes(rows, address)
     fn, found = first_variants(rows, address, target, orders)
+    for way in ppu_zeros.float_zeros(rows, address) if fn is not None else ():
+        found += [(k + "|float-zero", flags, code) for k, flags, code in
+                  first_variants(way, address, target, orders)[1]]
     if found and getattr(target, "compiler", None) == ppu_second.COMPILER:
         found = ppu_second.with_second(found, rows)
     return fn, found
+
+
+def function(rows: list, address: int, target: ppu_lift.Target) -> Function:
+    """The lifted function, as `lift_variants` reads it: with the copies of
+    a loop's code folded into it when it reads no other way."""
+    rows = ppu_signed.signed_bytes(rows, address)
+    try:
+        return Function(rows, address, target)
+    except (Unknown, KeyError, ValueError, IndexError):
+        KEYED.clear()
+        return Function(rows, address, target, folded=True)
 
 
 def first_variants(rows: list, address: int, target: ppu_lift.Target,
@@ -4116,10 +4687,16 @@ def first_variants(rows: list, address: int, target: ppu_lift.Target,
     KEYED.clear()
     INTERNED.clear()
     STRUCTURES.clear()
+    folded = False
     try:
         fn = Function(rows, address, target)
     except (Unknown, KeyError, ValueError, IndexError):
-        return None, []
+        try:
+            # only the loop with the copies of its code folded into it
+            KEYED.clear()
+            fn, folded = Function(rows, address, target, folded=True), True
+        except (Unknown, KeyError, ValueError, IndexError):
+            return None, []
     finally:
         KEYED.clear()
     try:
@@ -4139,7 +4716,7 @@ def first_variants(rows: list, address: int, target: ppu_lift.Target,
             # the copies of one return made one: the source may return
             # after the paths meet, where the compiler copied the return
             KEYED.clear()
-            again = Function(rows, address, target, shared=True)
+            again = Function(rows, address, target, shared=True, folded=folded)
             seen = {(flags, code) for _k, flags, code in found}
             found += [v for v in ppu_lift.with_record_returns(variants(again, orders))
                       if (v[1], v[2]) not in seen]
@@ -4151,10 +4728,22 @@ def first_variants(rows: list, address: int, target: ppu_lift.Target,
             # return from inside the `if`, where the compiler gave the
             # return a copy of the epilogue
             KEYED.clear()
-            met = Function(rows, address, target, met=True)
+            met = Function(rows, address, target, met=True, folded=folded)
             if (met.items, met.joined) != (fn.items, fn.joined):
                 seen = {(flags, code) for _k, flags, code in found}
                 found += [v for v in ppu_lift.with_record_returns(variants(met, orders))
+                          if (v[1], v[2]) not in seen]
+        except (Unknown, KeyError, ValueError, IndexError):
+            pass
+        try:
+            # the tests a loop's condition has before the loop, and what
+            # else of a round is copied there, folded into the loop
+            KEYED.clear()
+            if not folded:
+                again = Function(rows, address, target, folded=True)
+                seen = {(flags, code) for _k, flags, code in found}
+                found += [("folded|" + v[0],) + tuple(v[1:])
+                          for v in ppu_lift.with_record_returns(variants(again, orders))
                           if (v[1], v[2]) not in seen]
         except (Unknown, KeyError, ValueError, IndexError):
             pass

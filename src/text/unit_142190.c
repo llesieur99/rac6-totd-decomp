@@ -1,8 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two functions of one source file: `sub_1426E0` calls `sub_142190`, a
- * routine of its own file.
+ * Three functions of one source file: `sub_142638` calls `sub_142190`;
+ * `sub_1426E0` calls `sub_142190`, a routine of its own file.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -11,27 +11,43 @@
  * Symbol   : `sub_142190`
  * Address  : 0x00142190
  * Extent   : 0x00142190 .. 0x00142198 (8 bytes, 2 instructions)
+ * Symbol   : `sub_142638`
+ * Address  : 0x00142638
+ * Extent   : 0x00142638 .. 0x001426E0 (168 bytes, 42 instructions)
  * Symbol   : `sub_1426E0`
  * Address  : 0x001426E0
  * Extent   : 0x001426E0 .. 0x00142708 (40 bytes, 10 instructions)
+ * Callee   : `sub_12B60`, at 0x00012B60 (disc)
+ * Callee   : `sub_1B4720`, at 0x001B4720 (disc)
+ * TOC      : 0x0088FF38 (disc), the base the module descriptor
+ *            gives the functions
+ * Slots    : 0x00892478, 0x0089247C (disc),
+ *            the slots of the two TOC entries the file reads
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 48 bytes of the
- *            two functions are reproduced at their addresses.
+ * Result   : **byte-exact on the disc**, the target.  The 216 bytes of
+ *            the three functions are reproduced at their addresses, and
+ *            the linked TOC entries hold what the disc's hold at their
+ *            slots.
  *
  * The proof
  * ---------
  * The file is compiled once, each function in a section of its own, and
  * linked once with each claimed function's section at its address, the
- * callees and the globals at theirs; each function is compared with the
- * disc's bytes:
+ * callees and the globals at theirs, the TOC entries at their slots and
+ * the TOC base at the disc's; each function is compared with the disc's
+ * bytes, and so are the entries:
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_142190.c
- *     disc: match: 8 bytes at 0x142190
- *     disc: match: 40 bytes at 0x1426E0
+ *     disc: match: 8 bytes at 0x142190, and its TOC entries at 0x892478,
+ *       0x89247C
+ *     disc: match: 168 bytes at 0x142638, and its TOC entries at 0x892478,
+ *       0x89247C
+ *     disc: match: 40 bytes at 0x1426E0, and its TOC entries at 0x892478,
+ *       0x89247C
  *
  * The file
  * --------
@@ -49,23 +65,39 @@
  * ------------------
  * * `sub_142190`.  It returns the 32-bit value at offset 0x10 of the
  *   object, zero-extended.
+ * * `sub_142638`.  It calls `sub_142190` and `sub_1B4720`. It tests
+ *   `p0->f_14 == 1`: when it holds, it calls `sub_12B60` and tests again.
  * * `sub_1426E0`.  It calls `sub_142190` and passes it its first
  *   argument. It writes 0 into the byte at 0x6EC of the object the first
  *   call returns.
  *
+ * The TOC
+ * -------
+ * The functions read two entries of the TOC; they follow each other, but
+ * the code first reads them in another order than the disc lays them.
+ * The compiler writes a file's entries in the order of their first use,
+ * function after function, so another function of the game's file reads
+ * one of them first, or the compiler's order of their first use is not
+ * the code's.  The gate compiles the file to the compiler's assembly,
+ * gives each entry a section of its own and places it at the slot whose
+ * entry holds the same value on the disc, and compares the linked entries
+ * with the disc's; each one holds the address of what the code names.
+ *
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (one of its two functions differs).
+ *   it fails (two of its three functions differ).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
- *   of the functions in it is their order on the disc.
+ *   of the functions in it is their order on the disc.  The disc lays the
+ *   file's TOC entries in another order than the one in which its code
+ *   first reads them; what put them in that order - another function of
+ *   the game's file, or the compiler's order of their first use - is not
+ *   known, and the gate places each at its slot.
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.  A parameter `sub_1426E0` hands unchanged to a routine of
- *   the file has the type of the routine's parameter: as an integer, the
- *   compiler would extend it at the call, which the disc does not do.
+ *   and uses.
  * * The names.  Each is an alias: it says the place on the disc, the
  *   target, where the function was found.
  *
@@ -76,12 +108,52 @@
  * are counted.
  */
 
+struct sub_142638_s0;
+struct sub_142638_s1;
+struct sub_142638_s2;
 unsigned int sub_142190(const char *object);
+void sub_142638(struct sub_142638_s2 *p0);
 void sub_1426E0(const char *p0);
 
 unsigned int sub_142190(const char *object)
 {
     return *(const unsigned int *)(object + 0x10);
+}
+
+struct sub_142638_s0 {
+    char pad_0[0x88];
+    char *f_88;
+};
+struct sub_142638_s1 {
+    struct sub_142638_s0 *f_0;
+};
+struct sub_142638_s2 {
+    char pad_0[0x4];
+    unsigned int f_4;
+    char pad_8[0x8];
+    struct sub_142638_s1 *f_10;
+    unsigned int f_14;
+    char pad_18[0x14];
+    float f_2c;
+    float f_30;
+};
+
+extern float sub_12B60(unsigned int);
+extern void sub_1B4720(unsigned int, float, float);
+
+void sub_142638(struct sub_142638_s2 *p0)
+{
+    unsigned int r0 = sub_142190((const char *)p0);
+    sub_1B4720(r0, 25.0f, 0.5f);
+    if (p0->f_14 == 1) {
+        float r2 = sub_12B60(p0->f_4);
+        if (p0->f_2c <= r2 && p0->f_30 >= r2) {
+            struct sub_142638_s1 *v0 = p0->f_10;
+            struct sub_142638_s0 *v1 = v0->f_0;
+            char *v2 = v1->f_88;
+            ((void (*)(char *))v2)(v0);
+        }
+    }
 }
 
 void sub_1426E0(const char *p0)

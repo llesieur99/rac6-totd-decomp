@@ -1217,7 +1217,18 @@
 > lifter wrote with it, 237 pass the gate, and 2 when the same files are
 > given to GCC 4.1.1.  **270 bodies are promoted**, on the disc only;
 > 268 are claimed for GCC 4.0.2.
-> The project has **11,114 byte-exact bodies** on the disc, 780 of them
+>
+> **The closest variant, a step at a time** (22 December 2026).  The
+> lifter takes the variant whose code is the closest to the disc's and
+> writes it again with one change - an assignment moved, a type of the
+> same size, an element of an array -, and goes on while a change brings
+> it closer ([LIFTING.md](LIFTING.md#the-closest-variant-a-step-at-a-time)).
+> It also reads a loop whose tests the compiler copied before it, a
+> routine the compiler found to be pure, the fields two zeros show to be
+> floats, and the types the functions of one file agree on.  **614 bodies
+> are promoted**, on the disc only: 386 alone in their file, 228 with the
+> routines of their file.
+> The project has **11,728 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

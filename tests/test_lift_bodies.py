@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 
 import body_text  # noqa: E402
 import lift_bodies  # noqa: E402
+import ppu_arity  # noqa: E402
 import ppu_disasm  # noqa: E402
 import ppu_branch  # noqa: E402
 import ppu_lift  # noqa: E402
@@ -42,12 +43,14 @@ class FakeTarget:
         self.bases, self.entries, self.file_tocs = bases, entries, list(file_tocs)
         self.arities, self.float_arities, self.elf = arities or {}, float_arities or {}, None
         self.positions, self.structs = positions or {}, structs or {}
+        self.pure, self.results, self.variadic = {}, {}, {}
 
     def entry(self, slot, size=4):
         return self.entries[slot]
 
     file_toc = ppu_lift.Target.file_toc
     arity = ppu_lift.Target.arity
+    named = ppu_lift.Target.named
     float_arity = ppu_lift.Target.float_arity
     read_positions = ppu_lift.Target.read_positions
     struct_args = ppu_lift.Target.struct_args
@@ -1599,6 +1602,24 @@ class BodyTextTest(unittest.TestCase):
         self.assertIn("hands it one", said[0])
         self.assertIn("wrote in `r5` is its own", said[0])
         self.assertEqual(body_text.arity_text(m, lifted, body_text.Context(set(), set(), 3)), [])
+
+    def test_the_calls_of_a_variadic_routine(self):
+        """Each hands another number of arguments: those no code read."""
+        a = 0x10000
+        rows = [(0x7C0802A6, "mflr r0"), (0, "std r0,16(r1)"), (0, "stdu r1,-112(r1)"),
+                (0, "li r3,1"), (0, "li r4,2"), (bl(a + 20, 0x10200), "bl 0x10200"), (NOP, "nop"),
+                (0, "li r3,1"), (0, "li r4,3"), (0, "li r5,4"), (0, "li r6,5"),
+                (bl(a + 44, 0x10200), "bl 0x10200"), (NOP, "nop"), (0, "li r3,0"),
+                (0, "addi r1,r1,112"), (0, "ld r0,16(r1)"), (0, "mtlr r0"), (BLR, "blr")]
+        target = FakeTarget({}, {}, arities={0x10200: 8})
+        target.variadic = {0x10200: 1}
+        with patch.object(ppu_arity, "resolve", lambda _elf, callee: callee):
+            _, found = codes(rows, a, target)
+        self.assertTrue(any("(int, ...)" in c and "{callee:10200}(1, 2);" in c
+                            and "{callee:10200}(1, 3, 4, 5);" in c for c in found), found[:1])
+        # one that is not has one prototype
+        _, found = codes(rows, a, FakeTarget({}, {}, arities={0x10200: 8}))
+        self.assertFalse(any("..." in c for c in found))
 
     def test_a_call_through_an_import_stub(self):
         a = 0x10000

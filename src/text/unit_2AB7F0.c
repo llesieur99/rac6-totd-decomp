@@ -1,8 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two functions of one source file: `sub_2AB928` calls `sub_2AB7F0`, a
- * routine of its own file.
+ * Three functions of one source file: `sub_2AB928` calls `sub_2AB7F0`;
+ * `sub_2ABA78` calls `sub_2AB928`, a routine of its own file.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -14,24 +14,28 @@
  * Symbol   : `sub_2AB928`
  * Address  : 0x002AB928
  * Extent   : 0x002AB928 .. 0x002ABA78 (336 bytes, 84 instructions)
+ * Symbol   : `sub_2ABA78`
+ * Address  : 0x002ABA78
+ * Extent   : 0x002ABA78 .. 0x002ABBB8 (320 bytes, 80 instructions)
  * Callee   : `sub_250338`, at 0x00250338 (disc)
  * Callee   : `sub_251408`, at 0x00251408 (disc)
  * Callee   : `sub_2518C8`, at 0x002518C8 (disc)
  * Callee   : `sub_252BE8`, at 0x00252BE8 (disc)
+ * Callee   : `sub_2914A8`, at 0x002914A8 (disc)
  * Callee   : `sub_291620`, at 0x00291620 (disc)
  * Callee   : `sub_291788`, at 0x00291788 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the functions
- * Slots    : 0x00899654, 0x00899660, 0x0089E864, 0x0089E998,
- *            0x0089E9F0 (disc),
- *            the slots of the five TOC entries the file reads
+ * Slots    : 0x00899654, 0x00899660, 0x00899664, 0x0089E864,
+ *            0x0089E954, 0x0089E998, 0x0089E9F0 (disc),
+ *            the slots of the seven TOC entries the file reads
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 648 bytes of
- *            the two functions are reproduced at their addresses, the
+ * Result   : **byte-exact on the disc**, the target.  The 968 bytes of
+ *            the three functions are reproduced at their addresses, the
  *            linked TOC entries hold what the disc's hold at their slots
  *            and the linked strings are the disc's bytes at the addresses
  *            the entries hold.
@@ -46,11 +50,14 @@
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_2AB7F0.c
  *     disc: match: 312 bytes at 0x2AB7F0, and its TOC entries at 0x899654,
- *       0x899660, 0x89E864, 0x89E998, 0x89E9F0, and its strings at 0x1001C178,
- *       0x1001C1A8, 0x100209D8, 0x10021710
+ *       0x899660, 0x899664, 0x89E864, 0x89E954, 0x89E998, 0x89E9F0, and its
+ *       strings at 0x1001C1A8, 0x1001C1B8, 0x100209D8, 0x10021440
  *     disc: match: 336 bytes at 0x2AB928, and its TOC entries at 0x899654,
- *       0x899660, 0x89E864, 0x89E998, 0x89E9F0, and its strings at 0x1001C178,
- *       0x1001C1A8, 0x100209D8, 0x10021710
+ *       0x899660, 0x899664, 0x89E864, 0x89E954, 0x89E998, 0x89E9F0, and its
+ *       strings at 0x1001C1A8, 0x1001C1B8, 0x100209D8, 0x10021440
+ *     disc: match: 320 bytes at 0x2ABA78, and its TOC entries at 0x899654,
+ *       0x899660, 0x899664, 0x89E864, 0x89E954, 0x89E998, 0x89E9F0, and its
+ *       strings at 0x1001C1A8, 0x1001C1B8, 0x100209D8, 0x10021440
  *
  * The file
  * --------
@@ -72,10 +79,13 @@
  * * `sub_2AB928`.  It tests a condition: when it holds, it calls
  *   `sub_2AB7F0`; otherwise it calls `sub_2518C8` and tests again. It
  *   returns an `int`.
+ * * `sub_2ABA78`.  It tests a condition: when it holds, it calls
+ *   `sub_2AB928`; otherwise it calls `sub_2518C8` and tests again. It
+ *   returns an `int`.
  *
  * The TOC
  * -------
- * The functions read five entries of the TOC; they do not follow each
+ * The functions read seven entries of the TOC; they do not follow each
  * other.  The compiler writes a file's entries in the order of their
  * first use, function after function, so other functions of the game's
  * file read the entries between them first.  The gate compiles the file
@@ -87,7 +97,7 @@
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (both its functions differ).
+ *   it fails (each of its functions differs).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.  Those other
@@ -107,17 +117,17 @@
  * are counted.
  */
 
+extern int sub_250338(int, int, char *, int, void *);
+extern void sub_251408(int, char *, char *);
+extern char *sub_2518C8(int, int, int);
+extern int sub_252BE8(int, int, void *);
 int sub_2AB7F0(int p0);
 int sub_2AB928(int p0);
+int sub_2ABA78(int p0);
 
 struct sub_2AB7F0_word {
     unsigned int w;
 };
-
-extern int sub_250338(int, int, char *, int, char *);
-extern void sub_251408(int, char *, char *);
-extern char *sub_2518C8(int, int, int);
-extern int sub_252BE8(int, int, char *);
 extern void sub_291788(struct sub_2AB7F0_word, unsigned int);
 
 int sub_2AB7F0(int p0)
@@ -155,15 +165,9 @@ struct sub_2AB928_pair {
     unsigned int f_0;
     unsigned int f_4;
 };
-
 struct sub_2AB928_word {
     unsigned int w;
 };
-
-extern int sub_250338(int, int, char *, int, char *);
-extern void sub_251408(int, char *, char *);
-extern char *sub_2518C8(int, int, int);
-extern int sub_252BE8(int, int, char *);
 extern void sub_291620(struct sub_2AB928_word, struct sub_2AB928_pair);
 
 int sub_2AB928(int p0)
@@ -197,6 +201,44 @@ int sub_2AB928(int p0)
 e0:
     {
         int r1 = sub_2AB7F0(p0);
+        return r1;
+    }
+}
+
+struct sub_2ABA78_word {
+    unsigned int w;
+};
+
+extern void sub_2914A8(struct sub_2ABA78_word, unsigned int);
+
+int sub_2ABA78(int p0)
+{
+    unsigned int l0;
+    _Bool c0 =
+        sub_250338(p0, 1, "moby_handle", 0, &l0) == 0
+                || sub_250338(p0, 2, "volume_handle", 0, &l0) == 0
+                || sub_252BE8(p0, 3, &l0) == 0;
+    if (c0)
+        goto e0;
+    {
+        char *r4 = sub_2518C8(p0, 1, 0);
+        if (r4 != 0) {
+            struct sub_2ABA78_word v0 = *(struct sub_2ABA78_word const *)r4;
+            char *r5 = sub_2518C8(p0, 2, 0);
+            if (r5 != 0) {
+                sub_2914A8(v0, *(const unsigned int *)r5);
+            } else {
+                sub_251408(p0, "Invalid volume_handle parameter.", 0);
+            }
+            return 0;
+        } else {
+            sub_251408(p0, "Invalid moby_handle parameter.", 0);
+            return 0;
+        }
+    }
+e0:
+    {
+        int r1 = sub_2AB928(p0);
         return r1;
     }
 }

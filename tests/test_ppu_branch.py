@@ -62,6 +62,85 @@ float {fn}(float f0)
             self.assertIsNone(ppu_branch.signed_scale(change))
 
 
+class FormsTest(unittest.TestCase):
+    """The same code written as another source would: text to text."""
+
+    def written(self, *body, result="int"):
+        return "%s {fn}(char *p0, int p1)\n{\n%s}\n" % (
+            result, "".join("    %s\n" % x for x in body))
+
+    def test_a_block_two_tests_fail_into(self):
+        code = self.written("if (p0 != 0) {", "    int r1 = {callee:20000}(p0);",
+                            "    if (r1 == 0) {", "        {callee:30000}(1);", "    }",
+                            "} else {", "    {callee:30000}(1);", "}", "return 0;")
+        self.assertIn("    if (p0 == 0 || {callee:20000}(p0) == 0) {\n        {callee:30000}(1);\n    }\n",
+                      ppu_branch.asserted(code))
+        # another block on the other side
+        self.assertIsNone(ppu_branch.asserted(code.replace("(1)", "(2)", 1)))
+
+    def test_a_value_and_a_call_tested_by_an_inline_function(self):
+        code = self.written("if (p0 != 0) {", "    int r1 = {callee:20000}(p0);",
+                            "    if (r1 == 0) {", "        {callee:30000}(1);", "    }",
+                            "} else {", "    {callee:30000}(1);", "}", "return 0;")
+        self.assertIn("    _Bool t0 = 0;\n    if (p0 != 0) {\n"
+                      "        t0 = {callee:20000}(p0) != 0;\n    }\n"
+                      "    if (!t0) {\n        {callee:30000}(1);\n    }\n", ppu_branch.checked(code))
+        self.assertIsNone(ppu_branch.checked(self.written("if (p0 != 0) {", "    return 1;", "}",
+                                                          "return 0;")))
+
+    def test_the_last_of_the_terms(self):
+        self.assertEqual(ppu_branch.last_term("a != 0 && f(b && c) && d"), ("a != 0 && f(b && c)", "d"))
+        self.assertEqual(ppu_branch.last_term("a || b"), (None, "a || b"))
+        self.assertEqual(ppu_branch.last_term("a == 0"), (None, "a == 0"))
+
+    def test_a_test_returned_as_a_byte(self):
+        code = self.written("if (p1 == 3) {", "    return (unsigned char)0;", "} else {",
+                            "    return (unsigned char)1;", "}")
+        self.assertIn("    unsigned char b1 = p1 != 3;\n    return b1;\n", ppu_branch.tested(code))
+        self.assertIsNone(ppu_branch.tested(code.replace("(unsigned char)0", "(unsigned char)1")))
+
+    def test_the_result_held_in_a_variable(self):
+        code = self.written("if (p0 != 0) {", "    {callee:20000}(p0);", "    if (!(f0 >= 1.0f)) {",
+                            "        return 0;", "    } else {", "        return 1;", "    }",
+                            "} else {", "    return 0;", "}")
+        self.assertEqual(ppu_branch.one_result(code), self.written(
+            "int z = 0;", "if (p0 != 0) {", "    {callee:20000}(p0);", "    if (f0 >= 1.0f) {",
+            "        z = 1;", "    }", "}", "return z;"))
+
+    def test_a_way_that_returns_early(self):
+        code = self.written("if (p0 == 0) {", "    return 0;", "}", "{callee:20000}(p0);",
+                            "return (unsigned char)1;")
+        self.assertEqual(ppu_branch.one_result(code), self.written(
+            "unsigned char z = 0;", "if (p0 != 0) {", "    {callee:20000}(p0);", "    z = 1;", "}",
+            "return z;"))
+
+    def test_no_result_to_hold(self):
+        for body in (("return 0;",),                                    # one return
+                     ("if (p0 == 0) {", "    return p1;", "}", "return r1;"),   # no constant
+                     ("while (p1 != 0) {", "    if (p0 == 0) {", "        return 0;", "    }",
+                      "}", "return 1;")):                               # from within a loop
+            self.assertIsNone(ppu_branch.one_result(self.written(*body)))
+
+    def test_the_other_way_round(self):
+        self.assertEqual(ppu_branch.opposite("!(a >= b)"), "a >= b")
+        self.assertEqual(ppu_branch.opposite("a == 0"), "a != 0")
+        self.assertEqual(ppu_branch.opposite("!(a) || !(b)"), "!(!(a) || !(b))")
+
+    def test_a_counter_tested_on_what_the_round_leaves(self):
+        code = self.written("int x1 = 0;", "_Bool again1;", "do {", "    {callee:20000}(x1);",
+                            "    again1 = x1 != 59;", "    x1++;", "} while (again1);", "return 0;")
+        self.assertIn("        x1++;\n    } while (x1 < 0x3c);\n", ppu_branch.tested_after(code))
+        self.assertNotIn("again1", ppu_branch.tested_after(code))
+        self.assertIsNone(ppu_branch.tested_after(code.replace("x1++", "x1--")))
+
+    def test_a_variable_stepped_where_its_next_value_is_read(self):
+        code = self.written("do {", "    p1 = p1 + *(int const *)(x1 + 4);", "    x1 += 4;",
+                            "} while (p1 < 9);", "return p1;")
+        self.assertIn("        x1 += 4;\n        p1 = p1 + *(int const *)x1;\n    } while",
+                      ppu_branch.stepped(code))
+        self.assertIsNone(ppu_branch.stepped(code.replace("x1 + 4", "x1 + 8")))
+
+
 ADDRESS = 0x10000
 CR7_EQ = 4 * 7 + 2
 CR6_EQ = 4 * 6 + 2
@@ -83,11 +162,16 @@ def bdnz(at, target):
 class FakeTarget:
     bases = {}
     arities = {}
+    pure = {}
+    results = {}
 
     def entry(self, slot):
         raise KeyError(slot)
 
     def arity(self, callee):
+        return None
+
+    def named(self, callee):
         return None
 
     def float_arity(self, callee):
@@ -1052,7 +1136,7 @@ class LoopsTest(unittest.TestCase):
         self.assertEqual(fn.loops[0].kind, "top")
         self.assertEqual(fn.loops[0].test_calls, [0])
         self.assertTrue(any("    while ({callee:20000}(p0) != 0) {\n"
-                            "        int r1 = {callee:30000}(p0);\n    }\n" in c for c in found),
+                            "        {callee:30000}(p0);\n    }\n" in c for c in found),
                         found[:1])
 
     def test_the_test_copied_at_the_end_of_each_branch(self):

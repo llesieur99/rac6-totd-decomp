@@ -285,8 +285,12 @@ class Compose(unittest.TestCase):
         text = ub.compose([("sub_1000", used.replace("sub_1040", "sub_1000")),
                            ("sub_1040", one.replace("sub_1000", "sub_1040"))])
         self.assertEqual(text.count("extern int sub_9000(int, char *);"), 1)
-        # an integer that is not the constant 0 is no pointer
+        # an integer one of them hands where the others hand a pointer
         members = [("sub_1000", one), ("sub_1040", code("sub_1040", "int", "p0"))]
+        for _name, text in ub.one_prototype(members):
+            self.assertIn("extern void sub_9000(int, char *);", text)
+        # but a float is neither
+        members[1] = ("sub_1040", code("sub_1040", "float", "p0"))
         self.assertEqual(ub.one_prototype(members), members)
         self.assertEqual(ub.arguments("f(a, g(b, c), 0)", 2, 15), ["a", "g(b, c)", "0"])
 
@@ -304,12 +308,177 @@ class Compose(unittest.TestCase):
         # of other members, each keeps its own, and the routine takes bytes
         text = ub.compose([("sub_1000", code("sub_1000")), ("sub_1040", code("sub_1040", "f_4"))])
         self.assertIn("struct sub_1040_l0 {", text)
-        self.assertIn("extern void sub_9000(char *, int);", text)
+        self.assertIn("extern void sub_9000(void *, int);", text)
         self.assertNotIn("extern void sub_9000(struct", text)
+
+    def test_the_address_of_a_local_goes_to_an_untyped_parameter(self):
+        routine = ("struct sub_1000_p0 {\n    unsigned int f_0;\n    unsigned int f_4;\n};\n\n"
+                   "int sub_1000(struct sub_1000_p0 *p0)\n{\n    return p0->f_4;\n}\n")
+        caller = ("int sub_1040(void)\n{\n    unsigned long long l0;\n"
+                  "    return sub_1000((struct sub_1000_p0 *)&l0);\n}\n")
+        kept = [("sub_1000", routine), ("sub_1040", caller)]
+        self.assertEqual(ub.untyped(kept), kept)        # a cast is the code's own
+        out = dict(ub.untyped([kept[0], ("sub_1040", caller.replace("(struct sub_1000_p0 *)", ""))]))
+        self.assertIn("int sub_1000(void *v_p0)\n{\n    struct sub_1000_p0 *p0 = v_p0;\n"
+                      "    return p0->f_4;\n}\n", out["sub_1000"])
+
+    def test_a_register_handed_on_is_what_the_routine_takes(self):
+        one = "void sub_1000(char *p0)\n{\n    *(int *)p0 = 1;\n}\n"
+        two = ("extern void sub_1000(int);\nextern void sub_9000(int);\n\n"
+               "void sub_1040(int p0)\n{\n    sub_1000(p0);\n    sub_9000(p0);\n}\n")
+        out = dict(ub.kin([("sub_1000", one), ("sub_1040", two)]))
+        self.assertIn("void sub_1040(char *p0)\n", out["sub_1040"])
+        self.assertIn("extern void sub_9000(void *);", out["sub_1040"])
+        # through a function between them, and not when the function counts with it
+        three = "extern void sub_1040(int);\n\nvoid sub_1080(int p0)\n{\n    sub_1040(p0);\n}\n"
+        out = dict(ub.kin([("sub_1000", one), ("sub_1040", two), ("sub_1080", three)]))
+        self.assertIn("void sub_1080(char *p0)\n", out["sub_1080"])
+        used = two.replace("sub_9000(p0);", "sub_9000(p0 + 1);")
+        self.assertIn("void sub_1040(int p0)\n",
+                      dict(ub.kin([("sub_1000", one), ("sub_1040", used)]))["sub_1040"])
+
+    def test_a_parameter_the_routine_never_reads(self):
+        one = "int sub_1000(int p0, int p1)\n{\n    return p1;\n}\n"
+        two = "void sub_1040(char *p0)\n{\n    sub_1000(p0, 1);\n}\n"
+        self.assertIn("int sub_1000(void *p0, int p1)\n",
+                      dict(ub.kin([("sub_1000", one), ("sub_1040", two)]))["sub_1000"])
+        number = two.replace("char *p0", "int p0").replace("sub_1000(p0,", "sub_1000(p0 + 1,")
+        self.assertEqual(dict(ub.kin([("sub_1000", one), ("sub_1040", number)]))["sub_1000"], one)
+
+    def test_a_result_returned_as_it_came(self):
+        one = "unsigned int sub_1000(char *p0)\n{\n    return *(unsigned int *)p0;\n}\n"
+        two = ("extern unsigned long long sub_1000(char *);\n\n"
+               "unsigned long long sub_1040(char *p0)\n{\n    if (p0 != 0) {\n"
+               "        unsigned long long r0 = sub_1000(p0);\n        return r0;\n    }\n"
+               "    return 0;\n}\n")
+        out = dict(ub.results_passed([("sub_1000", one), ("sub_1040", two)]))
+        self.assertIn("unsigned int sub_1040(char *p0)\n", out["sub_1040"])
+        self.assertIn("        unsigned int r0 = sub_1000(p0);\n", out["sub_1040"])
+        # a pointer for every caller
+        three = ("extern char *sub_1040(char *);\n\nint sub_1080(char *p0)\n{\n"
+                 "    char *r0 = sub_1040(p0);\n    return r0[4];\n}\n")
+        out = dict(ub.results_passed([("sub_1000", one), ("sub_1040", two), ("sub_1080", three)]))
+        self.assertIn("void *sub_1000(char *p0)\n{\n    return (void *)(*(unsigned int *)p0);",
+                      out["sub_1000"])
+        self.assertIn("        void *r0 = sub_1000(p0);\n", out["sub_1040"])
+
+    def test_a_structure_returned_has_one_name(self):
+        fields = " {\n    float x;\n    float y;\n} __attribute__((aligned(16)));\n\n"
+        one = ("struct sub_1000_v" + fields + "struct sub_1000_v sub_1000(void)\n{\n"
+               "    struct sub_1000_v out;\n    return out;\n}\n")
+        two = ("struct sub_1040_v" + fields + "extern struct sub_1040_v sub_1000(void);\n\n"
+               "void sub_1040(void)\n{\n    struct sub_1040_v r0 = sub_1000();\n}\n")
+        out = dict(ub.one_result([("sub_1000", one), ("sub_1040", two)]))
+        self.assertEqual(out["sub_1000"], one)
+        self.assertNotIn("sub_1040_v", out["sub_1040"])
+        self.assertIn("    struct sub_1000_v r0 = sub_1000();", out["sub_1040"])
+        other = two.replace("float y", "int y")
+        self.assertEqual(ub.one_result([("sub_1000", one), ("sub_1040", other)])[1][1], other)
+
+    def test_a_global_of_two_types_is_declared_by_the_first(self):
+        one = "extern int g_10000000;\n\nint sub_1000(void)\n{\n    return g_10000000;\n}\n"
+        two = ("extern unsigned char g_10000000[];\n\nint sub_1040(void)\n{\n"
+               "    return g_10000000[2];\n}\n")
+        out = dict(ub.one_object([("sub_1000", one), ("sub_1040", two)]))
+        self.assertEqual(out["sub_1000"], one)
+        self.assertNotIn("extern", out["sub_1040"])
+        self.assertIn("    return ((unsigned char *)&g_10000000)[2];", out["sub_1040"])
+        same = [("sub_1000", one), ("sub_1040", one.replace("sub_1000", "sub_1040"))]
+        self.assertEqual(ub.one_object(same), same)
+
+    def test_a_declaration_most_functions_do_not_share(self):
+        def code(name, ty):
+            return ("extern void sub_9000(%s);\n\nvoid %s(%s p0)\n{\n    sub_9000(p0);\n}\n"
+                    % (ty, name, ty))
+        members = [("sub_1000", code("sub_1000", "int")), ("sub_1040", code("sub_1040", "float")),
+                   ("sub_1080", code("sub_1080", "int"))]
+        self.assertEqual(ub.clashing(members), {"sub_1040"})
+        self.assertEqual(ub.clashing(members[::2]), set())
 
     def test_no_definition(self):
         with self.assertRaises(ValueError):
             ub.definition("sub_9", "extern void sub_9(void);\n")
+
+
+class Inline(unittest.TestCase):
+    """The inline functions the callers of a pure routine reach it through."""
+    ROUTINE = ("struct sub_2000_s0;\nstruct sub_2000_s0 {\n    unsigned int f_0;\n};\n\n"
+               "struct sub_2000_s0 *sub_2000(unsigned int *p0)\n{\n"
+               "    return (struct sub_2000_s0 *)p0[1];\n}\n")
+    HEAD = "extern struct sub_2000_s0 *sub_2000(unsigned int *)%s __attribute__((pure));\n\n" % ppu_lift.HIDDEN
+    VALID = "static inline _Bool sub_2000_valid(unsigned int *h)\n{\n    return sub_2000(h) != 0;\n}\n"
+    GET = ("static inline struct sub_2000_s0 *sub_2000_get(unsigned int *h)\n{\n"
+           "    return sub_2000(h);\n}\n")
+
+    def caller(self, name, helper, use):
+        return self.HEAD + helper + "\nint %s(unsigned int p0)\n{\n%s}\n" % (name, use)
+
+    def test_they_come_once_after_the_prototypes(self):
+        use = "    if (!sub_2000_valid(&p0)) {\n        return 0;\n    }\n    return 1;\n"
+        text = ub.compose([("sub_2000", self.ROUTINE),
+                           ("sub_2040", self.caller("sub_2040", self.VALID, use)),
+                           ("sub_2080", self.caller("sub_2080", self.VALID, use)),
+                           ("sub_20C0", self.caller("sub_20C0", self.GET,
+                                                    "    return sub_2000_get(&p0)->f_0;\n"))])
+        self.assertEqual((text.count(self.VALID), text.count(self.GET)), (1, 1))
+        self.assertNotIn("__attribute__", text)     # the compiler reads the routine itself
+        self.assertLess(text.index("int sub_20C0(unsigned int p0);"), text.index(self.VALID))
+        self.assertLess(text.index(self.GET), text.index("*sub_2000(unsigned int *p0)\n{"))
+
+    def test_a_file_already_written_comes_apart_with_them(self):
+        use = "    if (!sub_2000_valid(&p0)) {\n        return 0;\n    }\n    return 1;\n"
+        members = [("sub_2000", self.ROUTINE),
+                   ("sub_2040", self.caller("sub_2040", self.VALID, use))]
+        text = ub.compose(members)
+        apart = ub.parted(text)
+        self.assertEqual(list(apart), ["sub_2000", "sub_2040"])
+        self.assertIn(self.VALID, apart["sub_2040"])
+        self.assertNotIn("valid", apart["sub_2000"])
+        self.assertIn("extern struct sub_2000_s0 *sub_2000(unsigned int *)" + ppu_lift.HIDDEN,
+                      apart["sub_2040"])
+        # and is written again as it was
+        self.assertEqual(ub.compose(list(apart.items())), text)
+
+    def test_a_routine_of_two_arguments(self):
+        routine = self.ROUTINE.replace("*p0)", "*p0, int p1)", 1)
+        use = "    return sub_2000_valid(&p0);\n"
+        with self.assertRaises(ValueError):
+            ub.compose([("sub_2000", routine),
+                        ("sub_2040", self.caller("sub_2040", self.VALID, use))])
+
+    def test_a_declaration_the_tool_does_not_read(self):
+        with self.assertRaises(ValueError):
+            ub.pieces("typedef int word;\n")
+        self.assertEqual([(k, n) for k, n, _t in ub.pieces(self.ROUTINE)],
+                         [("tag", "sub_2000_s0"), ("struct", "sub_2000_s0"),
+                          ("function", "sub_2000")])
+
+
+class Many(unittest.TestCase):
+    def test_the_routines_most_functions_call(self):
+        def member(k, code):
+            return SimpleNamespace(address=k, name="sub_%X" % k, code=code)
+        body = "int sub_%X(void)\n{\n    return %s;\n}\n"
+        members = [member(0x1000, body % (0x1000, "1")), member(0x2000, body % (0x2000, "2")),
+                   member(0x3000, body % (0x3000, "sub_1000() + sub_2000()")),
+                   member(0x4000, body % (0x4000, "sub_1000_valid(&x)"))]
+        self.assertEqual(ub.routines_of(members[2], {m.name for m in members}),
+                         ["sub_1000", "sub_2000"])
+        self.assertEqual(ub.called_most(members), "`sub_1000`, which two of them call; "
+                         "`sub_2000`, which one of them calls")
+
+
+class Left(unittest.TestCase):
+    def test_a_function_set_aside_leaves_with_those_that_need_it(self):
+        needs = {0x20: [0x10], 0x30: [0x20], 0x40: [0x10], 0x60: [0x50]}
+        out = {0x20: "why"}
+        self.assertEqual(ub.reduced([0x10, 0x20, 0x30, 0x40, 0x50, 0x60], needs, out),
+                         [[0x10, 0x40], [0x50, 0x60]])
+        self.assertEqual(set(out), {0x20, 0x30})
+
+    def test_nothing_is_left(self):
+        out = {0x10: "why"}
+        self.assertEqual(ub.reduced([0x10, 0x20], {0x20: [0x10]}, out), [])
 
 
 class Text(unittest.TestCase):

@@ -1,8 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two functions of one source file: `sub_57018` calls `sub_57008`, a
- * routine of its own file.
+ * Three functions of one source file: `sub_57018` calls `sub_57008`;
+ * `sub_57038` calls `sub_57008`, a routine of its own file.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -14,12 +14,17 @@
  * Symbol   : `sub_57018`
  * Address  : 0x00057018
  * Extent   : 0x00057018 .. 0x00057034 (28 bytes, 7 instructions)
+ * Symbol   : `sub_57038`
+ * Address  : 0x00057038
+ * Extent   : 0x00057038 .. 0x000570AC (116 bytes, 29 instructions)
+ * Callee   : `sub_13910`, at 0x00013910 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
- * Flags    : -O2 -falign-functions=4 -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 44 bytes of the
- *            two functions are reproduced at their addresses.
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ *            -fno-strict-aliasing -ffunction-sections
+ * Result   : **byte-exact on the disc**, the target.  The 160 bytes of
+ *            the three functions are reproduced at their addresses.
  *
  * The proof
  * ---------
@@ -31,6 +36,7 @@
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_57008.c
  *     disc: match: 16 bytes at 0x57008
  *     disc: match: 28 bytes at 0x57018
+ *     disc: match: 116 bytes at 0x57038
  *
  * The file
  * --------
@@ -51,9 +57,21 @@
  *   32-bit field at 0x28 of the object its first argument points to.
  * * `sub_57018`.  It tests `*(const unsigned int *)(p0 + 0x24) != 2`:
  *   when it holds, it calls `sub_57008`.
+ * * `sub_57038`.  It calls `sub_13910` and passes it its first argument.
+ *   It then calls `sub_57008` and passes it two arguments: its first
+ *   argument and 0. It writes a value computed from the 64-bit field at
+ *   0x118 of the object pointed to by the pointer at 0x14 of its first
+ *   argument and the 32-bit field at 0x68 of the object pointed to by the
+ *   pointer at 0x54 of the object pointed to by the pointer at 0x14 of
+ *   its first argument into the 64-bit field at 0x118 of the object
+ *   pointed to by the pointer at 0x14 of its first argument.
  *
  * What is still a hypothesis
  * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the same file without
+ *   it fails (one of its three functions differs).
+ * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
+ *   file without it fails (one of its three functions differs).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.
@@ -71,13 +89,17 @@
  * are counted.
  */
 
+struct sub_57038_s0;
+struct sub_57038_s1;
+struct sub_57038_s2;
 void sub_57008(char *object, unsigned int value);
 void sub_57018(char *p0);
+void sub_57038(struct sub_57038_s2 *p0);
 
 void sub_57008(char *object, unsigned int value)
 {
-    *(unsigned int *)((char *)object + 0x24) = value;
-    *(unsigned int *)((char *)object + 0x28) = 0;
+    *(unsigned int *)((char *)(char *)object + 0x24) = value;
+    *(unsigned int *)((char *)(char *)object + 0x28) = 0;
 }
 
 void sub_57018(char *p0)
@@ -85,4 +107,33 @@ void sub_57018(char *p0)
     if (*(const unsigned int *)(p0 + 0x24) != 2) {
         sub_57008(p0, 2);
     }
+}
+
+struct sub_57038_s0 {
+    char pad_0[0x68];
+    unsigned int f_68;
+};
+struct sub_57038_s1 {
+    char pad_0[0x54];
+    struct sub_57038_s0 *f_54;
+    char pad_58[0xC0];
+    unsigned long long f_118;
+};
+struct sub_57038_s2 {
+    char pad_0[0x14];
+    struct sub_57038_s1 *f_14;
+};
+
+extern void sub_13910(char *);
+
+void sub_57038(struct sub_57038_s2 *p0)
+{
+    sub_13910(p0);
+    sub_57008((char *)p0, 0);
+    struct sub_57038_s1 *v0 = p0->f_14;
+    struct sub_57038_s0 *v1 = v0->f_54;
+    v0->f_118 =
+        (v0->f_118
+                & (~((unsigned long long)(((unsigned long long)1 << v1->f_68)
+                        - 1) << 1)));
 }

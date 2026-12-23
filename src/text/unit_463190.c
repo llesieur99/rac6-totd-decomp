@@ -1,17 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * 20 functions of one source file: `sub_4631C8` calls `sub_463190`;
- * `sub_4631F8` calls `sub_463190`; `sub_463220` calls `sub_463190`;
- * `sub_463248` calls `sub_463190`; `sub_4632B0` calls `sub_463190`;
- * `sub_463BB0` calls `sub_463190`; `sub_463BF8` calls `sub_463190`;
- * `sub_463C28` calls `sub_463190`; `sub_463C70` calls `sub_463190`;
- * `sub_463CB8` calls `sub_463190`; `sub_463D00` calls `sub_463190`;
- * `sub_463D48` calls `sub_463190`; `sub_463D90` calls `sub_463190`;
- * `sub_463E28` calls `sub_463190`; `sub_463E70` calls `sub_463190`;
- * `sub_463EC0` calls `sub_463190`; `sub_463F08` calls `sub_463190`;
- * `sub_463F50` calls `sub_463190`; `sub_463F98` calls `sub_463190`, a
- * routine of its own file.
+ * 22 functions of one source file: routines of the file and the functions
+ * that call them.  `sub_463190`, which 21 of them call.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -32,6 +23,9 @@
  * Symbol   : `sub_463248`
  * Address  : 0x00463248
  * Extent   : 0x00463248 .. 0x00463270 (40 bytes, 10 instructions)
+ * Symbol   : `sub_463270`
+ * Address  : 0x00463270
+ * Extent   : 0x00463270 .. 0x004632AC (60 bytes, 15 instructions)
  * Symbol   : `sub_4632B0`
  * Address  : 0x004632B0
  * Extent   : 0x004632B0 .. 0x004632D4 (36 bytes, 9 instructions)
@@ -59,6 +53,9 @@
  * Symbol   : `sub_463D90`
  * Address  : 0x00463D90
  * Extent   : 0x00463D90 .. 0x00463DDC (76 bytes, 19 instructions)
+ * Symbol   : `sub_463DE0`
+ * Address  : 0x00463DE0
+ * Extent   : 0x00463DE0 .. 0x00463E28 (72 bytes, 18 instructions)
  * Symbol   : `sub_463E28`
  * Address  : 0x00463E28
  * Extent   : 0x00463E28 .. 0x00463E70 (72 bytes, 18 instructions)
@@ -85,6 +82,7 @@
  * Callee   : `sub_466498`, at 0x00466498 (disc)
  * Callee   : `sub_4664C0`, at 0x004664C0 (disc)
  * Callee   : `sub_4664E8`, at 0x004664E8 (disc)
+ * Callee   : `sub_466500`, at 0x00466500 (disc)
  * Callee   : `sub_466528`, at 0x00466528 (disc)
  * Callee   : `sub_466540`, at 0x00466540 (disc)
  * Callee   : `sub_466568`, at 0x00466568 (disc)
@@ -101,8 +99,8 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 1240 bytes of
- *            the 20 functions are reproduced at their addresses, and the
+ * Result   : **byte-exact on the disc**, the target.  The 1372 bytes of
+ *            the 22 functions are reproduced at their addresses, and the
  *            linked TOC entries hold what the disc's hold from
  *            0x008A5E84.
  *
@@ -117,24 +115,8 @@
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_463190.c
  *     disc: match: 52 bytes at 0x463190, and its TOC entries at 0x8A5E84
  *     disc: match: 48 bytes at 0x4631C8, and its TOC entries at 0x8A5E84
- *     disc: match: 40 bytes at 0x4631F8, and its TOC entries at 0x8A5E84
- *     disc: match: 40 bytes at 0x463220, and its TOC entries at 0x8A5E84
- *     disc: match: 40 bytes at 0x463248, and its TOC entries at 0x8A5E84
- *     disc: match: 36 bytes at 0x4632B0, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463BB0, and its TOC entries at 0x8A5E84
- *     disc: match: 48 bytes at 0x463BF8, and its TOC entries at 0x8A5E84
- *     disc: match: 68 bytes at 0x463C28, and its TOC entries at 0x8A5E84
- *     disc: match: 68 bytes at 0x463C70, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463CB8, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463D00, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463D48, and its TOC entries at 0x8A5E84
- *     disc: match: 76 bytes at 0x463D90, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463E28, and its TOC entries at 0x8A5E84
- *     disc: match: 76 bytes at 0x463E70, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463EC0, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463F08, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463F50, and its TOC entries at 0x8A5E84
- *     disc: match: 72 bytes at 0x463F98, and its TOC entries at 0x8A5E84
+ *
+ * and a line like these for each of the others.
  *
  * The file
  * --------
@@ -165,6 +147,9 @@
  * * `sub_463248`.  It calls `sub_463190` and passes it its first
  *   argument. It returns a value computed from the 32-bit field at 0x18
  *   of the object the first call returns.
+ * * `sub_463270`.  It calls `sub_463190`. It tests `(r0->f_18 & 3) == 0`:
+ *   when it holds, it returns `1`; otherwise it returns `0`. It returns
+ *   an `int`.
  * * `sub_4632B0`.  It calls `sub_463190` and passes it its first
  *   argument. It returns the 32-bit field at 0x48 of the object the first
  *   call returns.
@@ -204,6 +189,11 @@
  *   it three arguments: the result of the first call; the byte at 0x11 of
  *   its first argument; and the 32-bit field at 0xC of its first
  *   argument. It returns the result of the second call.
+ * * `sub_463DE0`.  It calls `sub_463190` and passes it the 32-bit field
+ *   at 0x0 of its first argument. It then calls `sub_466500` and passes
+ *   it three arguments: the result of the first call; the byte at 0x11 of
+ *   its first argument; and the 32-bit field at 0xC of its first
+ *   argument.
  * * `sub_463E28`.  It calls `sub_463190` and passes it the 32-bit field
  *   at 0x0 of its first argument. It then calls `sub_4664C0` and passes
  *   it three arguments: the result of the first call; the byte at 0x11 of
@@ -264,6 +254,8 @@
  * are counted.
  */
 
+struct sub_463270_s0;
+struct sub_463DE0_s0;
 extern char g_103697B8[];
 extern char *sub_467B18(unsigned long long, int);
 extern void sub_4663D0(char *, unsigned char, unsigned int);
@@ -284,6 +276,7 @@ unsigned int sub_4631C8(char *p0);
 unsigned int sub_4631F8(int p0);
 unsigned long long sub_463220(int p0);
 unsigned long long sub_463248(int p0);
+int sub_463270(int p0);
 unsigned int sub_4632B0(int p0);
 void sub_463BB0(char *p0);
 unsigned int sub_463BF8(char *p0);
@@ -293,6 +286,7 @@ void sub_463CB8(char *p0);
 void sub_463D00(char *p0);
 void sub_463D48(char *p0);
 char *sub_463D90(char *p0);
+void sub_463DE0(struct sub_463DE0_s0 *p0);
 void sub_463E28(char *p0);
 char *sub_463E70(char *p0);
 void sub_463EC0(char *p0);
@@ -330,6 +324,22 @@ unsigned long long sub_463248(int p0)
 {
     char *r0 = sub_463190(p0);
     return (*(const unsigned int *)(r0 + 0x18) & 1);
+}
+
+struct sub_463270_s0 {
+    char pad_0[0x18];
+    unsigned int f_18;
+};
+
+
+int sub_463270(int p0)
+{
+    struct sub_463270_s0 *r0 = sub_463190(p0);
+    if ((r0->f_18 & 3) == 0) {
+        return 1;
+    } else {
+        return 0;
+    }
 }
 
 unsigned int sub_4632B0(int p0)
@@ -396,6 +406,22 @@ char *sub_463D90(char *p0)
                    *(const unsigned char *)(p0 + 0x11),
                    *(const unsigned int *)(p0 + 0xC));
     return r1;
+}
+
+struct sub_463DE0_s0 {
+    unsigned int f_0;
+    char pad_4[0x8];
+    unsigned int f_c;
+    char pad_10[0x1];
+    unsigned char f_11;
+};
+
+extern void sub_466500(char *, unsigned char, unsigned int);
+
+void sub_463DE0(struct sub_463DE0_s0 *p0)
+{
+    char *r0 = sub_463190((int)p0->f_0);
+    sub_466500(r0, p0->f_11, p0->f_c);
 }
 
 void sub_463E28(char *p0)

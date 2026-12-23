@@ -127,9 +127,25 @@ def groups(edges: dict[int, list[int]]) -> list[list[int]]:
     return out
 
 
+def reduced(group: list[int], needs: dict[int, list[int]], out: dict[int, str]) -> list[list[int]]:
+    """The groups that are left of one without the functions of `out`
+    (address -> why): a function that needs one of those - calls it, or
+    reads the file's own TOC after it - leaves with it, and is added to
+    `out`."""
+    left = set(group) - set(out)
+    while True:
+        gone = {a for a in left if any(c in out for c in needs.get(a, []))}
+        if not gone:
+            break
+        out.update((a, "a function that needs one set aside") for a in gone)
+        left -= gone
+    return groups({a: [c for c in needs.get(a, []) if c in left] for a in left
+                   if any(c in left for c in needs.get(a, []))})
+
+
 DEFINITION = r"^([A-Za-z_][^\n;{}=]*?\b%s\s*\([^)]*\))\s*\{"
-# the first function a file defines, by its name
-DEFINED = r"^[A-Za-z_][^\n;{}=]*?\b(\w+)\s*\([^)]*\)\s*\{"
+# the first function a file defines, by its name; an inline one is a helper
+DEFINED = r"^(?!static )[A-Za-z_][^\n;{}=]*?\b(\w+)\s*\([^)]*\)\s*\{"
 
 
 def one_line(name: str, code: str) -> str:
@@ -147,6 +163,114 @@ def definition(name: str, code: str) -> str:
     if not found:
         raise ValueError("no definition of %s" % name)
     return " ".join(found.group(1).split())
+
+
+# the inline test of a routine's result, `static inline _Bool
+# <routine>_valid(<type> h)`, and the inline function that hands the
+# result on, `<routine>_get`, as the lifter writes them (ppu_lift.VALID
+# and GOT)
+INLINE = {"valid": "\n\nstatic inline _Bool %s_valid(%sh)\n{\n    return %s(h) != 0;\n}",
+          "get": "\n\nstatic inline %s%s_get(%sh)\n{\n    return %s(h);\n}"}
+HELPER = re.compile(r"^static inline [^\n(]*?\b(\w+)_(valid|get)\([^()]*\)\n\{\n"
+                    r"    return \1\(h\)(?: != 0)?;\n\}\n\n?", re.M)
+
+
+def with_helpers(protos: dict) -> dict:
+    """The prototypes with those of the routines' inline functions, which
+    take the same argument."""
+    return dict(protos, **{"%s_%s" % (n, kind): p for n, p in protos.items() for kind in INLINE})
+
+
+def pieces(code: str) -> list[tuple[str, str, str]]:
+    """The declarations and definitions of a file's code in their order,
+    (kind, name, text): a `struct` declared or defined, an `extern`, a
+    `prototype`, an inline `test`, a `function`.  ValueError on another."""
+    lines, out, i = code.strip("\n").splitlines(), [], 0
+    while i < len(lines):
+        first = lines[i]
+        if not first.strip():
+            i += 1
+            continue
+        j = i
+        if re.match(r"struct \w+ \{$|static ", first) or not re.match(r"struct \w+;|extern ", first):
+            # to the brace that closes it, or the end of a prototype
+            while j < len(lines) and not re.match(r"\}", lines[j]) and not (
+                    lines[j].endswith(";") and not any(x.endswith("{") or x == "{"
+                                                       for x in lines[i:j + 1])):
+                j += 1
+        else:
+            while j < len(lines) and not lines[j].endswith(";"):
+                j += 1
+        if j == len(lines):
+            raise ValueError("an unfinished declaration")
+        text = "\n".join(lines[i:j + 1])
+        i = j + 1
+        found = re.match(r"struct (\w+)(;| \{)", text)
+        if found:
+            out.append(("struct" if found[2] == " {" else "tag", found[1], text))
+            continue
+        flat = " ".join(text.split())
+        if HELPER.fullmatch(text + "\n"):
+            out.append(("test", "%s_%s" % HELPER.fullmatch(text + "\n").groups(), text))
+        elif flat.startswith("extern "):
+            found = re.match(r"extern [^;(\[]*?\b(\w+)\s*(?:\(|\[|;)", flat)
+            if not found:
+                raise ValueError("a declaration of another kind")
+            out.append(("extern", found[1], text))
+        elif text.endswith("}") and re.match(DEFINED, text, re.M) and "static" not in text[:7]:
+            name = re.match(DEFINED, text, re.M)[1]
+            out.append(("function", name, one_line(name, text)))
+        elif re.match(r"[A-Za-z_][^;{}=]*?\b(\w+)\s*\([^()]*\);$", flat) and \
+                not flat.startswith("static"):
+            out.append(("prototype", re.match(r"[^(]*?\b(\w+)\s*\(", flat)[1], flat))
+        else:
+            raise ValueError("a declaration of another kind")
+    return out
+
+
+def parted(code: str) -> dict[str, str]:
+    """The code of each function a file of several defines, as if it were
+    alone: with the declarations it names - a structure with the first
+    that names it, the file's other routines as `extern`, hidden."""
+    items = pieces(code)
+    functions = {n: t for k, n, t in items if k == "function"}
+    protos = {n: definition(n, t) for n, t in functions.items()}
+    out, given = {}, set()
+    for name, text in functions.items():
+        words, new = set(), set(re.findall(r"\w+", text))
+        while new:
+            words |= new
+            new = {w for n in new for k, m, t in items if m == n and k in ("struct", "extern", "test")
+                   for w in re.findall(r"\w+", t)} - words
+        own = []
+        for kind, n, t in items:
+            if n not in words or kind in ("function", "prototype", "test"):
+                continue
+            if kind == "struct":
+                if n in given:
+                    continue
+                given.add(n)
+            own.append(t)
+        for n in functions:
+            if n in words and n != name:
+                p = protos[n]
+                types = ", ".join(t for t, _pn in params(p)) or "void"
+                own.append("extern %s(%s)%s;" % (p[:p.index("(")], types, ppu_lift.HIDDEN))
+        # the attributes and the plain declarations first, as a chain writes them
+        head = [t for t in own if re.fullmatch(r"struct \w+;", t)] + [
+            t for t in own if t.startswith("extern ") and not re.search(r"\bstruct\b", t)]
+        rest = [t for t in own if t not in head]
+        tests = [t for k, n, t in items if k == "test" and n in words]
+        out[name] = "\n".join(head + rest) + ("\n\n" if own else "") + \
+            "".join(t + "\n\n" for t in tests) + text + "\n"
+    return out
+
+
+def said_of(text: str, names: set[str]) -> dict[str, str]:
+    """What a file's header says each of its functions does."""
+    said = sections(text).get("What the code does", "")
+    parts = re.split(r"(?:^|\* )`(\w+)`\. ", said)
+    return {n: t.strip() for n, t in zip(parts[1::2], parts[2::2]) if n in names}
 
 
 def params(proto: str) -> list[tuple[str, str]]:
@@ -167,6 +291,7 @@ def handed_on(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     function's own chain could not see that type, and a pointer handed on
     as an integer would be extended at the call."""
     protos = {n: params(definition(n, c)) for n, c in members}
+    protos = with_helpers(protos)
     out = []
     for name, code in members:
         own = definition(name, code)
@@ -245,6 +370,7 @@ def filled(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     place, and the call now names the parameter; the caller's prototype
     takes it when it had not, at its register's place."""
     protos = {n: params(definition(n, c)) for n, c in members}
+    protos = with_helpers(protos)
     out = []
     for name, code in members:
         own = definition(name, code)
@@ -380,6 +506,31 @@ def shared_objects(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return [tuple(x) for x in codes]
 
 
+OBJECT = re.compile(r"^extern ([^;()]*?)\b(g_[0-9A-F]{8})(\[\])?;\n", re.M)
+
+
+def one_object(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a global two functions declare with two types
+    declared once, as the first does: the second views it through a
+    pointer to its own type, where the first's declaration has it."""
+    first: dict[str, tuple[str, str]] = {}
+    out = []
+    for name, code in members:
+        for found in list(OBJECT.finditer(code)):
+            ty, g, array = found[1].strip(), found[2], found[3] or ""
+            have = first.setdefault(g, (ty, array))
+            if have == (ty, array):
+                continue
+            place = g if have[1] else "&" + g
+            seen = "((%s%s*)%s)" % (ty, "" if ty.endswith("*") else " ", place)
+            code = code.replace(found[0], "", 1)
+            syntax = body_text.outside_literals(code)
+            for use in sorted(re.finditer(r"\b%s\b" % g, syntax), key=lambda m: -m.start()):
+                code = code[:use.start()] + (seen if array else "(*%s)" % seen) + code[use.end():]
+        out.append((name, code))
+    return out
+
+
 # a use of a variable as a place: assigned, stepped, indexed or addressed
 PLACE = r"\b%s\s*(?:\[|\+\+|--|[-+*/|&^]?=(?!=)|->)|(?:&|\+\+|--)\s*%s\b"
 EXTERN_CALL = re.compile(r"^extern [^;(]*?\b(\w+)\s*\(([^)]*)\)[^;]*;", re.M)
@@ -478,7 +629,8 @@ def pointed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """The codes with a routine whose result is an integer of 32 bits,
     and that every caller of the file declares as returning a pointer,
     returning `void *`: its chain saw no use of the value, its callers
-    did.  A pointer's value converted from an integer in each caller
+    did.  One that returns an `int` where a caller takes a `_Bool` returns
+    a `_Bool`.  A pointer's value converted from an integer in each caller
     is compared as the integer, and the compiler lays out the branch
     on it otherwise than on a pointer."""
     protos = {n: definition(n, c) for n, c in members}
@@ -490,7 +642,12 @@ def pointed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     out = []
     for name, code in members:
         own = protos[name]
-        result = " ".join(own[:own.index(name)].split())
+        result = " ".join(own[:own.index(name + "(")].split())
+        if result == "int" and "_Bool" in results.get(name, ()):
+            # a caller converts the truth value to an `int`: the routine
+            # returns the value, not the `int`
+            out.append((name, code.replace(own, "_Bool " + own[own.index(name + "("):], 1)))
+            continue
         if result not in ("int", "unsigned int") or not results.get(name) or \
                 not all(r.endswith("*") for r in results[name]):
             out.append((name, code))
@@ -500,7 +657,7 @@ def pointed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
             expr = body[start:end].strip()
             if expr and expr != "0":
                 body = body[:start] + "(void *)(%s)" % expr + body[end:]
-        out.append((name, head + "void *" + own[own.index(name):] + body))
+        out.append((name, head + "void *" + own[own.index(name + "("):] + body))
     return out
 
 
@@ -572,16 +729,18 @@ def ignored(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
-def arguments(syntax: str, start: int, end: int) -> list[str]:
+def arguments(syntax: str, start: int, end: int, text: str | None = None) -> list[str]:
     """The arguments between two positions of `syntax`, split at the commas
-    no parenthesis holds."""
+    no parenthesis holds; as `text` spells them, the code `syntax` is with
+    its literals blanked, when it is given."""
     out, depth, at = [], 0, start
+    text = syntax if text is None else text
     for i in range(start, end):
         depth += {"(": 1, ")": -1}.get(syntax[i], 0)
         if syntax[i] == "," and not depth:
-            out.append(syntax[at:i].strip())
+            out.append(text[at:i].strip())
             at = i + 1
-    last = syntax[at:end].strip()
+    last = text[at:end].strip()
     return out + [last] if out or last else []
 
 
@@ -610,43 +769,349 @@ def one_structure(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
+LOCAL = re.compile(r"^ +((?:(?:struct|unsigned|signed|long) )*\w+(?: \*)?) ?(l\d+)(\[[^\]]*\])*(?: = .*)?;",
+                   re.M)
+
+
+def untyped(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a parameter a caller hands the address of a local
+    for, a local of another type than it points to, declared `void *`: the
+    address converted to another pointer type would be extended again, and
+    to `void *` it is not.  A routine of the file that names the fields of
+    what the parameter points to does so through a pointer of its own."""
+    names = {n for n, _c in members}
+    protos = {n: definition(n, c) for n, c in members}
+    takes = {n: [" ".join(t.split()) for t, _pn in params(own)] for n, own in protos.items()}
+    loose: dict[str, set[int]] = collections.defaultdict(set)
+    for name, code in members:
+        declared = {m[2]: [t.strip() for t in m[3].split(",")]
+                    for m in re.finditer(PLAIN_EXTERN, code, re.M) if m[2] not in names}
+        body = code.partition(protos[name])[2]
+        types = {pn: " ".join(t.split()) for t, pn in params(protos[name])}
+        arrays = set()
+        for m in LOCAL.finditer(body):
+            types[m[2]] = m[1]
+            if m[3]:
+                arrays.add(m[2])
+        syntax = body_text.outside_literals(body)
+        for callee, lo, hi in calls(syntax, set(declared) | names):
+            wants = declared.get(callee) or takes.get(callee, [])
+            for k, arg in enumerate(arguments(syntax, lo, hi)[:len(wants)]):
+                local = arg.lstrip("&")
+                if local not in types or (local in arrays) == arg.startswith("&"):
+                    continue
+                if not arg.startswith("&") and local not in arrays:
+                    continue
+                have = " ".join(wants[k].split())
+                if have.endswith("*") and have not in ("void *", types[local] + " *",
+                                                       types[local] + "*"):
+                    loose[callee].add(k)
+    if not loose:
+        return members
+    out = []
+    for name, code in members:
+        for found in list(re.finditer(PLAIN_EXTERN, code, re.M)):
+            if found[2] in loose and found[2] not in names:
+                types = [t.strip() for t in found[3].split(",")]
+                types = ["void *" if k in loose[found[2]] else t for k, t in enumerate(types)]
+                code = code.replace(found[0], found[0].replace(
+                    "(%s)" % found[3], "(%s)" % ", ".join(types)))
+        if name in loose:
+            own, layout, first = protos[name], [], ""
+            head, _own, body = code.partition(own)
+            for k, (t, pn) in enumerate(params(own)):
+                if k in loose[name] and t.strip() != "void *":
+                    uses = len(re.findall(r"\b%s\b" % pn, body))
+                    if uses != len(re.findall(CAST_USE % pn, body)):
+                        first += "    %s%s = v_%s;\n" % (t, pn if t.endswith("*") else " " + pn, pn)
+                        pn = "v_" + pn
+                    t = "void *"
+                layout.append("%s%s%s" % (t, "" if t.endswith("*") else " ", pn))
+            if first:
+                body = body.replace("\n{\n", "\n{\n" + first, 1)
+            code = head + own[:own.index("(") + 1] + ", ".join(layout) + ")" + body
+        out.append((name, code))
+    return out
+
+
+def results_passed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a function that returns, of 64 bits, nothing but the
+    result of a routine of the file, or 0, returning what the routine
+    does: its chain saw the register go through, not the type.  Where
+    every other caller takes the result of either as a pointer, both
+    return `void *`."""
+    codes = dict(members)
+    names = set(codes)
+    of: dict[str, str] = {}
+    for name, code in members:
+        own = definition(name, code)
+        body = code.partition(own)[2]
+        if " ".join(own[:own.index(name + "(")].split()) != "unsigned long long":
+            continue
+        given = {body[a:b].strip() for a, b in returns(body)} - {"0"}
+        if len(given) != 1:
+            continue
+        found = re.findall(r"^ +unsigned long long %s = (\w+)\(" % re.escape(given.pop()), body, re.M)
+        if len(found) == 1 and found[0] in names and found[0] != name:
+            of[name] = found[0]
+    of = {f: x for f, x in of.items() if x not in of}
+    for x in sorted(set(of.values())):
+        kin = [x] + [f for f in of if of[f] == x]
+        own = definition(x, codes[x])
+        result = " ".join(own[:own.index(x + "(")].split())
+        taken = [" ".join(m[1].split()) for n, c in codes.items() if n not in kin
+                 for m in EXTERN_RESULT.finditer(c) if m[2] in kin]
+        if taken and all(t.endswith("*") for t in taken) and result in ("int", "unsigned int"):
+            result = "void *"
+            head, _, body = codes[x].partition(own)
+            for start, end in sorted(returns(body), reverse=True):
+                if body[start:end].strip() not in ("", "0"):
+                    body = body[:start] + "(void *)(%s)" % body[start:end].strip() + body[end:]
+            codes[x] = head + result + own[own.index(x + "("):] + body
+        gap = "" if result.endswith("*") else " "
+        for f in kin[1:]:
+            own = definition(f, codes[f])
+            head, _, body = codes[f].partition(own)
+            head = re.sub(r"^extern [^;(]*?\b(?=%s\s*\()" % x, lambda _m: "extern " + result + gap,
+                          head, flags=re.M)
+            body = re.sub(r"^( +)unsigned long long (?=\w+ = %s\()" % x,
+                          lambda m: m[1] + result + gap, body, flags=re.M)
+            codes[f] = head + result + gap + own[own.index(f + "("):] + body
+    return [(n, codes[n]) for n, _c in members]
+
+
+WORD = ("int", "unsigned int")
+
+
+def kin(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with an integer parameter a function does nothing with but
+    hand it over, or compare it with 0, a pointer where a routine it goes
+    to takes one; and one the function never reads `void *` where its
+    callers all hand it a pointer.  The function's chain saw the register
+    go through, not the type.  A routine of another file such a parameter
+    goes to as an integer takes a pointer too."""
+    codes = dict(members)
+    names = set(codes)
+    for _turn in range(8 * len(members)):
+        protos = {n: definition(n, c) for n, c in codes.items()}
+        takes = {n: [" ".join(t.split()) for t, _pn in params(own)] for n, own in protos.items()}
+        given: dict[tuple[str, int], set[bool]] = collections.defaultdict(set)
+        sites: dict[tuple[str, int], list[tuple[str, int, str]]] = collections.defaultdict(list)
+        reads: dict[tuple[str, int], int] = {}
+        for name, code in codes.items():
+            body = body_text.outside_literals(code.partition(protos[name])[2])
+            declared = {m[2]: [" ".join(t.split()) for t in m[3].split(",")]
+                        for m in re.finditer(PLAIN_EXTERN, code, re.M) if m[2] not in names}
+            mine = {pn: k for k, (_t, pn) in enumerate(params(protos[name]))}
+            points = {pn for pn, k in mine.items() if takes[name][k].endswith("*")}
+            points |= set(re.findall(r"^ +(?:struct )?\w+ \*(\w+)(?: =|;)", body, re.M))
+            for callee, lo, hi in calls(body, set(declared) | names):
+                wants = declared.get(callee) or takes.get(callee, [])
+                for k, arg in enumerate(arguments(body, lo, hi)[:len(wants)]):
+                    if callee in names and callee != name and (
+                            arg not in mine or arg in points or takes[name][mine[arg]] not in WORD):
+                        given[callee, k].add(arg in points or arg.startswith("&"))
+                    if arg in mine:
+                        sites[name, mine[arg]].append((callee, k, wants[k]))
+            for pn, k in mine.items():
+                reads[name, k] = len(re.findall(r"\b%s\b(?! [!=]= 0\b)" % pn, body))
+        for (name, k), n in reads.items():
+            if takes[name][k] not in WORD or n != len(sites[name, k]):
+                continue
+            ways = [t for _c, _k, t in sites[name, k]]
+            pointers = [t for t in ways if t.endswith("*")]
+            if any(t not in WORD for t in ways if not t.endswith("*")):
+                continue
+            if False in given[name, k] or not (pointers or given[name, k]):
+                continue
+            ty = pointers[0] if pointers else "void *"
+            own, code = protos[name], codes[name]
+            layout = ["%s%s%s" % ((ty, "", pn) if j == k else
+                                  (t, "" if t.endswith("*") else " ", pn))
+                      for j, (t, pn) in enumerate(params(own))]
+            code = code.replace(own, own[:own.index("(") + 1] + ", ".join(layout) + ")", 1)
+            for callee, j, t in sites[name, k]:
+                if t.endswith("*") or callee in names:
+                    continue
+                for m in list(re.finditer(PLAIN_EXTERN, code, re.M)):
+                    if m[2] == callee:
+                        types = [x.strip() for x in m[3].split(",")]
+                        types[j] = "void *"
+                        code = code.replace(m[0], m[0].replace(
+                            "(%s)" % m[3], "(%s)" % ", ".join(types)), 1)
+            codes[name] = code
+            break
+        else:
+            break
+    return [(n, codes[n]) for n, _c in members]
+
+
+def one_result(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with the structure a function takes a routine of the file's
+    result in, one by a name of its own and with the same members, the
+    routine's: C does not assign a structure to one of another type."""
+    names = {n for n, _c in members}
+    protos = {n: definition(n, c) for n, c in members}
+    layouts = {t: body for _n, c in members
+               for t, body in re.findall(r"^struct (\w+) (\{\n.*?^\}[^;\n]*);\n", c, re.M | re.S)}
+    out = []
+    for name, code in members:
+        for found in list(EXTERN_RESULT.finditer(code)):
+            if found[2] not in names or found[2] == name:
+                continue
+            own = protos[found[2]]
+            mine = re.fullmatch(r"struct (\w+)", found[1].strip())
+            its = re.fullmatch(r"struct (\w+)", own[:own.index(found[2] + "(")].strip())
+            if mine and its and mine[1] != its[1] and layouts.get(mine[1]) is not None \
+                    and layouts[mine[1]] == layouts.get(its[1]):
+                code = code.replace("struct %s %s;\n" % (mine[1], layouts[mine[1]]), "", 1)
+                code = re.sub(r"\bstruct %s\b" % mine[1], "struct " + its[1], code).lstrip("\n")
+        out.append((name, code))
+    return out
+
+
+def joined(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes of one file's functions, each seen by the others as it is."""
+    members = viewed(one_object(shared_objects(one_result(members))))
+    return handed_on(kin(filled(ignored(pointed(results_passed(members))))))
+
+
+INTEGERS = ("signed char", "unsigned char", "_Bool", "short", "unsigned short", "int",
+            "unsigned int")
+
+
+def settled(seen: list[tuple[str, tuple, tuple, bool]]) -> tuple[str, tuple] | None:
+    """The one prototype for declarations of a routine that differ, each
+    (result, argument types, which are 0, whether each call hands a string
+    last of the arguments all the declarations have), or None: by the rule
+    the calls of one function follow (`ppu_lift.agreeing`); else with the
+    arguments of the shortest one and `...` where that last one is a
+    format; else with a pointer, or the type most of them have, for
+    integers of 32 bits - a result narrower than an `int` is an `int`'s."""
+    agreed = seen[0][:3]
+    for new in seen[1:]:
+        agreed = agreed and ppu_lift.agreeing(agreed, new[:3])
+    if agreed:
+        return agreed[0], tuple(agreed[1])
+    shortest = min(len(t) for _r, t, _z, _f in seen)
+    longer = any(len(t) > shortest for _r, t, _z, _f in seen)
+    if longer and (not shortest or not all(f for _r, _t, _z, f in seen)
+                   or any(is_float(x) for _r, t, _z, _f in seen for x in t[shortest:])):
+        return None
+
+    def common(types: list[str]) -> str | None:
+        kinds = set(types)
+        if len(kinds) == 1:
+            return types[0]
+        pointers = {t for t in kinds if t.endswith("*")}
+        if any(t not in INTEGERS for t in kinds - pointers):
+            return None
+        if pointers:
+            return pointers.pop() if len(pointers) == 1 else "char *"
+        return max(sorted(kinds), key=types.count)
+    results = [r for r, _t, _z, _f in seen if r != "void"]
+    result = common(results) if results else "void"
+    if result in INTEGERS and len(set(results)) > 1:
+        result = "int"
+    types = []
+    for k in range(shortest):
+        handed = [t[k] for _r, t, z, _f in seen if not z[k]] or [seen[0][1][k]]
+        types.append(common(handed))
+    if result is None or None in types:
+        return None
+    return result, tuple(types) + (("...",) if longer else ())
+
+
 def one_prototype(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """The codes with a routine of another file that two functions declare
-    with two types declared once, by the rule the calls of one function
-    follow (`ppu_lift.agreeing`): the constant 0 is a pointer where the
-    other function hands one, two pointers are a `char *`, and a function
-    that drops the result agrees with one that uses it.  The codes as they
-    are where the declarations do not agree."""
+    """The codes with a routine of another file that functions declare with
+    several types declared once (`settled`), and each call whose result
+    the function takes with another type - of such a routine, or of one
+    of the file - converted to it.  The codes as they are where the
+    declarations do not agree."""
     names = {n for n, _ in members}
+    protos = {n: definition(n, c) for n, c in members}
     seen: dict[str, list[tuple]] = collections.defaultdict(list)
-    agreed: dict[str, tuple | None] = {}
+    lengths: dict[str, int] = {}
+    for _name, code in members:
+        for found in re.finditer(PLAIN_EXTERN, code, re.M):
+            inner = found[3].strip()
+            n = 0 if inner in ("", "void") else inner.count(",") + 1
+            lengths[found[2]] = min(n, lengths.get(found[2], n))
     for _name, code in members:
         syntax = body_text.outside_literals(code)
         for found in re.finditer(PLAIN_EXTERN, code, re.M):
             result, callee, inner = found[1].strip(), found[2], found[3].strip()
-            if callee in names or found[0] in [s[0] for s in seen[callee]]:
+            if callee in names:
                 continue
             types = [] if inner in ("", "void") else [" ".join(t.split())
                                                       for t in inner.split(",")]
-            handed = [arguments(syntax, lo, hi) for _c, lo, hi in calls(syntax, {callee})
+            handed = [arguments(syntax, lo, hi, code) for _c, lo, hi in calls(syntax, {callee})
                       if not found.start() <= lo < found.end()]
             zeros = tuple(bool(handed) and all(len(h) == len(types) and h[k] == "0"
                                                for h in handed) for k in range(len(types)))
-            new = (result, tuple(types), zeros)
-            old = agreed.get(callee) if seen[callee] else None
-            agreed[callee] = None if seen[callee] and old is None else ppu_lift.agreeing(old, new)
-            seen[callee].append((found[0], new))
+            last = lengths[callee] - 1
+            text = bool(handed) and last >= 0 and all(
+                len(h) > last and h[last].startswith('"') for h in handed)
+            seen[callee].append((found[0], (result, tuple(types), zeros, text)))
+    agreed = {c: settled([new for _old, new in declared]) for c, declared in seen.items()
+              if len({old for old, _new in declared}) > 1}
     out = []
     for name, code in members:
-        for callee, declared in seen.items():
-            if len(declared) < 2 or agreed[callee] is None:
+        views = []
+        for callee, one in agreed.items():
+            if one is None:
                 continue
-            result, types, _zeros = agreed[callee]
-            text = "extern %s%s(%s);" % (result + ("" if result.endswith("*") else " "), callee,
-                                         ", ".join(types) or "void")
-            for old, _new in declared:
-                code = code.replace(old, text)
+            text = "extern %s%s(%s);" % (one[0] + ("" if one[0].endswith("*") else " "), callee,
+                                         ", ".join(one[1]) or "void")
+            for found in re.finditer(PLAIN_EXTERN, code, re.M):
+                if found[2] == callee:
+                    views.append((callee, found[1].strip(), one[0]))
+                    code = code.replace(found[0], text)
+                    break
+        for found in EXTERN_RESULT.finditer(code):
+            if found[2] in names and found[2] != name:
+                own = protos[found[2]]
+                views.append((found[2], " ".join(found[1].split()),
+                              " ".join(own[:own.index(found[2] + "(")].split())))
+        for callee, mine, given in views:
+            if mine != given and "void" not in (mine, given):
+                code = converted(code, name, callee, mine)
         out.append((name, code))
+    return out
+
+
+def converted(code: str, name: str, callee: str, ty: str) -> str:
+    """The code of `name` with each call of `callee` that is not all of a
+    variable's value converted to the type `ty`."""
+    head, own, body = code.partition(definition(name, code))
+    syntax = body_text.outside_literals(body)
+    for _c, lo, hi in reversed(calls(syntax, {callee})):
+        at = syntax.rindex(callee, 0, lo)
+        if re.search(r"[\w*] ?\w+ = $", syntax[:at]) and syntax[hi:hi + 2] == ");":
+            continue
+        call = "(%s)%s)" % (ty, body[at:hi])
+        if re.match(r"\s*(?:->|\[|\.)", syntax[hi + 1:]):
+            call = "(%s)" % call
+        body = body[:at] + call + body[hi + 1:]
+    return head + own + body
+
+
+def clashing(members: list[tuple[str, str]]) -> set[str]:
+    """The functions whose declaration of a routine of another file does
+    not agree with that of most of the others."""
+    members = one_prototype(one_structure(joined(
+        [(n, HELPER.sub("", c)) for n, c in members])))
+    seen: dict[str, dict[str, set[str]]] = collections.defaultdict(
+        lambda: collections.defaultdict(set))
+    names = {n for n, _ in members}
+    for name, code in members:
+        for found in re.finditer(PLAIN_EXTERN, code, re.M):
+            if found[2] not in names:
+                seen[found[2]][" ".join(found[0].split())].add(name)
+    out = set()
+    for ways in seen.values():
+        kept = max(sorted(ways), key=lambda w: len(ways[w]))
+        out |= {n for w, ns in ways.items() if w != kept for n in ns}
     return out
 
 
@@ -655,9 +1120,11 @@ def compose(members: list[tuple[str, str]]) -> str:
     order of their addresses: the structures declared first, each callee
     of another file declared once, the routines of the file declared from
     their definitions - without the hidden attribute: they are defined
-    here -, then the functions."""
-    members = handed_on(filled(ignored(pointed(viewed(shared_objects(members))))))
-    members = one_prototype(one_structure(members))
+    here -, then the inline tests of their results, then the functions."""
+    inline = {found for _name, code in members for found in HELPER.findall(code)}
+    members = [(n, HELPER.sub("", c)) for n, c in members]
+    members = joined(members)
+    members = untyped(one_prototype(one_structure(members)))
     names = {n for n, _ in members}
     fwd, decls, bodies = [], [], []
 
@@ -692,20 +1159,34 @@ def compose(members: list[tuple[str, str]]) -> str:
         for line in lines:
             if line.strip() and not line.startswith("extern "):
                 break
-            if line.strip() and line not in decls:
+            # an object of a structure comes after it, where its function is
+            if line.strip() and line not in decls and not re.match(
+                    r"extern struct \w+ \w+(?:\[\])?;", line):
                 decls.append(line)
     for lines in codes:
         body = [x for x in lines if x not in decls]
         bodies.append("\n".join(body).strip("\n"))
     protos = [definition(n, c) + ";" for n, c in members]
-    # a routine's prototype comes before the structures of the codes: each
-    # it names is declared first - a parameter may then be of a structure
-    # not yet complete, the prototype being no definition
-    for proto in protos:
+    # a prototype, a routine's or a callee's, comes before the structures
+    # of the codes: each it names is declared first - a parameter may then
+    # be of a structure not yet complete, the prototype being no definition
+    for proto in decls + protos:
         for tag in re.findall(r"\bstruct (\w+)", proto):
             if "struct %s;" % tag not in fwd:
                 fwd.append("struct %s;" % tag)
-    head = "\n".join(fwd + decls + protos)
+    tests = []
+    for n, c in members:
+        for kind in INLINE:
+            if (n, kind) not in inline:
+                continue
+            own = definition(n, c)
+            (t, _pn), *others = params(own) or [("void", "")]
+            if others or t == "void":
+                raise ValueError("an inline call of a routine that does not take one argument: " + own)
+            t = t if t.endswith("*") else t + " "
+            tests.append(INLINE[kind] % ((n, t, n) if kind == "valid" else
+                                         (own[:own.index("(")][:-len(n)], n, t, n)))
+    head = "\n".join(fwd + decls + protos) + "".join(tests)
     return head + "\n\n" + "\n\n".join(bodies) + "\n"
 
 
@@ -770,6 +1251,7 @@ class Inputs:
         for c in claims:
             self.claims[c.file].append(c)
         self.claimed = {c.disc: c for c in claims}
+        self.units = {}
         self.src = args.src
 
     def alias(self, a: int) -> str:
@@ -780,10 +1262,12 @@ class Inputs:
         """The function at `a` as a member of a group, or None and why."""
         if a in self.claimed:
             c = self.claimed[a]
-            if c.symbol or len(self.claims[c.file]) > 1 or not c.file.endswith(".c"):
-                return None, "a function claimed by symbol"
             if c.package is not None:
                 return None, "a function claimed in the package"
+            if c.symbol or len(self.claims[c.file]) > 1:
+                return self.of_unit(c)
+            if not c.file.endswith(".c"):
+                return None, "a function claimed by symbol"
             with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
                 code = handle.read().partition("*/")[2]
             found = re.search(DEFINED, code, re.M)
@@ -837,6 +1321,36 @@ class Inputs:
         member.file_toc = m.get("file_toc")
         member.compiler = m.get("compiler", vb.MAIN_COMPILER)
         member.literals = {g: t.decode() for g, t in texts.items()}
+        return member, ""
+
+    def of_unit(self, c) -> tuple[Member | None, str]:
+        """A function of a file of several that this tool wrote."""
+        if not c.file.startswith("unit_") or not c.file.endswith(".c"):
+            return None, "a function claimed by symbol"
+        if c.strings or c.descriptors or c.bss:
+            return None, "a function with strings or a function's address"
+        if c.file not in self.units:
+            with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
+                text = handle.read()
+            try:
+                self.units[c.file] = parted(text.partition("*/")[2]), said_of(
+                    text, {x.symbol for x in self.claims[c.file]})
+            except ValueError:
+                self.units[c.file] = {}, {}
+        codes, said = self.units[c.file]
+        if c.symbol not in codes:
+            return None, "a file whose definition the tool does not read"
+        code = codes[c.symbol]
+        words = set(re.findall(r"\w+", code))
+        callees = sorted(((k, v[0]) for k, v in c.callees.items()
+                          if not k.startswith("g_") and k in words), key=lambda kv: kv[1])
+        globs = sorted(v[0] for k, v in c.callees.items() if k.startswith("g_") and k in words)
+        flags = [f for f in c.flags if f != NO_UNIT]
+        member = Member(c.disc, c.symbol, code, c.size, flag_text(flags), c.toc.get("disc"),
+                        self.read_slots(c.disc, c.size, c.toc["disc"])
+                        if "disc" in c.slot or "disc" in c.slots else [],
+                        callees, globs, file=c.file, does=said.get(c.symbol, ""))
+        member.file_toc, member.compiler = c.file_toc.get("disc"), c.compiler
         return member, ""
 
     def read_slots(self, a: int, size: int, toc: int) -> list[int]:
@@ -1020,24 +1534,53 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     edges = {a: local_callees(m["code"]) for a, m in inp.matches.items()
              if a not in inp.claimed}
     edges = {a: cs for a, cs in edges.items() if cs}
+    # a function that joins a file already written joins all its functions
+    joined = {inp.claimed[c].file for cs in edges.values() for c in cs if c in inp.claimed}
+    whole = [[c.disc for c in inp.claims[f]] for f in joined if len(inp.claims[f]) > 1]
+    left_out = {}
+    if args.without:
+        with open(args.without, encoding="utf-8") as handle:
+            left_out = {int(a, 16): "a function the file's code does not reproduce"
+                        for a in json.load(handle)}
     # the functions of a file that keeps its own TOC, each joined to the next
     for run in inp.file_runs().values():
         for a, b in zip(run, run[1:]):
+            edges.setdefault(b, []).append(a)
+    for file in whole:
+        for a, b in zip(file, file[1:]):
             edges.setdefault(a, []).append(b)
+            edges.setdefault(b, []).append(a)
     why, index = collections.Counter(), {}
     for k in range(len(ppu_lift.ALL_FLAG_SETS)):
         lb.clear(os.path.join(args.work, "f%d" % k))
         lb.clear(os.path.join(args.work, "u%d" % k))
-    for group in groups(edges):
-        members, reasons = [], []
-        for a in group:
-            m, reason = inp.member(a)
-            members.append(m)
-            if m is None:
-                reasons.append(reason)
-        if reasons:
-            why[reasons[0]] += 1
+    found, out = {}, {}
+    for a in {x for e in edges.items() for x in (e[0], *e[1])}:
+        found[a], reason = inp.member(a)
+        if a in left_out or found[a] is None:
+            out[a] = left_out.get(a, reason)
+    for reason in out.values():
+        why[reason] += 1
+    left, todo = [], groups(edges)
+    while todo:
+        group = todo.pop()
+        if any(a in out for a in group):
+            todo += reduced(group, edges, out)
             continue
+        by_name = {found[a].name: a for a in group}
+        try:
+            clash = clashing([(found[a].name, found[a].code) for a in group])
+        except ValueError:
+            clash = set()
+        new = {by_name[n] for n in clash if not found[by_name[n]].file}
+        if new:
+            why["two declarations of one routine"] += len(new)
+            out.update((a, "two declarations of one routine") for a in new)
+            todo.append(group)
+        else:
+            left.append(group)
+    for group in left:
+        members = [found[a] for a in group]
         if all(m.file for m in members):
             continue
         if len({m.toc for m in members if m.slots}) > 1:
@@ -1051,7 +1594,11 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             continue
         forward_tail_calls(members, inp.elf)
         name = unit_name(members)
-        sets = sorted({m.flags for m in members}, key=ppu_lift.ALL_FLAG_SETS.index)
+        sets = {m.flags for m in members}
+        # one function that needs the aliasing rule off has the file's flags
+        sets |= {f + " " + ppu_lift.ALIASING for f in sets
+                 if f + " " + ppu_lift.ALIASING in ppu_lift.ALL_FLAG_SETS}
+        sets = sorted(sets, key=ppu_lift.ALL_FLAG_SETS.index)
         for flags in sets:
             k = ppu_lift.ALL_FLAG_SETS.index(flags)
             try:
@@ -1183,7 +1730,11 @@ def describe(m: Member, inp: Inputs, code: str | None = None) -> tuple[str, str]
     code = code or m.code
     if (m.file or m.does) and code == m.code:
         return "", m.does
-    meta = {"disc": m.address, "size": m.size, "code": code, "callees": m.callees,
+    # a claimed file's header lists the callees out of the file alone
+    named = {c[0] for c in m.callees}
+    callees = list(m.callees) + [[n, int(n[4:], 16)] for n in dict.fromkeys(
+        re.findall(r"^extern [^;(]*?\b(sub_[0-9A-F]+)\(", code, re.M)) if n not in named]
+    meta = {"disc": m.address, "size": m.size, "code": code, "callees": callees,
             "globals": m.globals, "slots": m.slots, "flags": m.flags}
     # a claimed function the file changes is described again, from its code
     if m.match.get("branches") if m.match else re.search(r"\b(?:if|while|for|do)\b", code):
@@ -1202,18 +1753,46 @@ def differ(bad: int, n: int) -> str:
                                                  "s" if bad == 1 else "")
 
 
+# a file of more functions than this says of its calls, and of what the
+# gate prints, the sum and not each
+MANY = 12
+
+
+def routines_of(m: Member, names: set[str]) -> list[str]:
+    """The routines of the file, `names`, that the function calls, or an
+    inline function of the file calls for it."""
+    body = body_text.outside_literals(m.code.partition(definition(m.name, m.code))[2])
+    found = re.findall(r"\b(\w+?)(?:_valid|_get)?\s*\(", body)
+    return sorted({n for n in found if n in names and n != m.name})
+
+
+def called_most(members: list[Member]) -> str:
+    """Which routines of the file its functions call, those with the most
+    callers first, in words."""
+    names = {m.name for m in members}
+    count = collections.Counter(n for m in members for n in routines_of(m, names))
+    most = sorted(count, key=lambda n: (-count[n], n))
+    said = ["`%s`, which %s of them call%s" % (n, body_text.num(count[n]),
+                                               "s" if count[n] == 1 else "") for n in most[:3]]
+    others = len(most) - len(said)
+    if others:
+        said.append("%s other%s" % (body_text.num(others), "" if others == 1 else "s"))
+    return "; ".join(said)
+
+
 def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                 refused: dict[str, tuple[int, int]]) -> str:
     """The header comment of a written file."""
     W = body_text.wrap
     names = {m.name for m in members}
-    calls = []
-    for m in members:
-        for c in local_callees(m.match["code"]) if m.match else []:
-            callee = next(x.name for x in members if x.address == c)
-            calls.append("`%s` calls `%s`" % (m.name, callee))
+    calls = ["`%s` calls `%s`" % (m.name, n) for m in members for n in routines_of(m, names)]
     start = file_toc_start(members)
-    if calls:
+    many = len(members) > MANY
+    if calls and many:
+        title = ("%s functions of one source file: routines of the file and the functions that "
+                 "call them.  %s." % (body_text.num(len(members)).capitalize(),
+                                      called_most(members)))
+    elif calls:
         title = ("%s functions of one source file: %s, a routine of its own file."
                  % (body_text.num(len(members)).capitalize(), "; ".join(calls)))
     else:
@@ -1285,7 +1864,7 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
             ", the TOC entries from the slot and the TOC base at the disc's" if slots else "",
             ", and so are the entries" if slots else "")), " *",
         " *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name]
-    for m in members:
+    for m in members[:2] if many else members:
         if apart:
             said = "disc: match: %d bytes at 0x%X, and its TOC entries at %s" % (
                 m.size, m.address, ", ".join("0x%X" % x for x in slots))
@@ -1308,6 +1887,8 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
         if strings is not None:
             lines[-1] += ","
             lines.append(" *       and its strings at 0x%X" % strings)
+    if many:
+        lines += [" *", " * " + body_text.para("and a line like these for each of the others.")]
     file_text = ("The call has no `nop` after it, and a call last in a function is a jump: "
                  "the compiler knew that the callee binds locally, which it does for a "
                  "function defined in the same file, and then never leaves the linker a TOC "
@@ -1340,8 +1921,7 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                       "values." % (members[0].name, members[1].name))
     lines += [" *", " * The file", " * --------", " * " + body_text.para(file_text)]
     lines += [" *", " * What the code does", " * ------------------"]
-    in_file = dict(handed_on(filled(ignored(pointed(viewed(shared_objects(
-        [(m.name, m.code) for m in members])))))))
+    in_file = dict(joined([(m.name, m.code) for m in members]))
     lines.append(body_text.bullets(["`%s`.  %s" % (m.name, describe(m, inp, in_file[m.name])[1])
                                     for m in members]))
     if slots and start is not None:
@@ -1431,7 +2011,7 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                             for s, g2 in STRUCT_ARRAY.findall(c) if g2 == g})
                     < len({s for _n, c in pairs for s, g2 in STRUCT_ARRAY.findall(c)
                            if g2 == g}))
-    pairs = shared_objects(pairs)
+    pairs = shared_objects(one_result(pairs))
     seen = viewed(pairs)
     views = [n for (n, c), (_n, c2) in zip(pairs, seen)
              if definition(n, c) != definition(n, c2)]
@@ -1443,7 +2023,7 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                if definition(n, c) != definition(n, c2)]
     full = filled(wide)
     named = [n for (n, c), (_n, c2) in zip(wide, full) if c != c2]
-    handed = [n for (n, c), (_n, c2) in zip(full, handed_on(full))
+    handed = [n for (n, c), (_n, c2) in zip(full, handed_on(kin(full)))
               if definition(n, c) != definition(n, c2)]
     hyp.append("The types and the prototypes.  The widths of the loads and stores are the "
                "code's, and a pointer and a 32-bit integer often give the same bytes; the "
@@ -1526,8 +2106,8 @@ def cmd_write(args: argparse.Namespace) -> int:
         files.append((name, members, text, refused))
     for p in problems:
         print("set aside: " + p)
-    taken = [n for n, *_ in files if os.path.exists(os.path.join(args.src, n + ".c"))
-             and n not in mine]
+    taken = [n for n, ms, *_ in files if os.path.exists(os.path.join(args.src, n + ".c"))
+             and n not in mine and n + ".c" not in {m.file for m in ms}]
     if taken:
         print("error: %d files exist in %s, and this tool did not write them: %s"
               % (len(taken), args.src, ", ".join(taken[:5])), file=sys.stderr)
@@ -1547,7 +2127,7 @@ def cmd_write(args: argparse.Namespace) -> int:
                         name, name, kind_of(members),
                         ", ".join("`0x%X`" % m.address for m in members),
                         sum(m.size for m in members)))
-        replaced += [m.file for m in members if m.file]
+        replaced += {m.file for m in members if m.file} - {name + ".c"}
         for folder, (bad, n) in refused.items():
             report[folder + " files"] += 1
             report[folder + " functions refused"] += bad
@@ -1579,6 +2159,8 @@ def main(argv: list[str] | None = None) -> int:
     common.add_argument("--src", default=vb.SRC, help="the directory of the accepted sources")
     sub.add_parser("drafts", parents=[common])
     sub.add_parser("pick", parents=[common])
+    sub.choices["drafts"].add_argument(
+        "--without", help="a JSON list of addresses to leave out, in hexadecimal")
     write = sub.add_parser("write", parents=[common])
     write.add_argument("--dry", action="store_true", help="print two files, write nothing")
     args = parser.parse_args(argv)

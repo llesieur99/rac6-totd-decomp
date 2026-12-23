@@ -111,6 +111,7 @@ import check_repository  # noqa: E402
 import ppu_branch  # noqa: E402
 import ppu_disasm  # noqa: E402
 import ppu_lift  # noqa: E402
+import ppu_near  # noqa: E402
 import ppu_screen  # noqa: E402
 import ppu_stubs  # noqa: E402
 import todo  # noqa: E402
@@ -308,15 +309,26 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
     # the retail pointer to the file's own TOC, of a function that reads one
     file_tocs = {a: lifted.file_toc + ppu_lift.FILE_TOC_REACH
                  for (a, _k), (_f, _c, lifted) in info.items() if lifted.file_toc is not None}
-    result = ppu_screen.screen(cands, elf, sizes, args.work, args.cell, args.docker,
-                               pads=pads, file_tocs=file_tocs) if cands else {}
+    objects = {}
+
+    def screened(some):
+        got = ppu_screen.screen(some, elf, sizes, args.work, args.cell, args.docker, pads=pads,
+                                file_tocs=file_tocs, detail=args.near) if some else {}
+        if args.near:
+            objects.update((k, v[1]) for k, v in got.items() if v)
+            got = {k: bool(v and v[0]) for k, v in got.items()}
+        return got
+    result = screened(cands)
     compare_fields = {a for a in chunk if any(text.startswith("mfocrf ")
                                                for _, text in dis.get("%X" % a, []))}
     second = second_candidates(info, result, compare_fields)
     if second:
         cands += second
-        result.update(ppu_screen.screen(second, elf, sizes, args.work, args.cell, args.docker,
-                                        pads=pads, file_tocs=file_tocs))
+        result.update(screened(second))
+    if args.near:
+        steps = near_candidates(info, result, objects, elf, sizes, screened)
+        cands += steps
+        result.update(screened(steps))
 
     def rank(a, key):
         return (ppu_lift.ALL_FLAG_SETS.index(info[(a, key)][0]), key)
@@ -337,6 +349,39 @@ def screen_chunk(chunk: list[int], dis: dict, target: ppu_lift.Target, elf: PpuE
         if args.branches or args.fields or args.orders:
             matches["%X" % a]["branches"] = True
     return {"lifted": lifted_count, "variants": len(cands), "matches": matches}
+
+
+def near_candidates(info: dict, result: dict, objects: dict, elf: PpuElf,
+                    sizes: dict[int, int], screened) -> list[tuple[int, str, str, str]]:
+    """For the functions none of whose variants matched, the code some
+    steps away from the closest one that gives the retail code
+    (`ppu_near.near`), with each set of flags; `info` is updated with
+    them."""
+    matched = {a for (a, _key), ok in result.items() if ok is True}
+    wants, best = {}, collections.defaultdict(list)
+    for (a, key), body in objects.items():
+        if a not in matched:
+            if a not in wants:
+                wants[a] = ppu_near.shapes(elf.read_vaddr(a, sizes[a]))
+            flags, code, _lifted = info[(a, key)]
+            best[a].append((ppu_near.closeness(ppu_near.shapes(body[:sizes[a]]), wants[a]),
+                            flags, code))
+
+    def compare(cands):
+        got = screened([(a, str(n), flags, code) for a, n, flags, code in cands])
+        return {(a, int(n)): 1 if ok else min(0.9999, ppu_near.closeness(
+                    ppu_near.shapes(objects[a, n][:sizes[a]]), wants[a]))
+                for (a, n), ok in got.items() if (a, n) in objects}
+    out = []
+    for a, (steps, flags, code) in sorted(ppu_near.near(best, compare).items()):
+        lifted = next(x[2] for (b, _key), x in info.items() if b == a)
+        sets = [f for f in ppu_lift.ALL_FLAG_SETS if (ppu_lift.MINIMAL_TOC in f)
+                == (ppu_lift.MINIMAL_TOC in flags)]
+        for i, f in enumerate(sets):
+            key = "%03d|near|%s" % (i, "+".join(steps))
+            info[(a, key)] = (f, code, lifted)
+            out.append((a, key, f, code))
+    return out
 
 
 def second_candidates(info: dict, result: dict, compare_fields=()) -> list[tuple[int, str, str, str]]:
@@ -958,7 +1003,7 @@ def cmd_write(args: argparse.Namespace) -> int:
         m = meta[name]
         listing = dis["%X" % m["disc"]]
         if m.get("branches"):
-            lifted = ppu_branch.Function(listing, m["disc"], target)
+            lifted = ppu_branch.function(listing, m["disc"], target)
         else:
             lifted = ppu_lift.lift(listing, m["disc"], target)
         try:
@@ -1024,6 +1069,9 @@ def main(argv: list[str] | None = None) -> int:
     lift.add_argument("--orders", action="store_true",
                       help="the functions with one, with ppu_branch.py, for the orders of "
                       "their stores alone")
+    lift.add_argument("--near", action="store_true",
+                      help="for the functions none of whose variants matches, the closest one "
+                      "written another way, a step at a time (ppu_near.py)")
     lift.add_argument("--chunk", type=int, default=300, help="functions screened at once")
     lift.add_argument("--cell", default=os.environ.get("RAC6_CELL"))
     lift.add_argument("--compiler", choices=tuple(vb.ROOTS), default=vb.MAIN_COMPILER,

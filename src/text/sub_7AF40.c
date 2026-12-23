@@ -1,0 +1,87 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * An initialiser: it writes six fields.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x0007AF40
+ * Extent   : 0x0007AF40 .. 0x0007AF68 (40 bytes, 10 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4
+ * Result   : **byte-exact on the disc**, the target.  The 40 bytes at
+ *            0x0007AF40 are reproduced.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family, linked at the measured address, and compared with the
+ * retail bytes of the disc:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_7AF40.c
+ *     disc: match: 40 bytes at 0x7AF40
+ *
+ * What the code does
+ * ------------------
+ * It writes six fields, at offsets from 0x14 to 0x54 of the object its
+ * first argument points to.
+ *
+ * The extent
+ * ----------
+ * A leaf: no frame and no call, so no call for the link step to rewrite.
+ * The start is in the module descriptor; the extent ends at the return,
+ * and every byte of it is compared.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The types.  The widths of the loads and stores are the code's, and a
+ *   pointer and a 32-bit integer often give the same bytes.
+ *   `struct sub_7AF40_s0` stands for what a pointer points to: only the
+ *   fields the code reaches are written, at their offsets, named by them,
+ *   with padding between them; the rest of the layout is unknown.  The
+ *   code reaches the fields through the structure because the compiler
+ *   then keeps each field's offset in the load or store that uses it, as
+ *   the disc does; a byte pointer plus an offset makes it compute the
+ *   address apart when the code reaches the same field twice.
+ * * The order of the stores.  The compiler's scheduler moves stores: the
+ *   source writes them in an order that gives the retail one, which need
+ *   not be the authors' order.
+ * * The name.  `sub_7AF40` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+struct sub_7AF40_s0;
+struct sub_7AF40_s0 {
+    char pad_0[0x14];
+    unsigned int f_14;
+    char pad_18[0x4];
+    unsigned int f_1c;
+    char pad_20[0x4];
+    unsigned int f_24;
+    char pad_28[0xC];
+    unsigned int f_34;
+    char pad_38[0x4];
+    unsigned int f_3c;
+    char pad_40[0x14];
+    unsigned int f_54;
+};
+
+void sub_7AF40(struct sub_7AF40_s0 *p0)
+{
+    p0->f_54 = 0x1B;
+    p0->f_14 = 4;
+    p0->f_34 = 4;
+    p0->f_24 = 1;
+    p0->f_1c = 1;
+    p0->f_3c = 1;
+}

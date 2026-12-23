@@ -1,0 +1,190 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A routine of nine calls.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Address  : 0x00275340
+ * Extent   : 0x00275340 .. 0x00275438 (248 bytes, 62 instructions)
+ * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
+ *            does not place it, and a match in the package is not claimed
+ * Callee   : `sub_24F2B8`, at 0x0024F2B8 (disc)
+ * Callee   : `sub_250718`, at 0x00250718 (disc)
+ * Callee   : `sub_2507C8`, at 0x002507C8 (disc)
+ * Callee   : `sub_250878`, at 0x00250878 (disc)
+ * Callee   : `sub_2515A8`, at 0x002515A8 (disc)
+ * Callee   : `sub_252188`, at 0x00252188 (disc)
+ * Callee   : `sub_252598`, at 0x00252598 (disc)
+ * TOC      : 0x0089FF20 (disc), the base the module descriptor
+ *            gives the function
+ * Slots    : 0x00898EB8, 0x00898EBC, 0x00898EC0, 0x00898EC8 (disc),
+ *            the slots of the four TOC entries it reads
+ * Global   : `g_101E8190`, at 0x101E8190 (disc)
+ * Global   : `g_101E8198`, at 0x101E8198 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
+ * Result   : **byte-exact on the disc**, the target.  The 248 bytes at
+ *            0x00275340 are reproduced, the linked TOC entries hold what
+ *            the disc's hold at their slots and the linked strings are
+ *            the disc's bytes at the addresses the entries hold.
+ *
+ * The proof
+ * ---------
+ * The candidate is compiled with the compiler that produced the retail
+ * build's family and linked at the measured address, with the callees at
+ * their retail addresses, its TOC entries at their slots and the TOC base
+ * at the disc's; the code is compared with the disc's bytes, and so are
+ * the entries:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_275340.c
+ *     disc: match: 248 bytes at 0x275340, and its TOC entries at 0x898EB8,
+ *       0x898EBC, 0x898EC0, 0x898EC8, and its strings at 0x10019CA0,
+ *       0x10019CC0
+ *
+ * What the code does
+ * ------------------
+ * It calls `sub_252598` and passes it nothing. It then calls `sub_24F2B8`
+ * and passes it the address of the global `g_101E8198`. It then calls
+ * `sub_250718` and passes it two arguments: the 32-bit field at 0x4 of
+ * the global `g_101E8190` and the string `"ARENA_CHALLENGE_DATA"`. It
+ * then calls `sub_250878` and passes it two arguments: the 32-bit field
+ * at 0x4 of the global `g_101E8190` and -0x2711. It then calls
+ * `sub_250718` and passes it two arguments: the 32-bit field at 0x4 of
+ * the global `g_101E8190` and the string `"selection"`. It then calls
+ * `sub_252188` and passes it two arguments: the 32-bit field at 0x4 of
+ * the global `g_101E8190` and a value computed from its first argument.
+ * It then calls `sub_2515A8` and passes it two arguments: the 32-bit
+ * field at 0x4 of the global `g_101E8190` and -3. It then calls
+ * `sub_2507C8` and passes it two arguments: the 32-bit field at 0x4 of
+ * the global `g_101E8190` and -2. It then calls `sub_24F2B8` and passes
+ * it the result of the first call.
+ *
+ * The extent
+ * ----------
+ * A frame and nine calls.  The start is in the module descriptor; the
+ * extent ends at the return, and every byte of it is compared.  The
+ * callees are placed at the addresses the disc's own `bl` name, and the
+ * link step applies the SDK's call rule.  `sub_24F2B8` is not a function
+ * of the game but a TOC-adjusting stub the linker put between the
+ * functions: the call goes through it, and the link step writes the TOC
+ * restore after the call, as the disc has it (docs/ABI.md, the stub
+ * groups and the import stubs).  `sub_250718` is not a function of the
+ * game but a TOC-adjusting stub the linker put between the functions: the
+ * call goes through it, and the link step writes the TOC restore after
+ * the call, as the disc has it (docs/ABI.md, the stub groups and the
+ * import stubs).  `sub_2507C8` is not a function of the game but a
+ * TOC-adjusting stub the linker put between the functions: the call goes
+ * through it, and the link step writes the TOC restore after the call, as
+ * the disc has it (docs/ABI.md, the stub groups and the import stubs).
+ * `sub_250878` is not a function of the game but a TOC-adjusting stub the
+ * linker put between the functions: the call goes through it, and the
+ * link step writes the TOC restore after the call, as the disc has it
+ * (docs/ABI.md, the stub groups and the import stubs).  `sub_2515A8` is
+ * not a function of the game but a TOC-adjusting stub the linker put
+ * between the functions: the call goes through it, and the link step
+ * writes the TOC restore after the call, as the disc has it (docs/ABI.md,
+ * the stub groups and the import stubs).  `sub_252188` is not a function
+ * of the game but a TOC-adjusting stub the linker put between the
+ * functions: the call goes through it, and the link step writes the TOC
+ * restore after the call, as the disc has it (docs/ABI.md, the stub
+ * groups and the import stubs).  `sub_252598` is not a function of the
+ * game but a TOC-adjusting stub the linker put between the functions: the
+ * call goes through it, and the link step writes the TOC restore after
+ * the call, as the disc has it (docs/ABI.md, the stub groups and the
+ * import stubs).
+ *
+ * The TOC
+ * -------
+ * The function reads four entries of the TOC, the first time with
+ * `lwz r6,-0x7068(r2)`; they do not follow each other.  The compiler
+ * writes a file's entries in the order of their first use, so other
+ * functions of the game's file read the entries between them first.  The
+ * base is the module descriptor's for this function - one of the disc's
+ * three - and the gate checks it; each slot is the base plus a
+ * displacement of the code, the `Slots` line.  The gate compiles the file
+ * to the compiler's assembly, gives each entry (`.tc32`) a section of its
+ * own, and links each at the slot of the `Slots` line that holds its
+ * value on the disc, one slot each; the SDK's linker computes the
+ * displacements from the base, which it takes 0x8000 past the start of
+ * the output's `.got`.  The bytes of the entries are compared too: an
+ * entry that holds the address of a global is relocated to the global,
+ * which the link places at its disc address; an entry that holds the
+ * address of a string is relocated to the literal of the source; the gate
+ * gives each literal (what a label of `.rodata` opens) a section of its
+ * own too, the link places it at the address the disc's entry at the slot
+ * holds, and the gate compares its bytes with the disc's there.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flags.  `-fno-strict-aliasing` is the file's: the compiler keeps
+ *   the loads and stores in the order the source gives them, as the disc
+ *   has them, and the same source fails with every set of flags without
+ *   it (docs/COMPILER.md, aliasing).  `-frename-registers` is the file's
+ *   too: the same source without it fails.
+ * * The arguments of `sub_252598`.  The code hands it none, as many as
+ *   its own code reads (docs/ABI.md, a routine's arity); what the caller
+ *   wrote in `r6` is its own.
+ * * The file.  Other functions of the game's file read first the TOC
+ *   entries that lie between this function's; they are not written here,
+ *   and the gate places the function's own entries at their slots.
+ * * The types.  The widths of the loads and stores are the code's, and a
+ *   pointer and a 32-bit integer often give the same bytes.
+ *   `struct sub_275340_s0` stands for what a pointer points to: only the
+ *   fields the code reaches are written, at their offsets, named by them,
+ *   with padding between them; the rest of the layout is unknown.  The
+ *   code reaches the fields through the structure because the compiler
+ *   then keeps each field's offset in the load or store that uses it, as
+ *   the disc does; a byte pointer plus an offset makes it compute the
+ *   address apart when the code reaches the same field twice.
+ * * The globals.  Their types are not known: a global the code reaches by
+ *   fields is declared as an array of the structure the code reaches,
+ *   which places its first field at the global's address; `g_` and the
+ *   address on the disc make their aliases.
+ * * The callees' prototypes.  They are read from what the code hands over
+ *   and uses: an argument a callee ignores, or a result nothing uses,
+ *   does not show; `void` is written for a result the code drops.
+ * * The return.  `void` is written.  Handing on a 64-bit result gives the
+ *   same bytes and is not ruled out; an `int` or pointer result would be
+ *   extended, and the function would be longer.
+ * * The name.  `sub_275340` is an alias: it says the place on the disc,
+ *   the target, where it was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the body
+ * is counted.
+ */
+
+struct sub_275340_s0;
+struct sub_275340_s0 {
+    char pad_0[0x4];
+    unsigned int f_4;
+};
+
+extern struct sub_275340_s0 g_101E8190[];
+extern char g_101E8198[];
+extern void sub_24F2B8(char *);
+extern void sub_250718(unsigned int, char *);
+extern void sub_2507C8(unsigned int, int);
+extern void sub_250878(unsigned int, int);
+extern void sub_2515A8(unsigned int, int);
+extern void sub_252188(unsigned int, float);
+extern char *sub_252598(void);
+
+void sub_275340(int p0)
+{
+    unsigned int v0 = g_101E8190->f_4;
+    char *r0 = sub_252598();
+    sub_24F2B8(g_101E8198);
+    sub_250718(v0, "ARENA_CHALLENGE_DATA");
+    sub_250878(v0, -0x2711);
+    sub_250718(v0, "selection");
+    sub_252188(v0, (float)(int)p0);
+    sub_2515A8(v0, -3);
+    sub_2507C8(v0, -2);
+    sub_24F2B8(r0);
+}

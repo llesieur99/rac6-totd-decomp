@@ -213,3 +213,89 @@ with 16 before advancing by four. The two calls in its loop therefore
 run five times each. Reversing the test and increment fails the byte
 comparison. [`0x192648`](../nonmatching/text/sub_192648.c) still requires
 its own local callee to be recovered.
+
+### The closest variant, a step at a time
+
+Some things of the source leave their mark on the schedule alone: the
+order of assignments that do not depend on each other, the signedness of
+a number the code only hands on, a sum written as an element of an
+array.  All their combinations are too many to screen.
+[`ppu_near.py`](../tools/ppu_near.py) takes the variant whose code is the
+closest to the disc's, writes each code one change away from it, and goes
+on from the closest of those while a change brings it closer.  The
+changes say the same thing in another way: an assignment moves only past
+those it does not depend on, a type changes for one of the same size.
+
+`lift_bodies.py lift --near` runs it for the functions none of whose
+variants matches.  An exact code is then screened with each set of flags,
+in the usual order, so that its controls say as much as another's.  Of
+the 614 bodies added on 22 December 2026, 254 come from this search; 168
+of them move an assignment, and 48 change a type.
+
+```sh
+python tools/lift_bodies.py lift --work work/lift --todo work/todo.tsv \
+    --disc work/disc/EBOOT.elf --cell "$RAC6_CELL" --near --address 0x1F600
+```
+
+### The tests of a loop, made before it
+
+GCC copies every test a round starts with to the way into the loop, and
+its last passes copy more of the round.  Read as they are, the copies are
+an `if` around a loop that is entered in the middle of a round.
+
+* [`ppu_copies.py`](../tools/ppu_copies.py) finds a copy whose
+  instructions are the loop's, one after the other, in other registers,
+  and sends what reaches it into the loop.
+* [`ppu_entries.py`](../tools/ppu_entries.py) finds the copies the
+  scheduler mixed with other code - the start of a count, an address.
+  It compares what the two tests compute, not their instructions, with
+  the values the first round starts from in place of the loop's
+  registers.
+
+A loop read this way is `while (p && p->key != k) p = p->next;` again.
+The compiler also keeps an address that goes on at each round where the
+source has an index; `ppu_near.indexed` writes the index back, and
+`ppu_near.counted` writes a loop that counts up from zero as a `for`.
+
+### What the instructions tell of the types
+
+* **Two zeros at once.**  GCC holds one register for each constant and
+  type.  Where two registers hold 0 together, one is a float's: the
+  fields it is stored to are floats, though the code reads none of them
+  ([`ppu_zeros.py`](../tools/ppu_zeros.py)).
+* **A signed byte.**  The PowerPC has no load that extends a byte's sign.
+  A byte the code only uses through `extsb` is a `signed char`, and a
+  test of it is a test of the extended value
+  ([`ppu_signed.py`](../tools/ppu_signed.py)).
+* **An element of an array.**  A sum of an index, a size and a constant
+  is computed in the order it is written in, and in the compiler's order
+  when it is written as an element
+  ([`ppu_elements.py`](../tools/ppu_elements.py)).  The constant may be
+  the array's place, the member's, or a number of elements: each reading
+  is a variant.
+* **A routine that only reads.**  With `-funit-at-a-time`, which `-O2`
+  turns on, GCC finds that a routine without a loop, that stores nothing
+  and calls only such routines of its file, is *pure* or *constant*.  Its
+  callers test its result as a whole register (`cmpdi`), keep across the
+  call what they loaded before it, and drop a call whose result they do
+  not use.  [`ppu_pure.py`](../tools/ppu_pure.py) reads the same from the
+  disc's code; the lifter declares the callee so while the caller is
+  lifted alone, and the published file holds the routine itself.
+
+### The types the functions of a file agree on
+
+Each function is lifted alone, and a register it only hands on shows no
+type.  Put in one file, two functions that see one parameter as an
+integer and as a pointer give a conversion the disc does not have.
+[`unit_bodies.py`](../tools/unit_bodies.py) settles them before it
+writes a file:
+
+* a parameter a function only hands on takes the type of the routine's,
+  through as many functions as it goes (`kin`), and a result returned as
+  it came takes the routine's result (`results_passed`);
+* two names of one structure become one (`one_structure`, `one_result`);
+* a parameter that receives the addresses of locals of several types is
+  a `void *`, which costs no conversion (`untyped`).
+
+The gate decides: the whole file is compiled, linked and compared, each
+function at its address.

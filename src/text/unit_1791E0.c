@@ -1,8 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two functions of one source file: `sub_1791E8` calls `sub_1791E0`, a
- * routine of its own file.
+ * Three functions of one source file: `sub_1791E8` calls `sub_1791E0`;
+ * `sub_1794E0` calls `sub_1791E0`, a routine of its own file.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -14,8 +14,14 @@
  * Symbol   : `sub_1791E8`
  * Address  : 0x001791E8
  * Extent   : 0x001791E8 .. 0x00179320 (312 bytes, 78 instructions)
+ * Symbol   : `sub_1794E0`
+ * Address  : 0x001794E0
+ * Extent   : 0x001794E0 .. 0x001795D0 (240 bytes, 60 instructions)
  * Callee   : `sub_11190`, at 0x00011190 (disc)
  * Callee   : `sub_11230`, at 0x00011230 (disc)
+ * Callee   : `sub_11330`, at 0x00011330 (disc)
+ * Callee   : `sub_BEE48`, at 0x000BEE48 (disc)
+ * Callee   : `sub_1CD5F8`, at 0x001CD5F8 (disc)
  * TOC      : 0x0088FF38 (disc), the base the module descriptor
  *            gives the functions
  * Slots    : 0x008930F4, 0x008930F8, 0x008930FC, 0x00893100,
@@ -26,9 +32,10 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -fno-strict-aliasing -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 320 bytes of
- *            the two functions are reproduced at their addresses, and the
- *            linked TOC entries hold what the disc's hold at their slots.
+ * Result   : **byte-exact on the disc**, the target.  The 560 bytes of
+ *            the three functions are reproduced at their addresses, and
+ *            the linked TOC entries hold what the disc's hold at their
+ *            slots.
  *
  * The proof
  * ---------
@@ -42,6 +49,8 @@
  *     disc: match: 8 bytes at 0x1791E0, and its TOC entries at 0x8930F4,
  *       0x8930F8, 0x8930FC, 0x893100, 0x893104
  *     disc: match: 312 bytes at 0x1791E8, and its TOC entries at 0x8930F4,
+ *       0x8930F8, 0x8930FC, 0x893100, 0x893104
+ *     disc: match: 240 bytes at 0x1794E0, and its TOC entries at 0x8930F4,
  *       0x8930F8, 0x8930FC, 0x893100, 0x893104
  *
  * The file
@@ -64,6 +73,9 @@
  *   `q0 != 0`: when it holds, it calls `sub_11190` and tests again. It
  *   tests `r0->f_911 != 0`: when it holds, it calls `sub_11230` and
  *   writes two fields.
+ * * `sub_1794E0`.  It calls `sub_11330`. It tests `t0`: when it holds, it
+ *   calls `sub_1791E0` and tests again; otherwise it returns `0`. It
+ *   returns an `int`.
  *
  * The TOC
  * -------
@@ -80,9 +92,9 @@
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (one of its two functions differs).
+ *   it fails (two of its three functions differ).
  * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
- *   file without it fails (one of its two functions differs).
+ *   file without it fails (two of its three functions differ).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.  The disc lays the
@@ -93,10 +105,7 @@
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.  `sub_1791E0` returns `void *`: each caller of the file
- *   takes its result as a pointer, and an integer converted to a pointer
- *   in the caller is tested as the integer, on which the compiler lays
- *   out the branch otherwise than the disc.
+ *   and uses.
  * * The names.  Each is an alias: it says the place on the disc, the
  *   target, where the function was found.
  *
@@ -112,8 +121,14 @@ struct sub_1791E8_s1;
 struct sub_1791E8_s2;
 struct sub_1791E8_s3;
 struct sub_1791E8_s4;
+struct sub_1794E0_s0;
+struct sub_1794E0_s1;
+struct sub_1794E0_s2;
+extern unsigned char sub_11190(char *);
+extern void sub_11230(char *, char *, float, float, float);
 void *sub_1791E0(const char *object);
 void sub_1791E8(struct sub_1791E8_s4 *p0);
+int sub_1794E0(struct sub_1794E0_s2 *p0);
 
 void *sub_1791E0(const char *object)
 {
@@ -141,9 +156,6 @@ struct sub_1791E8_s4 {
     struct sub_1791E8_s3 *f_10;
     unsigned int f_14;
 };
-
-extern unsigned char sub_11190(char *);
-extern void sub_11230(char *, char *, float, float, float);
 
 void sub_1791E8(struct sub_1791E8_s4 *p0)
 {
@@ -174,5 +186,57 @@ void sub_1791E8(struct sub_1791E8_s4 *p0)
         char *v7 = v6->f_40;
         sub_11230(v5, v7, 0.0f, 1.0f, 0.1f);
         r0->f_911 = 0;
+    }
+}
+
+struct sub_1794E0_s0 {
+    char pad_0[0x58];
+    char *f_58;
+};
+struct sub_1794E0_s1 {
+    struct sub_1794E0_s0 *f_0;
+};
+struct sub_1794E0_s2 {
+    char pad_0[0x4];
+    unsigned int f_4;
+    char pad_8[0x8];
+    struct sub_1794E0_s1 *f_10;
+    unsigned int f_14;
+};
+
+extern unsigned char sub_11330(unsigned int);
+extern unsigned char sub_BEE48(unsigned int, int, int);
+extern unsigned char sub_1CD5F8(char *);
+
+int sub_1794E0(struct sub_1794E0_s2 *p0)
+{
+    unsigned char r0 = sub_11330(p0->f_4);
+    _Bool t0 = r0 != 0 || p0->f_14 == -1;
+    if (t0) {
+        char *r1 = sub_1791E0((const char *)p0);
+        char *v0 = p0->f_10;
+        char *q0 = v0 + 0x258;
+        if (q0 != 0) {
+            unsigned char r2 = sub_11190(q0);
+            if (r2 != 0) {
+                unsigned char r3 = sub_1CD5F8(r1);
+                if (r3 != 0) {
+                    struct sub_1794E0_s1 *v1 = p0->f_10;
+                    struct sub_1794E0_s0 *v2 = v1->f_0;
+                    char *v3 = v2->f_58;
+                    int r4 = ((int (*)(char *, int))v3)(v1, 0xC);
+                    unsigned char r5 = sub_BEE48(p0->f_10, (int)r4, 1);
+                    return (unsigned char)r5;
+                } else {
+                    return 0;
+                }
+            } else {
+                return 0;
+            }
+        } else {
+            return 0;
+        }
+    } else {
+        return 0;
     }
 }

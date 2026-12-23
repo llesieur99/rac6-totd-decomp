@@ -44,14 +44,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import ppu_inline  # noqa: E402
 import ppu_second  # noqa: E402
+import ppu_signed  # noqa: E402
+import ppu_zeros  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
 from ppu_modules import descriptor  # noqa: E402
 
 LOADS = {"lwz": "unsigned int", "lbz": "unsigned char", "lhz": "unsigned short",
          "lha": "short", "ld": "unsigned long long", "lwa": "int",
+         "lba": "signed char",          # ppu_signed: `lbz` and `extsb`
          "lfs": "float", "lfd": "double"}
 STORES = {"stw": "unsigned int", "stb": "unsigned char", "sth": "unsigned short",
-          "std": "unsigned long long", "stfs": "float", "stfd": "double"}
+          "std": "unsigned long long", "stfs": "float", "stfd": "double",
+          "stwf": "float"}          # the zero of a float (ppu_zeros)
 # the same with the address the sum of two registers: `p[i]`
 LOADS_X = {m + "x": t for m, t in LOADS.items() if m != "lwa"}
 LOADS_X["lwax"] = "int"
@@ -213,6 +217,8 @@ NOP_WORD, TOC_RESTORE_WORD = 0x60000000, 0xE8410028
 # how a callee is declared when the compiler knew it bound locally: no nop
 # after its calls, and a call last in the function becomes a jump
 HIDDEN = ' __attribute__((visibility("hidden")))'
+# and one the compiler found pure or constant as well (`ppu_pure`)
+FOUND = " __attribute__((%s))"
 # the stack, counted from r1 as the function finds it: the doubleword where
 # the return address is saved, the home of the first argument, and the
 # fixed area at the bottom of a frame (the link area and the parameter area)
@@ -249,6 +255,9 @@ class Target:
         self.arities: dict[int, int] = {}
         self.float_arities: dict[int, int] = {}
         self.positions: dict[int, set] = {}
+        self.pure: dict[int, str] = {}      # those the compiler finds pure (ppu_pure)
+        self.results: dict[int, str | None] = {}        # what these return
+        self.variadic: dict[int, int] = {}      # the arguments these name
         self.structs: dict[int, set] = {}
         self.returns_twice: set[int] = set()
         # the compiler of the function's file; the second one has its forms
@@ -257,7 +266,12 @@ class Target:
     def measure(self, listing: dict) -> None:
         """Measure the arity of each routine of the listing."""
         import ppu_arity
+        import ppu_pure
+        self.pure = ppu_pure.found(listing)
+        self.results = {a: ppu_pure.result(listing["%X" % a]) for a in self.pure}
         self.arities, self.positions = ppu_arity.measure(listing, self.elf)
+        self.variadic = {int(k, 16): n for k, rows in listing.items()
+                         if rows and 0 < (n := ppu_arity.named(rows)) < 8}
         self.float_arities = ppu_arity.float_arities(listing, self.elf)
         self.structs = {int(k, 16): found for k, rows in listing.items()
                         if rows and (found := ppu_arity.struct_words(rows))}
@@ -271,6 +285,14 @@ class Target:
         import ppu_arity
         n = self.arities.get(ppu_arity.resolve(self.elf, callee))
         return n if n is not None and n < 8 else None
+
+    def named(self, callee: int | None) -> int | None:
+        """How many arguments the routine at `callee` names when it is
+        variadic, through a TOC-adjusting stub; None when it is not."""
+        if callee is None or not self.variadic:
+            return None
+        import ppu_arity
+        return self.variadic.get(ppu_arity.resolve(self.elf, callee))
 
     def float_arity(self, callee: int | None) -> int | None:
         """The number of floating point arguments the routine at `callee`
@@ -515,21 +537,61 @@ def nonzero(node):
     """`x != 0` for the sign bit of the negated absolute value of `x`:
     `srawi s,x,31`, `xor t,s,x`, `subf u,t,s`, then the top bit of `u`.
     The compiler computes a word converted to a truth value this way,
-    without a branch; the node is returned unchanged otherwise."""
+    without a branch.  `x == 0` is the sign bit of the absolute value less
+    one, and `a == b` the same of `a ^ b`; of a value that has no sign, a
+    byte, the value itself less one.  The node is returned unchanged
+    otherwise."""
     if not (node.kind == "OP" and node.args[0] == ">>" and node.args[2].kind == "K"
             and node.args[2].args[0] == 31):
         return node
     u = node.args[1]
-    if not (u.kind == "OP" and u.args[0] == "-"):
+    if u.kind == "OP" and u.args[0] == "-":
+        x = magnitude(u.args[2], u.args[1])
+        return node if x is None else Node("OP", "nonzero", x)
+    if u.kind == "A" and u.args[1] == -1:
+        x = u.args[0]
+    elif u.kind == "OP" and u.args[0] == "+" and u.args[2].kind == "K" \
+            and u.args[2].args[0] == -1:
+        x = u.args[1]
+    else:
         return node
-    s, t = u.args[1], u.args[2]
+    if x.kind == "OP" and x.args[0] == "-":
+        x = magnitude(x.args[1], x.args[2])
+    elif not positive(x):
+        x = None
+    return node if x is None else Node("OP", "equal", x)
+
+
+def both_of(n) -> tuple:
+    """The two values an exclusive or compares, or the one with zero."""
+    return n.args[1:] if n.kind == "OP" and n.args[0] == "^" else (n,)
+
+
+def magnitude(t, s):
+    """The value whose absolute value `t - s` is, or None."""
     if not (s.kind == "OP" and s.args[0] == ">>s" and s.args[2].kind == "K"
             and s.args[2].args[0] == 31 and t.kind == "OP" and t.args[0] == "^"):
-        return node
+        return None
     x = s.args[1]
-    if not ((t.args[1] is s and t.args[2] is x) or (t.args[1] is x and t.args[2] is s)):
-        return node
-    return Node("OP", "nonzero", x)
+    if (t.args[1] is s and t.args[2] is x) or (t.args[1] is x and t.args[2] is s):
+        return x
+    return None
+
+
+def positive(n) -> bool:
+    """Whether a word cannot be negative: a byte or a halfword loaded, bits
+    kept below the sign, and what those make bit by bit."""
+    if n.kind == "Z":
+        return positive(n.args[0])
+    if n.kind == "K":
+        return 0 <= n.args[0] < 0x80000000
+    if n.kind == "L":
+        return n.args[0] in ("unsigned char", "unsigned short")
+    if n.kind != "OP" or len(n.args) != 3:
+        return False
+    if n.args[0] == "&":
+        return positive(n.args[1]) or positive(n.args[2])
+    return n.args[0] in ("^", "|") and positive(n.args[1]) and positive(n.args[2])
 
 
 # the compares, by mnemonic: the width and the signedness of the comparison
@@ -848,6 +910,11 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             top = max((r[1] for r in unused), default=0)
             if top > nf and all(fsnap[i] is not None for i in range(top)):
                 nfhi = top
+        elif nf and reads is None and (fnptr is not None or target.named(callee)):
+            # nothing says how many floats a call through a pointer takes:
+            # those no instruction read, up to the last of them
+            top = max((r[1] for r in since.unread if r[0] == "f" and 1 <= r[1] <= nf), default=0)
+            nf, nfhi = top, max(nf, nfhi)
         # an integer register that only holds a value a float argument is
         # computed from is not an argument: the float takes its slot
         inner = {id(x) for i in range(nf) for x in nodes_in(fsnap[i])}
@@ -901,14 +968,18 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         # - but one it wrote before a branch may be what the other side reads
         prepared = [i for i in unread if ("r", 3 + i) in since.ahead]
         must = max((i for i in unread if i not in prepared), default=-1) + 1
-        # Nothing says how many arguments a call through a pointer takes but
-        # the code before it: they are the registers no instruction read, up
-        # to the last of them; one above that was read is a temporary.
+        # Nothing says how many arguments a call through a pointer takes, or
+        # one of a variadic routine, but the code before it: they are the
+        # registers no instruction read, up to the last of them; one above
+        # that was read is a temporary.
         last_unread = max(unread, default=-1) + 1
-        if fnptr is not None and known is None and 0 < last_unread < lo:
+        name = target.named(callee)
+        if name and last_unread:
+            last_unread = max(last_unread, name)
+        if (fnptr is not None or name) and known is None and 0 < last_unread < lo:
             others = list(range(lo, hi + 1)) + fewer
             lo = hi = last_unread
-            while hi < 8 and hi < lo + 2 and snap.get(hi) is not None \
+            while not name and hi < 8 and hi < lo + 2 and snap.get(hi) is not None \
                     and snap[hi].kind in ("P", "C"):
                 hi += 1
             fewer = [n for n in dict.fromkeys(others) if not lo <= n <= hi]
@@ -918,6 +989,10 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         if known is not None and known != lo and known <= live:
             fewer = [n for n in dict.fromkeys(list(range(lo, hi + 1)) + fewer) if n != known]
             lo = hi = known
+        if measured and (local or tail) and callee in target.pure:
+            # a routine of the file: its code says it all
+            lo = hi = known
+            fewer = []
         # Past the eighth, the arguments are in the parameter area of the
         # stack, a doubleword each from FIXED above the stack pointer, where
         # the code stored them since the last call: they are the call's,
@@ -949,6 +1024,9 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         idx = len(calls) if ids is None else ids.setdefault(at, len(ids))
         calls.append({"target": callee, "snap": snap, "arity": (lo, hi), "fewer": fewer,
                       "tail": tail, "local": local or tail, "at": at, "id": idx,
+                      "named": name,
+                      "pure": target.pure.get(callee) if local or tail else None,
+                      "result": target.results.get(callee) if local or tail else None,
                       "fnptr": fnptr, "fsnap": fsnap, "nf": nf, "nfhi": nfhi,
                       "since": sorted(ints), "unread": unread, "prepared": prepared,
                       "measured": measured, "stacked": sorted(stacked),
@@ -1328,6 +1406,8 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
         elif mn in STORES:
             d, b = mem(ops[1])
             val = get(reg(ops[0]))
+            if mn == "stwf":
+                val = Node("KF", 0)
             if val.kind == "PAIR":
                 if mn != "std":
                     raise Unknown("a doubleword of two words")
@@ -2693,12 +2773,13 @@ def arity_choices(c, more=False) -> list:
 def agreeing_arities(calls, more=False, count=8, skip=()) -> list[tuple]:
     """The first `count` sets of arities, one for each call, in the order
     of the product of their choices (`arity_choices`), that give the calls
-    of one callee one arity, since a callee has one prototype; with
-    `more`, from the choices with fewer arguments too, and none of the
-    sets in `skip`.  A call through a pointer agrees with no other."""
+    of one callee one arity, since a callee has one prototype - but a
+    variadic one, whose calls may each hand another number; with `more`,
+    from the choices with fewer arguments too, and none of the sets in
+    `skip`.  A call through a pointer agrees with no other."""
     owner, groups = [], {}
     for i, c in enumerate(calls):
-        key = c["target"] if c.get("fnptr") is None else ("pointer", i)
+        key = c["target"] if c.get("fnptr") is None and not c.get("named") else ("alone", i)
         owner.append(groups.setdefault(key, len(groups)))
     # each choice as (integers, floats); where the calls of one callee
     # pass on different numbers of floats, a call may pass fewer: a float
@@ -2817,13 +2898,16 @@ def wide_arguments(events, calls, rets) -> set:
     return out
 
 
-def analyse(events, calls, ret, more_rets=(), extra=()):
+def analyse(events, calls, ret, more_rets=(), extra=(), counters=None):
     """Parameter roles, pointer loads, call result types; `more_rets` are
     the values the other returns of a function with branches give, and
     `extra` (value, the type it is wanted as) pairs the code reads
     elsewhere - where a loop's variables start, and what a round makes
-    of them."""
-    roles, ptrloads, ctype = {}, set(), {}
+    of them.  `counters` gives the type of the variables that hold a
+    number: a counter plus a constant is no address."""
+    looped = counters is not None
+    counters = counters or {}
+    roles, ptrloads, ctype = {("v", v): t for v, t in counters.items()}, set(), {}
     # a value many others share is walked once for each type it is wanted
     # as: walked again, it changes nothing but the type of a float
     # argument, which the last walk sets - `done` keeps the types the walk
@@ -2853,7 +2937,9 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
             floats.append((("f", n.args[0]), want))
         elif k == "V":
             i = ("v", n.args[0])
-            if want == "ptr" or roles.get(i) == "char *":
+            if n.args[0] in counters:
+                pass
+            elif want == "ptr" or roles.get(i) == "char *":
                 roles[i] = "char *"
             elif i not in roles or roles[i] == "load":
                 roles[i] = want
@@ -2897,10 +2983,21 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                 walk(i, "unsigned int")
             else:
                 walk(next(a for a in n.args[1:] if a is not base), "int")
+        elif k == "OP" and want == "ptr" and n.args[0] == "+" and n.args[1].kind == "V" \
+                and n.args[2].kind == "K":
+            walk(n.args[1], "ptr")
+        elif k == "OP" and want == "ptr" and n.args[0] == "+" and looped \
+                and n.args[1].kind in ("P", "V", "L") and not number(n.args[1], roles):
+            # the compiler adds an index to a pointer, not the other way
+            walk(n.args[1], "ptr")
+            walk(n.args[2], "int")
         elif k == "OP":
             op = n.args[0]
             if op in ("extsw", "nonzero", "truth"):
                 walk(n.args[1], "int")
+            elif op == "equal":
+                for a in both_of(n.args[1]):
+                    walk(a, "int")
             elif op == "frsp":
                 walk(n.args[1], "double")   # rounded to single: it was a double
             elif op == "fcfid":
@@ -2953,6 +3050,12 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
                 for a in n.args[1:]:
                     if isinstance(a, Node):
                         walk(a, "float" if op.startswith("f") else "int")
+    for c in calls:
+        # an argument a variadic routine does not name keeps its own type:
+        # one the code cuts to 32 bits is unsigned, or a pointer
+        for a, _f in c["args"][c.get("named") or len(c["args"]):]:
+            if a.kind == "Z":
+                walk(a, "unsigned int")
     for e in events:
         if e[0] == "load":
             walk(e[1], "load")
@@ -2990,9 +3093,29 @@ def analyse(events, calls, ret, more_rets=(), extra=()):
     agree_on_pointers(calls, walk, roles, ptrloads, ctype)
     for i in range(len(calls)):
         ctype.setdefault(i, "void")
+        # the type its own code returns, for a routine of the same file
+        known = calls[i].get("result")
+        if known and (ctype[i] in ("int", "unsigned int") or ctype[i] == "char *"
+                      and known == "int" and i not in pointed_at(events)):
+            ctype[i] = known
         if calls[i].get("sret") is not None:
             ctype[i] = "struct " + struct_name(calls[i]["sret"][1])
     return roles, ptrloads, ctype
+
+
+def pointed_at(events) -> set[int]:
+    """The calls whose result the events read or write through."""
+    found = set()
+    for e in events:
+        bases = [e[2]] if e[0] == "store" else []
+        bases += [m.args[1] for x in e[1:] if isinstance(x, Node) for m in nodes_in(x)
+                  if m.kind == "L" and isinstance(m.args[1], Node)]
+        for b in bases:
+            while isinstance(b, Node) and b.kind in ("A", "Z"):
+                b = b.args[0]
+            if isinstance(b, Node) and b.kind == "C":
+                found.add(b.args[0])
+    return found
 
 
 def agree_on_pointers(calls, walk, roles, ptrloads, ctype) -> None:
@@ -3045,6 +3168,14 @@ def load_type(n) -> str:
     return SHORTS if n.args[0] == SHORTS_ALIGNED else n.args[0]
 
 
+def number(n, roles) -> bool:
+    """Whether a value is a variable that holds a number, plus a constant
+    or not."""
+    while n.kind in ("A", "Z"):
+        n = n.args[0]
+    return n.kind == "V" and roles.get(("v", n.args[0])) in ("int", "unsigned int")
+
+
 def arg_type(n, roles, ptrloads, ctype):
     k = n.kind
     if k == "P":
@@ -3066,6 +3197,8 @@ def arg_type(n, roles, ptrloads, ctype):
         return "char *" if n in ptrloads else load_type(n)
     if k == "C":
         return ctype[n.args[0]]
+    if k in ("A", "Z") and number(n, roles):
+        return "unsigned int"
     if k in ("A", "Z", "G", "X"):
         return "char *"
     if k == "KF":
@@ -3255,6 +3388,10 @@ def c_expr(n, ctx):
         return "__builtin_vec_%s(%s)" % (VECTOR_BITS[mn], ", ".join(args))
     if op in ("nonzero", "truth"):
         return "(%s != 0)" % c_expr(n.args[1], ctx)
+    if op == "equal":
+        sides = both_of(n.args[1])
+        return "(%s == %s)" % ((c_expr(sides[0], ctx), c_expr(sides[1], ctx)) if len(sides) > 1
+                               else (c_expr(sides[0], ctx), "0"))
     if op in ("~", "neg", "!"):
         return "(%s%s)" % ("-" if op == "neg" else op,
                            (c_expr if op == "!" else as_word)(n.args[1], ctx))
@@ -3349,7 +3486,10 @@ def c_expr(n, ctx):
     if op == "hi32":
         return "(unsigned int)(%s >> 32)" % as_word(n.args[1], ctx)
     if op in ("<<64", ">>64", ">>s64"):
-        return "(%s %s %s)" % (as_word(n.args[1], ctx), op[:2], as_word(n.args[2], ctx))
+        value = as_word(n.args[1], ctx)
+        if narrow_value(n.args[1], ctx):
+            value = ("(long long)" if op == ">>s64" else "(unsigned long long)") + value
+        return "(%s %s %s)" % (value, op[:2], as_word(n.args[2], ctx))
     sym = op[1:] if op.startswith("f") and len(op) == 2 else op
     if sym in ("+", "-"):
         a, b = (is_pointer(x, ctx) for x in n.args[1:3])
@@ -3361,6 +3501,30 @@ def c_expr(n, ctx):
     if sym in INTEGER_OPS and op == sym:
         return "(%s %s %s)" % (as_word(n.args[1], ctx), sym, as_word(n.args[2], ctx))
     return "(%s %s %s)" % (c_expr(n.args[1], ctx), sym, c_expr(n.args[2], ctx))
+
+
+def narrow_value(n, ctx) -> bool:
+    """Whether the C text of a value has 32 bits at most, which a shift of
+    the whole register converts first."""
+    if n.kind == "K":
+        return True
+    if n.kind == "L":
+        return SIZES.get(n.args[0], 8) < 8
+    if n.kind == "V":
+        return ctx.roles.get(("v", n.args[0]), "int") in ("int", "unsigned int")
+    return n.kind == "OP" and n.args[0] in INTEGER_OPS and not wide_value(n)
+
+
+def wide_value(n) -> bool:
+    """Whether the code computes a value in the whole register: a shift or
+    a mask of 64 bits, a doubleword loaded, or what is made of one."""
+    if n.kind == "L":
+        return n.args[0] == "unsigned long long"
+    if n.kind != "OP":
+        return False
+    return n.args[0] in ("<<64", ">>64", ">>s64", "field64", "|64", "insert64") or \
+        n.args[0] in ("&", "|", "^", "+", "-", "~", "neg") and \
+        any(isinstance(a, Node) and wide_value(a) for a in n.args[1:])
 
 
 def unsigned_value(n, ctx) -> bool:
@@ -3738,7 +3902,8 @@ def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
         expr = c_expr_c(r.args[1], ctx)
     elif r.kind == "Z":
         inner = r.args[0]
-        pointer = inner.kind in ("A", "C") or (
+        pointer = inner.kind == "A" and not number(inner, roles) or inner.kind == "C" or (
+            inner.kind == "L" and inner in ptrloads) or (
             inner.kind == "V" and roles.get(("v", inner.args[0])) in ("char *", "ptr", "load")) \
             or (inner.kind == "P" and roles.get(inner.args[0]) in ("char *", "ptr"))
         rtype = "char *" if pointer else "unsigned int"
@@ -3833,15 +3998,131 @@ def agreeing(old, new):
     return (rb if ra == "void" else ra), tuple(types), tuple(zeros)
 
 
+def bool_results(code: str) -> str | None:
+    """The code with each pure routine of its file that returns an `int`
+    declared to return a `_Bool`, whose conversion the caller then writes;
+    None when it calls none."""
+    changed = re.sub(r"^extern int (\{callee:[0-9A-F]+\}\([^\n]*" + re.escape(HIDDEN)
+                     + r" __attribute__\(\((?:pure|const)\)\);)$", r"extern _Bool \1", code,
+                     flags=re.M)
+    return changed if changed != code else None
+
+
+PURE_POINTER = re.compile(r"^extern (char \*|struct [^\n(]*\*)(\{callee:[0-9A-F]+\})\(([^\n]*)\)"
+                          + re.escape(HIDDEN) + r" __attribute__\(\((?:pure|const)\)\);$", re.M)
+VALID = "%s_valid"
+
+
+GOT = "%s_get"
+
+
+def with_helper(code: str, prototype: str, text: str) -> str | None:
+    """The code with the inline function `text` after the declarations
+    that follow the line `prototype`; None when others stand between."""
+    head, line, rest = code.partition(prototype)
+    decls, blank, body = rest.partition("\n\n")
+    if not blank or not all(x.startswith("extern ") for x in decls.split("\n") if x):
+        return None
+    return head + line + decls + "\n\n" + text + "\n" + body
+
+
+def pointee(code: str, address: str) -> str | None:
+    """The type of `address`, `&name`, from the declaration of `name`, a
+    parameter or a local; None for another expression."""
+    name = re.fullmatch(r"&(\w+)", address)
+    found = name and re.search(r"(?:[(,] ?|^    )((?:unsigned |signed |struct )?[\w{}]+(?: long)?)"
+                               r" (\**)%s[,;)]" % name[1], code, re.M)
+    return "%s %s*" % (found[1], found[2]) if found else None
+
+
+def accessed(code: str, calls: list) -> str | None:
+    """The code with the calls to a pure routine of its file whose first
+    argument, the address of a local, the code cuts to 32 bits made by an
+    inline function, `static inline T *get(h) { return find(h); }`: the
+    address of a local handed on at the call itself stays as the frame
+    gives it, one that went through an inline function's parameter is
+    cut.  The routine takes a pointer to the local's own type, since a
+    conversion at the call would cut the address too.  None when no call
+    has one, or the code writes other calls."""
+    changed = False
+    for found in list(PURE_POINTER.finditer(code)):
+        result, callee, types = found[1], found[2], found[3]
+        if "," in types or types == "void":
+            continue
+        mine = [c for c in calls if c.get("fnptr") is None and "{callee:%X}" % c["target"] == callee]
+        firsts = [c["snap"].get(0) for c in mine]
+        cut = [n is not None and n.kind == "Z" and isinstance(n.args[0], Node)
+               and n.args[0].kind in ("AP", "SA") for n in firsts]
+        start = found.end()
+        parts = code[start:].split(callee + "(")
+        if not any(cut) or len(parts) != len(cut) + 1:
+            continue
+        text = parts[0] + "".join((GOT % callee if z else callee) + "(" + p
+                                  for z, p in zip(cut, parts[1:]))
+        kinds = {pointee(code, p.split(")")[0]) for p in parts[1:]}
+        kind = kinds.pop() if len(kinds) == 1 else None
+        line = found[0]
+        if kind and kind != types:
+            line = line.replace("(%s)" % types, "(%s)" % kind, 1)
+            types = kind
+        head = code[:found.start()] + line
+        code = with_helper(head + text, line, "static inline %s%s(%sh)\n{\n"
+                           "    return %s(h);\n}\n" % (result, GOT % callee, ptr_name(types), callee))
+        if code is None:
+            return None
+        changed = True
+    return code if changed else None
+
+
+def validated(code: str) -> str | None:
+    """The code with each test of the pointer a pure routine of its file
+    returns made by an inline function, `static inline _Bool valid(h)
+    { return get(h) != 0; }`, as a class's `IsValid` is: the compiler
+    makes one call of the two, and lays out the branch as on a truth
+    value, not as on a pointer, which it takes for non-null.  None when
+    the code tests no such pointer."""
+    changed = False
+    for found in list(PURE_POINTER.finditer(code)):
+        callee, types = found[2], found[3]
+        if "," in types or types == "void":
+            continue
+        helper, used = VALID % callee, False
+        for got in list(re.finditer(r"^ *(?:char \*|struct \{fn\}_s\d+ \*)(r\d+) = "
+                                    + re.escape(callee) + r"(?:_get)?\((.*)\);\n", code, re.M)):
+            var, args = got[1], got[2]
+            tested = re.sub(r"\b%s (!=|==) 0\b" % var, lambda m: "%s%s(%s)" % (
+                "" if m[1] == "!=" else "!", helper, args), code)
+            if tested == code:
+                continue
+            code, used = tested, True
+            if len(re.findall(r"\b%s\b" % var, code)) == 1:
+                code = code.replace(got[0], "", 1)      # read nowhere else
+        if used:
+            changed = True
+            text = "static inline _Bool %s(%sh)\n{\n    return %s(h) != 0;\n}\n" % (
+                helper, ptr_name(types), callee)
+            code = with_helper(code, found[0], text)
+            if code is None:
+                return None
+    return code if changed else None
+
+
 def head_of(events, calls, rets, roles, ptrloads, ctype) -> str | None:
     """The declarations of the globals and the callees; None when two
     calls of one callee do not agree on its prototype (`agreeing`)."""
-    protos, local = {}, set()
+    protos, local, pure = {}, set(), {}
     for i, c in enumerate(calls):
         if c.get("fnptr") is not None:
             continue                    # its type is written at the call
+        if c.get("pure"):
+            pure[c["target"]] = c["pure"]
         types = tuple(arg_types(c, roles, ptrloads, ctype))
         zeros = tuple(a.kind == "K" and a.args[0] == 0 for a, _f in c["args"])
+        if c.get("named"):
+            if len(types) < c["named"]:
+                return None
+            types = types[:c["named"]] + ("...",)
+            zeros = zeros[:c["named"]] + (False,)
         p = agreeing(protos.get(c["target"]), (ctype[i], types, zeros))
         if p is None:
             return None
@@ -3858,7 +4139,7 @@ def head_of(events, calls, rets, roles, ptrloads, ctype) -> str | None:
         head += "extern %s{callee:%X}(%s);\n" % (ptr_name(rt), t,
                                                  ", ".join(types) if types else "void")
         if t in local:
-            head = head[:-2] + HIDDEN + ";\n"
+            head = head[:-2] + HIDDEN + (FOUND % pure[t] if t in pure else "") + ";\n"
     if head:
         head += "\n"
     return head
@@ -3915,7 +4196,7 @@ def struct_values_head(events, copies: bool = False, calls=(), roles=(), after: 
 
 
 # the size of each type a load or a store gives; a pointer is 32 bits
-SIZES = {SHORTS: 4, SHORTS_ALIGNED: 4, "unsigned char": 1, "unsigned short": 2, "short": 2, "unsigned int": 4, "int": 4,
+SIZES = {SHORTS: 4, SHORTS_ALIGNED: 4, "unsigned char": 1, "signed char": 1, "unsigned short": 2, "short": 2, "unsigned int": 4, "int": 4,
          "char *": 4, "float": 4, "unsigned long long": 8, "double": 8}
 
 
@@ -4030,8 +4311,9 @@ def stack_layout(events, calls, rets, homes, area_end, roles, ptrloads,
             if h <= e < h + 8 and part.setdefault(e - h, t2) != t2 \
                     and SIZES[part[e - h]] != SIZES[t2]:
                 return None
-        if not part or list(part) == [0] and SIZES[part[0]] == 8:
-            continue
+        size = 4 if roles[i] in ("ptr", "load") else SIZES.get(roles[i], 8)
+        if not part or list(part) == [0] and SIZES[part[0]] == size and part[0] != SHORTS:
+            continue                        # the argument itself, read again
         if roles[i] == "unsigned int" and all(t2 == SHORTS and e == h
                                               or t2 == "unsigned short" and e - h in (0, 2)
                                               for e, t2 in accesses if h <= e < h + 8):
@@ -4342,7 +4624,7 @@ def indexed_table(lifted: Lifted):
     loads = [e[1] for e in lifted.events]
     value = loads[-1]
     element, address, displacement = value.args
-    width = {"unsigned char": 1, "unsigned short": 2, "short": 2, "unsigned int": 4,
+    width = {"unsigned char": 1, "signed char": 1, "unsigned short": 2, "short": 2, "unsigned int": 4,
              "int": 4, "float": 4, "unsigned long long": 8, "double": 8}.get(element)
     result = ("f", 1) if element in ("float", "double") else ("r", 3)
     if not width or lifted.regs.get(result) is not value or displacement or address.kind != "X":
@@ -4467,11 +4749,20 @@ def lift_variants(rows: list, address: int,
                   target: Target) -> tuple[Lifted | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants; (None, []) when the lifter
     gives up."""
+    rows = ppu_signed.signed_bytes(rows, address)
     try:
         lifted = lift(rows, address, target)
     except (Unknown, KeyError, ValueError, IndexError):
         return None, []
     found = with_record_returns(variants(lifted))
+    for way in ppu_zeros.float_zeros(rows, address):
+        try:
+            found += [(k + "|float-zero", flags, c) for k, flags, c in
+                      with_record_returns(variants(lift(way, address, target)))]
+        except (Unknown, KeyError, ValueError, IndexError):
+            pass
+    found += [(k + "|bool-result", flags, w) for k, flags, w in
+              ((k, flags, bool_results(c)) for k, flags, c in found) if w]
     if getattr(target, "compiler", None) == ppu_second.COMPILER:
         found = ppu_second.with_second(found, rows)
     return lifted, found

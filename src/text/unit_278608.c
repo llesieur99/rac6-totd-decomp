@@ -1,12 +1,12 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Ten functions of one source file: `sub_278638` calls `sub_278608`;
+ * Eleven functions of one source file: `sub_278638` calls `sub_278608`;
  * `sub_278688` calls `sub_278608`; `sub_2786E8` calls `sub_278608`;
  * `sub_278738` calls `sub_278608`; `sub_278778` calls `sub_278608`;
  * `sub_2787B8` calls `sub_278608`; `sub_2787F8` calls `sub_278608`;
- * `sub_278838` calls `sub_278608`; `sub_27AF30` calls `sub_278608`, a
- * routine of its own file.
+ * `sub_278838` calls `sub_278608`; `sub_27AED0` calls `sub_278608`;
+ * `sub_27AF30` calls `sub_278608`, a routine of its own file.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -39,6 +39,9 @@
  * Symbol   : `sub_278838`
  * Address  : 0x00278838
  * Extent   : 0x00278838 .. 0x00278878 (64 bytes, 16 instructions)
+ * Symbol   : `sub_27AED0`
+ * Address  : 0x0027AED0
+ * Extent   : 0x0027AED0 .. 0x0027AF2C (92 bytes, 23 instructions)
  * Symbol   : `sub_27AF30`
  * Address  : 0x0027AF30
  * Extent   : 0x0027AF30 .. 0x0027AF8C (92 bytes, 23 instructions)
@@ -56,8 +59,8 @@
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 708 bytes of
- *            the ten functions are reproduced at their addresses.
+ * Result   : **byte-exact on the disc**, the target.  The 800 bytes of
+ *            the eleven functions are reproduced at their addresses.
  *
  * The proof
  * ---------
@@ -76,6 +79,7 @@
  *     disc: match: 64 bytes at 0x2787B8
  *     disc: match: 64 bytes at 0x2787F8
  *     disc: match: 64 bytes at 0x278838
+ *     disc: match: 92 bytes at 0x27AED0
  *     disc: match: 92 bytes at 0x27AF30
  *
  * The file
@@ -112,6 +116,8 @@
  *   holds, it calls `sub_3D0F30`.
  * * `sub_278838`.  It calls `sub_278608`. It tests `r0 != 0`: when it
  *   holds, it calls `sub_3D1390`.
+ * * `sub_27AED0`.  It calls `sub_278608`. It tests `r0 != 0`: when it
+ *   holds, it calls a function through a pointer.
  * * `sub_27AF30`.  It calls `sub_278608`. It tests `r0 != 0`: when it
  *   holds, it calls a function through a pointer.
  *
@@ -125,10 +131,7 @@
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.  A pointer parameter of `sub_278608` has the type its
- *   callers give it, which its code reads only through a cast: converted
- *   to another pointer type at the call, the pointer would be extended
- *   again, which the disc does not do.
+ *   and uses.
  * * The names.  Each is an alias: it says the place on the disc, the
  *   target, where the function was found.
  *
@@ -139,6 +142,9 @@
  * are counted.
  */
 
+struct sub_27AED0_s0;
+struct sub_27AED0_s1;
+struct sub_27AED0_s2;
 extern char *sub_24F9C8(unsigned int);
 extern void sub_3CFAD0(unsigned int, float);
 extern void sub_3CFAB0(unsigned int, float, float);
@@ -157,6 +163,7 @@ void sub_278778(unsigned int p0);
 void sub_2787B8(unsigned int p0);
 void sub_2787F8(unsigned int p0);
 void sub_278838(unsigned int p0);
+void sub_27AED0(unsigned int p0);
 void sub_27AF30(unsigned int p0);
 
 char *sub_278608(unsigned int *p0)
@@ -229,6 +236,30 @@ void sub_278838(unsigned int p0)
     char *r0 = sub_278608(&p0);
     if (r0 != 0) {
         sub_3D1390(*(const unsigned int *)(r0 + 0x40));
+    }
+}
+
+struct sub_27AED0_s0 {
+    char pad_0[0x40];
+    struct sub_27AED0_s2 *f_40;
+};
+struct sub_27AED0_s1 {
+    char pad_0[0x30];
+    char *f_30;
+};
+struct sub_27AED0_s2 {
+    struct sub_27AED0_s1 *f_0;
+};
+
+
+void sub_27AED0(unsigned int p0)
+{
+    struct sub_27AED0_s0 *r0 = sub_278608(&p0);
+    if (r0 != 0) {
+        struct sub_27AED0_s2 *v0 = r0->f_40;
+        struct sub_27AED0_s1 *v1 = v0->f_0;
+        char *v2 = v1->f_30;
+        ((void (*)(char *))v2)(v0);
     }
 }
 

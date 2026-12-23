@@ -1,0 +1,127 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * Two functions of one source file: `sub_103470` calls `sub_103148`, a
+ * routine of its own file.
+ *
+ * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
+ *            rebuilt PPU ELF
+ * Package  : not claimed.  The package is not run for these sources, and
+ *            a match there is not claimed
+ * Symbol   : `sub_103148`
+ * Address  : 0x00103148
+ * Extent   : 0x00103148 .. 0x00103150 (8 bytes, 2 instructions)
+ * Symbol   : `sub_103470`
+ * Address  : 0x00103470
+ * Extent   : 0x00103470 .. 0x00103510 (160 bytes, 40 instructions)
+ * Callee   : `sub_BEE48`, at 0x000BEE48 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
+ *            target ppu-lv2 - the published sources of the SDK 1.9.0
+ *            generation
+ * Flags    : -O2 -falign-functions=4 -frename-registers
+ *            -ffunction-sections
+ * Result   : **byte-exact on the disc**, the target.  The 168 bytes of
+ *            the two functions are reproduced at their addresses.
+ *
+ * The proof
+ * ---------
+ * The file is compiled once, each function in a section of its own, and
+ * linked once with each claimed function's section at its address, the
+ * callees and the globals at theirs; each function is compared with the
+ * disc's bytes:
+ *
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_103148.c
+ *     disc: match: 8 bytes at 0x103148
+ *     disc: match: 160 bytes at 0x103470
+ *
+ * The file
+ * --------
+ * The call has no `nop` after it, and a call last in a function is a
+ * jump: the compiler knew that the callee binds locally, which it does
+ * for a function defined in the same file, and then never leaves the
+ * linker a TOC to restore.  So the functions are written in one file, in
+ * the order of their addresses, each routine declared before the first
+ * function that calls it; `-ffunction-sections` puts each in a section of
+ * its own, which the gate links at its address.  With the routine
+ * declared apart, in a file of its own, the call is followed by a `nop`,
+ * and the function is longer.
+ *
+ * What the code does
+ * ------------------
+ * * `sub_103148`.  It returns the 32-bit field at 0x10 of its first
+ *   argument.
+ * * `sub_103470`.  It calls `sub_103148`. It tests
+ *   `p0->f_a0 == 1 && (r0->f_894 - 0x1) <= 1`: when it holds, it calls a
+ *   function through a pointer and `sub_BEE48` and returns
+ *   `(unsigned char)r2`; otherwise it returns `0`. It returns an `int`.
+ *
+ * What is still a hypothesis
+ * --------------------------
+ * * The flag.  `-frename-registers` is the file's: the same file without
+ *   it fails (one of its two functions differs).
+ * * The file.  It holds the functions that show they share it; the game's
+ *   file held others too, whose calls to these do not show it.  The order
+ *   of the functions in it is their order on the disc.
+ * * The types and the prototypes.  The widths of the loads and stores are
+ *   the code's, and a pointer and a 32-bit integer often give the same
+ *   bytes; the callees' prototypes are read from what the code hands over
+ *   and uses.  `sub_103148` returns `void *`: each caller of the file
+ *   takes its result as a pointer, and an integer converted to a pointer
+ *   in the caller is tested as the integer, on which the compiler lays
+ *   out the branch otherwise than the disc.
+ * * The names.  Each is an alias: it says the place on the disc, the
+ *   target, where the function was found.
+ *
+ * Reopening condition
+ * -------------------
+ * The source is a match; it is promoted.  If the build's compiler or its
+ * flags ever change, the comparison has to be run again before the bodies
+ * are counted.
+ */
+
+struct sub_103470_s0;
+struct sub_103470_s1;
+struct sub_103470_s2;
+struct sub_103470_s3;
+void *sub_103148(const char *object);
+int sub_103470(struct sub_103470_s3 *p0);
+
+void *sub_103148(const char *object)
+{
+    return (void *)(*(const unsigned int *)(object + 0x10));
+}
+
+struct sub_103470_s0 {
+    char pad_0[0x894];
+    unsigned int f_894;
+};
+struct sub_103470_s1 {
+    char pad_0[0x58];
+    char *f_58;
+};
+struct sub_103470_s2 {
+    struct sub_103470_s1 *f_0;
+};
+struct sub_103470_s3 {
+    char pad_0[0x10];
+    struct sub_103470_s2 *f_10;
+    char pad_14[0x8C];
+    unsigned int f_a0;
+};
+
+extern unsigned char sub_BEE48(unsigned int, int, int);
+
+int sub_103470(struct sub_103470_s3 *p0)
+{
+    struct sub_103470_s0 *r0 = sub_103148((const char *)p0);
+    if (p0->f_a0 == 1 && (r0->f_894 - 0x1) <= 1) {
+        struct sub_103470_s2 *v0 = p0->f_10;
+        struct sub_103470_s1 *v1 = v0->f_0;
+        char *v2 = v1->f_58;
+        int r1 = ((int (*)(char *, int))v2)(v0, 2);
+        unsigned char r2 = sub_BEE48(p0->f_10, (int)r1, 1);
+        return (unsigned char)r2;
+    } else {
+        return 0;
+    }
+}
