@@ -633,6 +633,10 @@ class PlansTest(unittest.TestCase):
         fn = ppu_branch.Function(GUARD, ADDRESS, FakeTarget())
         with patch.object(ppu_branch, "MAX_VARIANTS", 1000):
             every = ppu_branch.variants(fn)
+        # the forms that take no place from the others come last
+        last = [ppu_branch.OWN_FORMS.search(k) is not None for k, _f, _c in every]
+        self.assertEqual(last, sorted(last))
+        every = every[:last.index(True)]
         at_o1 = [i for i, (_k, f, _c) in enumerate(every) if f.startswith("-O1")]
         # the first plan's, at each set of flags, in its place
         self.assertEqual(every[at_o1[0]][0], every[0][0])
@@ -642,9 +646,9 @@ class PlansTest(unittest.TestCase):
         self.assertEqual(at_o1[1:], list(range(later, len(every))))
         # a budget the other flags fill leaves no room for them
         with patch.object(ppu_branch, "MAX_VARIANTS", later):
-            self.assertEqual(ppu_branch.variants(fn), every[:later])
+            self.assertEqual(ppu_branch.variants(fn)[:later], every[:later])
         with patch.object(ppu_branch, "MAX_VARIANTS", later + 1):
-            self.assertEqual(ppu_branch.variants(fn), every[:later + 1])
+            self.assertEqual(ppu_branch.variants(fn)[:later + 1], every[:later + 1])
 
     def test_a_function_no_plan_renders_gives_up(self):
         fn, _cs = codes(GUARD)
@@ -953,6 +957,22 @@ class TextTest(unittest.TestCase):
         tree = body_text.code_tree(self.LOOP, "sub_10000")
         self.assertEqual([i[:3] for i in tree if i[0] == "loop"],
                          [("loop", "while", "x1 != 0"), ("loop", "do", "x0 < 4")])
+
+    def test_a_loop_left_from_inside(self):
+        code = ("void sub_10000(char *p0)\n{\n"
+                "    for (;;) {\n"
+                "        if (*(int *)(p0 + 0x4) == 0) {\n"
+                "            break;\n"
+                "        }\n"
+                "        *(int *)(p0 + 0x4) = 0;\n"
+                "    }\n}\n")
+        tree = body_text.code_tree(code, "sub_10000")
+        self.assertEqual(tree[0][:3], ("loop", "ever", ""))
+        title, does, _info = body_text.describe_branches(
+            "sub_10000", {"code": code, "callees": []})
+        self.assertIn("a loop and one test", title)
+        self.assertIn("It runs rounds until one leaves the loop: each round, it writes one field "
+                      "and tests again.", does)
 
     SWITCH = ("int sub_10000(char *p0, int p1)\n{\n"
               "    switch (p1) {\n"
@@ -1326,7 +1346,7 @@ class LoopsTest(unittest.TestCase):
                        ("bdnz 0x8", lambda at: bdnz(at, ADDRESS + 8)), "blr")
         self.assertEqual(ppu_branch.section_padding(even, ADDRESS, "-O2"), 0)
 
-    def test_a_loop_in_a_loop_is_refused(self):
+    def test_a_loop_in_a_loop(self):
         rows = program("li r0,0",
                        "addi r0,r0,1",
                        "cmpwi cr7,r0,3",
@@ -1335,7 +1355,9 @@ class LoopsTest(unittest.TestCase):
                        "cmpwi cr6,r3,7",
                        ("bne cr6,0x0", lambda at: bc(at, ADDRESS, False, CR6_EQ)),
                        "blr")
-        self.assertEqual(codes(rows), (None, []))
+        self.assertIn("    do {\n        int x2 = 0;\n        do {\n            x2++;\n"
+                      "        } while (x2 != 3);\n        x1++;\n    } while (x1 != 7);\n"
+                      "    return x1;\n", codes(rows)[1][0])
 
     def test_a_loop_entered_in_the_middle_is_refused(self):
         rows = program("cmpwi cr7,r4,0",
@@ -1346,6 +1368,129 @@ class LoopsTest(unittest.TestCase):
                        ("bne cr6,0x8", lambda at: bc(at, ADDRESS + 8, False, CR6_EQ)),
                        "blr")
         self.assertEqual(codes(rows), (None, []))
+
+
+# an argument changed on one path, read where the paths meet
+MEET = program("cmplwi cr7,r4,9999",
+               ("ble cr7,0xc", lambda at: bc(at, ADDRESS + 0xC, False, CR7_GT)),
+               "subfic r4,r4,100",
+               "rlwinm r0,r4,2,0,29",
+               "stw r0,0(r3)",
+               "blr")
+# a word both paths read just before they meet
+AGAIN = program("lwz r9,8(r3)",
+                "lwz r0,4(r3)",
+                "cmplw cr7,r9,r0",
+                ("bgt cr7,0x20", lambda at: bc(at, ADDRESS + 0x20, True, CR7_GT)),
+                "clrldi r11,r9,32",
+                "stw r4,0(r11)",
+                "blr",
+                "nop",
+                "li r0,0",
+                "stw r0,0(r3)",
+                "lwz r9,8(r3)",
+                ("b 0x10", lambda at: branch(at, ADDRESS + 0x10)))
+
+
+class Meeting(unittest.TestCase):
+    """Registers the paths reach a place with different values in."""
+
+    def variants(self, rows, pattern):
+        found = ppu_branch.lift_variants(rows, ADDRESS, FakeTarget())[1]
+        return [code for k, _f, code in found if re.search(pattern, k)]
+
+    def test_a_variable_for_the_register(self):
+        self.assertIn("    unsigned int x0;\n    x0 = p1;\n    if (p1 > 0x270f) {\n"
+                      "        x0 = (0x64 - p1);\n    }\n"
+                      "    *(unsigned int *)(p0 + 0x0) = (x0 << 2);\n",
+                      self.variants(MEET, "meeting")[0])
+
+    def test_the_argument_itself(self):
+        self.assertIn("    if (p1 > 0x270f) {\n        p1 = (0x64 - p1);\n    }\n"
+                      "    *(unsigned int *)(p0 + 0x0) = (p1 << 2);\n",
+                      self.variants(MEET, "own.*meeting")[0])
+
+    def test_a_word_read_again(self):
+        self.assertIn("        *(unsigned int *)(p0 + 0x0) = 0;\n    }\n"
+                      "    char *v0 = *(char *const *)(p0 + 0x8);\n"
+                      "    *(unsigned int *)(v0 + 0x0) = p1;\n",
+                      self.variants(AGAIN, "meeting")[0])
+
+    def test_nothing_to_join(self):
+        with self.assertRaises(ppu_lift.Unknown):
+            ppu_branch.Function(GUARD, ADDRESS, FakeTarget(), joining=True)
+
+
+class MeetingForms(unittest.TestCase):
+    """What is written otherwise of the variables of places paths meet."""
+
+    def written(self, *body, args="char *p0, int p1"):
+        return "int {fn}(%s)\n{\n%s}\n" % (args, "".join("    %s\n" % x for x in body))
+
+    def test_a_value_set_again(self):
+        code = self.written("int x0;", "x0 = p1;", "if (p0 != 0) {", "    x0 = p1;",
+                            "    if (p1 == 0) {", "        x0 = 4;", "    }", "} else {",
+                            "    x0 = 5;", "}", "x0 = p1;", "return x0;")
+        self.assertEqual(ppu_branch.set_once(code), code.replace("{\n        x0 = p1;\n", "{\n", 1))
+
+    def test_a_value_a_round_changes_is_set_again(self):
+        code = self.written("int x0;", "x0 = p1;", "for (;;) {", "    x0 = p1;", "    x0++;", "}")
+        self.assertEqual(ppu_branch.set_once(code), code)
+
+    def test_an_argument_read_after_the_change_keeps_its_variable(self):
+        code = self.written("int x0;", "x0 = p1;", "if (p1 > 9) {", "    x0 = 9;", "}",
+                            "return x0 + p1;")
+        self.assertIsNone(ppu_branch.own_argument(code))
+        self.assertEqual(ppu_branch.own_argument(code.replace("x0 + p1", "x0")),
+                         self.written("if (p1 > 9) {", "    p1 = 9;", "}", "return p1;"))
+
+    def test_an_argument_of_another_type(self):
+        code = self.written("unsigned int x0;", "x0 = p1;", "if (p1 > 9) {", "    x0 = 9;", "}",
+                            "return x0;")
+        self.assertIn("(char *p0, unsigned int p1)", ppu_branch.own_argument(code))
+        self.assertIsNone(ppu_branch.own_argument(code.replace("unsigned int x0", "char *x0")))
+
+    def test_an_argument_a_loop_reads(self):
+        code = self.written("int x0;", "x0 = p1;", "do {", "    {callee:20000}(p1);",
+                            "    x0--;", "} while (x0 != 0);", "return 0;")
+        self.assertIsNone(ppu_branch.own_argument(code))
+
+    def test_a_subtraction(self):
+        code = self.written("return ((p1 + 4) + -0x2710);")
+        self.assertEqual(ppu_branch.subtracted(code), self.written("return ((p1 + 4) - 0x2710);"))
+        self.assertIsNone(ppu_branch.subtracted(self.written("return (p1 + 4);")))
+
+    def test_a_sum_read_twice(self):
+        code = self.written("int v1 = *(int const *)p0;", "if ((p1 + v1) > 3) {",
+                            "    {callee:20000}((p1 + v1));", "}", "return 0;")
+        self.assertEqual(ppu_branch.summed(code), self.written(
+            "int v1 = *(int const *)p0;", "int s0 = p1 + v1;", "if (s0 > 3) {",
+            "    {callee:20000}(s0);", "}", "return 0;"))
+        # one of its terms changes, or it is not in reach of every use
+        self.assertIsNone(ppu_branch.summed(code.replace("return 0;", "p1 = 0;")))
+        self.assertIsNone(ppu_branch.summed(self.written(
+            "if (p1 != 0) {", "    {callee:20000}((p1 + 4));", "}", "return (p1 + 4);")))
+
+    def test_blocks_that_name_their_locals_otherwise(self):
+        code = self.written("if (p1 != 0) {", "    {callee:20000}(p0);",
+                            "    int v0 = *(int const *)p0;", "    {callee:30000}(v0);", "} else {",
+                            "    int v1 = *(int const *)p0;", "    {callee:30000}(v1);", "}",
+                            "return 0;")
+        self.assertIsNone(ppu_branch.hoisted(code))
+        self.assertEqual(ppu_branch.hoisted(code, True), self.written(
+            "if (p1 != 0) {", "    {callee:20000}(p0);", "}", "int v0 = *(int const *)p0;",
+            "{callee:30000}(v0);", "return 0;"))
+        # a local of before, not of the block
+        self.assertFalse(ppu_branch.same_but_names(["f(v0);"], ["f(v1);"]))
+
+    def test_a_local_only_the_second_test_reads(self):
+        code = self.written("if (p0 != 0) {", "    char *v0 = *(char *const *)p0;",
+                            "    int r1 = {callee:20000}(v0);", "    if (r1 == 0) {",
+                            "        {callee:30000}(1);", "    }", "} else {",
+                            "    {callee:30000}(1);", "}", "return 0;")
+        self.assertIsNone(ppu_branch.asserted(code))
+        self.assertIn("    if (p0 == 0 || {callee:20000}((*(char *const *)p0)) == 0) {\n",
+                      ppu_branch.asserted(code, True))
 
 
 class Hoisted(unittest.TestCase):

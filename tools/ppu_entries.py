@@ -28,6 +28,7 @@ from ppu_copies import EXIT, RETURNED, Code, Row, loops_of, reached
 MAX_ENTRIES = 4
 NOP = (0x60000000, "nop")
 WIDTHS = ("extsw", "clrldi")
+TESTS = ("cond", "condret")     # a branch, or a return, under a condition
 
 
 def plus(value: tuple, n: int) -> tuple:
@@ -205,7 +206,7 @@ def way_to(bl: dict, before: dict, last: int, stop: int | None = None) -> Way | 
     rest, b = [], last
     while True:
         term = bl[b].term
-        if term[0] in ("cond", "ctr"):
+        if term[0] in TESTS or term[0] == "ctr":
             return Way(b, rest)
         if term[0] not in ("fall", "goto") or b == stop or len(before.get(b, ())) != 1:
             return None
@@ -228,7 +229,7 @@ def ending(bl: dict, rows: list, b: int) -> tuple:
         if block.term[0] == "ret":
             return tuple(out) + ("blr",)
         return tuple(out) + (("at", b),)
-    return tuple(out) + (("at", b),)
+    return tuple(out) + (("blr",) if b == EXIT else (("at", b),))
 
 
 def leaves_alike(bl: dict, live: dict, code: Code, ways: list, values: list,
@@ -322,29 +323,59 @@ def moves(needs: dict, end: Values, live_regs: set) -> list | None:
 class Entry:
     """A test before a loop that is one of the loop's."""
 
-    def __init__(self, header, outer: Way, inner: Way, drop: set, add: list):
+    def __init__(self, header, outer: Way, inner: Way, drop: set, add: list,
+                 early: int | None = None):
         self.header, self.outer, self.inner, self.drop, self.add = header, outer, inner, drop, add
+        self.early = early
 
 
-def values_to(bl: dict, before: dict, code: Code, way: Way, far: bool) -> tuple:
+def values_to(bl: dict, before: dict, code: Code, way: Way, far: bool,
+              early: int | None = None) -> tuple:
     """What the registers hold at the end of the way, its test and what
     they hold there; with `far`, from the first of the blocks only one
-    way leads to."""
+    way leads to; `early` is the row of the test's compare when it is
+    before the way (`early_compare`)."""
     line = [way.test] + way.rest
     seen = set(line)
     while far and len(before.get(line[0], ())) == 1 and before[line[0]][0] not in seen:
         line.insert(0, before[line[0]][0])
         seen.add(line[0])
     values = Values()
+    if early is not None:
+        values.run(code, early)
     test = there = None
     for b in line:
         for k in bl[b].rows:
             values.run(code, k)
-        if b == way.test and bl[b].term[0] == "cond":
+        if b == way.test and bl[b].term[0] in TESTS:
             field = bl[b].term[-3]
             test = values.fields.get(field), values.sources.get(field)
             there = values.copy()
     return values, test, there
+
+
+def early_compare(bl: dict, before: dict, body: set, code: Code, b: int) -> int | None:
+    """The row that sets the condition field the loop's block b tests, when
+    it is in the block before: the scheduler moves a compare over the
+    branch of the test a round makes before.  None when something the
+    compare reads changes on the way."""
+    field = bl[b].term[-3]
+    inside = [p for p in before.get(b, ()) if p in body]
+    if len(inside) != 1 or any(field in code.written(k) for k in bl[b].rows):
+        return None
+    later: set = set()
+    for k in reversed(bl[inside[0]].rows):
+        if field in code.written(k):
+            return k if code.kind[k] == ("row",) and not later & set(code.row[k].reads) else None
+        later |= set(code.written(k))
+    return None
+
+
+def swapped(test: tuple) -> tuple | None:
+    """The test of two values for equality with the values exchanged."""
+    if test[:1] == ("op",) and test[1] in ("cmpw", "cmplw", "cmpd", "cmpld", "fcmpu"):
+        return test[:-2] + (test[-1], test[-2])
+    return None
 
 
 def next_test(bl: dict, before: dict, body: set, b: int) -> int | None:
@@ -375,7 +406,7 @@ def find(bl: dict, rows: list, address: int, start: int) -> Entry | None:
         if outer is None or inner is None or inner.test == header:
             continue
         a, b = bl[outer.test], bl[inner.test]
-        if a.term[0] != "cond" or b.term[0] != "cond":
+        if a.term[0] not in TESTS or b.term[0] not in TESTS:
             continue
         ins = [(outer.rest + [header])[0], (inner.rest + [header])[0]]
         if ins[0] not in a.succ or ins[1] not in b.succ:
@@ -389,19 +420,27 @@ def find(bl: dict, rows: list, address: int, start: int) -> Entry | None:
         last = next_test(bl, before, body, inner.test)
         if last is None or last == inner.test:
             continue
-        if bl[last].term[0] == "cond" and not made_before(bl, rows, before, body, outer, last):
+        if bl[last].term[0] in TESTS and not made_before(bl, rows, before, body, outer, last):
             continue
         if code is None:
             code = Code(bl, seen, rows, address)
             live = code.live()
         have, test, there = values_to(bl, before, code, outer, True)
-        want, tested, here = values_to(bl, before, code, inner, False)
+        early = early_compare(bl, before, body, code, inner.test)
+        want, tested, here = values_to(bl, before, code, inner, False, early)
         if test is None or tested is None or test[0] is None or tested[0] is None \
                 or test[1] is None or want.calls or want.stores:
             continue
-        given: dict = {}
+        # what the loop does not write keeps the value it has before it
+        rows_in = [k for x in body for k in bl[x].rows]
+        written = {r for k in rows_in for r in code.written(k)}
+        fixed = {r: have.get(r) for k in rows_in for r in code.read(k) if r not in written}
+        given: dict = dict(fixed)
         if not match(tested[0], test[0], given):
-            continue
+            given = dict(fixed)
+            other = swapped(tested[0]) if a.term[-2] == "eq" else None
+            if other is None or not match(other, test[0], given):
+                continue
         if ending(bl, rows, outs[0]) != ending(bl, rows, outs[1]) \
                 and not leaves_alike(bl, live, code, outs, [there, here], given):
             continue
@@ -418,7 +457,7 @@ def find(bl: dict, rows: list, address: int, start: int) -> Entry | None:
         add = moves(needs, held, set(reads))
         if add is None:
             continue
-        return Entry(header, outer, inner, test[1], add)
+        return Entry(header, outer, inner, test[1], add, early)
     return None
 
 
@@ -429,7 +468,7 @@ def made_before(bl: dict, rows: list, before: dict, body: set, outer: Way, last:
     b = before.get(outer.test, ())
     way = way_to(bl, before, b[0]) if len(b) == 1 else None
     out = next(s for s in bl[last].succ if s not in body)
-    if way is not None and bl[way.test].term[0] == "cond" and any(
+    if way is not None and bl[way.test].term[0] in TESTS and any(
             ending(bl, rows, s) == ending(bl, rows, out) for s in bl[way.test].succ):
         return True
     field = bl[last].term[-3]
@@ -450,6 +489,11 @@ def enter(bl: dict, rows: list, address: int, start: int, make) -> bool:
             break
         changed = True
         outer, at = entry.outer, entry.inner.test
+        if entry.early is not None:         # the compare goes with its test
+            block = bl[at]
+            rows.append(rows[entry.early])
+            bl[at] = make(block.start, block.end, [len(rows) - 1] + block.rows, block.term,
+                          block.succ)
         block = bl[outer.test]
         to = (outer.rest + [at])[0]
         line = [outer.test] + outer.rest

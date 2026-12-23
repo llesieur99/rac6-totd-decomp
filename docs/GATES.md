@@ -157,8 +157,8 @@ strict aliasing rule off ([COMPILER.md](COMPILER.md#aliasing)).  With
 `lift --branches --work work/branch`, the chain takes the functions with
 conditional branches instead, and lifts them with
 [`ppu_branch.py`](../tools/ppu_branch.py): it cuts the function into
-basic blocks, lifts each path from the entry to a return (up to 32, and
-32 through the body of a loop: `ppu_branch.MAX_PATHS`), keeps the
+basic blocks, lifts each path from the entry to a return (up to 128, and
+128 through the body of a loop: `ppu_branch.MAX_PATHS`), keeps the
 function only when every block does the same on every path through it,
 and writes the paths back as `if` and `else`, with `&&` and `||` for the
 tests that lead to one side, an early `return`, and a variable for a

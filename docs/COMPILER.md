@@ -1042,6 +1042,34 @@ other variants, one with the condition held first in a `_Bool`
 | those 11 | the published one | it writes the code that matched of 2 |
 | 800 accepted functions of several paths, each with the variant it was promoted with | the published one, and this one | 645 give that variant, and 646 with this one, the 645 among them |
 
+## An argument changed on the way
+
+A function may change an argument on one path and read it where the paths
+meet.  For a pointer, GCC 4.1.1 tells the argument itself from a variable
+that starts as a copy of it (`char *p1`, `extern char *g`):
+
+| Source | Code |
+|---|---|
+| `if (p1 == 0) p1 = g;` | `cmpwi cr7`: a compare of the word |
+| `char *x = p1; if (x == 0) x = g;` | `cmpdi`: a compare of the register, which the caller has extended |
+
+An `int` is compared with `cmpwi` in both, and the two differ in the
+registers they use.
+
+An unsigned sum with a constant taken off is another case: the compiler
+regroups `a + b + -0x2710` and leaves `a + b - 0x2710` as written.  The
+operands of an `add` may also come in another order for words read as `int`
+than for the same words read as `unsigned int`, though the loads are the
+same.  A small argument, a `char` or a `short`, shows in the call: the caller
+extends it with `clrldi` from the size the prototype gives, and with `extsw`
+from an `int`.
+
+### In the lifter
+
+`ppu_branch.own_argument`, `subtracted`, `summed` and `signed_words` write
+these forms, as variants after the others: they take no place from them
+([LIFTING.md](LIFTING.md#a-place-where-paths-meet)).
+
 ## Global addresses with an offset
 
 The leaf at `0x599AE0` writes fields reached from one global.

@@ -739,7 +739,8 @@ def long_conversions(rows: list) -> list:
 
 def lift(rows: list, address: int, target: Target, addrs: list | None = None,
          end: int | None = None, ids: dict | None = None, start: dict | None = None,
-         loops: dict | None = None, open_end: bool = False) -> Lifted:
+         loops: dict | None = None, open_end: bool = False,
+         joins: dict | None = None) -> Lifted:
     """Follow the values of the function; `rows` are its (word, text)
     pairs, in order.  Raises Unknown for what the lifter does not know.
 
@@ -1125,6 +1126,19 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             merged.clear()
             since.clear()
             continue
+        if mn == "?join":
+            # paths meet here: each register they reach the place with
+            # different values holds a variable, or a word read again
+            meets = joins[int(ops[0])]
+            for node in meets["loads"]:
+                events.append(("load", node))
+                event_at.append(here)
+            for r, node in meets["regs"].items():
+                if node is None:
+                    regs.pop(r, None)
+                else:
+                    regs[r] = node
+            continue
         if mn == "mtctr":
             regs[("ctr", 0)] = get(reg(ops[0]))
             continue
@@ -1355,7 +1369,7 @@ def lift(rows: list, address: int, target: Target, addrs: list | None = None,
             # the compiler leaves no nop after a call to a function that
             # binds locally
             call(branch_target(w, here), here,
-                 local=words[k + 1] not in (NOP_WORD, TOC_RESTORE_WORD))
+                 local=k + 1 < len(words) and words[k + 1] not in (NOP_WORD, TOC_RESTORE_WORD))
             continue
         # the TOC: the address of a global, or a float or double constant
         if mn in ("lwz", "lfs", "lfd") and len(ops) == 2 and ops[1].endswith("(r2)"):
@@ -2913,16 +2927,22 @@ def wide_arguments(events, calls, rets) -> set:
     return out
 
 
-def analyse(events, calls, ret, more_rets=(), extra=(), counters=None):
+def analyse(events, calls, ret, more_rets=(), extra=(), counters=None, plain=None):
     """Parameter roles, pointer loads, call result types; `more_rets` are
     the values the other returns of a function with branches give, and
     `extra` (value, the type it is wanted as) pairs the code reads
     elsewhere - where a loop's variables start, and what a round makes
     of them.  `counters` gives the type of the variables that hold a
-    number: a counter plus a constant is no address."""
+    number: a counter plus a constant is no address.  `plain` gives those
+    of other variables, and of arguments (("p", i))."""
     looped = counters is not None
-    counters = counters or {}
+    counters = dict(counters or {})
+    plain = plain or {}
+    counters.update((v, t) for v, t in plain.items() if type(v) is int)
     roles, ptrloads, ctype = {("v", v): t for v, t in counters.items()}, set(), {}
+    for v, t in plain.items():
+        if type(v) is not int:
+            roles[v[1]], roles[("plain", v[1])] = t, True
     # a value many others share is walked once for each type it is wanted
     # as: walked again, it changes nothing but the type of a float
     # argument, which the last walk sets - `done` keeps the types the walk
@@ -2943,7 +2963,9 @@ def analyse(events, calls, ret, more_rets=(), extra=(), counters=None):
         k = n.kind
         if k == "P":
             i = n.args[0]
-            if want == "ptr" or roles.get(i) == "char *":
+            if ("p", i) in plain:
+                pass
+            elif want == "ptr" or roles.get(i) == "char *":
                 roles[i] = "char *"
             elif i not in roles:
                 roles[i] = want
@@ -3190,6 +3212,8 @@ def number(n, roles) -> bool:
     or not."""
     while n.kind in ("A", "Z"):
         n = n.args[0]
+    if n.kind == "P":
+        return ("plain", n.args[0]) in roles
     return n.kind == "V" and roles.get(("v", n.args[0])) in ("int", "unsigned int")
 
 
@@ -3208,6 +3232,8 @@ def arg_type(n, roles, ptrloads, ctype):
         # the word read back after the conversion, passed as it is: the
         # compiler extends the sign of an `int` it passes
         return "unsigned int"
+    if k == "OP" and n.args[0] == "zext" and roles.get("narrow"):
+        return "unsigned char" if n.args[2] == 56 else "unsigned short"
     if k == "K" or k == "OP":
         return "int"
     if k == "L":
@@ -3236,6 +3262,8 @@ class Ctx:
     def __init__(self, ptrloads, ctype, roles=None):
         self.roles = roles or {}
         self.local = {}
+        self.used = set()       # the choices of the plan the code looked at
+        self.indexes = set()    # the variables loops are written with as indexes
         self.field_statements = None
         self.field_count = 0
         self.overlaid_words = []
@@ -3258,6 +3286,8 @@ class Ctx:
         # (base, offset) -> the struct the pointer that field holds points
         # to, "char" when the code names none
         self.pointees = None
+        self.sizes = {}         # the bytes of the structures an array holds
+        self.vtypes = None      # the variables' types, to write a comparison's sign
         # the locals on the stack: offset -> the C of what is there, and
         # ("sa", offset) -> the C of its address (StackLayout)
         self.stack = {}
@@ -3785,6 +3815,104 @@ def index_layout(width: int, scale: int, c: int, d: int):
     return e, levels, q, k
 
 
+def array_struct(text: str, ctx) -> str:
+    """The name of the struct with the members `text`."""
+    for name, known in ctx.arrays:
+        if known == text:
+            return name
+    name = "{fn}_a%d" % len(ctx.arrays)
+    ctx.arrays.append((name, text))
+    return name
+
+
+def looped_parts(n, indexes: set):
+    """For an address a loop's index moves, a sum of a base, of indexes
+    times a number and of a constant: (the base, [(index, its number)],
+    the largest first, the constant); None for any other."""
+    base, times, total = [], {}, 0
+    todo = [(n, 1)]
+    while todo:
+        n, by = todo.pop()
+        kind, op = n.kind, n.args[0] if n.args else None
+        if kind == "Z":
+            todo.append((n.args[0], by))
+        elif kind == "K":
+            total += by * n.args[0]
+        elif kind == "A":
+            todo.append((n.args[0], by))
+            total += by * n.args[1]
+        elif kind == "X":
+            todo += [(a, by) for a in n.args]
+        elif kind == "OP" and op == "extsw":
+            todo.append((n.args[1], by))
+        elif kind == "OP" and op == "+":
+            todo += [(a, by) for a in n.args[1:]]
+        elif kind == "OP" and op in ("<<", "*") and n.args[2].kind == "K" \
+                and any(x.kind == "V" and x.args[0] in indexes for x in nodes_in(n.args[1])):
+            k = n.args[2].args[0]
+            todo.append((n.args[1], by * (1 << k if op == "<<" else k)))
+        elif kind == "V" and n.args[0] in indexes:
+            times[n.args[0]] = times.get(n.args[0], 0) + by
+        elif by == 1:
+            base.append(n)
+        else:
+            return None
+    if len(base) != 1 or not times or min(times.values()) <= 0:
+        return None
+    return base[0], sorted(times.items(), key=lambda x: (-x[1], x[0])), total
+
+
+def looped_access(t, b, d, ctx, element_type=None) -> str | None:
+    """An access at the index of a loop, or of two, as the element of an
+    array member of the structure at the base: `((struct a *)base)->a[i]`,
+    `->a[i][j]`, with a field where the index counts more bytes than the
+    value has.  The compiler keeps the whole address in a pointer that
+    goes round the loop, however the source splits its constant, so the
+    constant is the array's place in the structure."""
+    parts = looped_parts(b, ctx.indexes)
+    width = SIZES[t]
+    if parts is None or len(parts[1]) > 2:
+        return None
+    base, times, at = parts
+    at += d
+    step = times[-1][1]
+    if step < width or step % width or len(times) == 2 and times[0][1] < step:
+        return None
+    e = at % step if step > width else 0
+    if e % width or e + width > step:
+        return None
+    at, k = at - e, 0
+    if at < 0:
+        k = at // step
+        at -= k * step
+    if at % min(width, 16):
+        return None
+    element, field = element_type or t, ""
+    if step > width:
+        lines = (["char pad_0[0x%x];" % e] if e else []) + ["%sf_%x;" % (ptr_name(element), e)]
+        if step - e - width:
+            lines.append("char pad_%x[0x%x];" % (e + width, step - e - width))
+        element = "struct " + array_struct("".join("    %s\n" % x for x in lines), ctx)
+        field = ".f_%x" % e
+    index = "[x%d%s]" % (times[-1][0], " %s %d" % ("+" if k > 0 else "-", abs(k)) if k else "")
+    if len(times) == 1:
+        member = "%sa[1];" % ptr_name(element)
+    elif not times[0][1] % step:
+        member = "%sa[1][%#x];" % (ptr_name(element), times[0][1] // step)
+        index = "[x%d]%s" % (times[0][0], index)
+    else:
+        n, rest = divmod(times[0][1], step)
+        member = "struct %s r[1];" % array_struct(
+            "    %sa[%#x];\n    char pad_%x[0x%x];\n" % (ptr_name(element), n, n * step, rest), ctx)
+        index = "r[x%d].a%s" % (times[0][0], index)
+    if not index.startswith("r"):
+        index = "a" + index
+    outer = array_struct(("    char pad_0[0x%x];\n" % at if at else "") + "    %s\n" % member, ctx)
+    if base.kind == "G":
+        return "(*(struct %s *)g_%08X).%s%s" % (outer, base.args[0], index, field)
+    return "((struct %s *)%s)->%s%s" % (outer, base_expr(base, ctx), index, field)
+
+
 def index_access(t, b, d, ctx, element_type=None) -> str | None:
     """An access at a sign-extended index as the element of an array
     member: `((struct a *)base)->a[i + k]`.  The array is a member, not a
@@ -3795,8 +3923,12 @@ def index_access(t, b, d, ctx, element_type=None) -> str | None:
     access."""
     if b in ctx.local or ctx.arrays is None:
         return None
-    parts = index_parts(b)
     width = SIZES.get(t)
+    if ctx.indexes and width:
+        text = looped_access(t, b, d, ctx, element_type)
+        if text:
+            return text
+    parts = index_parts(b)
     if parts is None or not width:
         return None
     base, i, scale, c = parts
@@ -3806,12 +3938,7 @@ def index_access(t, b, d, ctx, element_type=None) -> str | None:
     e, levels, q, k = layout
 
     def named(text):
-        for name, known in ctx.arrays:
-            if known == text:
-                return name
-        name = "{fn}_a%d" % len(ctx.arrays)
-        ctx.arrays.append((name, text))
-        return name
+        return array_struct(text, ctx)
     element, field = element_type or t, ""
     if scale > width:
         lines = (["char pad_0[0x%x];" % e] if e else []) + ["%sf_%x;" % (ptr_name(element), e)]
@@ -3880,8 +4007,9 @@ def address_text(b, d, ctx) -> str:
     return "(%s + %#x)" % (base_expr(b, ctx), d)
 
 
-def globals_of(events, calls, ret) -> set[int]:
-    """The addresses of the globals the code names."""
+def globals_of(events, calls, rets) -> set[int]:
+    """The addresses of the globals the code names, `rets` the values it
+    returns or tests."""
     found, seen = set(), set()
 
     def walk(n):
@@ -3900,7 +4028,8 @@ def globals_of(events, calls, ret) -> set[int]:
         for a, _f in c.get("args", ()):
             walk(a)
         walk(c.get("fnptr"))
-    walk(ret)
+    for ret in rets:
+        walk(ret)
     return found
 
 
@@ -4153,10 +4282,7 @@ def head_of(events, calls, rets, roles, ptrloads, ctype) -> str | None:
         if c["local"]:
             local.add(c["target"])
     head = ""
-    found = set()
-    for r in rets:
-        found |= globals_of(events, calls, r)
-    for g in sorted(found):
+    for g in sorted(globals_of(events, calls, rets)):
         head += "extern char g_%08X[];\n" % g
     for t, (rt, types, _zeros) in sorted(protos.items()):
         head += "extern %s{callee:%X}(%s);\n" % (ptr_name(rt), t,

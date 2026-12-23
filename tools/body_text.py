@@ -527,8 +527,8 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
 def code_tree(code: str, name: str) -> list:
     """The body of a function the branch lifter wrote (ppu_branch.py), as
     [("stmt", text) | ("if", condition, then, else) | ("loop", "while" |
-    "do" | "for", condition or bound, body) | ("switch", value, [(labels,
-    body)])]."""
+    "do" | "for" | "ever", condition or bound, body) | ("switch", value,
+    [(labels, body)])]."""
     start = code.index(name + "(")
     lines = code[code.index("\n{\n", start) + 3:].rstrip().splitlines()[:-1]
     return parse_lines([line[4:] for line in unfailed(lines)])
@@ -562,6 +562,8 @@ def parse_lines(lines: list[str]) -> list:
             kind, test = loop.group(1) or "do", loop.group(2)
             if kind == "do":
                 test = re.match(r"\} while \((.*)\);$", lines[i]).group(1)
+            elif test == ";;":
+                kind, test = "ever", ""
             elif kind == "for":
                 test = re.match(r"\w+ = 0; \w+ < (.*); \w+\+\+$", test).group(1)
             out.append(("loop", kind, test, parse_lines(body)))
@@ -749,6 +751,8 @@ def loop_text(item: tuple, callees: list[str]) -> str:
         times = NUM[int(test)] if test.isdigit() and int(test) < len(NUM) else \
             value_text(test, "", "a number of")
         return "It runs a round %s times: each round, it %s." % (times, each)
+    if kind == "ever":
+        return "It runs rounds until one leaves the loop: each round, it %s." % each
     if kind == "while":
         return "It runs rounds while %s holds: each round, it %s." % (test_text(test), each)
     return "It runs rounds, the first one at once, while %s holds after the round: " \

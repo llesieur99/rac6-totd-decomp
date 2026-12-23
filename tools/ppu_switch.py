@@ -15,6 +15,7 @@ the other values reach is the default.
 
 from __future__ import annotations
 
+import functools
 import re
 
 NUMBER = r"-?(?:0x[0-9a-f]+|\d+)"
@@ -83,6 +84,7 @@ def ends(items: list) -> bool:
         and ends(items[-1][2]) and ends(items[-1][3])
 
 
+@functools.lru_cache(maxsize=1 << 14)
 def bare(value: str) -> str:
     """The value without the casts between integers and the outer
     parentheses, which the comparisons of one value do not share."""
@@ -96,6 +98,7 @@ def bare(value: str) -> str:
             return value
 
 
+@functools.lru_cache(maxsize=1 << 14)
 def outer(value: str) -> bool:
     depth = 0
     for k, c in enumerate(value):
@@ -105,6 +108,7 @@ def outer(value: str) -> bool:
     return False
 
 
+@functools.lru_cache(maxsize=1 << 14)
 def tests(condition: str) -> tuple | None:
     """(the value, [(operator, constant)], True when one test is enough) of
     a condition on one value, or None."""

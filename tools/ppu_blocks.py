@@ -32,6 +32,7 @@ FIELD = re.compile(r"^    (.*?)(\*?)f_([0-9a-f]+)(\[.*\])?;$")
 TYPED = re.compile(r"struct (\S+) \*(\w+)")
 ASSIGN = re.compile(r"^( +)((?:[\w{}]+ )+\*?)?(\w+) = (.+);$")
 STORE = re.compile(r"^( +)(.+?) = (.+);$")
+DECLARED = re.compile(r" +(?:[\w{}]+ )+\*?(\w+);")
 
 Place = collections.namedtuple("Place", "base offset unit struct")
 
@@ -77,6 +78,11 @@ def runs(code: Code) -> list[tuple]:
     """[([(the target's offset, its line, the other lines it takes)], the
     target, the source)] of the words copied in order."""
     names = collections.Counter(re.findall(r"\b\w+\b", "\n".join(code.lines)))
+    declared = collections.defaultdict(list)    # {a variable: the lines of its declaration}
+    for k, line in enumerate(code.lines):
+        m = DECLARED.fullmatch(line)
+        if m:
+            declared[m[1]].append(k)
     out, block, loads = [], collections.OrderedDict(), {}
 
     def close():
@@ -97,10 +103,10 @@ def runs(code: Code) -> list[tuple]:
     for k, line in enumerate(code.lines):
         m = ASSIGN.match(line)
         if m and "->" not in m[3]:
-            source = code.place(m[4])
-            alone = [j for j, x in enumerate(code.lines)
-                     if re.fullmatch(r" +(?:[\w{}]+ )+\*?%s;" % re.escape(m[3]), x)]
-            if source and names[m[3]] == 2 + len(alone) and len(alone) == (not m[2]):
+            alone = declared.get(m[3], ())
+            source = code.place(m[4]) if names[m[3]] == 2 + len(alone) \
+                and len(alone) == (not m[2]) else None
+            if source:
                 loads[m[3]] = (source, (k, *alone))
                 continue
         m = STORE.match(line)
@@ -130,10 +136,9 @@ def pieces(run: tuple, size: int) -> list[tuple]:
     return out
 
 
-def written(text: str, size: int) -> str | None:
-    """The code with its runs copied as structures of at most `size` bytes."""
-    code = Code(text)
-    found = [piece for run in runs(code) for piece in pieces(run, size)]
+def written(code: Code, copied: list, size: int) -> str | None:
+    """The code with its runs, `copied`, as structures of at most `size` bytes."""
+    found = [piece for run in copied for piece in pieces(run, size)]
     if not found:
         return None
     lines, gone, kinds = list(code.lines), set(), set()
@@ -206,9 +211,10 @@ def written(text: str, size: int) -> str | None:
 def block_copies(code: str) -> list[str]:
     """The ways to write the code's runs of words as structures: the longest
     the compiler copies in place first, then in smaller ones."""
-    out = []
-    for size in (LARGEST, LARGEST // 2, LARGEST // 4):
-        text = written(code, size)
+    out, parsed = [], Code(code)
+    copied = runs(parsed)
+    for size in (LARGEST, LARGEST // 2, LARGEST // 4) if copied else ():
+        text = written(parsed, copied, size)
         if text and text not in out:
             out.append(text)
     return out

@@ -344,3 +344,27 @@ the result, or the routine's own code writes it last, or the routine keeps
 its first argument in `r3` to the end.  The variants are written with
 `void` first, then with the type the program shows
 ([COMPILER.md](COMPILER.md#an-ignored-result)).
+
+### A place where paths meet
+
+Two paths reach one block with different values in a register, and the
+block reads it: an argument changed on one of them, a pointer read again
+after a call.  Where the lifter found no other way to write such a function,
+`ppu_branch.Function(joining=True)` gives the register a variable: each path
+sets it, and what follows is lifted once, from the variables, not from the
+values of each path.  A word both paths read last before they meet, from the
+same place, is read again after they meet instead.
+
+The code reads a joined variable as a pointer, an integer or a truth value,
+and the lifter declares it as what it does with it.  Several forms of one
+code follow, each a variant of its own
+([COMPILER.md](COMPILER.md#an-argument-changed-on-the-way)): the argument
+itself instead of a copy of it, a constant subtracted, a sum held in a
+variable, words read as `int`.
+
+### Loops
+
+A loop may be left from several places, hold another loop, and read its
+bounds or its elements through an index, `p0->a[i]`.  A loop with an exit
+before its last test has its first tests copied before it, and
+`tools/ppu_copies.py` and `tools/ppu_entries.py` put them back.

@@ -1254,9 +1254,19 @@
 > the bodies promoted need it: with `void`, none of them matches.  A
 > longer search over the changes to the closest variant gives 60 others.
 > **99 bodies are promoted**, on the disc only, each alone in its file; 16
-> are of files compiled without `-frename-registers`.  The bodies are
-> 1,127,148 bytes of the disc's 8,510,696 of code, 13.2 %.
-> The project has **12,050 byte-exact bodies** on the disc, 780 of them
+> are of files compiled without `-frename-registers`.
+>
+> **Loops and paths that meet** (23 December 2026).  The lifter gives a
+> variable to a register that two paths reach a block with different
+> values in ([LIFTING.md](LIFTING.md#a-place-where-paths-meet)), reads more
+> loops - left from several places, one inside another, indexed - and
+> follows up to 128 paths, not 32.  **167 bodies are promoted**, 26,796
+> bytes, on the disc only, each alone in its file; 23 are of files compiled
+> with GCC 4.0.2.  Three more that match are held back, because a changed
+> copy of them passes the gate too.  Functions that match but call a
+> routine of their own file still wait for it.  The bodies are 1,153,944
+> bytes of the disc's 8,510,696 of code, 13.6 %.
+> The project has **12,217 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
