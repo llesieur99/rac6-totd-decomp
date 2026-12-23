@@ -1,7 +1,7 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A routine with no tests: it calls three functions.
+ * A routine with a switch and one test: it calls three functions.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -30,8 +30,7 @@
  *
  * What the code does
  * ------------------
- * It calls `sub_252E28` and `sub_24F0E8` and `sub_253048` and writes two
- * fields.
+ * It writes two fields. It switches on `p1`: two values have a case each.
  *
  * The extent
  * ----------

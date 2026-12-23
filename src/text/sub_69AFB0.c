@@ -1,7 +1,7 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * An accessor with no tests: it returns a value it reads or computes.
+ * An accessor with a switch: it returns a value it reads or computes.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -35,7 +35,8 @@
  *
  * What the code does
  * ------------------
- * It returns a `float`.
+ * It switches on `p0->f_0`: two values have a case each; for the others
+ * it does nothing more. It returns a `float`.
  *
  * The extent
  * ----------

@@ -1236,9 +1236,17 @@
 > were found by a longer search over the same changes to the closest
 > variant, which the published tool does not make yet.  **203 bodies are
 > promoted**, on the disc only: 165 alone in their file, 38 with the
-> routines of their file.  The bodies are 1,106,388 bytes of the disc's
-> 8,510,696 of code, 13.0 %.
-> The project has **11,931 byte-exact bodies** on the disc, 780 of them
+> routines of their file.
+>
+> **Jump tables** (23 December 2026).  The lifter reads a `switch` the
+> compiler made with a table: 250 of the 269 open functions that hold one
+> are read, and the others say why not
+> ([LIFTING.md](LIFTING.md#a-jump-table)).  **20 bodies are promoted**, on
+> the disc only, each alone in its file.  Most of the rest are long: they
+> have a form elsewhere that the lifter does not write yet, a loop or a
+> large number of paths.  The bodies are 1,111,084 bytes of the disc's
+> 8,510,696 of code, 13.1 %.
+> The project has **11,951 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

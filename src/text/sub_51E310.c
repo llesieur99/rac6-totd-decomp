@@ -1,7 +1,7 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A setter with no tests: it writes two fields.
+ * A setter with a switch: it writes four fields.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -27,7 +27,9 @@
  *
  * What the code does
  * ------------------
- * It writes two fields and returns `1`. It returns an `int`.
+ * It writes one field. It switches on `p1->f_4`: two values have a case
+ * each; for the others it returns `0`. It writes one field. It returns an
+ * `int`.
  *
  * The extent
  * ----------

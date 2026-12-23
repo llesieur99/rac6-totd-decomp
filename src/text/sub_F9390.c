@@ -1,7 +1,7 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A routine with no tests: it calls `sub_CFAA8`.
+ * A routine with a switch: it calls `sub_CFAA8`.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -28,7 +28,8 @@
  *
  * What the code does
  * ------------------
- * It calls `sub_CFAA8` and returns `z`. It returns an `int`.
+ * It switches on `p0->f_a0`: two values have a case each. It returns an
+ * `int`.
  *
  * The extent
  * ----------

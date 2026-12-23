@@ -80,6 +80,7 @@ import ppu_entries  # noqa: E402
 import ppu_second  # noqa: E402
 import ppu_signed  # noqa: E402
 import ppu_switch  # noqa: E402
+import ppu_tables  # noqa: E402
 import ppu_zeros  # noqa: E402
 from ppu_lift import Node, Unknown  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
@@ -89,6 +90,7 @@ BLR_WORD = 0x4E800020
 # function of 32 is lifted in a few milliseconds, its variants written in
 # seconds to a minute
 MAX_PATHS = 32
+MAX_TABLE_PATHS = 200   # of a function with a jump table: one path a case at least
 MAX_VARIANTS = 400
 MAX_BLOCKS = 200
 # the plans a function renders before it gives up when none gives a
@@ -136,6 +138,7 @@ def section_padding(rows: list, address: int, flags: str) -> int:
             if info[1] <= address + 4 * i and info[1] >= address:
                 return -4 * len(rows) % 8    # a branch back
             targets.add(info[1])
+    targets |= {address + 4 * k for k in ppu_tables.reached(rows)}
     for i in range(1, len(rows)):
         if address + 4 * i not in targets:
             continue
@@ -502,15 +505,20 @@ def dests(word: int, text: str) -> set:
         return set()
 
 
+def most_paths(rows: list) -> int:
+    """The paths followed through a function."""
+    return MAX_TABLE_PATHS if any(t == ppu_tables.CASE_BRANCH for _w, t in rows) else MAX_PATHS
+
+
 def loop_paths(loop: Loop, bl: dict[int, Block], rows: list, address: int) -> list[dict]:
     """Every path through the loop's body, from its header: to the branch
     back ("back",), out of the loop ("exit", the block it leaves from), or
     to a return ("ret"/"condret", the block)."""
-    out = []
+    out, limit = [], most_paths(rows)
     inside = loop.body | loop.region
 
     def walk(b, acc_rows, acc_addrs, acc_blocks, ways=()):
-        if len(out) >= MAX_PATHS:
+        if len(out) >= limit:
             raise Unknown("too many paths")
         block = bl[b]
         r, a = list(acc_rows), list(acc_addrs)
@@ -659,11 +667,11 @@ def paths(bl: dict[int, Block], rows: list, address: int,
     and the way it goes at each branch ({block: taken}).  `row_addr`
     gives the address of the rows added after the function's own (the
     `?loop` rows)."""
-    out = []
+    out, limit = [], most_paths(rows)
     row_addr = row_addr or {}
 
     def walk(b, acc_rows, acc_addrs, acc_blocks, ways=()):
-        if len(out) >= MAX_PATHS:
+        if len(out) >= limit:
             raise Unknown("too many paths")
         block = bl[b]
         r, a = list(acc_rows), list(acc_addrs)
@@ -856,6 +864,8 @@ class Function:
         self.skips: dict[int, tuple] = {}
         rows = list(rows)
         every = blocks(rows, address, loops=True)
+        self.case_tests = {b for b, block in every.items()
+                           if rows[block.rows[-1]][1] == ppu_tables.CASE_BRANCH}
         if folded:
             if len(every) > MAX_BLOCKS:
                 raise Unknown("no copy of a loop's code")
@@ -2569,6 +2579,13 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
     nulls = [False]
     decisions = iter(range(1000))
 
+    def chosen(item) -> bool:
+        """Whether the side of an `if` its branch goes to comes first."""
+        if case_test(item, fn.case_tests):
+            return True
+        d = next(decisions)
+        return sides[d] if d < len(sides) else False
+
     declared = {}
 
     def phi_value(tail, ways) -> str:
@@ -2805,8 +2822,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
                     declared[phi] = phi_types(wrappers, inner, ret_kind, ctx, roles, pl,
                                               ctype, fn.written)
                     out.append(pad + "%srv%d;" % (ppu_lift.ptr_name(declared[phi][0]), n))
-                d = next(decisions)
-                first_taken = sides[d] if d < len(sides) else False
+                first_taken = chosen(item)
                 parts = [(taken, w_yes), (fall, w_no)] if first_taken else \
                     [(fall, w_no), (taken, w_yes)]
                 text = terms_text(terms, fn, ctx, first_taken, cast)
@@ -2819,8 +2835,7 @@ def render_plan(fn: Function, plan, prepared=None) -> str | None:
                 out.append(pad + "}")
             else:
                 _, terms, fall, taken, _ways, _phi = item
-                d = next(decisions)
-                first_taken = sides[d] if d < len(sides) else False
+                first_taken = chosen(item)
                 then, other = (taken, fall) if first_taken else (fall, taken)
                 side_tail = tail and last
                 if early and last and then and then[-1][0] in ("return", "break") \
@@ -3143,13 +3158,19 @@ def terms_text(terms, fn: Function, ctx, holds: bool, cast: bool) -> str:
     return (" || " if holds else " && ").join(texts)
 
 
-def count_ifs(items) -> int:
+def case_test(item, cases) -> bool:
+    """Whether an `if` is the test of a jump table's case (`ppu_tables`):
+    it becomes a `switch`, whichever side it has first."""
+    return bool(cases) and all(t is not ANY and t[0] in cases for t in item[1])
+
+
+def count_ifs(items, cases=()) -> int:
     n = 0
     for item in items:
         if item[0] == "if":
-            n += 1 + count_ifs(item[2]) + count_ifs(item[3])
+            n += (not case_test(item, cases)) + count_ifs(item[2], cases) + count_ifs(item[3], cases)
         elif item[0] == "loop":
-            n += count_ifs(item[2])
+            n += count_ifs(item[2], cases)
     return n
 
 
@@ -3269,7 +3290,7 @@ def variants(fn: Function, every: bool = False, unnamed: bool = False) -> list[t
         # value the code sets in r3 to return it
         rets = ["r3", None, "f1"] if rets[0] == "r3" \
             else [None, "f1"] + (["r3"] if ("r", 3) in fn.written else [])
-    n_if = count_ifs(fn.items)
+    n_if = count_ifs(fn.items, fn.case_tests)
     side_sets = Sides(n_if)
     values = [v for c in fn.calls.values() for v in list(c["snap"].values()) +
               list(c["fsnap"].values())[:c["nf"]]]
@@ -4660,26 +4681,49 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                   orders: bool = False) -> tuple[Function | None, list[tuple[str, str, str]]]:
     """The lifted function and its variants (`first_variants`), with the
     forms of the second compiler when it is the target's."""
+    whole = rows
+    try:
+        rows, tables = ppu_tables.expanded(rows, address)
+    except Unknown:
+        return None, []
     rows = ppu_signed.signed_bytes(rows, address)
     fn, found = first_variants(rows, address, target, orders)
     for way in ppu_zeros.float_zeros(rows, address) if fn is not None else ():
         found += [(k + "|float-zero", flags, code) for k, flags, code in
                   first_variants(way, address, target, orders)[1]]
     found = ppu_switch.with_switches(ppu_blocks.with_blocks(found))
+    if tables and fn is not None:
+        with_tables(fn, whole, tables, target)
+        # only a `switch` makes a jump table
+        found = [(k, flags, new) for k, flags, code in found
+                 if (new := ppu_tables.labelled(code, tables)) is not None]
     if found and getattr(target, "compiler", None) == ppu_second.COMPILER:
         found = ppu_second.with_second(found, rows)
     return fn, found
 
 
+def with_tables(fn: Function, rows: list, tables: list, target: ppu_lift.Target) -> None:
+    """The TOC entries of the function's jump tables, with those it reads."""
+    if fn.base is None:
+        fn.base = target.bases.get(fn.address)
+    if fn.base is not None:
+        fn.slots = ppu_tables.slots(rows, fn.base, fn.slots, tables)
+
+
 def function(rows: list, address: int, target: ppu_lift.Target) -> Function:
     """The lifted function, as `lift_variants` reads it: with the copies of
     a loop's code folded into it when it reads no other way."""
+    whole = rows
+    rows, tables = ppu_tables.expanded(rows, address)
     rows = ppu_signed.signed_bytes(rows, address)
     try:
-        return Function(rows, address, target)
+        fn = Function(rows, address, target)
     except (Unknown, KeyError, ValueError, IndexError):
         KEYED.clear()
-        return Function(rows, address, target, folded=True)
+        fn = Function(rows, address, target, folded=True)
+    if tables:
+        with_tables(fn, whole, tables, target)
+    return fn
 
 
 def first_variants(rows: list, address: int, target: ppu_lift.Target,

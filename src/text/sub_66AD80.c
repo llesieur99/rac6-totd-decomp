@@ -1,7 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * An accessor with five tests: it returns a value it reads or computes.
+ * An accessor with a switch and six tests: it returns a value it reads or
+ * computes.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF

@@ -954,6 +954,50 @@ class TextTest(unittest.TestCase):
         self.assertEqual([i[:3] for i in tree if i[0] == "loop"],
                          [("loop", "while", "x1 != 0"), ("loop", "do", "x0 < 4")])
 
+    SWITCH = ("int sub_10000(char *p0, int p1)\n{\n"
+              "    switch (p1) {\n"
+              "    case 0:\n"
+              "        return 5;\n"
+              "    case 1:\n"
+              "    case 3: {\n"
+              "        int r0 = sub_20000(p0);\n"
+              "        if (r0 == 0) {\n"
+              "            break;\n"
+              "        }\n"
+              "        return r0;\n"
+              "    }\n"
+              "    case 2:\n"
+              "        *(unsigned int *)(p0 + 0x4) = 1;\n"
+              "        break;\n"
+              "    default:\n"
+              "        return 0;\n"
+              "    }\n"
+              "    return 1;\n}\n")
+
+    def test_code_tree_of_a_switch(self):
+        tree = body_text.code_tree(self.SWITCH, "sub_10000")
+        self.assertEqual([i[:2] for i in tree], [("switch", "p1"), ("stmt", "return 1;")])
+        self.assertEqual([labels for labels, _body in tree[0][2]],
+                         [["0"], ["1", "3"], ["2"], ["default"]])
+        self.assertEqual(tree[0][2][2][1], [("stmt", "*(unsigned int *)(p0 + 0x4) = 1;")])
+        self.assertEqual(tree[0][2][1][1][1], ("if", "r0 == 0", [], []))
+
+    def test_describe_a_switch(self):
+        title, does, info = body_text.describe_branches(
+            "sub_10000", {"code": self.SWITCH, "callees": [("sub_20000",)]})
+        self.assertEqual(title, "A routine with a switch and one test: it calls `sub_20000`.")
+        self.assertIn("It switches on `p1`: four values have three cases; for the others it "
+                      "returns `0`.", does)
+        self.assertEqual((info["switches"], info["tests"], info["stores"]), (1, 1, 1))
+
+    def test_the_entry_of_a_jump_table(self):
+        m = {"slots": [0x10000], "globals": [], "tables": 1}
+        text = body_text.toc_text(m, "lwz r11,16(r2)", body_text.Context(set(), set(), 1))
+        self.assertIn("compared too: an entry that holds the address of a jump table", text)
+        text = body_text.toc_text(dict(m, tables=0), "lwz r11,16(r2)",
+                                  body_text.Context(set(), set(), 1))
+        self.assertTrue(text.endswith("are compared too."), text[-60:])
+
     def test_describe_loops(self):
         title, does, info = body_text.describe_branches("sub_10000", {"code": self.LOOP,
                                                                        "callees": []})

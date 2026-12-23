@@ -319,4 +319,18 @@ for the jump of the one before.  `tools/ppu_switch.py` collects the tests
 of one value that follow each other, with any comparison, and works out
 which constants reach each part of the code: those are the cases, and what
 all the other values reach is the default.  Tests of a single constant
-stay an `if`.  A `switch` the compiler makes with a jump table is not read.
+stay an `if`.
+
+### A jump table
+
+A `switch` of many close values is a table.  The code checks the value
+against the last one, loads the table's address from the TOC, adds the entry
+to it and jumps; the table follows the jump, one word a value, each the
+distance from the table to the code of its case.  `tools/ppu_tables.py`
+writes the function again without it: one test and one branch for each piece
+of code the table reaches, then a branch to the default.  The lifter reads
+that as any other function, the tests become a `switch` again, and each case
+is given all the values the table sends to it.  The tests of a table have one
+way to be written only, where another `if` has two.  The header's `Slot` line
+gives the TOC entry of the table's address, which the gate checks as the
+others.  A table whose address is in the TOC of the file itself is not read.

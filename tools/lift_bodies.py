@@ -114,6 +114,7 @@ import ppu_lift  # noqa: E402
 import ppu_near  # noqa: E402
 import ppu_screen  # noqa: E402
 import ppu_stubs  # noqa: E402
+import ppu_tables  # noqa: E402
 import todo  # noqa: E402
 from ppu_elf import PpuElf, SHF_EXECINSTR  # noqa: E402
 
@@ -229,7 +230,7 @@ def cmd_lift(args: argparse.Namespace) -> int:
                   file=sys.stderr)
             return 2
     else:
-        kinds = set(args.kind or ["toc", "ready"])
+        kinds = set(args.kind or ["toc", "ready"] + ["table"] * args.branches)
         chosen = sorted(int(r["address"], 16) for r in rows if r["class"] in kinds)
     if args.limit:
         chosen = chosen[:args.limit]
@@ -1000,8 +1001,8 @@ def cmd_write(args: argparse.Namespace) -> int:
     for name in sorted(meta, key=lambda n: meta[n]["disc"]):
         if not gate.get(name, {}).get("disc_result", "").startswith("match"):
             continue
-        m = meta[name]
-        listing = dis["%X" % m["disc"]]
+        listing = dis["%X" % meta[name]["disc"]]
+        m = dict(meta[name], tables=ppu_tables.count(listing))
         if m.get("branches"):
             lifted = ppu_branch.function(listing, m["disc"], target)
         else:
@@ -1054,8 +1055,9 @@ def main(argv: list[str] | None = None) -> int:
     common.add_argument("--src", default=vb.SRC, help="the directory of the accepted sources")
     steps = parser.add_subparsers(dest="step", required=True)
     lift = steps.add_parser("lift", parents=[common], help="decode, lift and screen")
-    lift.add_argument("--class", dest="kind", action="append", choices=("toc", "ready"),
-                      help="a class of the list (default: toc and ready)")
+    lift.add_argument("--class", dest="kind", action="append", choices=("toc", "ready", "table"),
+                      help="a class of the list (default: toc and ready, and with --branches "
+                      "table, the functions with a jump table)")
     lift.add_argument("--address", action="append", type=lambda s: int(s, 16),
                       help="a function to lift, instead of the classes")
     lift.add_argument("--returns-twice", action="append", type=lambda s: int(s, 16),

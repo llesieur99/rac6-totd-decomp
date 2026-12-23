@@ -525,7 +525,8 @@ def describe(name: str, m: dict, lifted: Lifted) -> tuple[str, str, dict]:
 def code_tree(code: str, name: str) -> list:
     """The body of a function the branch lifter wrote (ppu_branch.py), as
     [("stmt", text) | ("if", condition, then, else) | ("loop", "while" |
-    "do" | "for", condition or bound, body)]."""
+    "do" | "for", condition or bound, body) | ("switch", value, [(labels,
+    body)])]."""
     start = code.index(name + "(")
     lines = code[code.index("\n{\n", start) + 3:].rstrip().splitlines()[:-1]
     return parse_lines([line[4:] for line in unfailed(lines)])
@@ -564,6 +565,11 @@ def parse_lines(lines: list[str]) -> list:
             out.append(("loop", kind, test, parse_lines(body)))
             i += 1
             continue
+        held = re.match(r"switch \((.*)\) \{$", lines[i])
+        if held:
+            ways, i = switch_lines(lines, i + 1)
+            out.append(("switch", held.group(1), ways))
+            continue
         m = re.match(r"if \((.*)\) \{$", lines[i])
         if not m:
             out.append(("stmt", lines[i]))
@@ -587,6 +593,40 @@ def inner_lines(lines: list[str], i: int) -> tuple[list[str], int]:
     return out, i
 
 
+LABEL = re.compile(r"(?:case (.*)|(default)):( \{)?$")
+
+
+def switch_lines(lines: list[str], i: int) -> tuple[list, int]:
+    """The ways of a `switch`, [(its labels, its code)], from the line after
+    its brace, and the line after the brace that closes it."""
+    ways, labels = [], []
+    while lines[i] != "}":
+        m = LABEL.match(lines[i])
+        labels.append(m.group(1) or m.group(2))
+        i += 1
+        if not m.group(3) and LABEL.match(lines[i]):
+            continue
+        body = []
+        while lines[i] != "}" and not LABEL.match(lines[i]):
+            body.append(lines[i][4:])
+            i += 1
+        i += bool(m.group(3))       # the brace of the case
+        ways.append((labels, unbroken(parse_lines(body))))
+        labels = []
+    return ways, i + 1
+
+
+def unbroken(tree: list) -> list:
+    """The code of a case without the `break` that ends it."""
+    out = []
+    for item in tree:
+        if item[0] == "if":
+            item = item[:2] + (unbroken(item[2]), unbroken(item[3]))
+        if item != ("stmt", "break;"):
+            out.append(item)
+    return out
+
+
 # a store to an element of an array member, as the lifter writes it
 ELEMENT_STORE = re.compile(r"(\(\(struct \w+ \*\).*?\)->|g_[0-9A-F]{8}\.)(s\.)?a\[[^;]*\]"
                            r"(\.f_\w+)? = ")
@@ -594,7 +634,7 @@ ELEMENT_STORE = re.compile(r"(\(\(struct \w+ \*\).*?\)->|g_[0-9A-F]{8}\.)(s\.)?a
 
 def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
     """(tests, the callees called in order, stores) of a code tree; the
-    test of a loop is not counted."""
+    test of a loop and the value of a `switch` are not counted."""
     tests, called, stores = 0, [], 0
 
     def calls_in(line: str):
@@ -604,9 +644,9 @@ def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
         if POINTER_CALL.search(line) and THROUGH not in called:
             called.append(THROUGH)
     for item in tree:
-        if item[0] in ("if", "loop"):
-            calls_in(item[1] if item[0] == "if" else item[2])   # the calls of its test
-            t, c, s = tree_counts(item[2] + item[3] if item[0] == "if" else item[3], callees)
+        if item[0] in ("if", "loop", "switch"):
+            calls_in(item[2] if item[0] == "loop" else item[1])     # the calls of its test
+            t, c, s = tree_counts(inside(item), callees)
             tests += t + (item[0] == "if")
             called += [x for x in c if x not in called]
             stores += s
@@ -622,6 +662,13 @@ def tree_counts(tree: list, callees: list[str]) -> tuple[int, list[str], int]:
         elif ELEMENT_STORE.match(line):
             stores += 1     # an element of an array member: a field of what holds it
     return tests, called, stores
+
+
+def inside(item: tuple) -> list:
+    """The code an `if`, a loop or a `switch` holds."""
+    if item[0] == "switch":
+        return [x for _labels, body in item[2] for x in body]
+    return item[2] + item[3] if item[0] == "if" else item[3] if item[0] == "loop" else []
 
 
 # what a code tree calls through a pointer, among the callees it names
@@ -642,6 +689,8 @@ def side_text(tree: list, callees: list[str]) -> str:
         parts.append("writes %s field%s" % (num(stores), "" if stores == 1 else "s"))
     if any(i[0] == "if" for i in tree):
         parts.append("tests again")
+    if any(i[0] == "switch" for i in tree):
+        parts.append("switches on a value")
     if any(i[0] == "loop" for i in tree):
         parts.append("loops")
     steps = sum(1 for i in tree if i[0] == "stmt" and re.match(r"x\d+(\+\+| [-+]?= )", i[1]))
@@ -670,14 +719,24 @@ def test_text(cond: str) -> str:
     return "`%s`" % cond if len(cond) <= 44 else "a condition"
 
 
-def count_loops(tree: list) -> int:
-    n = 0
-    for item in tree:
-        if item[0] == "if":
-            n += count_loops(item[2] + item[3])
-        elif item[0] == "loop":
-            n += 1 + count_loops(item[3])
-    return n
+def count_of(kind: str, tree: list) -> int:
+    """How many loops, or `switch`es, a code tree holds."""
+    return sum((item[0] == kind) + count_of(kind, inside(item)) for item in tree)
+
+
+def switch_text(item: tuple, callees: list[str]) -> str:
+    """What a `switch` does, as a sentence."""
+    _, value, ways = item
+    labels = [x for held, _body in ways for x in held]
+    n, own = len(labels) - ("default" in labels), sum(x != ["default"] for x, _body in ways)
+    text = "It switches on %s: %s value%s" % (
+        "`%s`" % restyle(value) if len(restyle(value)) <= 44 else "a value it computes",
+        num(n), " has a case" if n == 1 else "s have %s" % (
+            "a case each" if own == n else "one case" if own == 1 else "%s cases" % num(own)))
+    for held, body in ways:
+        if held == ["default"]:
+            text += "; for the others it " + side_text(body, callees)
+    return text + "."
 
 
 def loop_text(item: tuple, callees: list[str]) -> str:
@@ -706,7 +765,7 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
     tree = code_tree(code, name)
     rtype = code[:code.index(name + "(")].split("\n")[-1].strip()
     tests, called, stores = tree_counts(tree, callees)
-    loops = count_loops(tree)
+    loops, switches = count_of("loop", tree), count_of("switch", tree)
     sentences, plain = [], []
     looks = len(re.findall(r"\b%s_find\(" % re.escape(name), code)) - 1
     if looks > 0:
@@ -733,6 +792,9 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
             sentences.append(loop_text(item, callees))
             continue
         flush()
+        if item[0] == "switch":
+            sentences.append(switch_text(item, callees))
+            continue
         then, other = side_text(item[2], callees), side_text(item[3], callees)
         text = "It tests %s: when it holds, it %s" % (test_text(item[1]), then)
         text += "; otherwise it %s." % other if item[3] else "."
@@ -740,10 +802,11 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
     flush()
     if rtype != "void" and not any(s.startswith("It returns") for s in sentences):
         sentences.append("It returns %s `%s`." % (article(rtype), rtype))
-    has = "%s test%s" % (num(tests), "" if tests == 1 else "s")
-    if loops:
-        has = ("a loop" if loops == 1 else "%s loops" % num(loops)) + \
-            (" and %s" % has if tests else "")
+    has = ["a loop" if loops == 1 else "%s loops" % num(loops)] * bool(loops) + \
+        ["a switch" if switches == 1 else "%s switches" % num(switches)] * bool(switches)
+    if tests or not has:
+        has.append("%s test%s" % (num(tests), "" if tests == 1 else "s"))
+    has = " and ".join([", ".join(has[:-1])] * (len(has) > 1) + has[-1:])
     if called:
         names = " and ".join(callee_text(c) for c in called) if len(called) <= 2 else \
             "%s functions" % num(len(called))
@@ -756,7 +819,7 @@ def describe_branches(name: str, m: dict) -> tuple[str, str, dict]:
     else:
         title = "A leaf with %s." % has
     return title, " ".join(sentences), dict(stores=stores, calls=len(called), rtype=rtype,
-                                             tests=tests, loops=loops,
+                                             tests=tests, loops=loops, switches=switches,
                                              pointer=int(THROUGH in called))
 
 
@@ -807,6 +870,10 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
     if m.get("file_toc") is not None:
         return file_toc_text(m, insn, ctx)
     kinds = []
+    if m.get("tables"):
+        kinds.append("an entry that holds the address of a jump table is relocated to the table, "
+                     "which the compiler writes in the code after the jump that reads it, so its "
+                     "words are among the bytes compared")
     if m["globals"]:
         kinds.append("an entry that holds the address of a global is relocated to the global, "
                      "which the link places at its disc address")
@@ -831,6 +898,7 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
                      "each on eight bytes, in the order of their first use; the link places "
                      "them at 0x%X, the `Strings` line, and the gate compares their bytes with "
                      "the disc's" % m["strings"])
+    held = ": " + "; ".join(kinds) if kinds else ""
     if apart(m):
         return ("The function reads %s entries of the TOC, the first time with `%s`; %s.  "
                 "The compiler writes a file's entries in the order of their first use, so "
@@ -841,7 +909,7 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
                 "and links each at the slot of the `Slots` line that holds its value on the "
                 "disc, one slot each; the SDK's linker computes the displacements from the "
                 "base, which it takes 0x8000 past the start of the output's `.got`.  The "
-                "bytes of the entries are compared too: %s."
+                "bytes of the entries are compared too%s."
                 % (num(n), insn,
                    "they do not follow each other" if gapped(m) else
                    "they follow each other, but the code first reads them in another order "
@@ -850,19 +918,19 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
                    if gapped(m) else "another function of the game's file reads one of them "
                    "first, or the compiler's order of their first use is not the code's",
                    "the disc's only one" if ctx.bases == 1 else
-                   "one of the disc's %s" % num(ctx.bases), "; ".join(kinds)))
+                   "one of the disc's %s" % num(ctx.bases), held))
     return ("The function reads %s, the first time with `%s`.  The base is the module "
             "descriptor's for this function - %s - and the gate checks "
             "it; the slot is the base plus the displacement.  The compiler writes %s four-byte "
             "%s (`.tc32`) for the file, the link lays %s from the slot, and the SDK's linker "
             "computes the displacements from the base, which it takes 0x8000 past the start "
-            "of the output's `.got`.  The bytes of the %s are compared too: %s."
+            "of the output's `.got`.  The bytes of the %s are compared too%s."
             % ("one entry of the TOC" if n == 1 else "%s entries of the TOC, which follow each "
                "other in the order the code first reads them" % num(n), insn,
                "the disc's only one" if ctx.bases == 1 else "one of the disc's %s" % num(ctx.bases),
                "one" if n == 1 else num(n), "entry" if n == 1 else "entries",
                "it" if n == 1 else "them", "entry" if n == 1 else "entries",
-               "; ".join(kinds)))
+               held))
 
 
 # the second compiler of the retail build (docs/COMPILER.md)
@@ -1326,6 +1394,10 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "is written for the pointers, and a pointer and a 32-bit integer often give "
                    "the same bytes.  The objects' layouts are unknown, so the fields are "
                    "reached by their offsets.")
+    if m.get("branches") and info.get("switches"):
+        hyp.append("The `switch`.  The values each case holds are the code's.  The order of the "
+                   "cases is one that gives the disc's layout of the blocks; the values are "
+                   "plain numbers here, and the names the authors had for them are not known.")
     if m.get("branches") and info.get("tests"):
         hyp.append("The tests.  Each compare's width and signedness are the code's: `cmpw` is "
                    "a signed 32-bit test, `cmplw` an unsigned one, `cmpd` a 64-bit one.  The "

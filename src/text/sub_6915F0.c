@@ -51,7 +51,7 @@
  * entry (`.tc32`) for the file, the link lays it from the slot, and the
  * SDK's linker computes the displacements from the base, which it takes
  * 0x8000 past the start of the output's `.got`.  The bytes of the entry
- * are compared too: .
+ * are compared too.
  *
  * What is still a hypothesis
  * --------------------------
