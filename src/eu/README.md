@@ -1,6 +1,6 @@
 # European build sources (`BCES00052`)
 
-**446 byte-exact functions** (**144,620 bytes of verified extents**, 413 source files and 30 local headers) verified against the European retail disc **`BCES00052` v01.00** only.
+**463 byte-exact functions** (**150,736 bytes of verified extents**, 430 source files and 32 local headers) verified against the European retail disc **`BCES00052` v01.00** only.
 
 Per [docs/EUROPE.md](../../docs/EUROPE.md), these bodies earn no C credit toward the USA retail disc target (`BCUS98127`) and stay separate from `src/text/` until each function is paired and verified on `BCUS98127`.
 
@@ -167,19 +167,36 @@ python3 tools/verify_bodies.py --cell work/compiler/cell \
 | `0x00040360` | `0x00040360 .. 0x000404E8` | 392 | `sub_40360` | [sub_40360.c](text/sub_40360.c) |
 | `0x00041BB0` | `0x00041BB0 .. 0x00041BEC` | 60 | `sub_41BB0` | [sub_41BB0.c](text/sub_41BB0.c) |
 | `0x00041BF0` | `0x00041BF0 .. 0x00041D38` | 328 | `sub_41BF0` | [sub_41BF0.cpp](text/sub_41BF0.cpp) |
+| `0x00044088` | `0x00044088 .. 0x000440F8` | 112 | `sub_44088` | [sub_44088.c](text/sub_44088.c) |
+| `0x00044390` | `0x00044390 .. 0x00044454` | 196 | `sub_44390` | [sub_44390.cpp](text/sub_44390.cpp) |
+| `0x00044B60` | `0x00044B60 .. 0x00044BD8` | 120 | `sub_44B60` | [sub_44B60.c](text/sub_44B60.c) |
+| `0x00044BD8` | `0x00044BD8 .. 0x00044DD8` | 512 | `sub_44BD8` | [sub_44BD8.cpp](text/sub_44BD8.cpp) |
+| `0x00044DD8` | `0x00044DD8 .. 0x00044F98` | 448 | `sub_44DD8` | [sub_44DD8.cpp](text/sub_44DD8.cpp) |
+| `0x00045AF8` | `0x00045AF8 .. 0x00045C20` | 296 | `sub_45AF8` | [sub_45AF8.cpp](text/sub_45AF8.cpp) |
 | `0x00045E98` | `0x00045E98 .. 0x00045EF0` | 88 | `sub_45E98` | [sub_45E98.c](text/sub_45E98.c) |
 | `0x000460E0` | `0x000460E0 .. 0x0004614C` | 108 | `sub_460E0` | [sub_460E0.c](text/sub_460E0.c) |
 | `0x00046150` | `0x00046150 .. 0x0004616C` | 28 | `sub_46150` | [sub_46150.c](text/sub_46150.c) |
 | `0x00046170` | `0x00046170 .. 0x00046178` | 8 | `sub_46170` | [sub_46170.c](text/sub_46170.c) |
 | `0x000462F0` | `0x000462F0 .. 0x000462F8` | 8 | `sub_462F0` | [sub_462F0.c](text/sub_462F0.c) |
 | `0x000462F8` | `0x000462F8 .. 0x00046428` | 304 | `sub_462F8` | [sub_462F8.c](text/sub_462F8.c) |
+| `0x00049860` | `0x00049860 .. 0x00049B68` | 776 | `sub_49860` | [sub_49860.cpp](text/sub_49860.cpp) |
+| `0x00049B68` | `0x00049B68 .. 0x00049E58` | 752 | `sub_49B68` | [sub_49B68.cpp](text/sub_49B68.cpp) |
 | `0x0004A220` | `0x0004A220 .. 0x0004A2F0` | 208 | `sub_4A220` | [sub_4A220.c](text/sub_4A220.c) |
 | `0x0004AAF8` | `0x0004AAF8 .. 0x0004AB38` | 64 | `sub_4AAF8` | [sub_4AAF8.c](text/sub_4AAF8.c) |
 | `0x0004B0E8` | `0x0004B0E8 .. 0x0004B1D8` | 240 | `sub_4B0E8` | [sub_4B0E8.c](text/sub_4B0E8.c) |
+| `0x0004B1D8` | `0x0004B1D8 .. 0x0004B5E0` | 1032 | `sub_4B1D8` | [sub_4B1D8.cpp](text/sub_4B1D8.cpp) |
 | `0x0004E498` | `0x0004E498 .. 0x0004E8C0` | 1064 | `sub_4E498` | [sub_4E498.c](text/sub_4E498.c) |
 | `0x0004E8C0` | `0x0004E8C0 .. 0x0004EBC8` | 776 | `sub_4E8C0` | [sub_4E8C0.c](text/sub_4E8C0.c) |
 | `0x0004F040` | `0x0004F040 .. 0x0004F310` | 720 | `sub_4F040` | [sub_4F040.cpp](text/sub_4F040.cpp) |
 | `0x0004F310` | `0x0004F310 .. 0x0004F398` | 136 | `sub_4F310` | [sub_4F310.c](text/sub_4F310.c) |
+| `0x0004F5E0` | `0x0004F5E0 .. 0x0004F720` | 320 | `sub_4F5E0` | [sub_4F5E0.cpp](text/sub_4F5E0.cpp) |
+| `0x00054150` | `0x00054150 .. 0x00054178` | 40 | `sub_54150` | [sub_54150.c](text/sub_54150.c) |
+| `0x00054178` | `0x00054178 .. 0x00054210` | 152 | `sub_54178` | [sub_54178.c](text/sub_54178.c) |
+| `0x00054CA8` | `0x00054CA8 .. 0x00054E88` | 480 | `sub_54CA8` | [sub_54CA8.c](text/sub_54CA8.c) |
+| `0x00054E88` | `0x00054E88 .. 0x00054F80` | 248 | `sub_54E88` | [sub_54E88.c](text/sub_54E88.c) |
+| `0x000553C0` | `0x000553C0 .. 0x00055488` | 200 | `sub_553C0` | [sub_553C0.cpp](text/sub_553C0.cpp) |
+| `0x00055488` | `0x00055488 .. 0x000555D0` | 328 | `sub_55488` | [sub_55488.cpp](text/sub_55488.cpp) |
+| `0x00055D98` | `0x00055D98 .. 0x00055E00` | 104 | `sub_55D98` | [sub_55D98.c](text/sub_55D98.c) |
 | `0x000B5AD8` | `0x000B5AD8 .. 0x000B5B38` | 96 | `tolua_collect_WeaponConfig` | [config_collectors.c](text/config_collectors.c) |
 | `0x000B5B38` | `0x000B5B38 .. 0x000B5B9C` | 100 | `tolua_collect_BossAsteroidCrusherConfig` | [config_collectors.c](text/config_collectors.c) |
 | `0x000B5BA0` | `0x000B5BA0 .. 0x000B5C04` | 100 | `tolua_collect_SpaceDestructibleConfig` | [config_collectors.c](text/config_collectors.c) |
