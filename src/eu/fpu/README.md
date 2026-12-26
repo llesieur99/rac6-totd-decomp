@@ -1,6 +1,6 @@
 # European build, FPU-assisted bodies (`BCES00052`)
 
-**63 byte-exact functions** (**37,424 bytes**, 63 source files and 5 headers) that reach the retail bytes of `BCES00052` v01.00 only with inline assembly.
+**97 byte-exact functions** (**58,380 bytes**, 95 source files and 5 headers) that reach the retail bytes of `BCES00052` v01.00 only with inline assembly.
 
 These are **not pure C evidence** (AGENTS.md rule 8). They earn no C credit and are not part of the counts of [the European C sources](../README.md).
 
@@ -37,6 +37,23 @@ Shared headers are the ones of [`../text`](../text). Names, types and helper bou
 | `0x00041D38` | `0x00041D38 .. 0x00042098` | 864 | `sub_41D38` | [sub_41D38.cpp](sub_41D38.cpp) |
 | `0x000444A8` | `0x000444A8 .. 0x000445A0` | 248 | `sub_444A8` | [sub_444A8.cpp](sub_444A8.cpp) |
 | `0x0004EBC8` | `0x0004EBC8 .. 0x0004EEE8` | 800 | `sub_4EBC8` | [sub_4EBC8.c](sub_4EBC8.c) |
+| `0x00057080` | `0x00057080 .. 0x000573B0` | 816 | `sub_57080` | [sub_57080.c](sub_57080.c) |
+| `0x0005CFB0` | `0x0005CFB0 .. 0x0005D1B0` | 512 | `sub_5CFB0` | [sub_5CFB0.c](sub_5CFB0.c) |
+| `0x0005D750` | `0x0005D750 .. 0x0005D898` | 328 | `sub_5D750` | [sub_5D750.c](sub_5D750.c) |
+| `0x0005DA10` | `0x0005DA10 .. 0x0005DDC8` | 952 | `sub_5DA10` | [sub_5DA10.cpp](sub_5DA10.cpp) |
+| `0x0005DDC8` | `0x0005DDC8 .. 0x0005E2D0` | 1288 | `sub_5DDC8` | [sub_5DDC8.cpp](sub_5DDC8.cpp) |
+| `0x0005E2D0` | `0x0005E2D0 .. 0x0005E930` | 1632 | `sub_5E2D0` | [sub_5E2D0.cpp](sub_5E2D0.cpp) |
+| `0x00061478` | `0x00061478 .. 0x000617A8` | 816 | `sub_61478` | [sub_61478.c](sub_61478.c) |
+| `0x0006CEE8` | `0x0006CEE8 .. 0x0006D010` | 296 | `sub_6CEE8` | [sub_6CEE8.c](sub_6CEE8.c) |
+| `0x0006EA88` | `0x0006EA88 .. 0x0006EB74` | 236 | `sub_6EA88` | [sub_6EA88.c](sub_6EA88.c) |
+| `0x000719A0` | `0x000719A0 .. 0x00071BF0` | 592 | `sub_719A0` | [sub_719A0.c](sub_719A0.c) |
+| `0x000BB1C8` | `0x000BB1C8 .. 0x000BB438` | 624 | `_ZN7RequestC2EP5EntryPK3VecPK6Params` | [unit_BB1C8.cpp](unit_BB1C8.cpp) |
+| `0x000BB438` | `0x000BB438 .. 0x000BB6A8` | 624 | `_ZN7RequestC1EP5EntryPK3VecPK6Params` | [unit_BB1C8.cpp](unit_BB1C8.cpp) |
+| `0x000BB6A8` | `0x000BB6A8 .. 0x000BB828` | 384 | `_ZN7RequestC2EP3HitPK6Params` | [unit_BB6A8.cpp](unit_BB6A8.cpp) |
+| `0x000BB828` | `0x000BB828 .. 0x000BB9A8` | 384 | `_ZN7RequestC1EP3HitPK6Params` | [unit_BB6A8.cpp](unit_BB6A8.cpp) |
+| `0x000BBD80` | `0x000BBD80 .. 0x000BBE70` | 240 | `sub_BBD80` | [sub_BBD80.c](sub_BBD80.c) |
+| `0x000BBF38` | `0x000BBF38 .. 0x000BC170` | 568 | `sub_BBF38` | [sub_BBF38.c](sub_BBF38.c) |
+| `0x000BE140` | `0x000BE140 .. 0x000BE228` | 232 | `sub_BE140` | [sub_BE140.c](sub_BE140.c) |
 | `0x000C09B8` | `0x000C09B8 .. 0x000C0CC0` | 776 | `sub_C09B8` | [sub_C09B8.cpp](sub_C09B8.cpp) |
 | `0x000C2A28` | `0x000C2A28 .. 0x000C2D2C` | 772 | `sub_C2A28` | [sub_C2A28.cpp](sub_C2A28.cpp) |
 | `0x000C37D0` | `0x000C37D0 .. 0x000C3A08` | 568 | `sub_C37D0` | [sub_C37D0.c](sub_C37D0.c) |
@@ -82,3 +99,20 @@ Shared headers are the ones of [`../text`](../text). Names, types and helper bou
 | `0x000FB4E8` | `0x000FB4E8 .. 0x000FB6B4` | 460 | `sub_FB4E8` | [sub_FB4E8.c](sub_FB4E8.c) |
 | `0x000FC3B0` | `0x000FC3B0 .. 0x000FC540` | 400 | `sub_FC3B0` | [sub_FC3B0.c](sub_FC3B0.c) |
 | `0x000FEBC8` | `0x000FEBC8 .. 0x000FF148` | 1408 | `sub_FEBC8` | [sub_FEBC8.cpp](sub_FEBC8.cpp) |
+| `0x00108C18` | `0x00108C18 .. 0x00108EE8` | 720 | `sub_108C18` | [sub_108C18.c](sub_108C18.c) |
+| `0x0010A0E8` | `0x0010A0E8 .. 0x0010A288` | 416 | `sub_10A0E8` | [sub_10A0E8.c](sub_10A0E8.c) |
+| `0x0010A3B0` | `0x0010A3B0 .. 0x0010A9D8` | 1576 | `sub_10A3B0` | [sub_10A3B0.c](sub_10A3B0.c) |
+| `0x001169D8` | `0x001169D8 .. 0x00116BF0` | 536 | `sub_1169D8` | [sub_1169D8.c](sub_1169D8.c) |
+| `0x0011AEF8` | `0x0011AEF8 .. 0x0011B100` | 520 | `sub_11AEF8` | [sub_11AEF8.c](sub_11AEF8.c) |
+| `0x0011E6B8` | `0x0011E6B8 .. 0x0011E860` | 424 | `sub_11E6B8` | [sub_11E6B8.c](sub_11E6B8.c) |
+| `0x0011EC38` | `0x0011EC38 .. 0x0011EDFC` | 452 | `sub_11EC38` | [sub_11EC38.c](sub_11EC38.c) |
+| `0x0011F3D8` | `0x0011F3D8 .. 0x0011F5E8` | 528 | `sub_11F3D8` | [sub_11F3D8.c](sub_11F3D8.c) |
+| `0x0011FAA0` | `0x0011FAA0 .. 0x0011FE30` | 912 | `sub_11FAA0` | [sub_11FAA0.c](sub_11FAA0.c) |
+| `0x0012E598` | `0x0012E598 .. 0x0012E7B0` | 536 | `sub_12E598` | [sub_12E598.c](sub_12E598.c) |
+| `0x0012F588` | `0x0012F588 .. 0x0012F6F0` | 360 | `sub_12F588` | [sub_12F588.c](sub_12F588.c) |
+| `0x001338C0` | `0x001338C0 .. 0x00133AD8` | 536 | `sub_1338C0` | [sub_1338C0.c](sub_1338C0.c) |
+| `0x00134428` | `0x00134428 .. 0x00134738` | 784 | `sub_134428` | [sub_134428.c](sub_134428.c) |
+| `0x00139AB8` | `0x00139AB8 .. 0x00139CF0` | 568 | `sub_139AB8` | [sub_139AB8.c](sub_139AB8.c) |
+| `0x00141AA8` | `0x00141AA8 .. 0x00141CC0` | 536 | `sub_141AA8` | [sub_141AA8.c](sub_141AA8.c) |
+| `0x0014A520` | `0x0014A520 .. 0x0014A6CC` | 428 | `sub_14A520` | [sub_14A520.c](sub_14A520.c) |
+| `0x0014BAF0` | `0x0014BAF0 .. 0x0014BD48` | 600 | `sub_14BAF0` | [sub_14BAF0.c](sub_14BAF0.c) |
