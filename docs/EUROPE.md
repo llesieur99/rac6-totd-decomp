@@ -127,3 +127,63 @@ claims match without it, and the distance is not to be assumed.  Read it from
 the European bytes and prove it with the body gate.  A file with two distances
 needs a name for each.  A call or a global that moved is another matter, which
 `config/disc-to-eu.tsv` handles without a change to the source.
+
+## From a European body to the disc
+
+The sources of [`src/eu`](../src/eu/README.md) go the other way: each is
+proven on the European build alone, its header holds European addresses (in
+the fields marked `(disc)`, because the gate is run with `--disc-only` on the
+European ELF), and none has been run on the disc.  No tool moves them; these
+are the steps.
+
+**1. Propose the addresses.**  `disc-to-eu.tsv` read backwards gives the
+disc address of whatever a shared claim already places, such as many callees.
+For the rest, the spacing of the two catalogues gives a proposal.  From the
+repository's root:
+
+```python
+import sys; sys.path.insert(0, "tools")
+import eu_placements as eu, verify_bodies as vb
+
+def starts(path):
+    return sorted(int(l.split("\t")[0], 16) for l in open(path) if l.startswith("0x"))
+
+back = {e: d for d, e in eu.pair_by_spacing(
+    starts(vb.CATALOGUES["disc"]), starts(vb.EU_CATALOGUE)).items()}
+back.update({e: d for d, e in vb.read_placements(vb.EU_PLACEMENTS).items()})
+print(hex(back[0x00014F28]))        # European address in, disc address out
+```
+
+A proposal is not a placement.  An address it lacks (a callee, a global, a
+TOC slot or a string) is read from the disc's code at the matching
+instruction.
+
+**2. Write the disc's claim.**  Replace every European address in the header -
+the body, its extent, the callees, TOC base and slots, strings - and the
+`Target` line.  A `sub_` alias takes the disc address.
+
+**3. Run the gate on the disc.**
+
+```sh
+python3 tools/verify_bodies.py --cell <the compiler's root> \
+    --cell-402 <the second compiler's root> \
+    --disc <the disc's ELF> --disc-only --src <a folder with the source>
+```
+
+**4. Read a failure by what differs.**
+
+| What differs | What to change |
+|---|---|
+| the target of a call, a global, a TOC entry or a string | the address in the header; the C stays |
+| only the displacement of a field | the offset: the disc's value is the source's, and `RAC6_EU` subtracts the distance (above) |
+| instructions, their order or the logic | a second form under `#ifdef RAC6_EU`; if the two no longer read as one function, keep two sources |
+
+The distance is read from the bytes, not assumed: `0xA0` is what
+`sub_3B5BD0` and the five bodies of `unit_276D28.c` measure, and nothing more.
+
+**5. Move it.**  Once it matches on the disc, and again on the European build
+through `disc-to-eu.tsv` (add the rows it needs), move the source to
+`src/text` and delete the copy in `src/eu`: a function has one owner.  Update
+the row in `src/README.md` and the counts, and run `tools/progress.py --check`
+and `tools/check_repository.py`.  Only then does it earn C credit.  A body
+that needs `FPU.h` stays where it is and earns none.
