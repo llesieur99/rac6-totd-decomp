@@ -1,6 +1,6 @@
 # European build sources (`BCES00052`)
 
-**737 byte-exact functions** (**227,736 bytes of verified extents**, 703 source files and 39 local headers) verified against the European retail disc **`BCES00052` v01.00** only.
+**760 byte-exact functions** (**235,680 bytes of verified extents**, 726 source files and 39 local headers) verified against the European retail disc **`BCES00052` v01.00** only.
 
 Per [docs/EUROPE.md](../../docs/EUROPE.md), these bodies earn no C credit toward the USA retail disc target (`BCUS98127`) and stay separate from `src/text/` until each function is paired and verified on `BCUS98127`.
 
@@ -726,6 +726,17 @@ python3 tools/verify_bodies.py --cell work/compiler/cell \
 | `0x00133AD8` | `0x00133AD8 .. 0x00133D10` | 568 | `sub_133AD8` | [sub_133AD8.c](text/sub_133AD8.c) |
 | `0x00134738` | `0x00134738 .. 0x001347F8` | 192 | `sub_134738` | [sub_134738.c](text/sub_134738.c) |
 | `0x00134A40` | `0x00134A40 .. 0x00134D70` | 816 | `sub_134A40` | [sub_134A40.c](text/sub_134A40.c) |
+| `0x00134D70` | `0x00134D70 .. 0x00134EF8` | 392 | `sub_134D70` | [sub_134D70.c](text/sub_134D70.c) |
+| `0x00135D88` | `0x00135D88 .. 0x00135E78` | 240 | `sub_135D88` | [sub_135D88.c](text/sub_135D88.c) |
+| `0x00135EA0` | `0x00135EA0 .. 0x00136008` | 360 | `sub_135EA0` | [sub_135EA0.cpp](text/sub_135EA0.cpp) |
+| `0x00136008` | `0x00136008 .. 0x00136330` | 808 | `sub_136008` | [sub_136008.c](text/sub_136008.c) |
+| `0x00136520` | `0x00136520 .. 0x00136620` | 256 | `sub_136520` | [sub_136520.cpp](text/sub_136520.cpp) |
+| `0x001369A0` | `0x001369A0 .. 0x00136B1C` | 380 | `sub_1369A0` | [sub_1369A0.c](text/sub_1369A0.c) |
+| `0x00136E78` | `0x00136E78 .. 0x00136F60` | 232 | `sub_136E78` | [sub_136E78.c](text/sub_136E78.c) |
+| `0x00137B58` | `0x00137B58 .. 0x00137E28` | 720 | `sub_137B58` | [sub_137B58.cpp](text/sub_137B58.cpp) |
+| `0x00137E28` | `0x00137E28 .. 0x00137EF8` | 208 | `sub_137E28` | [sub_137E28.c](text/sub_137E28.c) |
+| `0x00137FF8` | `0x00137FF8 .. 0x001381A8` | 432 | `sub_137FF8` | [sub_137FF8.c](text/sub_137FF8.c) |
+| `0x001383F0` | `0x001383F0 .. 0x00138838` | 1096 | `sub_1383F0` | [sub_1383F0.c](text/sub_1383F0.c) |
 | `0x00138930` | `0x00138930 .. 0x0013897C` | 76 | `sub_138930` | [sub_138930.c](text/sub_138930.c) |
 | `0x00139220` | `0x00139220 .. 0x0013932C` | 268 | `sub_139220` | [sub_139220.c](text/sub_139220.c) |
 | `0x001395D0` | `0x001395D0 .. 0x00139738` | 360 | `sub_1395D0` | [sub_1395D0.c](text/sub_1395D0.c) |
@@ -769,3 +780,15 @@ python3 tools/verify_bodies.py --cell work/compiler/cell \
 | `0x00149F18` | `0x00149F18 .. 0x0014A02C` | 276 | `sub_149F18` | [sub_149F18.c](text/sub_149F18.c) |
 | `0x0014A358` | `0x0014A358 .. 0x0014A35C` | 4 | `sub_14A358` | [sub_14A358.c](text/sub_14A358.c) |
 | `0x0014F270` | `0x0014F270 .. 0x0014F28C` | 28 | `sub_14F270` | [sub_14F270.c](text/sub_14F270.c) |
+| `0x0014F808` | `0x0014F808 .. 0x0014F900` | 248 | `sub_14F808` | [sub_14F808.c](text/sub_14F808.c) |
+| `0x0014F9E8` | `0x0014F9E8 .. 0x0014FA68` | 128 | `sub_14F9E8` | [sub_14F9E8.c](text/sub_14F9E8.c) |
+| `0x001503F0` | `0x001503F0 .. 0x001505F4` | 516 | `sub_1503F0` | [sub_1503F0.c](text/sub_1503F0.c) |
+| `0x001505F8` | `0x001505F8 .. 0x001506E8` | 240 | `sub_1505F8` | [sub_1505F8.c](text/sub_1505F8.c) |
+| `0x00150718` | `0x00150718 .. 0x00150758` | 64 | `sub_150718` | [sub_150718.c](text/sub_150718.c) |
+| `0x001522E0` | `0x001522E0 .. 0x001523AC` | 204 | `sub_1522E0` | [sub_1522E0.c](text/sub_1522E0.c) |
+| `0x00158D40` | `0x00158D40 .. 0x00158DF0` | 176 | `sub_158D40` | [sub_158D40.c](text/sub_158D40.c) |
+| `0x00158EE8` | `0x00158EE8 .. 0x00159160` | 632 | `sub_158EE8` | [sub_158EE8.c](text/sub_158EE8.c) |
+| `0x00159400` | `0x00159400 .. 0x00159540` | 320 | `sub_159400` | [sub_159400.c](text/sub_159400.c) |
+| `0x00159540` | `0x00159540 .. 0x001595F4` | 180 | `sub_159540` | [sub_159540.c](text/sub_159540.c) |
+| `0x001595F8` | `0x001595F8 .. 0x00159630` | 56 | `sub_1595F8` | [sub_1595F8.c](text/sub_1595F8.c) |
+| `0x0015D2F8` | `0x0015D2F8 .. 0x0015D330` | 56 | `sub_15D2F8` | [sub_15D2F8.c](text/sub_15D2F8.c) |

@@ -1,6 +1,6 @@
 # European build, FPU-assisted bodies (`BCES00052`)
 
-**97 byte-exact functions** (**58,380 bytes**, 95 source files and 5 headers) that reach the retail bytes of `BCES00052` v01.00 only with inline assembly.
+**100 byte-exact functions** (**60,048 bytes**, 98 source files and 5 headers) that reach the retail bytes of `BCES00052` v01.00 only with inline assembly.
 
 These are **not pure C evidence** (AGENTS.md rule 8). They earn no C credit and are not part of the counts of [the European C sources](../README.md).
 
@@ -112,7 +112,10 @@ Shared headers are the ones of [`../text`](../text). Names, types and helper bou
 | `0x0012F588` | `0x0012F588 .. 0x0012F6F0` | 360 | `sub_12F588` | [sub_12F588.c](sub_12F588.c) |
 | `0x001338C0` | `0x001338C0 .. 0x00133AD8` | 536 | `sub_1338C0` | [sub_1338C0.c](sub_1338C0.c) |
 | `0x00134428` | `0x00134428 .. 0x00134738` | 784 | `sub_134428` | [sub_134428.c](sub_134428.c) |
+| `0x001367F8` | `0x001367F8 .. 0x0013699C` | 420 | `sub_1367F8` | [sub_1367F8.c](sub_1367F8.c) |
+| `0x00136B20` | `0x00136B20 .. 0x00136C60` | 320 | `sub_136B20` | [sub_136B20.c](sub_136B20.c) |
 | `0x00139AB8` | `0x00139AB8 .. 0x00139CF0` | 568 | `sub_139AB8` | [sub_139AB8.c](sub_139AB8.c) |
 | `0x00141AA8` | `0x00141AA8 .. 0x00141CC0` | 536 | `sub_141AA8` | [sub_141AA8.c](sub_141AA8.c) |
 | `0x0014A520` | `0x0014A520 .. 0x0014A6CC` | 428 | `sub_14A520` | [sub_14A520.c](sub_14A520.c) |
 | `0x0014BAF0` | `0x0014BAF0 .. 0x0014BD48` | 600 | `sub_14BAF0` | [sub_14BAF0.c](sub_14BAF0.c) |
+| `0x00159900` | `0x00159900 .. 0x00159CA0` | 928 | `sub_159900` | [sub_159900.c](sub_159900.c) |
