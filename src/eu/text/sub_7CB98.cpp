@@ -13,7 +13,7 @@
  * Releases the holder of every slot, then calls sub_7B7F8.
  */
 
-#include "groups_0036.h"
+#include "manager_groups.h"
 
 struct Held {
     virtual void v0(); virtual void v1(); virtual void v2();

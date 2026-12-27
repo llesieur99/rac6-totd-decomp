@@ -6,7 +6,7 @@
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
 
-#include "layout_0029.h"
+#include "vector_records.h"
 
 extern void sub_74128(Target *, Triple *, Source *) __attribute__((visibility("hidden")));
 

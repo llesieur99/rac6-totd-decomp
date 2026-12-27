@@ -12,7 +12,7 @@
  * Slots    : 0x0089197C, 0x00891980, 0x00891984, 0x00891988 (disc)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
-#include "items_0050.h"
+#include "action_items.h"
 extern unsigned char sub_13C10(Unit *,int);
 int sub_11C968(Action *a)
 {

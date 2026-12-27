@@ -12,7 +12,7 @@
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing -ffunction-sections
  */
 #include "actor.h"
-#include "render_0060.h"
+#include "render_refresh.h"
 typedef struct {char pad[16];Unit *unit;char gap[20620];Word field;} Action;
 extern void sub_10F50(Word),sub_103E0(Word *,int);
 void sub_12B9B8(Action *a)

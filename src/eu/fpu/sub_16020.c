@@ -9,7 +9,7 @@
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
 
-#include "../text/records_16020_0001.h"
+#include "../text/selection_records.h"
 #include "FPU.h"
 
 typedef struct {

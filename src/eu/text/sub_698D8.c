@@ -5,7 +5,7 @@
  * Callee   : `sub_69888`, at 0x00069888 (disc)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
-#include "groups_0025.h"
+#include "listener_groups.h"
 extern Group *sub_69888(Manager *, Handle) LOCAL;
 
 Group *sub_698D8(Manager *self, Handle h)

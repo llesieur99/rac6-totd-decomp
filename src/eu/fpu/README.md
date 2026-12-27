@@ -1,6 +1,6 @@
 # European build, FPU-assisted bodies (`BCES00052`)
 
-**100 byte-exact functions** (**60,048 bytes**, 98 source files and 5 headers) that reach the retail bytes of `BCES00052` v01.00 only with inline assembly.
+**126 byte-exact functions** (**76,888 bytes**, 124 source files and 5 headers) that reach the retail bytes of `BCES00052` v01.00 only with inline assembly.
 
 These are **not pure C evidence** (AGENTS.md rule 8). They earn no C credit and are not part of the counts of [the European C sources](../README.md).
 
@@ -115,7 +115,33 @@ Shared headers are the ones of [`../text`](../text). Names, types and helper bou
 | `0x001367F8` | `0x001367F8 .. 0x0013699C` | 420 | `sub_1367F8` | [sub_1367F8.c](sub_1367F8.c) |
 | `0x00136B20` | `0x00136B20 .. 0x00136C60` | 320 | `sub_136B20` | [sub_136B20.c](sub_136B20.c) |
 | `0x00139AB8` | `0x00139AB8 .. 0x00139CF0` | 568 | `sub_139AB8` | [sub_139AB8.c](sub_139AB8.c) |
+| `0x0013E858` | `0x0013E858 .. 0x0013E9A4` | 332 | `sub_13E858` | [sub_13E858.c](sub_13E858.c) |
 | `0x00141AA8` | `0x00141AA8 .. 0x00141CC0` | 536 | `sub_141AA8` | [sub_141AA8.c](sub_141AA8.c) |
 | `0x0014A520` | `0x0014A520 .. 0x0014A6CC` | 428 | `sub_14A520` | [sub_14A520.c](sub_14A520.c) |
 | `0x0014BAF0` | `0x0014BAF0 .. 0x0014BD48` | 600 | `sub_14BAF0` | [sub_14BAF0.c](sub_14BAF0.c) |
+| `0x00150B98` | `0x00150B98 .. 0x00150F68` | 976 | `sub_150B98` | [sub_150B98.cpp](sub_150B98.cpp) |
+| `0x00153680` | `0x00153680 .. 0x00153898` | 536 | `sub_153680` | [sub_153680.c](sub_153680.c) |
+| `0x00154970` | `0x00154970 .. 0x00154B30` | 448 | `sub_154970` | [sub_154970.c](sub_154970.c) |
+| `0x00154B30` | `0x00154B30 .. 0x00154E20` | 752 | `sub_154B30` | [sub_154B30.c](sub_154B30.c) |
+| `0x00157418` | `0x00157418 .. 0x00157628` | 528 | `sub_157418` | [sub_157418.c](sub_157418.c) |
+| `0x00157C38` | `0x00157C38 .. 0x00157E50` | 536 | `sub_157C38` | [sub_157C38.c](sub_157C38.c) |
+| `0x001582F8` | `0x001582F8 .. 0x00158728` | 1072 | `sub_1582F8` | [sub_1582F8.c](sub_1582F8.c) |
+| `0x00158728` | `0x00158728 .. 0x001589DC` | 692 | `sub_158728` | [sub_158728.c](sub_158728.c) |
+| `0x001589E0` | `0x001589E0 .. 0x00158D40` | 864 | `sub_1589E0` | [sub_1589E0.c](sub_1589E0.c) |
 | `0x00159900` | `0x00159900 .. 0x00159CA0` | 928 | `sub_159900` | [sub_159900.c](sub_159900.c) |
+| `0x0015C7C0` | `0x0015C7C0 .. 0x0015CAB0` | 752 | `sub_15C7C0` | [sub_15C7C0.c](sub_15C7C0.c) |
+| `0x0015CAB0` | `0x0015CAB0 .. 0x0015CD10` | 608 | `sub_15CAB0` | [sub_15CAB0.c](sub_15CAB0.c) |
+| `0x0015FC60` | `0x0015FC60 .. 0x00160020` | 960 | `sub_15FC60` | [sub_15FC60.c](sub_15FC60.c) |
+| `0x00162120` | `0x00162120 .. 0x00162338` | 536 | `sub_162120` | [sub_162120.c](sub_162120.c) |
+| `0x00165400` | `0x00165400 .. 0x001656F8` | 760 | `sub_165400` | [sub_165400.c](sub_165400.c) |
+| `0x00167030` | `0x00167030 .. 0x00167278` | 584 | `sub_167030` | [sub_167030.c](sub_167030.c) |
+| `0x00169028` | `0x00169028 .. 0x001691D4` | 428 | `sub_169028` | [sub_169028.c](sub_169028.c) |
+| `0x00171748` | `0x00171748 .. 0x001718C0` | 376 | `sub_171748` | [sub_171748.c](sub_171748.c) |
+| `0x00172F80` | `0x00172F80 .. 0x00173068` | 232 | `sub_172F80` | [sub_172F80.c](sub_172F80.c) |
+| `0x00176910` | `0x00176910 .. 0x00176C00` | 752 | `sub_176910` | [sub_176910.c](sub_176910.c) |
+| `0x00176F38` | `0x00176F38 .. 0x0017713C` | 516 | `sub_176F38` | [sub_176F38.cpp](sub_176F38.cpp) |
+| `0x001771C8` | `0x001771C8 .. 0x00177518` | 848 | `sub_1771C8` | [sub_1771C8.c](sub_1771C8.c) |
+| `0x0017FE80` | `0x0017FE80 .. 0x0017FFB0` | 304 | `sub_17FE80` | [sub_17FE80.c](sub_17FE80.c) |
+| `0x00184E80` | `0x00184E80 .. 0x00185198` | 792 | `sub_184E80` | [sub_184E80.c](sub_184E80.c) |
+| `0x0018ACA0` | `0x0018ACA0 .. 0x0018AFC0` | 800 | `sub_18ACA0` | [sub_18ACA0.c](sub_18ACA0.c) |
+| `0x0018B350` | `0x0018B350 .. 0x0018B6A8` | 856 | `sub_18B350` | [sub_18B350.cpp](sub_18B350.cpp) |

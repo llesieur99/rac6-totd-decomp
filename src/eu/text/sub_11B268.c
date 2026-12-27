@@ -11,7 +11,7 @@
  * Slots    : 0x008918D4, 0x008918F0, 0x008918F4, 0x00891908, 0x0089190C (disc)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
-#include "motion_0050.h"
+#include "motion_phase.h"
 typedef struct { unsigned field0; float delay; unsigned value; void *entry; Vec target; } Config;
 extern Config *sub_11AA28(State *) __attribute__((visibility("hidden")));
 extern unsigned char sub_134F0(void *, float, float);

@@ -9,7 +9,7 @@
  * Slots    : 0x0088AA90, 0x0088AA94 (disc)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
-#include "groups_0025.h"
+#include "listener_groups.h"
 extern const Handle g_10027BF0, g_10027BD0;
 extern int sub_698F8(Manager *, Group *) LOCAL;
 

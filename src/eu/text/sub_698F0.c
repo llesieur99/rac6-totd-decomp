@@ -5,7 +5,7 @@
  * Callee   : `sub_698E0`, at 0x000698E0 (disc)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
-#include "groups_0025.h"
+#include "listener_groups.h"
 extern int sub_698E0(Manager *) LOCAL;
 
 int sub_698F0(Manager *self)

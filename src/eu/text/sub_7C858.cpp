@@ -15,7 +15,7 @@
  * Restarts the manager's list of started entries from its members.
  */
 
-#include "groups_0036.h"
+#include "manager_groups.h"
 
 extern "C" void *sub_11650(int);
 extern "C" int sub_10740(unsigned long long, int, int, int, int, int, int, int,

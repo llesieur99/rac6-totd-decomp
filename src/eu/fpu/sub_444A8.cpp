@@ -9,7 +9,7 @@
  * Slots    : 0x0088A008, 0x0088A020, 0x0088A040 (disc)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing -fno-rtti -fno-exceptions -ffunction-sections
  */
-#include "../text/react_0017.h"
+#include "../text/react.h"
 #include "FPU.h"
 
 struct Obj {

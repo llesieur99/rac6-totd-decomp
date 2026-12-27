@@ -14,7 +14,7 @@
  * Slots    : 0x0088A008, 0x0088A010 (disc)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing -fno-rtti -fno-exceptions -ffunction-sections
  */
-#include "phase44_0017.h"
+#include "phase_react_fields.h"
 
 struct Part {
     char pad[121];

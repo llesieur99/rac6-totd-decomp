@@ -16,7 +16,7 @@
  * float when it is positive and sets up the embedded record at 0x74.
  */
 
-#include "emitter_0032.h"
+#include "emitter.h"
 
 extern "C" Record *sub_10620(Object *);
 extern "C" Shape *sub_683F8(Source *);

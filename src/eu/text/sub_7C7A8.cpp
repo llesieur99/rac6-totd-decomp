@@ -14,7 +14,7 @@
  * Answers whether the test holds for every member the list counts.
  */
 
-#include "groups_0036.h"
+#include "manager_groups.h"
 
 extern "C" bool sub_13A00(unsigned);
 extern unsigned g_10616C18[];

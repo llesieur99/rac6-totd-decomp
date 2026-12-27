@@ -7,7 +7,7 @@
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing
  */
 
-#include "layout_0029.h"
+#include "vector_records.h"
 
 static inline void scale_add(Triple *out, const Vec *base, const Vec *dir, float k)
 {
