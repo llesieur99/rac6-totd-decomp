@@ -457,6 +457,22 @@ class Inline(unittest.TestCase):
         self.assertIn(find, apart["sub_1000"])
         self.assertNotIn("_find", apart["sub_2000"])
 
+    def test_a_declaration_with_more_arguments_holds_for_the_others(self):
+        none = (False,) * 3
+        more = ("int", ("unsigned int", "char *", "..."), none, False)
+        self.assertEqual(ub.settled([more, ("void", ("unsigned int", "char *", "char *"), none, False),
+                                     ("void", ("unsigned int", "char *", "..."), none, False)]),
+                         ("int", ("unsigned int", "char *", "...")))
+        self.assertIsNone(ub.settled([more, ("void", ("unsigned int", "char *", "float"), none, False)]))
+
+    def test_an_object_each_function_declares_is_read_back_once(self):
+        body = "int sub_%X(void)\n{\n    return g_10001000->f_0;\n}\n"
+        item = "extern struct sub_1000_s0 g_10001000[];\n"
+        text = "struct sub_1000_s0 {\n    int f_0;\n};\n" + "\n".join(
+            item + body % a for a in (0x1000, 0x2000, 0x3000))
+        for code in ub.parted(text).values():
+            self.assertEqual(code.count(item), 1)
+
     def test_a_declaration_the_tool_does_not_read(self):
         with self.assertRaises(ValueError):
             ub.pieces("typedef int word;\n")

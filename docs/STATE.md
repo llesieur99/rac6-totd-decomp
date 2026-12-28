@@ -1264,9 +1264,18 @@
 > bytes, on the disc only, each alone in its file; 23 are of files compiled
 > with GCC 4.0.2.  Three more that match are held back, because a changed
 > copy of them passes the gate too.  Functions that match but call a
-> routine of their own file still wait for it.  The bodies are 1,153,944
-> bytes of the disc's 8,510,696 of code, 13.6 %.
-> The project has **12,217 byte-exact bodies** on the disc, 780 of them
+> routine of their own file still wait for it.
+>
+> **Functions that waited for their file** (28 December 2026).  A match
+> that calls a routine of its own file is written with it.  The tool that
+> joins them repeated a declaration each time it read a large file back,
+> and set aside a function that names an argument where the others write
+> `...`; both are corrected ([GATES.md](GATES.md)).  **71 bodies are
+> promoted**, 12,860 bytes, on the disc only: 53 with the routines of
+> their file, in 20 files, one of 242 functions, and 18 alone.  Twelve of
+> those 18 are small leaves with no control to refuse.  The bodies are
+> 1,166,804 bytes of the disc's 8,510,696 of code, 13.7 %.
+> The project has **12,288 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

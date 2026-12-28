@@ -1,20 +1,20 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A lookup: it returns an entry's pointer when its tag matches.
+ * An accessor: it returns a value it reads or computes.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
- * Address  : 0x00059B08
- * Extent   : 0x00059B08 .. 0x00059B30 (40 bytes, 10 instructions)
+ * Address  : 0x0051E1B0
+ * Extent   : 0x0051E1B0 .. 0x0051E1B8 (8 bytes, 2 instructions)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
- * Flags    : -O2 -falign-functions=4 -frename-registers
- * Result   : **byte-exact on the disc**, the target.  The 40 bytes at
- *            0x00059B08 are reproduced.
+ * Flags    : -O2 -falign-functions=4
+ * Result   : **byte-exact on the disc**, the target.  The 8 bytes at
+ *            0x0051E1B0 are reproduced.
  *
  * The proof
  * ---------
@@ -22,32 +22,26 @@
  * build's family, linked at the measured address, and compared with the
  * retail bytes of the disc:
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_59B08.c
- *     disc: match: 40 bytes at 0x59B08
+ *     python tools/verify_bodies.py --disc-only --tsv gate.tsv sub_51E1B0.c
+ *     disc: match: 8 bytes at 0x51E1B0
  *
  * What the code does
  * ------------------
- * It reads the pointer at 0x10 of the object its first argument points
- * to, takes the entry 0x38 bytes into what it points to, and returns the
- * pointer at 0x0 of that entry when the 32-bit field at 0x8 of the entry
- * is 1339; otherwise it returns 0.
+ * It returns a value computed from its first argument.
  *
  * The extent
  * ----------
- * A leaf: no frame and no call, so no link step either.  The start is in
- * the module descriptor; the extent ends at the return, and every byte of
- * it is compared.
+ * A leaf: no frame and no call, so no call for the link step to rewrite.
+ * The start is in the module descriptor; the extent ends at the return,
+ * and every byte of it is compared.
  *
  * What is still a hypothesis
  * --------------------------
- * * The flag.  `-frename-registers` is the file's: the leaf's values sit
- *   in the registers the renaming pass gives them, and the same source
- *   without the flag fails (docs/COMPILER.md, the link register).
  * * The types.  The widths of the loads and stores are the code's;
  *   `char *` is written for the pointers, and a pointer and a 32-bit
  *   integer often give the same bytes.  The objects' layouts are unknown,
  *   so the fields are reached by their offsets.
- * * The name.  `sub_59B08` is an alias: it says the place on the disc,
+ * * The name.  `sub_51E1B0` is an alias: it says the place on the disc,
  *   the target, where it was found.
  *
  * Reopening condition
@@ -57,11 +51,7 @@
  * is counted.
  */
 
-void *sub_59B08(const char *object)
+unsigned long long sub_51E1B0(unsigned long long p0)
 {
-    const char *entry = *(const char *const *)(object + 0x10) + 0x38;
-
-    if (*(const int *)(entry + 0x8) == 1339)
-        return *(void *const *)entry;
-    return 0;
+    return ((unsigned long long)p0 >> 8);
 }

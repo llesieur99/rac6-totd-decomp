@@ -257,7 +257,9 @@ def parted(code: str) -> dict[str, str]:
                 if n in given:
                     continue
                 given.add(n)
-            own.append(t)
+            # each function of the file declares the objects it names: once here
+            if t not in own:
+                own.append(t)
         for n in functions:
             if n in words and n != name:
                 p = protos[n]
@@ -993,13 +995,19 @@ def settled(seen: list[tuple[str, tuple, tuple, bool]]) -> tuple[str, tuple] | N
     last of the arguments all the declarations have), or None: by the rule
     the calls of one function follow (`ppu_lift.agreeing`); else with the
     arguments of the shortest one and `...` where that last one is a
-    format; else with a pointer, or the type most of them have, for
+    format, or where one of them has it; else with a pointer, or the type most of them have, for
     integers of 32 bits - a result narrower than an `int` is an `int`'s."""
     agreed = seen[0][:3]
     for new in seen[1:]:
         agreed = agreed and ppu_lift.agreeing(agreed, new[:3])
     if agreed:
         return agreed[0], tuple(agreed[1])
+    # one that ends with `...` holds for those that name an argument there
+    named = min((len(t) - 1 for _r, t, _z, _f in seen if t[-1:] == ("...",)), default=None)
+    if named is not None:
+        if any(len(t) < named or any(is_float(x) for x in t[named:]) for _r, t, _z, _f in seen):
+            return None
+        seen = [(r, t[:named], z[:named], f) for r, t, z, f in seen]
     shortest = min(len(t) for _r, t, _z, _f in seen)
     longer = any(len(t) > shortest for _r, t, _z, _f in seen)
     if longer and (not shortest or not all(f for _r, _t, _z, f in seen)
@@ -1026,7 +1034,7 @@ def settled(seen: list[tuple[str, tuple, tuple, bool]]) -> tuple[str, tuple] | N
         types.append(common(handed))
     if result is None or None in types:
         return None
-    return result, tuple(types) + (("...",) if longer else ())
+    return result, tuple(types) + (("...",) if longer or named is not None else ())
 
 
 def one_prototype(members: list[tuple[str, str]]) -> list[tuple[str, str]]:

@@ -1,8 +1,8 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * 22 functions of one source file: routines of the file and the functions
- * that call them.  `sub_463190`, which 21 of them call.
+ * 23 functions of one source file: routines of the file and the functions
+ * that call them.  `sub_463190`, which 22 of them call.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
  *            rebuilt PPU ELF
@@ -29,6 +29,9 @@
  * Symbol   : `sub_4632B0`
  * Address  : 0x004632B0
  * Extent   : 0x004632B0 .. 0x004632D4 (36 bytes, 9 instructions)
+ * Symbol   : `sub_463AD0`
+ * Address  : 0x00463AD0
+ * Extent   : 0x00463AD0 .. 0x00463BB0 (224 bytes, 56 instructions)
  * Symbol   : `sub_463BB0`
  * Address  : 0x00463BB0
  * Extent   : 0x00463BB0 .. 0x00463BF8 (72 bytes, 18 instructions)
@@ -74,6 +77,8 @@
  * Symbol   : `sub_463F98`
  * Address  : 0x00463F98
  * Extent   : 0x00463F98 .. 0x00463FE0 (72 bytes, 18 instructions)
+ * Callee   : `sub_250528`, at 0x00250528 (disc)
+ * Callee   : `sub_465CC0`, at 0x00465CC0 (disc)
  * Callee   : `sub_4663D0`, at 0x004663D0 (disc)
  * Callee   : `sub_4663F8`, at 0x004663F8 (disc)
  * Callee   : `sub_466420`, at 0x00466420 (disc)
@@ -88,33 +93,36 @@
  * Callee   : `sub_466568`, at 0x00466568 (disc)
  * Callee   : `sub_466590`, at 0x00466590 (disc)
  * Callee   : `sub_4665B8`, at 0x004665B8 (disc)
+ * Callee   : `sub_466738`, at 0x00466738 (disc)
  * Callee   : `sub_467B18`, at 0x00467B18 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the functions
- * Slot     : 0x008A5E84 (disc), the first of the TOC entries the file
- *            reads
+ * Slots    : 0x008A5E84, 0x008A5E9C, 0x008A5EB4 (disc),
+ *            the slots of the three TOC entries the file reads
  * Global   : `g_103697B8`, at 0x103697B8 (disc)
+ * Global   : `g_106752F0`, at 0x106752F0 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
- *            -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 1372 bytes of
- *            the 22 functions are reproduced at their addresses, and the
- *            linked TOC entries hold what the disc's hold from
- *            0x008A5E84.
+ *            -fno-strict-aliasing -ffunction-sections
+ * Result   : **byte-exact on the disc**, the target.  The 1596 bytes of
+ *            the 23 functions are reproduced at their addresses, and the
+ *            linked TOC entries hold what the disc's hold at their slots.
  *
  * The proof
  * ---------
  * The file is compiled once, each function in a section of its own, and
  * linked once with each claimed function's section at its address, the
- * callees and the globals at theirs, the TOC entries from the slot and
+ * callees and the globals at theirs, the TOC entries at their slots and
  * the TOC base at the disc's; each function is compared with the disc's
  * bytes, and so are the entries:
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_463190.c
- *     disc: match: 52 bytes at 0x463190, and its TOC entries at 0x8A5E84
- *     disc: match: 48 bytes at 0x4631C8, and its TOC entries at 0x8A5E84
+ *     disc: match: 52 bytes at 0x463190, and its TOC entries at 0x8A5E84,
+ *       0x8A5E9C, 0x8A5EB4
+ *     disc: match: 48 bytes at 0x4631C8, and its TOC entries at 0x8A5E84,
+ *       0x8A5E9C, 0x8A5EB4
  *
  * and a line like these for each of the others.
  *
@@ -153,6 +161,9 @@
  * * `sub_4632B0`.  It calls `sub_463190` and passes it its first
  *   argument. It returns the 32-bit field at 0x48 of the object the first
  *   call returns.
+ * * `sub_463AD0`.  It calls `sub_463190` and `sub_465CC0` and
+ *   `sub_466738` and `sub_250528`, writes two fields and returns `r3`. It
+ *   returns a `char *`.
  * * `sub_463BB0`.  It calls `sub_463190` and passes it the 32-bit field
  *   at 0x0 of its first argument. It then calls `sub_4663D0` and passes
  *   it three arguments: the result of the first call; the byte at 0x11 of
@@ -227,19 +238,30 @@
  *
  * The TOC
  * -------
- * The functions read the TOC from the entry at 0x008A5E84 on.  The
- * compiler writes the entries of a file in the order of their first use,
- * and the link lays them one after the other from the slot; the disc's
- * entries follow each other the same way, and each one holds the address
+ * The functions read three entries of the TOC; they do not follow each
+ * other.  The compiler writes a file's entries in the order of their
+ * first use, function after function, so other functions of the game's
+ * file read the entries between them first.  The gate compiles the file
+ * to the compiler's assembly, gives each entry a section of its own and
+ * places it at the slot whose entry holds the same value on the disc, and
+ * compares the linked entries with the disc's; each one holds the address
  * of what the code names.
  *
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
  *   it fails (each of its functions differs).
+ * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
+ *   file without it fails (one of its 23 functions differs).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
- *   of the functions in it is their order on the disc.
+ *   of the functions in it is their order on the disc.  Those other
+ *   functions read first the TOC entries that lie between these
+ *   functions'; the gate places the file's own entries at their slots.
+ * * The order of the stores.  `sub_463AD0` writes stores in another order
+ *   than the code: the compiler's scheduler moves stores, and the source
+ *   writes them in an order that gives the retail one, which need not be
+ *   the authors' order.
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
@@ -255,6 +277,10 @@
  */
 
 struct sub_463270_s0;
+struct sub_463AD0_s0;
+struct sub_463AD0_s1;
+struct sub_463AD0_s2;
+struct sub_463AD0_s3;
 struct sub_463DE0_s0;
 extern char g_103697B8[];
 extern char *sub_467B18(unsigned long long, int);
@@ -265,6 +291,7 @@ extern void sub_4665B8(char *, unsigned char, unsigned int);
 extern void sub_466590(char *, unsigned char, unsigned int);
 extern void sub_466568(char *, unsigned char, unsigned int);
 extern char *sub_466540(char *, unsigned char, unsigned int);
+extern void sub_466500(char *, unsigned char, unsigned int);
 extern void sub_4664C0(char *, unsigned char, unsigned int);
 extern char *sub_466498(char *, unsigned char, unsigned int);
 extern void sub_466470(char *, unsigned char, unsigned int);
@@ -278,6 +305,7 @@ unsigned long long sub_463220(int p0);
 unsigned long long sub_463248(int p0);
 int sub_463270(int p0);
 unsigned int sub_4632B0(int p0);
+char *sub_463AD0(struct sub_463AD0_s3 *p0);
 void sub_463BB0(char *p0);
 unsigned int sub_463BF8(char *p0);
 void sub_463C28(char *p0);
@@ -331,7 +359,6 @@ struct sub_463270_s0 {
     unsigned int f_18;
 };
 
-
 int sub_463270(int p0)
 {
     struct sub_463270_s0 *r0 = sub_463190(p0);
@@ -346,6 +373,65 @@ unsigned int sub_4632B0(int p0)
 {
     char *r0 = sub_463190(p0);
     return *(const unsigned int *)(r0 + 0x48);
+}
+
+struct sub_463AD0_vec4 {
+    float x;
+    float y;
+    float z;
+    float w;
+} __attribute__((aligned(16)));
+
+static inline struct sub_463AD0_vec4 sub_463AD0_vec4(float x,
+                                                     float y,
+                                                     float z,
+                                                     float w)
+{
+    struct sub_463AD0_vec4 v;
+    v.x = x;
+    v.y = y;
+    v.z = z;
+    v.w = w;
+    return v;
+}
+
+struct sub_463AD0_s0 {
+    char pad_0[0x14];
+    unsigned int f_14;
+};
+struct sub_463AD0_s1 {
+    char pad_0[0x40];
+    struct sub_463AD0_s2 *f_40;
+};
+struct sub_463AD0_s2 {
+    char pad_0[0x2C];
+    unsigned int f_2c;
+    unsigned int f_30;
+};
+struct sub_463AD0_s3 {
+    unsigned int f_0;
+};
+
+extern char g_106752F0[];
+extern char *sub_250528(int, int, struct sub_463AD0_vec4 *, char *, float);
+extern unsigned char sub_465CC0(char *);
+extern unsigned short sub_466738(char *, int);
+
+char *sub_463AD0(struct sub_463AD0_s3 *p0)
+{
+    struct sub_463AD0_vec4 l0;
+    unsigned int v0 = p0->f_0;
+    struct sub_463AD0_s0 *r0 = sub_463190((int)v0);
+    unsigned char r1 = sub_465CC0(p0);
+    unsigned short r2 = sub_466738(r0, (unsigned char)r1);
+    unsigned int v1 = r0->f_14;
+    l0 = sub_463AD0_vec4(0.0f, 0.0f, 0.0f, 0.0f);
+    struct sub_463AD0_s1 *r3 =
+        sub_250528((unsigned short)r2, (int)v1, &l0, g_106752F0, 1.0f);
+    struct sub_463AD0_s2 *v2 = r3->f_40;
+    v2->f_30 = r0;
+    v2->f_2c = p0;
+    return r3;
 }
 
 void sub_463BB0(char *p0)
@@ -415,8 +501,6 @@ struct sub_463DE0_s0 {
     char pad_10[0x1];
     unsigned char f_11;
 };
-
-extern void sub_466500(char *, unsigned char, unsigned int);
 
 void sub_463DE0(struct sub_463DE0_s0 *p0)
 {
