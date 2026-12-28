@@ -735,6 +735,48 @@ both builds. The screen tries this tuning for unmatched functions that
 read a condition field. The measurement establishes a reproducing option.
 The options used for the original translation units are unknown.
 
+## The language of the game's files
+
+A matching source is written in the language the studio wrote the file in,
+where the disc shows it.  The bytes of one function rarely do.  Each
+published body of one function that names no shared header and whose
+statements [`ppu_cxx`](../tools/ppu_cxx.py) reads, compiled as C and as
+C++ with the same flags:
+
+| Compiler | Bodies compiled as both | Same code |
+|---|---:|---:|
+| GCC 4.1.1 | 5,536 | 5,504 |
+| GCC 4.0.2 | 326 | 322 |
+
+What shows it is the rest of the executable:
+
+* **Classes.**  1,192 vtables start with two destructors.  The bodies
+  that need C++ - the destructors, and the constructors of file objects -
+  lie from `0x14BF0` to `0x692C60`, and two more after `0x830000`.  None
+  lies in `0x6D8F50` .. `0x7DE27C`, the libraries of the second compiler.
+* **The names of source files** its assertions print.  Those of the game
+  and of its interface engine end in `.cpp`, among them
+  `lua_gameplay_methods_generated.cpp` and
+  `lua_config_methods_generated.cpp`; those of Lua and of tolua++ end in
+  `.c`, `lmem.c` and `tolua_map.c`.  Some libraries have `.cpp` names too,
+  the MP3 decoder's `libmp3.cpp` among them; which functions are theirs is
+  not established.
+
+So a body between those two addresses is written in C++, and in C
+elsewhere: in Lua, in the libraries, and where nothing shows the language
+([`tools/ppu_language.py`](../tools/ppu_language.py)).  Lua's interpreter
+starts at `0x667290`, inside the range, and no class is found from there to
+`0x690440`: bodies there are in C.  A body that matches only in C stays in C, and one
+that matches only in C++ is in C++ wherever it lies.  The bodies written
+before this rule, and the files of several functions, are in C whatever
+their place.
+
+The language can stand for a flag: in C, `0x27C108` needs
+`-mno-sum-in-toc`; in C++, it has the game's usual flags.
+
+The names, and the classes the functions are methods of, are not known: the
+bodies are functions with `extern "C"` names.
+
 ## A word as a truth value
 
 A word converted to a truth value takes four instructions and no
@@ -754,6 +796,57 @@ value goes, measured on the compiler, each function alone in a file:
 
 The lifter reads the four instructions as `x != 0`, and writes a
 returned one as `(_Bool)x`.
+
+## A comparison used as a value
+
+`x == 3` is an `int` in C and a `bool` in C++, and the compiler takes the
+two apart where the value is stored or handed on.  Measured with
+`-O2 -falign-functions=4 -frename-registers`, each function alone in a
+file (`g` returns an `int`, `f` is an `unsigned char`, `h` an `int`):
+
+| Source | In C | In C++ |
+|---|---|---|
+| `int r = g(0); p->f = r == -1;` | a compare, a branch and two stores | the value made in registers, no branch |
+| `x = q->h; p->h = x; p->f = x == 3;` | a compare and a branch | no branch |
+| `p->f = x == 3;`, `x` an argument | a compare and a branch | no branch |
+| the same, with `(_Bool)(x == 3)` | no branch | no branch |
+| `p->f = q->h == 3;`, read for the comparison alone | a compare and a branch | the same |
+| `return x == 3;` | no branch | no branch |
+
+The code without a branch is the sign of `|x - 3| - 1`: `xor`, `srawi`,
+`xor`, `subf`, `addi` -1 and `rlwinm`.  It needs the word in a register
+before the comparison, which is why a field read for the comparison alone
+keeps its branch, and a field the function reads twice does not when a
+variable holds it.
+
+### In the lifter
+
+A code with a comparison for a value gives a variant to compile as C++
+(`|cxx`, [`tools/ppu_cxx.py`](../tools/ppu_cxx.py)): the same statements,
+the routines in C linkage, `bool`, and a cast where C converts a pointer
+silently and C++ refuses to.  The folder `language` that
+[`tools/lift_bodies.py`](../tools/lift_bodies.py) writes has the same
+statements in C: the gate says there whether the code shows the language,
+and the body's text states it.
+[`ppu_near.loaded`](../tools/ppu_near.py) holds a field read more than
+once in a variable.
+
+## A choice by the sign of a difference
+
+`a < b ? b : a` gives a compare and a branch.  Some of the game's
+functions take the larger or the smaller of two words with no branch: the
+difference in the whole register, `sradi` by 63, `and`, and a `subf`.
+Measured on the compiler:
+
+| Source | Code |
+|---|---|
+| `return a < b ? b : a;` | `cmpw`, `bge` |
+| `long long d = (long long)a - b; return a - (d & (d >> 63));` | `subf`, `sradi` 63, `and`, `subf`, `extsw` |
+
+The lifter writes the mask so, the difference made in 64 bits
+(`ppu_lift.sign_source`), and gives a second variant with the mask
+converted to `int` ([`tools/ppu_signs.py`](../tools/ppu_signs.py)), which
+the code shows where it clears a word with it.
 
 ## A test and a call as one truth value
 
@@ -1014,6 +1107,54 @@ fields the code reads after it, is the structure the call returns: the
 call is written `l2 = f(x)`, and its prototype loses the hidden
 argument ([`ppu_branch.returned`](../tools/ppu_branch.py)).
 
+## A small object returned in memory
+
+34 functions of the disc call a routine that gives back one word - an
+effect or a sound it starts - and take it from memory: the caller hands
+the address of a slot of its frame in `r3` with no `clrldi`, and the slot
+is the first of the frame, before the other locals.  Measured on the 34,
+each compiled with the call's result written five ways:
+
+| The result's type | Functions reproduced |
+|---|---:|
+| a structure of one word, in C | 0 |
+| the same, in C++ | 0 |
+| a class with a default constructor | 0 |
+| a class with a destructor | 34 |
+| a class with a copy constructor | 34 |
+
+All five come back in memory.  The plain structure's slot is laid after
+the function's locals, and the other class's before them: at `0x35BE98`
+the disc has the slot at 116(r1) and a local at 256(r1), the structure in
+C the slot at 368(r1) and that local at 240(r1).  Which of the two the
+class has, and what they do, the callers do not show: the bodies have an
+empty destructor and say so.
+
+### In the lifter
+
+[`ppu_handles.makers`](../tools/ppu_handles.py) finds the routines in the
+whole program: they give their first argument back, and callers hand them
+slots a word apart.  Their calls are written as calls that return the
+class, the result held in a variable (`|handle`) or used where the call is
+(`|handle-used`), for the two have their slots in another order; the body
+is a C++ file.
+
+## A value passed between routines of a file
+
+The type of a value a function only passes on does not show in its code
+alone: alone, `int r = f(x); g(r);` gives the disc's bytes whatever `f`
+returns.  In one file with `f`, which returns an `unsigned int`, the
+compiler extends the value again at the call, one `extsw` more than the
+disc.  Six groups of 55 functions failed on that alone, `0x782B28` and
+`0x466258` with their callers among them.
+
+[`unit_bodies.passed_on`](../tools/unit_bodies.py) gives such a value the
+type the other end has: a result a function hands on or compares with 0,
+a parameter it hands on, and the object it fills and returns, which is the
+pointer the routine takes.  `unit_bodies.as_handed` goes the other way: a
+caller that computes the value it hands over extends it by the parameter's
+sign, and the routine's own code may read either.
+
 ## A condition held in a variable
 
 `0x1F4DA8` tests a byte of its argument and the result of a call, both
@@ -1120,6 +1261,15 @@ code copies it out as one value.  The function at `0x17118` hands
 `r1+112` to a callee and copies the 16 bytes there to offset `0x30` of
 its argument; a local `struct {fn}_ivec4` the call fills, then
 assigned, reproduces it.
+
+Other statements may stand between the two halves, or another reading
+of the code may give two doublewords:
+[`tools/ppu_records.py`](../tools/ppu_records.py) joins the two
+statements of the C into the copy of the record.  72 functions of the
+disc match with their copies written so.  Through a variable
+(`struct s h = q->r; p->r = h;`) or not, 71 of them have the same bytes;
+the bodies have the copy alone.  `0x461230` copies one record to two
+places and needs `p->b = p->a = q->r;`.
 
 ### A record returned
 

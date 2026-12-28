@@ -262,6 +262,7 @@ class Target:
         self.structs: dict[int, set] = {}
         # the register a routine returns its value in, and what shows it
         self.returned: dict[int, tuple] = {}
+        self.handles: set[int] = set()      # those that return a small object
         self.returns_twice: set[int] = set()
         # the compiler of the function's file; the second one has its forms
         self.compiler = "4.1.1"
@@ -269,8 +270,10 @@ class Target:
     def measure(self, listing: dict) -> None:
         """Measure the arity of each routine of the listing."""
         import ppu_arity
+        import ppu_handles
         import ppu_pure
         import ppu_returns
+        self.handles = ppu_handles.makers(listing, lambda a: ppu_arity.resolve(self.elf, a))
         self.pure = ppu_pure.found(listing)
         self.results = {a: ppu_pure.result(listing["%X" % a]) for a in self.pure}
         self.arities, self.positions = ppu_arity.measure(listing, self.elf)
@@ -280,6 +283,14 @@ class Target:
         self.returned = ppu_returns.measure(listing, self.elf, self.positions, floats)
         self.structs = {int(k, 16): found for k, rows in listing.items()
                         if rows and (found := ppu_arity.struct_words(rows))}
+
+    def makes(self, callee: int) -> bool:
+        """Whether the routine at `callee`, through a TOC-adjusting stub,
+        returns a small object in memory (ppu_handles)."""
+        if not self.handles:
+            return False
+        import ppu_arity
+        return ppu_arity.resolve(self.elf, callee) in self.handles
 
     def arity(self, callee: int | None) -> int | None:
         """The number of arguments the routine at `callee` reads, through a
@@ -577,7 +588,10 @@ def nonzero(node):
 
 
 def both_of(n) -> tuple:
-    """The two values an exclusive or compares, or the one with zero."""
+    """The two values an exclusive or compares, or the one with zero; `not`
+    is the exclusive or with -1."""
+    if n.kind == "OP" and n.args[0] == "~":
+        return n.args[1], Node("K", -1)
     return n.args[1:] if n.kind == "OP" and n.args[0] == "^" else (n,)
 
 
@@ -3030,9 +3044,9 @@ def analyse(events, calls, ret, more_rets=(), extra=(), counters=None, plain=Non
             walk(n.args[2], "int")
         elif k == "OP":
             op = n.args[0]
-            if op in ("extsw", "nonzero", "truth"):
+            if op == "extsw":
                 walk(n.args[1], "int")
-            elif op == "equal":
+            elif op in ("nonzero", "truth", "equal"):
                 for a in both_of(n.args[1]):
                     walk(a, "int")
             elif op == "frsp":
@@ -3433,12 +3447,10 @@ def c_expr(n, ctx):
             values = ", ".join("(vector float)" + x for x in args)
             return "(vector unsigned int)__builtin_vec_%s(%s)" % (VECTOR_FLOAT[mn], values)
         return "__builtin_vec_%s(%s)" % (VECTOR_BITS[mn], ", ".join(args))
-    if op in ("nonzero", "truth"):
-        return "(%s != 0)" % c_expr(n.args[1], ctx)
-    if op == "equal":
+    if op in ("nonzero", "truth", "equal"):
         sides = both_of(n.args[1])
-        return "(%s == %s)" % ((c_expr(sides[0], ctx), c_expr(sides[1], ctx)) if len(sides) > 1
-                               else (c_expr(sides[0], ctx), "0"))
+        return "(%s %s %s)" % (c_expr(sides[0], ctx), "==" if op == "equal" else "!=",
+                               c_expr(sides[1], ctx) if len(sides) > 1 else "0")
     if op in ("~", "neg", "!"):
         return "(%s%s)" % ("-" if op == "neg" else op,
                            (c_expr if op == "!" else as_word)(n.args[1], ctx))
@@ -3533,6 +3545,8 @@ def c_expr(n, ctx):
         return value if mask == WORD64 else "(%s & %#xULL)" % (value, mask)
     if op == "hi32":
         return "(unsigned int)(%s >> 32)" % as_word(n.args[1], ctx)
+    if op == ">>s64" and n.args[2].kind == "K" and n.args[2].args[0] == 63 and not wide_value(n.args[1]):
+        return "(%s >> 63)" % sign_source(n.args[1], ctx)
     if op in ("<<64", ">>64", ">>s64"):
         value = as_word(n.args[1], ctx)
         if narrow_value(n.args[1], ctx):
@@ -3573,6 +3587,29 @@ def wide_value(n) -> bool:
     return n.args[0] in ("<<64", ">>64", ">>s64", "field64", "|64", "insert64") or \
         n.args[0] in ("&", "|", "^", "+", "-", "~", "neg") and \
         any(isinstance(a, Node) and wide_value(a) for a in n.args[1:])
+
+
+def sign_source(n, ctx) -> str:
+    """The doubleword whose sign the code spreads over a mask: the sums and
+    differences of the words are made in the whole register, where the sign
+    is the answer of a comparison of two words without a branch."""
+    if n.kind == "K":
+        return const(n.args[0])
+    if n.kind == "OP" and n.args[0] in ("+", "-", "|") and not is_pointer(n, ctx):
+        parts = [sign_source(a, ctx) for a in n.args[1:3]]
+        if n.args[1].kind == "K" and n.args[2].kind == "K":
+            parts[0] = "(long long)" + parts[0]
+        return "(%s %s %s)" % (parts[0], n.args[0], parts[1])
+    if n.kind == "OP" and n.args[0] in ("+", "-"):
+        return "(%s %s %s)" % (sign_source(n.args[1], ctx), n.args[0], sign_source(n.args[2], ctx))
+    if n.kind == "OP" and n.args[0] == "neg":
+        return "(-%s)" % sign_source(n.args[1], ctx)
+    if n.kind == "OP" and n.args[0] in ("extsw", "extsh", "extsb") or \
+            n.kind == "L" and n.args[0] == "int":
+        return "(long long)%s" % as_word(n, ctx)
+    if n.kind == "OP" and (n.args[0] in ("zext", "ll", "fctidz") or wide_value(n)):
+        return "(long long)%s" % c_expr(n, ctx)
+    return "(long long)(%sint)%s" % ("unsigned " if n.kind in ("Z", "L") else "", c_expr(n, ctx))
 
 
 def unsigned_value(n, ctx) -> bool:
@@ -4045,7 +4082,7 @@ def return_text(r, ret_kind, ctx, roles, ptrloads, ctype, written):
     elif r.kind == "OP" and r.args[0] == "extsw":
         rtype, expr = "int", c_expr_c(r.args[1], ctx)
         inner = r.args[1]
-        if inner.kind == "OP" and inner.args[0] == "nonzero":
+        if inner.kind == "OP" and inner.args[0] == "nonzero" and len(both_of(inner.args[1])) == 1:
             # returned, `x != 0` is written with a branch; the conversion
             # to a truth value is not
             expr = "(_Bool)%s" % c_expr(inner.args[1], ctx)

@@ -22,6 +22,8 @@ import difflib
 import re
 
 import ppu_elements
+import ppu_cxx
+import ppu_handles
 
 ASSIGN = re.compile(r"^( +)([^\s=(][^=()]*?|\*\([^=]*?\)) = ([^=].*);$")
 CALLS = re.compile(r"\{callee:|\{fn\}_\w*\(|\)\(p|\bg_\w+\(")
@@ -603,8 +605,114 @@ def counted(code: str) -> list[str]:
     return out
 
 
-FORMS = (as_elements, indexed, counted, counted_int, scalars, stepwise, looked_up, numbers, widened, one_bit, bit_arguments, plain, swapped, held, moved,
-         flipped)
+MADE = r"\{callee:[0-9A-F]+\}\([^\n]*\)"
+
+
+def handles(code: str) -> list[str]:
+    """The small objects the calls return (ppu_handles) held in a variable
+    or not: the two have their slots of the frame in another order."""
+    if "struct {fn}_handle {" not in code:
+        return []
+    made = {m[1] for m in re.finditer(r"^extern struct \{fn\}_handle (\{callee:[0-9A-F]+\})\(", code, re.M)}
+    out, free = [], 1 + max([int(n) for n in re.findall(r"\bh_(\d+)\b", code)] or [-1])
+    for m in re.finditer(r"^( *)struct \{fn\}_handle (h_\d+) = (%s);\n" % MADE, code, re.M):
+        rest = code[m.end():]
+        if len(re.findall(r"\b%s\b" % m[2], code)) == 2 and m[2] + ".f_0" in rest:
+            out += ppu_handles.at_once(code[:m.start()], rest, m[1], m[2], m[3])
+        elif len(re.findall(r"\b%s\b" % m[2], code)) == 1:
+            out.append(code[:m.start()] + "%s%s;\n" % (m[1], m[3]) + rest)
+    for m in re.finditer(r"^( +)(?:(\S[^\n]*? = ))?((\{callee:[0-9A-F]+\})\([^\n]*\))(\.f_0)?;$", code, re.M):
+        if m[4] not in made or bool(m[2]) != bool(m[5]):
+            continue
+        out.append(code[:m.start()] + "%sstruct {fn}_handle h_%d = %s;" % (m[1], free, m[3])
+                   + ("\n%s%sh_%d.f_0;" % (m[1], m[2], free) if m[2] else "") + code[m.end():])
+    return out
+
+
+def float_zeros(code: str) -> list[str]:
+    """The words the code only clears declared as floats: the two zeros are
+    not the same value to the compiler, each has a register of its own."""
+    out, every = [], code
+    for m in re.finditer(r"^struct (\{fn\}_s\d+) \{\n((?:    .*\n)*)\}", code, re.M):
+        names = set(re.findall(r"\bstruct %s \*?(\w+)(?=[;,)\[ ])" % re.escape(m[1]), code))
+        for f in re.findall(r"^    (?:unsigned )?int (f_[0-9a-f]+);$", m[2], re.M):
+            if not names:
+                break
+            use = r"\b(?:%s)->%s\b" % ("|".join(sorted(map(re.escape, names))), f)
+            clears = re.compile(r"(%s = )0;" % use)
+            n = len(re.findall(use, code))
+            if not n or n != len(clears.findall(code)):
+                continue
+            field = re.compile(r"(^struct %s \{\n(?:    .*\n)*?    )(?:unsigned )?int (%s;)" % (re.escape(m[1]), f), re.M)
+
+            def told(text):
+                return field.sub(r"\1float \2", clears.sub(r"\g<1>0.0f;", text), count=1)
+            out.append(told(code))
+            every = told(every)
+    if len(out) > 1:
+        out.append(every)
+    return out
+
+
+def as_cplusplus(code: str) -> list[str]:
+    """The code compiled as C++, or as C again (ppu_cxx.with_cplusplus)."""
+    if code.startswith(ppu_cxx.MARK):
+        return [code[len(ppu_cxx.MARK):]]
+    return [] if ppu_handles.is_class(code) else [ppu_cxx.MARK + code]
+
+
+READ = re.compile(r"\b(\w+)->(f_[0-9a-f]+)\b(?!\[|\.)")
+
+
+def loaded(code: str) -> list[str]:
+    """A field the statements of a block read more than once held in a
+    variable: the compiler then has the value in a register, and compares
+    it there, without a branch."""
+    out, kinds = [], {}
+    for m in re.finditer(r"^struct (\{fn\}_s\d+) \{\n((?:    .*\n)*)\}", code, re.M):
+        for f in re.finditer(r"^    ([\w ]+?(?: \*)?) ?(f_[0-9a-f]+);$", m[2], re.M):
+            for v in re.findall(r"\bstruct %s \*?(\w+)(?=[;,)\[ ])" % re.escape(m[1]), code):
+                kinds[v, f[2]] = f[1]
+    lines, free = code.split("\n"), 1 + max([int(n) for n in re.findall(r"\bw(\d+)\b", code)] or [-1])
+    begin = next((i for i, x in enumerate(lines) if x == "{"), None)
+    if begin is None:
+        return []
+
+    def reads(line: str, text: str) -> int:
+        left = re.match(r"^ *(\S[^=]*?) = (?!=)", line)
+        n = len(re.findall(r"(?<!&)\b%s\b(?![\[.])" % re.escape(text), line))
+        return n - (left is not None and left[1] == text)
+
+    for text in sorted({m[0] for m in READ.finditer("\n".join(lines[begin:]))}):
+        kind = kinds.get(tuple(text.split("->")))
+        if kind is None or kind in ("float", "double"):
+            continue
+        at = begin + 1
+        while at < len(lines):
+            if not reads(lines[at], text) or lines[at].lstrip().startswith(("}", "while", "for")):
+                at += 1
+                continue
+            pad = len(lines[at]) - len(lines[at].lstrip())
+            stop, n = at, 0
+            while stop < len(lines) and (not lines[stop].strip() or
+                                         len(lines[stop]) - len(lines[stop].lstrip()) >= pad):
+                n += reads(lines[stop], text)
+                stop += 1
+                if re.match(r"^ *%s = (?!=)" % re.escape(text), lines[stop - 1]) or \
+                        "{callee:" in lines[stop - 1]:
+                    break
+            if n > 1:
+                name = "w%d" % free
+                new = [re.sub(r"(?<!&)\b%s\b(?![\[.])(?! = (?!=))" % re.escape(text), name, x)
+                       for x in lines[at:stop]]
+                out.append("\n".join(lines[:at] + ["%s%s%s%s = %s;" % (
+                    " " * pad, kind, "" if kind.endswith("*") else " ", name, text)] + new + lines[stop:]))
+            at = max(stop, at + 1)
+    return out
+
+
+FORMS = (as_elements, indexed, counted, counted_int, scalars, stepwise, looked_up, numbers, widened, one_bit, bit_arguments, plain, swapped, held, handles, moved,
+         float_zeros, loaded, as_cplusplus, flipped)
 
 
 def rewrites(code: str, forms=FORMS) -> list[str]:

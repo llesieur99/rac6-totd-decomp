@@ -400,6 +400,56 @@ class Compose(unittest.TestCase):
             ub.definition("sub_9", "extern void sub_9(void);\n")
 
 
+class PassedOn(unittest.TestCase):
+    """Values the functions of a file hand to each other."""
+
+    def joined(self, *members):
+        return {n: ub.definition(n, c) + c.partition(ub.definition(n, c))[2]
+                for n, c in ub.joined(list(members))}
+
+    def test_a_result_only_handed_on_has_the_routines_type(self):
+        routine = "unsigned int sub_1000(unsigned int p0)\n{\n    return p0 >> 3;\n}\n"
+        caller = ("extern int sub_1000(unsigned int)" + ppu_lift.HIDDEN + ";\nextern void sub_9000(int, int);\n\n"
+                  "void sub_2000(unsigned int p0, int p1)\n{\n    int r0 = sub_1000(p0);\n"
+                  "    sub_9000(r0, p1);\n}\n")
+        out = dict(ub.joined([("sub_1000", routine), ("sub_2000", caller)]))["sub_2000"]
+        self.assertIn("    unsigned int r0 = sub_1000(p0);\n", out)
+        self.assertIn("extern void sub_9000(unsigned int, int);", out)
+
+    def test_a_result_the_caller_computes_with_is_left(self):
+        routine = "unsigned int sub_1000(unsigned int p0)\n{\n    return p0 >> 3;\n}\n"
+        caller = ("extern int sub_1000(unsigned int)" + ppu_lift.HIDDEN + ";\nextern void sub_9000(int);\n\n"
+                  "void sub_2000(unsigned int p0)\n{\n    int r0 = sub_1000(p0);\n"
+                  "    sub_9000(r0 + 1);\n}\n")
+        self.assertIn("    int r0 = sub_1000(p0);\n",
+                      dict(ub.joined([("sub_1000", routine), ("sub_2000", caller)]))["sub_2000"])
+
+    def test_the_object_a_function_fills_and_returns(self):
+        routine = ("struct sub_1000_s0 {\n    int f_0;\n};\n\n"
+                   "void sub_1000(struct sub_1000_s0 *p0, int p1)\n{\n    p0->f_0 = p1;\n}\n")
+        caller = ("extern void sub_1000(int, int)" + ppu_lift.HIDDEN + ";\n\n"
+                  "int sub_2000(int p0, int p1)\n{\n    sub_1000(p0, p1);\n    return p0;\n}\n")
+        self.assertEqual(self.joined(("sub_1000", routine), ("sub_2000", caller))["sub_2000"],
+                         "struct sub_1000_s0 *sub_2000(struct sub_1000_s0 *p0, int p1)\n{\n"
+                         "    sub_1000(p0, p1);\n    return p0;\n}\n")
+
+    def test_a_parameter_only_handed_on_has_the_sign_the_routine_gives_it(self):
+        routine = "unsigned int sub_1000(unsigned int p0)\n{\n    return p0 >> 3;\n}\n"
+        caller = ("extern unsigned int sub_1000(int)" + ppu_lift.HIDDEN + ";\n\n"
+                  "unsigned int sub_2000(int p0)\n{\n    return sub_1000(p0);\n}\n")
+        self.assertTrue(self.joined(("sub_1000", routine), ("sub_2000", caller))["sub_2000"].startswith(
+            "unsigned int sub_2000(unsigned int p0)"))
+
+    def test_a_value_a_caller_computes_shows_the_parameters_sign(self):
+        routine = ("int sub_1000(int p0)\n{\n    int x1 = p0;\n    int x2 = 0;\n"
+                   "    return x1 * x2;\n}\n")
+        caller = ("extern int sub_1000(unsigned int)" + ppu_lift.HIDDEN + ";\n\n"
+                  "int sub_2000(unsigned int *p0)\n{\n    return sub_1000(p0[4]);\n}\n")
+        self.assertEqual(self.joined(("sub_1000", routine), ("sub_2000", caller))["sub_1000"],
+                         "int sub_1000(unsigned int p0)\n{\n    unsigned int x1 = p0;\n"
+                         "    unsigned int x2 = 0;\n    return x1 * x2;\n}\n")
+
+
 class Inline(unittest.TestCase):
     """The inline functions the callers of a pure routine reach it through."""
     ROUTINE = ("struct sub_2000_s0;\nstruct sub_2000_s0 {\n    unsigned int f_0;\n};\n\n"

@@ -1,9 +1,9 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * 242 functions of one source file: routines of the file and the
- * functions that call them.  `sub_276D48`, which 215 of them call;
- * `sub_278878`, which 21 of them call; `sub_276E28`, which three of them
+ * 247 functions of one source file: routines of the file and the
+ * functions that call them.  `sub_276D48`, which 219 of them call;
+ * `sub_278878`, which 22 of them call; `sub_276DE8`, which four of them
  * call; five others.
  *
  * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
@@ -139,6 +139,9 @@
  * Symbol   : `sub_27D490`
  * Address  : 0x0027D490
  * Extent   : 0x0027D490 .. 0x0027D588 (248 bytes, 62 instructions)
+ * Symbol   : `sub_27DD88`
+ * Address  : 0x0027DD88
+ * Extent   : 0x0027DD88 .. 0x0027DEC0 (312 bytes, 78 instructions)
  * Symbol   : `sub_27DFC8`
  * Address  : 0x0027DFC8
  * Extent   : 0x0027DFC8 .. 0x0027E158 (400 bytes, 100 instructions)
@@ -304,6 +307,9 @@
  * Symbol   : `sub_283330`
  * Address  : 0x00283330
  * Extent   : 0x00283330 .. 0x002833F8 (200 bytes, 50 instructions)
+ * Symbol   : `sub_2833F8`
+ * Address  : 0x002833F8
+ * Extent   : 0x002833F8 .. 0x002834B0 (184 bytes, 46 instructions)
  * Symbol   : `sub_2834B0`
  * Address  : 0x002834B0
  * Extent   : 0x002834B0 .. 0x00283578 (200 bytes, 50 instructions)
@@ -520,6 +526,9 @@
  * Symbol   : `sub_28BA08`
  * Address  : 0x0028BA08
  * Extent   : 0x0028BA08 .. 0x0028BB10 (264 bytes, 66 instructions)
+ * Symbol   : `sub_28BB10`
+ * Address  : 0x0028BB10
+ * Extent   : 0x0028BB10 .. 0x0028BC70 (352 bytes, 88 instructions)
  * Symbol   : `sub_28BC70`
  * Address  : 0x0028BC70
  * Extent   : 0x0028BC70 .. 0x0028BD90 (288 bytes, 72 instructions)
@@ -685,6 +694,12 @@
  * Symbol   : `sub_291180`
  * Address  : 0x00291180
  * Extent   : 0x00291180 .. 0x00291224 (164 bytes, 41 instructions)
+ * Symbol   : `sub_291228`
+ * Address  : 0x00291228
+ * Extent   : 0x00291228 .. 0x00291340 (280 bytes, 70 instructions)
+ * Symbol   : `sub_291340`
+ * Address  : 0x00291340
+ * Extent   : 0x00291340 .. 0x002914A8 (360 bytes, 90 instructions)
  * Symbol   : `sub_291898`
  * Address  : 0x00291898
  * Extent   : 0x00291898 .. 0x00291978 (224 bytes, 56 instructions)
@@ -822,6 +837,7 @@
  * Callee   : `sub_252B08`, at 0x00252B08 (disc)
  * Callee   : `sub_252BB8`, at 0x00252BB8 (disc)
  * Callee   : `sub_252BF8`, at 0x00252BF8 (disc)
+ * Callee   : `sub_252C18`, at 0x00252C18 (disc)
  * Callee   : `sub_252CC8`, at 0x00252CC8 (disc)
  * Callee   : `sub_252CE8`, at 0x00252CE8 (disc)
  * Callee   : `sub_252E28`, at 0x00252E28 (disc)
@@ -883,22 +899,23 @@
  * Callee   : `sub_51F9E0`, at 0x0051F9E0 (disc)
  * TOC      : 0x0089FF20 (disc), the base the module descriptor
  *            gives the functions
- * Slots    : 0x00898F3C, 0x00898F40, 0x00898F44, 0x00898F74,
- *            0x00898FA0, 0x00898FC8, 0x00898FDC, 0x00898FFC,
- *            0x00899000, 0x00899004, 0x00899008, 0x0089900C,
- *            0x0089907C, 0x0089909C, 0x008990B8, 0x008990C0,
- *            0x008990C4, 0x008990C8, 0x008990CC, 0x008990D0,
- *            0x008990D4, 0x008990D8, 0x008990DC, 0x008990E0,
- *            0x008990E4, 0x008990E8, 0x008990F8, 0x00899118,
- *            0x0089911C, 0x00899130, 0x00899134, 0x0089916C,
- *            0x00899170, 0x00899180, 0x00899184, 0x00899188,
- *            0x00899198, 0x0089919C, 0x008991A0, 0x008991A4,
- *            0x008991A8, 0x008991B0, 0x008991B4, 0x008991B8,
- *            0x008991BC, 0x008991C0, 0x008991C4, 0x008991C8,
- *            0x008991D0, 0x008991E0, 0x008991E4, 0x008991E8,
- *            0x008991EC, 0x008991F0, 0x008991F4, 0x008991F8,
- *            0x008991FC, 0x00899200, 0x00899204, 0x00899208,
- *            0x0089920C, 0x00899210, 0x00899214, 0x00899218,
+ * Slots    : 0x00898F3C, 0x00898F40, 0x00898F44, 0x00898F6C,
+ *            0x00898F74, 0x00898FA0, 0x00898FC8, 0x00898FDC,
+ *            0x00898FFC, 0x00899000, 0x00899004, 0x00899008,
+ *            0x0089900C, 0x00899030, 0x0089907C, 0x0089909C,
+ *            0x008990B8, 0x008990C0, 0x008990C4, 0x008990C8,
+ *            0x008990CC, 0x008990D0, 0x008990D4, 0x008990D8,
+ *            0x008990DC, 0x008990E0, 0x008990E4, 0x008990E8,
+ *            0x008990F8, 0x00899110, 0x00899118, 0x0089911C,
+ *            0x00899130, 0x00899134, 0x0089916C, 0x00899170,
+ *            0x00899180, 0x00899184, 0x00899188, 0x00899198,
+ *            0x0089919C, 0x008991A0, 0x008991A4, 0x008991A8,
+ *            0x008991B0, 0x008991B4, 0x008991B8, 0x008991BC,
+ *            0x008991C0, 0x008991C4, 0x008991C8, 0x008991D0,
+ *            0x008991E0, 0x008991E4, 0x008991E8, 0x008991EC,
+ *            0x008991F0, 0x008991F4, 0x008991F8, 0x008991FC,
+ *            0x00899200, 0x00899204, 0x00899208, 0x0089920C,
+ *            0x00899210, 0x00899214, 0x00899218, 0x0089921C,
  *            0x00899220, 0x00899224, 0x00899228, 0x0089922C,
  *            0x00899244, 0x00899264, 0x00899268, 0x0089926C,
  *            0x00899270, 0x00899274, 0x00899278, 0x00899280,
@@ -920,24 +937,25 @@
  *            0x008993D0, 0x008993D4, 0x008993D8, 0x008993DC,
  *            0x008993E0, 0x008993F8, 0x008993FC, 0x00899404,
  *            0x00899408, 0x0089940C, 0x00899410, 0x00899414,
- *            0x0089941C, 0x00899434, 0x00899438, 0x0089943C,
- *            0x00899444, 0x00899448, 0x0089944C, 0x00899450,
- *            0x00899454, 0x00899458, 0x0089945C, 0x00899460,
- *            0x00899464, 0x00899468, 0x0089946C, 0x00899478,
- *            0x0089947C, 0x00899480, 0x00899484, 0x00899488,
- *            0x0089948C, 0x00899490, 0x00899494, 0x00899498,
- *            0x0089949C, 0x008994A0, 0x008994A4, 0x008994A8,
- *            0x008994AC, 0x008994B0, 0x008994B4, 0x008994BC,
- *            0x008994C0, 0x008994C4, 0x008994C8, 0x008994D4,
- *            0x008994E8, 0x008994EC, 0x008994F8, 0x008994FC,
- *            0x00899500, 0x00899504, 0x00899508, 0x0089950C,
- *            0x00899510, 0x0089951C, 0x00899520, 0x00899524,
- *            0x0089952C, 0x00899538, 0x00899550, 0x00899554,
- *            0x00899558, 0x00899568, 0x0089956C, 0x00899570,
- *            0x00899574, 0x00899578, 0x00899580, 0x00899584,
- *            0x00899588, 0x00899590, 0x00899594, 0x008995A0,
- *            0x008995A4, 0x008995A8, 0x008995C0, 0x008995C4 (disc),
- *            the slots of the 216 TOC entries the file reads
+ *            0x00899418, 0x0089941C, 0x00899434, 0x00899438,
+ *            0x0089943C, 0x00899444, 0x00899448, 0x0089944C,
+ *            0x00899450, 0x00899454, 0x00899458, 0x0089945C,
+ *            0x00899460, 0x00899464, 0x00899468, 0x0089946C,
+ *            0x00899478, 0x0089947C, 0x00899480, 0x00899484,
+ *            0x00899488, 0x0089948C, 0x00899490, 0x00899494,
+ *            0x00899498, 0x0089949C, 0x008994A0, 0x008994A4,
+ *            0x008994A8, 0x008994AC, 0x008994B0, 0x008994B4,
+ *            0x008994BC, 0x008994C0, 0x008994C4, 0x008994C8,
+ *            0x008994D4, 0x008994E8, 0x008994EC, 0x008994F8,
+ *            0x008994FC, 0x00899500, 0x00899504, 0x00899508,
+ *            0x0089950C, 0x00899510, 0x0089951C, 0x00899520,
+ *            0x00899524, 0x00899528, 0x0089952C, 0x00899530,
+ *            0x00899538, 0x00899550, 0x00899554, 0x00899558,
+ *            0x00899568, 0x0089956C, 0x00899570, 0x00899574,
+ *            0x00899578, 0x00899580, 0x00899584, 0x00899588,
+ *            0x00899590, 0x00899594, 0x008995A0, 0x008995A4,
+ *            0x008995A8, 0x008995C0, 0x008995C4 (disc),
+ *            the slots of the 223 TOC entries the file reads
  * Global   : `g_100292B4`, at 0x100292B4 (disc)
  * Global   : `g_100292BC`, at 0x100292BC (disc)
  * Global   : `g_100632F8`, at 0x100632F8 (disc)
@@ -948,13 +966,14 @@
  * Global   : `g_10723AC0`, at 0x10723AC0 (disc)
  * Global   : `g_10723ACC`, at 0x10723ACC (disc)
  * Global   : `g_10723AD4`, at 0x10723AD4 (disc)
+ * Global   : `g_10731D00`, at 0x10731D00 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
  * Flags    : -O2 -falign-functions=4 -frename-registers
  *            -fno-strict-aliasing -ffunction-sections
- * Result   : **byte-exact on the disc**, the target.  The 47816 bytes of
- *            the 242 functions are reproduced at their addresses, the
+ * Result   : **byte-exact on the disc**, the target.  The 49304 bytes of
+ *            the 247 functions are reproduced at their addresses, the
  *            linked TOC entries hold what the disc's hold at their slots
  *            and the linked strings are the disc's bytes at the addresses
  *            the entries hold.
@@ -969,85 +988,77 @@
  *
  *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_276CE8.c
  *     disc: match: 32 bytes at 0x276CE8, and its TOC entries at 0x898F3C,
- *       0x898F40, 0x898F44, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC, 0x898FFC,
- *       0x899000, 0x899004, 0x899008, 0x89900C, 0x89907C, 0x89909C, 0x8990B8,
- *       0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0, 0x8990D4, 0x8990D8,
- *       0x8990DC, 0x8990E0, 0x8990E4, 0x8990E8, 0x8990F8, 0x899118, 0x89911C,
- *       0x899130, 0x899134, 0x89916C, 0x899170, 0x899180, 0x899184, 0x899188,
- *       0x899198, 0x89919C, 0x8991A0, 0x8991A4, 0x8991A8, 0x8991B0, 0x8991B4,
- *       0x8991B8, 0x8991BC, 0x8991C0, 0x8991C4, 0x8991C8, 0x8991D0, 0x8991E0,
- *       0x8991E4, 0x8991E8, 0x8991EC, 0x8991F0, 0x8991F4, 0x8991F8, 0x8991FC,
- *       0x899200, 0x899204, 0x899208, 0x89920C, 0x899210, 0x899214, 0x899218,
- *       0x899220, 0x899224, 0x899228, 0x89922C, 0x899244, 0x899264, 0x899268,
- *       0x89926C, 0x899270, 0x899274, 0x899278, 0x899280, 0x899288, 0x899290,
- *       0x899294, 0x899298, 0x89929C, 0x8992A0, 0x8992A4, 0x8992A8, 0x8992AC,
- *       0x8992B0, 0x8992B4, 0x8992B8, 0x8992BC, 0x8992C0, 0x8992C4, 0x8992D0,
- *       0x8992D4, 0x8992D8, 0x8992DC, 0x8992E4, 0x8992EC, 0x8992F0, 0x8992F4,
- *       0x8992F8, 0x8992FC, 0x899300, 0x899304, 0x899308, 0x89930C, 0x899310,
- *       0x899314, 0x899330, 0x89933C, 0x899344, 0x899348, 0x89934C, 0x899350,
- *       0x899354, 0x899358, 0x89935C, 0x899360, 0x899364, 0x899368, 0x89936C,
- *       0x899374, 0x899378, 0x89937C, 0x899380, 0x899384, 0x899388, 0x89938C,
- *       0x899390, 0x899394, 0x899398, 0x89939C, 0x8993A0, 0x8993A4, 0x8993AC,
- *       0x8993B0, 0x8993CC, 0x8993D0, 0x8993D4, 0x8993D8, 0x8993DC, 0x8993E0,
- *       0x8993F8, 0x8993FC, 0x899404, 0x899408, 0x89940C, 0x899410, 0x899414,
- *       0x89941C, 0x899434, 0x899438, 0x89943C, 0x899444, 0x899448, 0x89944C,
- *       0x899450, 0x899454, 0x899458, 0x89945C, 0x899460, 0x899464, 0x899468,
- *       0x89946C, 0x899478, 0x89947C, 0x899480, 0x899484, 0x899488, 0x89948C,
- *       0x899490, 0x899494, 0x899498, 0x89949C, 0x8994A0, 0x8994A4, 0x8994A8,
- *       0x8994AC, 0x8994B0, 0x8994B4, 0x8994BC, 0x8994C0, 0x8994C4, 0x8994C8,
- *       0x8994D4, 0x8994E8, 0x8994EC, 0x8994F8, 0x8994FC, 0x899500, 0x899504,
- *       0x899508, 0x89950C, 0x899510, 0x89951C, 0x899520, 0x899524, 0x89952C,
+ *       0x898F40, 0x898F44, 0x898F6C, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC,
+ *       0x898FFC, 0x899000, 0x899004, 0x899008, 0x89900C, 0x899030, 0x89907C,
+ *       0x89909C, 0x8990B8, 0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0,
+ *       0x8990D4, 0x8990D8, 0x8990DC, 0x8990E0, 0x8990E4, 0x8990E8, 0x8990F8,
+ *       0x899110, 0x899118, 0x89911C, 0x899130, 0x899134, 0x89916C, 0x899170,
+ *       0x899180, 0x899184, 0x899188, 0x899198, 0x89919C, 0x8991A0, 0x8991A4,
+ *       0x8991A8, 0x8991B0, 0x8991B4, 0x8991B8, 0x8991BC, 0x8991C0, 0x8991C4,
+ *       0x8991C8, 0x8991D0, 0x8991E0, 0x8991E4, 0x8991E8, 0x8991EC, 0x8991F0,
+ *       0x8991F4, 0x8991F8, 0x8991FC, 0x899200, 0x899204, 0x899208, 0x89920C,
+ *       0x899210, 0x899214, 0x899218, 0x89921C, 0x899220, 0x899224, 0x899228,
+ *       0x89922C, 0x899244, 0x899264, 0x899268, 0x89926C, 0x899270, 0x899274,
+ *       0x899278, 0x899280, 0x899288, 0x899290, 0x899294, 0x899298, 0x89929C,
+ *       0x8992A0, 0x8992A4, 0x8992A8, 0x8992AC, 0x8992B0, 0x8992B4, 0x8992B8,
+ *       0x8992BC, 0x8992C0, 0x8992C4, 0x8992D0, 0x8992D4, 0x8992D8, 0x8992DC,
+ *       0x8992E4, 0x8992EC, 0x8992F0, 0x8992F4, 0x8992F8, 0x8992FC, 0x899300,
+ *       0x899304, 0x899308, 0x89930C, 0x899310, 0x899314, 0x899330, 0x89933C,
+ *       0x899344, 0x899348, 0x89934C, 0x899350, 0x899354, 0x899358, 0x89935C,
+ *       0x899360, 0x899364, 0x899368, 0x89936C, 0x899374, 0x899378, 0x89937C,
+ *       0x899380, 0x899384, 0x899388, 0x89938C, 0x899390, 0x899394, 0x899398,
+ *       0x89939C, 0x8993A0, 0x8993A4, 0x8993AC, 0x8993B0, 0x8993CC, 0x8993D0,
+ *       0x8993D4, 0x8993D8, 0x8993DC, 0x8993E0, 0x8993F8, 0x8993FC, 0x899404,
+ *       0x899408, 0x89940C, 0x899410, 0x899414, 0x899418, 0x89941C, 0x899434,
+ *       0x899438, 0x89943C, 0x899444, 0x899448, 0x89944C, 0x899450, 0x899454,
+ *       0x899458, 0x89945C, 0x899460, 0x899464, 0x899468, 0x89946C, 0x899478,
+ *       0x89947C, 0x899480, 0x899484, 0x899488, 0x89948C, 0x899490, 0x899494,
+ *       0x899498, 0x89949C, 0x8994A0, 0x8994A4, 0x8994A8, 0x8994AC, 0x8994B0,
+ *       0x8994B4, 0x8994BC, 0x8994C0, 0x8994C4, 0x8994C8, 0x8994D4, 0x8994E8,
+ *       0x8994EC, 0x8994F8, 0x8994FC, 0x899500, 0x899504, 0x899508, 0x89950C,
+ *       0x899510, 0x89951C, 0x899520, 0x899524, 0x899528, 0x89952C, 0x899530,
  *       0x899538, 0x899550, 0x899554, 0x899558, 0x899568, 0x89956C, 0x899570,
  *       0x899574, 0x899578, 0x899580, 0x899584, 0x899588, 0x899590, 0x899594,
  *       0x8995A0, 0x8995A4, 0x8995A8, 0x8995C0, 0x8995C4, and its strings at
- *       0x10019DE0, 0x10019E38, 0x1001A238, 0x1001A330, 0x1001A4E0,
- *       0x1001A608, 0x1001A690, 0x1001A7F0, 0x1001A9C8, 0x1001AA68,
- *       0x1001AF10, 0x1001AFC0, 0x1001B0D0, 0x1001B0E8, 0x1001B108,
- *       0x1001B130, 0x1001B168, 0x1001B2F8, 0x1001B308, 0x1001B318,
- *       0x1001B330, 0x1001B348, 0x1001B358, 0x1001B3C8, 0x1001B3E0,
- *       0x1001B400, 0x1001B418, 0x1001B490, 0x1001B5D8, 0x1001B5E8,
- *       0x1001B600, 0x1001B7A0, 0x1001B7B0, 0x1001B7C0, 0x1001B7D0,
- *       0x1001B960, 0x1001B980, 0x1001B9B0, 0x1001B9C8
+ *       0x10019DE0, 0x10019EB0, 0x1001A310, 0x1001A608, 0x1001A690,
+ *       0x1001A7F0, 0x1001A930, 0x1001A940, 0x1001B478, 0x1001BA68,
+ *       0x1001BA88, 0x1001BAA8
  *     disc: match: 32 bytes at 0x276D28, and its TOC entries at 0x898F3C,
- *       0x898F40, 0x898F44, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC, 0x898FFC,
- *       0x899000, 0x899004, 0x899008, 0x89900C, 0x89907C, 0x89909C, 0x8990B8,
- *       0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0, 0x8990D4, 0x8990D8,
- *       0x8990DC, 0x8990E0, 0x8990E4, 0x8990E8, 0x8990F8, 0x899118, 0x89911C,
- *       0x899130, 0x899134, 0x89916C, 0x899170, 0x899180, 0x899184, 0x899188,
- *       0x899198, 0x89919C, 0x8991A0, 0x8991A4, 0x8991A8, 0x8991B0, 0x8991B4,
- *       0x8991B8, 0x8991BC, 0x8991C0, 0x8991C4, 0x8991C8, 0x8991D0, 0x8991E0,
- *       0x8991E4, 0x8991E8, 0x8991EC, 0x8991F0, 0x8991F4, 0x8991F8, 0x8991FC,
- *       0x899200, 0x899204, 0x899208, 0x89920C, 0x899210, 0x899214, 0x899218,
- *       0x899220, 0x899224, 0x899228, 0x89922C, 0x899244, 0x899264, 0x899268,
- *       0x89926C, 0x899270, 0x899274, 0x899278, 0x899280, 0x899288, 0x899290,
- *       0x899294, 0x899298, 0x89929C, 0x8992A0, 0x8992A4, 0x8992A8, 0x8992AC,
- *       0x8992B0, 0x8992B4, 0x8992B8, 0x8992BC, 0x8992C0, 0x8992C4, 0x8992D0,
- *       0x8992D4, 0x8992D8, 0x8992DC, 0x8992E4, 0x8992EC, 0x8992F0, 0x8992F4,
- *       0x8992F8, 0x8992FC, 0x899300, 0x899304, 0x899308, 0x89930C, 0x899310,
- *       0x899314, 0x899330, 0x89933C, 0x899344, 0x899348, 0x89934C, 0x899350,
- *       0x899354, 0x899358, 0x89935C, 0x899360, 0x899364, 0x899368, 0x89936C,
- *       0x899374, 0x899378, 0x89937C, 0x899380, 0x899384, 0x899388, 0x89938C,
- *       0x899390, 0x899394, 0x899398, 0x89939C, 0x8993A0, 0x8993A4, 0x8993AC,
- *       0x8993B0, 0x8993CC, 0x8993D0, 0x8993D4, 0x8993D8, 0x8993DC, 0x8993E0,
- *       0x8993F8, 0x8993FC, 0x899404, 0x899408, 0x89940C, 0x899410, 0x899414,
- *       0x89941C, 0x899434, 0x899438, 0x89943C, 0x899444, 0x899448, 0x89944C,
- *       0x899450, 0x899454, 0x899458, 0x89945C, 0x899460, 0x899464, 0x899468,
- *       0x89946C, 0x899478, 0x89947C, 0x899480, 0x899484, 0x899488, 0x89948C,
- *       0x899490, 0x899494, 0x899498, 0x89949C, 0x8994A0, 0x8994A4, 0x8994A8,
- *       0x8994AC, 0x8994B0, 0x8994B4, 0x8994BC, 0x8994C0, 0x8994C4, 0x8994C8,
- *       0x8994D4, 0x8994E8, 0x8994EC, 0x8994F8, 0x8994FC, 0x899500, 0x899504,
- *       0x899508, 0x89950C, 0x899510, 0x89951C, 0x899520, 0x899524, 0x89952C,
+ *       0x898F40, 0x898F44, 0x898F6C, 0x898F74, 0x898FA0, 0x898FC8, 0x898FDC,
+ *       0x898FFC, 0x899000, 0x899004, 0x899008, 0x89900C, 0x899030, 0x89907C,
+ *       0x89909C, 0x8990B8, 0x8990C0, 0x8990C4, 0x8990C8, 0x8990CC, 0x8990D0,
+ *       0x8990D4, 0x8990D8, 0x8990DC, 0x8990E0, 0x8990E4, 0x8990E8, 0x8990F8,
+ *       0x899110, 0x899118, 0x89911C, 0x899130, 0x899134, 0x89916C, 0x899170,
+ *       0x899180, 0x899184, 0x899188, 0x899198, 0x89919C, 0x8991A0, 0x8991A4,
+ *       0x8991A8, 0x8991B0, 0x8991B4, 0x8991B8, 0x8991BC, 0x8991C0, 0x8991C4,
+ *       0x8991C8, 0x8991D0, 0x8991E0, 0x8991E4, 0x8991E8, 0x8991EC, 0x8991F0,
+ *       0x8991F4, 0x8991F8, 0x8991FC, 0x899200, 0x899204, 0x899208, 0x89920C,
+ *       0x899210, 0x899214, 0x899218, 0x89921C, 0x899220, 0x899224, 0x899228,
+ *       0x89922C, 0x899244, 0x899264, 0x899268, 0x89926C, 0x899270, 0x899274,
+ *       0x899278, 0x899280, 0x899288, 0x899290, 0x899294, 0x899298, 0x89929C,
+ *       0x8992A0, 0x8992A4, 0x8992A8, 0x8992AC, 0x8992B0, 0x8992B4, 0x8992B8,
+ *       0x8992BC, 0x8992C0, 0x8992C4, 0x8992D0, 0x8992D4, 0x8992D8, 0x8992DC,
+ *       0x8992E4, 0x8992EC, 0x8992F0, 0x8992F4, 0x8992F8, 0x8992FC, 0x899300,
+ *       0x899304, 0x899308, 0x89930C, 0x899310, 0x899314, 0x899330, 0x89933C,
+ *       0x899344, 0x899348, 0x89934C, 0x899350, 0x899354, 0x899358, 0x89935C,
+ *       0x899360, 0x899364, 0x899368, 0x89936C, 0x899374, 0x899378, 0x89937C,
+ *       0x899380, 0x899384, 0x899388, 0x89938C, 0x899390, 0x899394, 0x899398,
+ *       0x89939C, 0x8993A0, 0x8993A4, 0x8993AC, 0x8993B0, 0x8993CC, 0x8993D0,
+ *       0x8993D4, 0x8993D8, 0x8993DC, 0x8993E0, 0x8993F8, 0x8993FC, 0x899404,
+ *       0x899408, 0x89940C, 0x899410, 0x899414, 0x899418, 0x89941C, 0x899434,
+ *       0x899438, 0x89943C, 0x899444, 0x899448, 0x89944C, 0x899450, 0x899454,
+ *       0x899458, 0x89945C, 0x899460, 0x899464, 0x899468, 0x89946C, 0x899478,
+ *       0x89947C, 0x899480, 0x899484, 0x899488, 0x89948C, 0x899490, 0x899494,
+ *       0x899498, 0x89949C, 0x8994A0, 0x8994A4, 0x8994A8, 0x8994AC, 0x8994B0,
+ *       0x8994B4, 0x8994BC, 0x8994C0, 0x8994C4, 0x8994C8, 0x8994D4, 0x8994E8,
+ *       0x8994EC, 0x8994F8, 0x8994FC, 0x899500, 0x899504, 0x899508, 0x89950C,
+ *       0x899510, 0x89951C, 0x899520, 0x899524, 0x899528, 0x89952C, 0x899530,
  *       0x899538, 0x899550, 0x899554, 0x899558, 0x899568, 0x89956C, 0x899570,
  *       0x899574, 0x899578, 0x899580, 0x899584, 0x899588, 0x899590, 0x899594,
  *       0x8995A0, 0x8995A4, 0x8995A8, 0x8995C0, 0x8995C4, and its strings at
- *       0x10019DE0, 0x10019E38, 0x1001A238, 0x1001A330, 0x1001A4E0,
- *       0x1001A608, 0x1001A690, 0x1001A7F0, 0x1001A9C8, 0x1001AA68,
- *       0x1001AF10, 0x1001AFC0, 0x1001B0D0, 0x1001B0E8, 0x1001B108,
- *       0x1001B130, 0x1001B168, 0x1001B2F8, 0x1001B308, 0x1001B318,
- *       0x1001B330, 0x1001B348, 0x1001B358, 0x1001B3C8, 0x1001B3E0,
- *       0x1001B400, 0x1001B418, 0x1001B490, 0x1001B5D8, 0x1001B5E8,
- *       0x1001B600, 0x1001B7A0, 0x1001B7B0, 0x1001B7C0, 0x1001B7D0,
- *       0x1001B960, 0x1001B980, 0x1001B9B0, 0x1001B9C8
+ *       0x10019DE0, 0x10019EB0, 0x1001A310, 0x1001A608, 0x1001A690,
+ *       0x1001A7F0, 0x1001A930, 0x1001A940, 0x1001B478, 0x1001BA68,
+ *       0x1001BA88, 0x1001BAA8
  *
  * and a line like these for each of the others.
  *
@@ -1065,10 +1076,11 @@
  *
  * What the code does
  * ------------------
- * * `sub_276CE8`.  It moves its variable on. It tests `(int)p1 >= 0`:
- *   when it holds, it moves its variable on. It writes one field.
- * * `sub_276D28`.  It tests `(char *)(char *)p1 != 0`: when it holds, it
- *   writes one field; otherwise it writes one field.
+ * * `sub_276CE8`.  It moves its variable on. It tests
+ *   `(int)(char *)p1 >= 0`: when it holds, it moves its variable on. It
+ *   writes one field.
+ * * `sub_276D28`.  It tests `(char *)(char *)(char *)p1 != 0`: when it
+ *   holds, it does nothing more; otherwise it writes one field.
  * * `sub_276D48`.  It tests `g_1064FC80->f_10 >= (*p0 & 0xFFFF)`: when it
  *   holds, it returns a value; otherwise it returns `0`. It returns a
  *   `void *`.
@@ -1187,6 +1199,11 @@
  *   `r0 == 0`: when it holds, it calls `sub_24F9D8`. It calls
  *   `sub_2509D8`. It runs a round `r1` times: each round, it tests again
  *   and moves its variable on.
+ * * `sub_27DD88`.  It looks an entry up in a table by its handle, with a
+ *   routine the compiler put in line. It calls `sub_278878`. It tests
+ *   `r0 == 0`: when it holds, it calls `sub_24F9D8`. It calls
+ *   `sub_2509D8`. It tests `r1 != 0`: when it holds, it loops and returns
+ *   `x26`; otherwise it returns `0`. It returns an `unsigned int`.
  * * `sub_27DFC8`.  It looks an entry up in a table by its handle, with a
  *   routine the compiler put in line. It calls `sub_278878`. It tests
  *   `r0 == 0`: when it holds, it calls `sub_24F9D8`. It calls
@@ -1350,6 +1367,9 @@
  *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and a function through a pointer.
  * * `sub_283330`.  It calls `sub_276D48`. It tests
+ *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
+ *   tests again. It returns an `int`.
+ * * `sub_2833F8`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
  *   tests again. It returns an `int`.
  * * `sub_2834B0`.  It calls `sub_276D48`. It tests
@@ -1638,6 +1658,13 @@
  *   `sub_24F208` and tests again; otherwise it calls `sub_24F9D8`. It
  *   calls `sub_276D48` and `sub_24EF38` and `sub_24EED8`. It tests
  *   `r5 != 0`: when it holds, it calls `sub_250B58` and `sub_252278`.
+ * * `sub_28BB10`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
+ *   calls `sub_24F9D8`. It calls `sub_24F208`. It tests `t0`: when it
+ *   holds, it calls `sub_24F9D8`. It calls `sub_276D48` and `sub_24EF38`
+ *   and `sub_252C18` and `sub_24F208`. It tests `r6 != 0`: when it holds,
+ *   it calls `sub_24EC88`. It calls `sub_24F208`. It tests `r7 != 0`:
+ *   when it holds, it calls `sub_250B58` and writes two fields. It
+ *   returns an `int`.
  * * `sub_28BC70`.  It tests `!sub_276D48_valid(&p0)`: when it holds, it
  *   calls `sub_24F9D8`. It tests a condition: when it holds, it calls
  *   `sub_24F9D8`. It calls `sub_276D48` and `sub_24EF38` and
@@ -1808,6 +1835,13 @@
  * * `sub_291180`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
  *   tests again.
+ * * `sub_291228`.  It calls `sub_276D48`. It tests
+ *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276DE8` and
+ *   `sub_276D48` and `sub_24F318` and `sub_251CB8` and tests again.
+ * * `sub_291340`.  It calls `sub_276D48`. It tests
+ *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276DE8` and
+ *   `sub_276D48` and `sub_24FBA8` and `sub_24F318` and `sub_251CB8` and
+ *   tests again.
  * * `sub_291898`.  It calls `sub_276D48`. It tests
  *   `sub_276D48_valid(&p0)`: when it holds, it calls `sub_276D48` and
  *   `sub_24FBA8` and `sub_24F318` and `sub_251CB8` and tests again.
@@ -1862,7 +1896,7 @@
  *
  * The TOC
  * -------
- * The functions read 216 entries of the TOC; they do not follow each
+ * The functions read 223 entries of the TOC; they do not follow each
  * other.  The compiler writes a file's entries in the order of their
  * first use, function after function, so other functions of the game's
  * file read the entries between them first.  The gate compiles the file
@@ -1874,9 +1908,9 @@
  * What is still a hypothesis
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (240 of its 242 functions differ).
+ *   it fails (245 of its 247 functions differ).
  * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
- *   file without it fails (16 of its 242 functions differ).
+ *   file without it fails (17 of its 247 functions differ).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.  Those other
@@ -1885,12 +1919,9 @@
  * * The types and the prototypes.  The widths of the loads and stores are
  *   the code's, and a pointer and a 32-bit integer often give the same
  *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.  A parameter `sub_277A20` hands unchanged to a routine of
- *   the file has the type of the routine's parameter: as an integer, the
- *   compiler would extend it at the call, which the disc does not do.
- *   The functions view `g_101E8190` through two structs; one C file
- *   declares an object once, so its struct has the members of both, at
- *   their offsets.
+ *   and uses.  The functions view `g_101E8190` through two structs; one C
+ *   file declares an object once, so its struct has the members of both,
+ *   at their offsets.
  * * The names.  Each is an alias: it says the place on the disc, the
  *   target, where the function was found.
  *
@@ -1939,12 +1970,14 @@ struct sub_27D028_s2;
 struct sub_27D028_p0;
 struct sub_27D120_s0;
 struct sub_27D120_s2;
+struct sub_27D120_p0;
 struct sub_27D278_s0;
 struct sub_27D278_s1;
 struct sub_27D278_s2;
 struct sub_27D490_s1;
 struct sub_27D490_s2;
 struct sub_27D490_p0;
+struct sub_27DD88_s1;
 struct sub_27DFC8_s0;
 struct sub_27DFC8_s2;
 struct sub_27DFC8_s3;
@@ -1952,6 +1985,7 @@ struct sub_27DFC8_s4;
 struct sub_27DFC8_p0;
 struct sub_27E2A0_s0;
 struct sub_27E2A0_s2;
+struct sub_27E2A0_p0;
 struct sub_27E3D0_s0;
 struct sub_27E3D0_s1;
 struct sub_27E3D0_s2;
@@ -1960,6 +1994,7 @@ struct sub_27E3D0_s4;
 struct sub_27E3D0_s5;
 struct sub_27F558_s0;
 struct sub_27F558_s2;
+struct sub_27F558_p0;
 struct sub_27FF50_s0;
 struct sub_27FFA0_s0;
 struct sub_280050_s0;
@@ -2040,6 +2075,9 @@ struct sub_283238_s4;
 struct sub_283330_s0;
 struct sub_283330_s1;
 struct sub_283330_s3;
+struct sub_2833F8_s0;
+struct sub_2833F8_s1;
+struct sub_2833F8_s3;
 struct sub_2834B0_s0;
 struct sub_2834B0_s1;
 struct sub_2834B0_s3;
@@ -2228,6 +2266,9 @@ struct sub_28B940_s0;
 struct sub_28B940_s1;
 struct sub_28BA08_s0;
 struct sub_28BA08_s1;
+struct sub_28BB10_s0;
+struct sub_28BB10_s1;
+struct sub_28BB10_s2;
 struct sub_28BC70_s0;
 struct sub_28BC70_s1;
 struct sub_28BC70_s2;
@@ -2377,6 +2418,16 @@ struct sub_291080_s0;
 struct sub_291100_s0;
 struct sub_291180_s0;
 struct sub_291180_s1;
+struct sub_291228_s0;
+struct sub_291228_s1;
+struct sub_291228_s2;
+struct sub_291228_s3;
+struct sub_291340_s0;
+struct sub_291340_s1;
+struct sub_291340_s2;
+struct sub_291340_s3;
+struct sub_291340_s4;
+struct sub_291340_s7;
 struct sub_291898_s0;
 struct sub_291898_s1;
 struct sub_291898_s2;
@@ -2424,12 +2475,12 @@ struct sub_293838_s0;
 struct sub_293838_s1;
 struct sub_293900_s0;
 struct sub_293900_s1;
-struct sub_27D120_p0;
-struct sub_27E2A0_p0;
-struct sub_27F558_p0;
+struct sub_27DD88_p0;
 extern char g_10723AC0[];
 extern char g_10723AD4[];
 extern void sub_251F08(unsigned int);
+extern void sub_3A12A8(char *, char *, char *);
+extern char *sub_3A1B38(void);
 extern char *sub_24F1E8(int);
 extern void sub_250E88(char *, int, void *, int, int, int, int, int, int, int);
 extern void sub_24F8A8(char *, int);
@@ -2465,21 +2516,24 @@ extern void sub_49DE38(unsigned int,
                        unsigned int);
 extern void sub_4A7170(unsigned int, unsigned int, unsigned int);
 extern void sub_49E428(char *, char *);
+extern char *sub_251F98(char *, int);
+extern void sub_24F628(char *, char *, int);
 extern void sub_24F658(char *, char *);
 extern char *sub_24FB88(void);
 extern char *sub_251848(int);
+extern char *sub_24F988(char *);
+extern char *sub_251888(char *, int);
+extern void sub_252CC8(char *, int);
 extern void sub_455708(void *);
 extern unsigned char sub_4557C0(void *);
 extern void sub_51F9E0(char *);
 extern char *sub_494208(char *);
-extern void sub_24F628(char *, char *, int);
 extern void sub_24EC28(char *, int);
 extern void sub_24F4F8(char *, int);
 extern void sub_250D58(char *, float, int, int, int, float);
 extern void sub_251C18(char *);
 extern void sub_252CE8(unsigned short, unsigned int);
 extern void sub_252618(unsigned short, unsigned int);
-extern char *sub_251F98(char *, int);
 extern unsigned char sub_251818(char *, char *, int);
 extern void sub_24F328(char *, int);
 extern void sub_24F0E8(char *, void *);
@@ -2490,6 +2544,7 @@ extern void sub_39DEA8(void);
 extern unsigned long long sub_3C32C0(unsigned int, int);
 extern void sub_435C60(unsigned int);
 extern unsigned char sub_435A30(unsigned int);
+extern void sub_24EC88(char *);
 extern void sub_251808(unsigned int);
 extern unsigned long long sub_250928(unsigned int, int);
 extern void sub_2509F8(unsigned int);
@@ -2508,6 +2563,7 @@ extern char *sub_24F318(char *);
 extern int sub_251CB8(char *);
 extern unsigned char sub_4057A4(int, int);
 extern int sub_251708(char *, unsigned int);
+extern unsigned char sub_250EC8(char *);
 extern void sub_252BF8(unsigned int, char *);
 extern void sub_2503F8(unsigned int, char *);
 extern unsigned char sub_3BAD48(unsigned int);
@@ -2515,7 +2571,11 @@ extern void sub_3BC2B8(unsigned int, char *, char *, int);
 extern void sub_3BB9C0(unsigned int, char *, char *, int, int);
 extern void sub_3BBBC0(unsigned int, int, int);
 extern void sub_3BBCC0(unsigned int, int, int);
+extern void sub_250508(unsigned int);
+extern void sub_2502F8(unsigned int);
+extern int sub_466EC0(char *);
 extern unsigned char sub_24FD18(char *);
+extern void sub_24FF78(char *);
 extern unsigned char sub_250CE8(char *);
 extern void sub_252ED8(char *, int);
 extern void sub_252B08(char *, int, int);
@@ -2523,27 +2583,40 @@ extern void sub_2509B8(unsigned int, char *, char *);
 extern int sub_24FC88(unsigned int, char *);
 extern void sub_252F78(unsigned int, char *, int);
 extern unsigned char sub_24F7B8(unsigned int, char *);
+extern int sub_2510D8(unsigned int);
+extern void sub_252098(unsigned int, char *);
+extern void sub_24F748(unsigned int, int);
+extern void sub_24FCB8(unsigned int, int);
 extern void sub_3A2768(unsigned int);
 extern char *sub_24EED8(char *);
-extern char *sub_24EF38(unsigned int);
+extern char *sub_24EF38(char *);
 extern char *sub_250B58(char *);
 extern void sub_252278(char *, char *, char *);
+extern char *sub_24F9A8(char *, int);
 extern void sub_460750(unsigned int, float);
 extern void sub_461110(unsigned int);
 extern void sub_3BEA00(unsigned int);
 extern void sub_2FE218(unsigned int);
 extern void sub_3BE988(unsigned int, char *, float, float, char *);
 extern void sub_2503E8(unsigned int);
+extern void sub_24F5A8(char *);
+extern void sub_24FA48(char *);
+extern void sub_251418(char *, int, int);
+extern unsigned char sub_251538(char *);
+extern char *sub_252218(char *);
 extern unsigned char sub_3B5BD0(unsigned int);
 extern void sub_3B4F68(unsigned int, char *, char *, char *, char *);
 extern void sub_3B5038(char *);
 extern void sub_2E6C08(unsigned int);
+extern void sub_2511B8(int, char *, char *, ...);
 extern void sub_2500A8(char *, int, int);
 extern unsigned int g_10723ACC;
 extern void sub_2518D8(char *, char *, char *);
 extern void sub_251AF8(char *);
 extern void sub_24FC58(char *, int);
+extern void sub_24F0D8(char *, int);
 extern void sub_2510E8(char *, int);
+extern void sub_252018(char *, int);
 extern char *sub_2530C8(unsigned int);
 extern unsigned char sub_45A460(unsigned int);
 extern void sub_45A490(char *);
@@ -2602,6 +2675,7 @@ void sub_27D028(struct sub_27D028_p0 p0);
 int sub_27D120(struct sub_27D120_p0 p0);
 int sub_27D278(unsigned int p0);
 void sub_27D490(struct sub_27D490_p0 p0);
+unsigned int sub_27DD88(struct sub_27DD88_p0 p0);
 void sub_27DFC8(struct sub_27DFC8_p0 p0);
 void sub_27E2A0(struct sub_27E2A0_p0 p0);
 void sub_27E3D0(unsigned int p0);
@@ -2657,6 +2731,7 @@ int sub_283060(unsigned int p0);
 unsigned long long sub_283140(unsigned int p0, unsigned char p1);
 void sub_283238(unsigned int p0, unsigned char p1);
 int sub_283330(unsigned int p0);
+int sub_2833F8(unsigned int p0);
 int sub_2834B0(unsigned int p0);
 void sub_2836E0(unsigned int p0, unsigned char p1);
 void sub_283910(unsigned int p0, unsigned char p1);
@@ -2755,6 +2830,7 @@ unsigned int sub_28B790(unsigned int p0);
 unsigned char sub_28B858(unsigned int p0);
 void sub_28B940(unsigned int p0);
 void sub_28BA08(unsigned int p0);
+int sub_28BB10(unsigned int p0);
 int sub_28BC70(unsigned int p0, float f0, float f1);
 void sub_28C3E8(unsigned int p0, float f0);
 void sub_28C488(unsigned int p0);
@@ -2810,6 +2886,8 @@ void sub_291000(unsigned int p0);
 void sub_291080(unsigned int p0);
 void sub_291100(unsigned int p0);
 void sub_291180(unsigned int p0);
+void sub_291228(unsigned int p0, unsigned int p1);
+void sub_291340(unsigned int p0, unsigned int p1, unsigned int p2);
 void sub_291898(unsigned int p0, float f0);
 void sub_291EA0(unsigned int p0);
 void sub_291F38(unsigned int p0);
@@ -2851,19 +2929,21 @@ void sub_276CE8(struct sub_276CE8_s0 *p0, char *p1)
 {
     unsigned int x0;
     x0 = 0;
-    if ((int)p1 >= 0) {
-        x0 = (((unsigned int)(p1 + 0x1) << 0x10) | (unsigned int)p1);
+    if ((int)(char *)p1 >= 0) {
+        x0 =
+            (((unsigned int)((char *)p1 + 0x1) << 0x10)
+                    | (unsigned int)(char *)p1);
     }
     p0->f_0 = x0;
 }
 
 void sub_276D28(void *p0, char *p1)
 {
-    if ((char *)(char *)p1 != 0) {
+    if ((char *)(char *)(char *)p1 != 0) {
         *(unsigned int *)p0 =
-            *(const unsigned int *)((char *)(char *)p1 + 0x64);
+            *(const unsigned int *)((char *)(char *)(char *)p1 + 0x64);
     } else {
-        *(unsigned int *)p0 = (char *)(char *)p1;
+        *(unsigned int *)p0 = (char *)(char *)(char *)p1;
     }
 }
 
@@ -2935,9 +3015,6 @@ struct sub_277A20_s0 {
     char pad_0[0x14];
     unsigned int f_14;
 };
-
-extern void sub_3A12A8(char *, char *, char *);
-extern char *sub_3A1B38(void);
 
 unsigned int sub_277A20(int p0, char *p1, char *p2)
 {
@@ -3876,24 +3953,23 @@ void sub_27D028(struct sub_27D028_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27D120_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27D120_table {
     struct sub_27D120_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27D120_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27D120_s0 {
     char pad_0[0x4];
     float f_4;
@@ -3902,8 +3978,6 @@ struct sub_27D120_s2 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27D120_find(unsigned int h)
 {
@@ -4061,6 +4135,72 @@ void sub_27D490(struct sub_27D490_p0 p0)
     }
 }
 
+struct sub_27DD88_item {
+    char pad_0[0x64];
+    unsigned int f_64;
+    char pad_68[0x118];
+};
+
+struct sub_27DD88_table {
+    struct sub_27DD88_item *f_0;
+    char pad_4[0xC];
+    unsigned int f_10;
+};
+
+struct sub_27DD88_p0 {
+    char pad_0[2];
+    unsigned short f_2;
+    char pad_4[4];
+};
+
+struct sub_27DD88_s1 {
+    char pad_0[0x40];
+    char *f_40;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+static inline char *sub_27DD88_find(unsigned int h)
+{
+    unsigned int i = h & 0xFFFF;
+    struct sub_27DD88_item *item;
+
+    if (i > ((struct sub_27DD88_table *)g_1064FC80)->f_10) {
+        return 0;
+    }
+    item = ((struct sub_27DD88_table *)g_1064FC80)->f_0 + i;
+    return (char *)((unsigned int)item
+            & ~((int)((item->f_64 - h) | (h - item->f_64)) >> 31));
+}
+
+unsigned int sub_27DD88(struct sub_27DD88_p0 p0)
+{
+    unsigned int l0;
+    unsigned char r0 = sub_278878(&p0);
+    if (r0 == 0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid pod handle.",
+                   "get_num_alive");
+    }
+    char *r1 = sub_2509D8(p0.f_2, &l0);
+    if (r1 != 0) {
+        unsigned int x26 = 0;
+        int x27 = 0;
+        do {
+            struct sub_27DD88_s1 *v0 =
+                sub_27DD88_find(*(const unsigned int *)(((x27 << 2) + l0)));
+            _Bool c0 = v0 != 0 && v0->f_40 != 0 && sub_251188(v0) == 0;
+            if (c0) {
+                x26 = (x26 + 1);
+            }
+            x27++;
+        } while (r1 != x27);
+        return x26;
+    } else {
+        return 0;
+    }
+}
+
 extern struct sub_276D48_s0 g_1064FC80[];
 extern struct sub_279578_s1 g_101E8190[];
 struct sub_27DFC8_item {
@@ -4145,24 +4285,23 @@ void sub_27DFC8(struct sub_27DFC8_p0 p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27E2A0_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27E2A0_table {
     struct sub_27E2A0_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27E2A0_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27E2A0_s0 {
     unsigned int f_0;
 };
@@ -4170,9 +4309,7 @@ struct sub_27E2A0_s2 {
     char pad_0[0xC8];
     char *f_c8;
 };
-
 extern struct sub_27E2A0_s0 g_100292B4[];
-extern struct sub_279578_s1 g_101E8190[];
 
 static inline char *sub_27E2A0_find(unsigned int h)
 {
@@ -4256,24 +4393,23 @@ void sub_27E3D0(unsigned int p0)
     }
 }
 
+extern struct sub_276D48_s0 g_1064FC80[];
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_27F558_item {
     char pad_0[0x64];
     unsigned int f_64;
     char pad_68[0x118];
 };
-
 struct sub_27F558_table {
     struct sub_27F558_item *f_0;
     char pad_4[0xC];
     unsigned int f_10;
 };
-
 struct sub_27F558_p0 {
     char pad_0[2];
     unsigned short f_2;
     char pad_4[4];
 };
-
 struct sub_27F558_s0 {
     unsigned int f_0;
 };
@@ -4281,12 +4417,7 @@ struct sub_27F558_s2 {
     char pad_0[0xC8];
     char *f_c8;
 };
-
 extern struct sub_27F558_s0 g_100292BC[];
-extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F988(char *);
-extern char *sub_251888(char *, int);
-extern void sub_252CC8(char *, int);
 
 static inline char *sub_27F558_find(unsigned int h)
 {
@@ -4510,6 +4641,8 @@ void sub_2801F0(unsigned int p0)
         }
     }
 }
+
+extern struct sub_27E2A0_s0 g_100292B4[];
 
 void sub_280368(unsigned int p0)
 {
@@ -5577,6 +5710,45 @@ int sub_283330(unsigned int p0)
     return z;
 }
 
+struct sub_2833F8_s0 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_2833F8_s1 {
+    char pad_0[0x40];
+    struct sub_2833F8_s3 *f_40;
+};
+struct sub_2833F8_s3 {
+    char pad_0[0x20];
+    unsigned int f_20;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+int sub_2833F8(unsigned int p0)
+{
+    unsigned char z = 0;
+    struct sub_2833F8_s0 *r0 = sub_276D48(&p0);
+    if (sub_276D48_valid(&p0)) {
+        _Bool t0 = 0;
+        if (r0->f_40 != 0) {
+            t0 = sub_24F208(r0->f_40, 0x335) != 0;
+        }
+        if (!t0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a %s.",
+                       "door_is_closed",
+                       "DoorBase_CLASS");
+        }
+        struct sub_2833F8_s1 *r3 = sub_276D48(&p0);
+        struct sub_2833F8_s3 *v0 = r3->f_40;
+        if (v0->f_20 == 0) {
+            z = 1;
+        }
+    }
+    return z;
+}
+
 extern struct sub_279578_s1 g_101E8190[];
 struct sub_2834B0_s0 {
     char pad_0[0x40];
@@ -5736,6 +5908,7 @@ int sub_283A60(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_284078_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -5748,9 +5921,6 @@ struct sub_284078_s2 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24EC88(char *);
 
 void sub_284078(unsigned int p0)
 {
@@ -5785,6 +5955,7 @@ void sub_284078(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2848B8_s0 {
     char pad_0[0x64];
     float f_64;
@@ -5802,8 +5973,6 @@ struct sub_2848B8_s3 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 void sub_2848B8(unsigned int p0, float f0)
 {
@@ -6853,6 +7022,7 @@ int sub_2866D0(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_286F90_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -6861,9 +7031,6 @@ struct sub_286F90_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern unsigned char sub_250EC8(char *);
 
 int sub_286F90(unsigned int p0)
 {
@@ -7105,6 +7272,7 @@ void sub_287A98(unsigned int p0, unsigned char p1, unsigned char p2)
     sub_3BBCC0(r4->f_40, (unsigned char)p1, (unsigned char)p2);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_287B80_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7121,8 +7289,6 @@ struct sub_287B80_s4 {
     char pad_0[0x21CE];
     unsigned char f_21ce;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 void sub_287B80(unsigned int p0, unsigned char p1)
 {
@@ -7154,6 +7320,7 @@ void sub_287B80(unsigned int p0, unsigned char p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_287CA8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7166,9 +7333,6 @@ struct sub_287CA8_s2 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_250508(unsigned int);
 
 void sub_287CA8(unsigned int p0)
 {
@@ -7199,6 +7363,7 @@ void sub_287CA8(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_287DC8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7211,9 +7376,6 @@ struct sub_287DC8_s2 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2502F8(unsigned int);
 
 void sub_287DC8(unsigned int p0)
 {
@@ -7244,6 +7406,7 @@ void sub_287DC8(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_288060_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7256,9 +7419,6 @@ struct sub_288060_s2 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern int sub_466EC0(char *);
 
 int sub_288060(unsigned int p0)
 {
@@ -7340,6 +7500,7 @@ int sub_288170(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2882B8_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -7348,9 +7509,6 @@ struct sub_2882B8_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24FF78(char *);
 
 void sub_2882B8(unsigned int p0)
 {
@@ -7861,6 +8019,7 @@ float sub_289358(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28A290_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7873,9 +8032,6 @@ struct sub_28A290_s2 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern int sub_2510D8(unsigned int);
 
 int sub_28A290(unsigned int p0)
 {
@@ -7908,6 +8064,7 @@ int sub_28A290(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28A3C0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7920,9 +8077,6 @@ struct sub_28A3C0_s2 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252098(unsigned int, char *);
 
 void sub_28A3C0(unsigned int p0, char *p1)
 {
@@ -7953,6 +8107,7 @@ void sub_28A3C0(unsigned int p0, char *p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28A4F0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -7973,8 +8128,6 @@ struct sub_28A4F0_s5 {
     char pad_0[0x420];
     unsigned int f_420;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 int sub_28A4F0(unsigned int p0)
 {
@@ -8008,6 +8161,7 @@ int sub_28A4F0(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28A620_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -8020,9 +8174,6 @@ struct sub_28A620_s2 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24F748(unsigned int, int);
 
 void sub_28A620(unsigned int p0, int p1)
 {
@@ -8053,6 +8204,7 @@ void sub_28A620(unsigned int p0, int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28A750_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -8073,8 +8225,6 @@ struct sub_28A750_s5 {
     char pad_0[0x41C];
     unsigned int f_41c;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 int sub_28A750(unsigned int p0)
 {
@@ -8108,6 +8258,7 @@ int sub_28A750(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28A880_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -8120,9 +8271,6 @@ struct sub_28A880_s2 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24FCB8(unsigned int, int);
 
 void sub_28A880(unsigned int p0, int p1)
 {
@@ -8153,6 +8301,7 @@ void sub_28A880(unsigned int p0, int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28B160_a0 {
     char pad_0[0x10];
     unsigned char f_10;
@@ -8161,7 +8310,6 @@ struct sub_28B160_a0 {
 struct sub_28B160_a1 {
     struct sub_28B160_a0 a[1];
 };
-
 struct sub_28B160_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -8178,8 +8326,6 @@ struct sub_28B160_s4 {
     char pad_0[0x1A68];
     char *f_1a68;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 int sub_28B160(unsigned int p0, unsigned int p1)
 {
@@ -8228,6 +8374,7 @@ int sub_28B160(unsigned int p0, unsigned int p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28B790_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -8240,8 +8387,6 @@ struct sub_28B790_s3 {
     char pad_0[0x3E4];
     unsigned int f_3e4;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 unsigned int sub_28B790(unsigned int p0)
 {
@@ -8370,6 +8515,57 @@ void sub_28BA08(unsigned int p0)
     }
 }
 
+struct sub_28BB10_s0 {
+    char pad_0[0x40];
+    unsigned int f_40;
+};
+struct sub_28BB10_s1 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_28BB10_s2 {
+    char pad_0[0x6C];
+    float f_6c;
+    char pad_70[0x8];
+    unsigned char f_78;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern void sub_252C18(char *);
+
+int sub_28BB10(unsigned int p0)
+{
+    if (!sub_276D48_valid(&p0)) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Invalid moby handle.",
+                   "reset_follow_cam");
+    }
+    struct sub_28BB10_s0 *r1 = sub_276D48_get(&p0);
+    _Bool t0 = r1->f_40 == 0 || sub_24F208(r1->f_40, 0xB9) == 0;
+    if (t0) {
+        sub_24F9D8(g_101E8190->f_4,
+                   "%s: Moby is not a HERO.",
+                   "reset_follow_cam");
+    }
+    struct sub_28BB10_s1 *r3 = sub_276D48(&p0);
+    char *v0 = r3->f_40;
+    char *r4 = sub_24EF38(v0);
+    sub_252C18(r4);
+    unsigned char r6 = sub_24F208(v0, 0x211);
+    char *q0 = v0 + 0x1FC0;
+    if (r6 != 0) {
+        sub_24EC88(q0);
+    }
+    unsigned char r7 = sub_24F208(v0, 0x44D);
+    if (r7 != 0) {
+        struct sub_28BB10_s2 *r8 = sub_250B58(r4);
+        r8->f_6c = 3.0f;
+        r8->f_78 = 1;
+    }
+    return 1;
+}
+
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28BC70_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -8383,9 +8579,6 @@ struct sub_28BC70_s2 {
     float f_80;
     float f_84;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern char *sub_24F9A8(char *, int);
 
 int sub_28BC70(unsigned int p0, float f0, float f1)
 {
@@ -8718,6 +8911,7 @@ void sub_28D760(unsigned int p0)
     sub_2503E8(r4->f_40);
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28D828_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -8730,8 +8924,6 @@ struct sub_28D828_s3 {
     char pad_0[0x1C38];
     unsigned int f_1c38;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 unsigned int sub_28D828(unsigned int p0)
 {
@@ -8752,6 +8944,7 @@ unsigned int sub_28D828(unsigned int p0)
     return v0->f_1c38;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28D8F0_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -8764,8 +8957,6 @@ struct sub_28D8F0_s3 {
     char pad_0[0x1C84];
     unsigned int f_1c84;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 unsigned int sub_28D8F0(unsigned int p0)
 {
@@ -8786,6 +8977,7 @@ unsigned int sub_28D8F0(unsigned int p0)
     return v0->f_1c84;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28D9B8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -8798,8 +8990,6 @@ struct sub_28D9B8_s3 {
     char pad_0[0x1C80];
     float f_1c80;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
 
 float sub_28D9B8(unsigned int p0)
 {
@@ -8820,6 +9010,7 @@ float sub_28D9B8(unsigned int p0)
     return v0->f_1c80;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28DA80_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -8832,13 +9023,6 @@ struct sub_28DA80_s3 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24F5A8(char *);
-extern void sub_24FA48(char *);
-extern void sub_251418(char *, int, int);
-extern unsigned char sub_251538(char *);
-extern char *sub_252218(char *);
 
 void sub_28DA80(unsigned int p0)
 {
@@ -8882,6 +9066,7 @@ void sub_28DA80(unsigned int p0)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28DBE8_s0 {
     char pad_0[0x40];
     unsigned int f_40;
@@ -8894,13 +9079,6 @@ struct sub_28DBE8_s3 {
     char pad_0[0x40];
     unsigned int f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24F5A8(char *);
-extern void sub_24FA48(char *);
-extern void sub_251418(char *, int, int);
-extern unsigned char sub_251538(char *);
-extern char *sub_252218(char *);
 
 void sub_28DBE8(unsigned int p0)
 {
@@ -9583,6 +9761,7 @@ e0:
     return 0;
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_28F378_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -9595,9 +9774,6 @@ struct sub_28F378_s3 {
     char pad_0[0x82];
     unsigned short f_82;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_2511B8(int, char *, char *, ...);
 
 void sub_28F378(unsigned int p0)
 {
@@ -9995,6 +10171,7 @@ void sub_290810(unsigned int p0, struct sub_290810_p1 p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_2908F0_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -10003,9 +10180,6 @@ struct sub_2908F0_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_24F0D8(char *, int);
 
 void sub_2908F0(unsigned int p0, unsigned int p1)
 {
@@ -10072,6 +10246,7 @@ void sub_290A18(unsigned int p0, struct sub_290A18_p1 p1)
     }
 }
 
+extern struct sub_279578_s1 g_101E8190[];
 struct sub_290AF8_s0 {
     char pad_0[0x40];
     char *f_40;
@@ -10080,9 +10255,6 @@ struct sub_290AF8_s1 {
     char pad_0[0x40];
     char *f_40;
 };
-
-extern struct sub_279578_s1 g_101E8190[];
-extern void sub_252018(char *, int);
 
 void sub_290AF8(unsigned int p0, unsigned int p1)
 {
@@ -10316,6 +10488,135 @@ void sub_291180(unsigned int p0)
         struct sub_291180_s1 *r3 = sub_276D48(&p0);
         if (r3->f_40 != 0) {
             sub_251A08(r3->f_40);
+        }
+    }
+}
+
+struct sub_291228_vec4 {
+    float x;
+    float y;
+    float z;
+    float w;
+} __attribute__((aligned(16)));
+
+struct sub_291228_s0 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_291228_s1 {
+    char pad_0[0x30];
+    struct sub_291228_vec4 f_30;
+};
+struct sub_291228_s2 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_291228_s3 {
+    char pad_0[0xB0];
+    struct sub_291228_vec4 f_b0;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+
+void sub_291228(unsigned int p0, unsigned int p1)
+{
+    struct sub_291228_s0 *r0 = sub_276D48(&p0);
+    if (sub_276D48_valid(&p0)) {
+        _Bool t0 = 0;
+        if (r0->f_40 != 0) {
+            t0 = sub_24F208(r0->f_40, 0x309) != 0;
+        }
+        if (!t0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a %s.",
+                       "walker_specialintro_settarget",
+                       "EnemyTachyonWalker_CLASS");
+        }
+        if (p1 >= g_10723ACC) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Invalid volume handle.",
+                       "walker_specialintro_settarget");
+        }
+        struct sub_291228_s1 *r3 = sub_276DE8(&p1);
+        struct sub_291228_s2 *r4 = sub_276D48(&p0);
+        char *v0 = r4->f_40;
+        char *q0 = v0 + 0x54;
+        struct sub_291228_s3 *r5 = sub_24F318(q0);
+        int r6 = sub_251CB8(r5);
+        if (r6 == 0x5AE) {
+            r5->f_b0 = r3->f_30;
+        }
+    }
+}
+
+struct sub_291340_vec4 {
+    float x;
+    float y;
+    float z;
+    float w;
+} __attribute__((aligned(16)));
+
+struct sub_291340_s0 {
+    unsigned int f_0;
+    float f_4;
+    unsigned char f_8;
+};
+struct sub_291340_s1 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_291340_s2 {
+    char pad_0[0x30];
+    struct sub_291340_vec4 f_30;
+};
+struct sub_291340_s3 {
+    char pad_0[0x40];
+    char *f_40;
+};
+struct sub_291340_s4 {
+    char pad_0[0xB0];
+    struct sub_291340_vec4 f_b0;
+};
+struct sub_291340_s7 {
+    char pad_0[0xB4];
+    float f_b4;
+};
+
+extern struct sub_279578_s1 g_101E8190[];
+extern struct sub_291340_s7 g_10731D00[];
+
+void sub_291340(unsigned int p0, unsigned int p1, unsigned int p2)
+{
+    struct sub_291340_s1 *r0 = sub_276D48(&p0);
+    if (sub_276D48_valid(&p0)) {
+        _Bool t0 = 0;
+        if (r0->f_40 != 0) {
+            t0 = sub_24F208(r0->f_40, 0x309) != 0;
+        }
+        if (!t0) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Moby is not a %s.",
+                       "walker_specialintro",
+                       "EnemyTachyonWalker_CLASS");
+        }
+        if (p2 >= g_10723ACC) {
+            sub_24F9D8(g_101E8190->f_4,
+                       "%s: Invalid volume handle.",
+                       "walker_specialintro");
+        }
+        struct sub_291340_s2 *r3 = sub_276DE8(&p2);
+        struct sub_291340_s3 *r4 = sub_276D48(&p0);
+        char *v0 = r4->f_40;
+        sub_24FBA8(v0, 0x5AE, 1);
+        char *q0 = v0 + 0x54;
+        struct sub_291340_s4 *r6 = sub_24F318(q0);
+        int r7 = sub_251CB8(r6);
+        struct sub_291340_s0 *q1 = (struct sub_291340_s0 *)((char *)r6 + 0xA4);
+        if (r7 == 0x5AE) {
+            q1->f_0 = p1;
+            q1->f_8 = 1;
+            q1->f_4 = g_10731D00->f_b4;
+            r6->f_b0 = r3->f_30;
         }
     }
 }

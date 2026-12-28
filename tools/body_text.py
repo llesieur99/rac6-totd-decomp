@@ -571,7 +571,7 @@ def parse_lines(lines: list[str]) -> list:
             elif test == ";;":
                 kind, test = "ever", ""
             elif kind == "for":
-                test = re.match(r"\w+ = 0; \w+ < (.*); \w+\+\+$", test).group(1)
+                test = re.match(r"(?:(?:unsigned )?int )?\w+ = 0; \w+ < (.*); \w+\+\+$", test).group(1)
             out.append(("loop", kind, test, parse_lines(body)))
             i += 1
             continue
@@ -1009,6 +1009,25 @@ def compiler_lines(version: str | None = None) -> list[str]:
             " *            generation"]
 
 
+def file_name(name: str, m: dict) -> str:
+    """The body's file: C++ when its draft is."""
+    return name + (".cpp" if m.get("cplusplus") else ".c")
+
+
+def flag_lines(m: dict) -> list[str]:
+    """The header's `Flags` line, with what a file in C++ adds: no name of
+    the exception runtime, and a section for the function it claims by
+    symbol."""
+    if not m.get("cplusplus"):
+        return [" * Flags    : " + m["flags"]]
+    out = [" * Flags    :"]
+    for flag in m["flags"].split() + ["-fno-exceptions", "-ffunction-sections"]:
+        if len(out[-1]) + 1 + len(flag) > 75:
+            out.append(" *           ")
+        out[-1] += " " + flag
+    return out
+
+
 def file_toc_text(m: dict, insn: str, ctx: Context) -> str:
     """The section on the TOC of a function that reads its file's own TOC
     (-mminimal-toc); `insn` is the instruction that reads the pointer."""
@@ -1120,10 +1139,12 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     lines = ["/*", " * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)", " *",
              " * " + wrap(title, 3), " *",
              " * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,",
-             " *            rebuilt PPU ELF",
-             " * Address  : 0x%08X" % a,
-             " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instruction%s)"
-             % (a, a + size, size, size // 4, "" if size == 4 else "s")]
+             " *            rebuilt PPU ELF"]
+    if m.get("cplusplus"):
+        lines.append(" * Symbol   : `%s`" % name)
+    lines += [" * Address  : 0x%08X" % a,
+              " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instruction%s)"
+              % (a, a + size, size, size // 4, "" if size == 4 else "s")]
     lines.append(" * Package  : not claimed.  " + wrap(package_reason(m, ctx),
                                                      len(" * Package  : not claimed.  "),
                                                      rest=" *            "))
@@ -1131,11 +1152,11 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         lines.append(" * Callee   : `%s`, at 0x%08X (disc)" % (alias, disc))
     n_slots = len(m["slots"])
     if n_slots and apart(m):
-        listed = slot_list(sorted(m["slots"]), len(" * Slots    : "))
-        listed[0] = " * Slots    : " + listed[0]
-        listed[-1] += " (disc),"
+        slot_lines = slot_list(sorted(m["slots"]), len(" * Slots    : "))
+        slot_lines[0] = " * Slots    : " + slot_lines[0]
+        slot_lines[-1] += " (disc),"
         lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % m["toc"],
-                  " *            gives the function"] + listed + [
+                  " *            gives the function"] + slot_lines + [
                   " *            the slots of the %s TOC entries it reads" % num(n_slots)]
     elif n_slots:
         lines += [" * TOC      : 0x%08X (disc), the base the module descriptor" % m["toc"],
@@ -1154,13 +1175,13 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)"
                      % m["file_toc"])
         if laid(m):
-            listed = slot_list(sorted(e for e, _k in m["file_slots"]), len(" * File slots : "))
-            listed[0] = " * File slots : " + listed[0]
-            listed[-1] += " (disc),"
-            lines += listed + [" *            the %s of that TOC the code reads"
+            slot_lines = slot_list(sorted(e for e, _k in m["file_slots"]), len(" * File slots : "))
+            slot_lines[0] = " * File slots : " + slot_lines[0]
+            slot_lines[-1] += " (disc),"
+            lines += slot_lines + [" *            the %s of that TOC the code reads"
                                % ("entry" if len(m["file_slots"]) == 1 else "%s entries"
                                   % num(len(m["file_slots"])))]
-    lines += compiler_lines(m.get("compiler")) + [" * Flags    : " + m["flags"]]
+    lines += compiler_lines(m.get("compiler")) + flag_lines(m)
     res = "**byte-exact on the disc**, the target.  The %d bytes at 0x%08X are reproduced" % (
         size, a)
     if n_slots and apart(m):
@@ -1218,7 +1239,7 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         intro = intro.replace("its TOC entries at the slot", "its TOC entries at their slots")
     lines.append(" * " + para(intro))
     lines.append(" *")
-    lines += [" *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name]
+    lines += [" *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s" % file_name(name, m)]
     if n_slots and apart(m):
         said = " *     disc: match: %d bytes at 0x%X, and its TOC entries at " % (size, a)
         said += ", ".join("0x%X" % x for x in sorted(m["slots"]))
@@ -1445,6 +1466,42 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "size of the disc's frame shows.  Only the fields the code reads are "
                    "written; the structure's name and what else it holds are not known "
                    "(docs/COMPILER.md, a structure returned in memory)." % (callee, tag))
+    made = next((s for s in structs if s.endswith("_handle")), None)
+    if made is not None:
+        structs.remove(made)
+        makers = re.findall(r"^extern struct %s (\w+)\(" % made, m["code"], re.M)
+        hyp.append("The object returned.  %s return%s `struct %s`, a class of one word with a "
+                   "destructor of its own.  The caller hands over the address of a slot of "
+                   "its frame as a hidden first argument, and the compiler gives the slot of "
+                   "such a class the first place of the frame, as the disc has it; a plain "
+                   "structure's comes after the locals, in C and in C++.  The destructor is "
+                   "written empty, for the callers show nothing it does.  A copy constructor "
+                   "instead gives the same bytes; which the class has, and its name, are not "
+                   "known (docs/COMPILER.md, a small object returned in memory)."
+                   % (listed(["`%s`" % x for x in makers]), "s" if len(makers) == 1 else "", made))
+    elif m.get("language") == "file":
+        hyp.append("The language.  The file is C++, as the game's own files are where this "
+                   "function lies: classes and their destructors are found all around it, and "
+                   "the source names the executable keeps end in `.cpp`.  The code does not "
+                   "show it: the same statements in C give the same bytes "
+                   "(docs/COMPILER.md, the language of the game's files).")
+    elif m.get("language") == "other":
+        hyp.append("The language.  The file is C++, as the game's own files are where this "
+                   "function lies (docs/COMPILER.md, the language of the game's files), and "
+                   "the code shows it: the same statements in C, with the same flags, give "
+                   "other bytes.")
+    elif m.get("cplusplus"):
+        hyp.append("The language.  The file is C++, where a comparison is a `bool`: the "
+                   "compiler computes it in a register, without a branch, then converts it.  "
+                   "The same statements in C fail, for a comparison is an `int` there; a "
+                   "conversion to `_Bool` written in C may give the same bytes "
+                   "(docs/COMPILER.md, a comparison used as a value).")
+    if m.get("cplusplus"):
+        hyp.append("The linkage.  `extern \"C\"` keeps the aliases as the symbols the gate "
+                   "places; the authors' names, and their parameters' types, are not known.  "
+                   "`-fno-exceptions` keeps the file from naming the exception runtime, and "
+                   "`-ffunction-sections` places the function; neither is measured on the "
+                   "code.")
     record = next((s for s in structs if s.endswith("_ivec4")), None)
     if record is not None and not re.search(r"\b%s\(" % record, m["code"]):
         # copied whole, never built: a record, not what a pointer points to
@@ -1702,7 +1759,9 @@ def body_file(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     LITERALS.update({int(g, 16): t for g, t in m.get("literals", {}).items()})
     FUNCTIONS.clear()
     FUNCTIONS.update({desc: fname for fname, _fn, desc in m.get("functions", [])})
-    text, title = header(name, m, lifted, first_toc, ctx)
+    # what the text says is read from the statements as the lifter writes them
+    plain = dict(m, code=m["plain"]) if m.get("cplusplus") else m
+    text, title = header(name, plain, lifted, first_toc, ctx)
     full = text + "\n" + style(m["code"])
     long_lines = [line for line in full.splitlines() if len(line) > 79]
     if long_lines:

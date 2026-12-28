@@ -69,11 +69,14 @@ The steps, in the order they are run (every path below is the default):
   branches, the relation of their first test reversed; and, for the
   functions with strings, one character of a string changed - the same
   code and the same entries, so only the comparison of the strings can
-  refuse it; for a match at `-O1`, the same source at `-O2`; for a
-  record copied whole, the record without its alignment; and, for an
+  refuse it; for a match at
+  `-O1`, the same source at `-O2`; for a record copied whole, the record without its alignment; and, for an
   element of an array member, the element reached through a pointer: the
   base as a byte pointer plus the array's offset, cast to a pointer to
   the element and indexed.
+  A body in C++ has the same statements in C too, in `language`: the gate
+  says there whether the code shows the language, which its text states,
+  and refuses nothing.
 * `write` writes the files of src/text, with their header and
   explanations (`body_text.py`), and the rows of the table of
   src/README.md in `rows.md`.  It does not overwrite a file it did not
@@ -107,7 +110,10 @@ import verify_bodies as vb  # noqa: E402
 import body_text  # noqa: E402
 import check_repository  # noqa: E402
 import ppu_branch  # noqa: E402
+import ppu_cxx  # noqa: E402
+import ppu_language  # noqa: E402
 import ppu_disasm  # noqa: E402
+import ppu_handles  # noqa: E402
 import ppu_lift  # noqa: E402
 import ppu_near  # noqa: E402
 import ppu_screen  # noqa: E402
@@ -556,7 +562,8 @@ def with_literals(code: str, literals: dict[int, bytes]) -> str | None:
 def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[str, int]],
                globs: list[int], code: str, strings: int | None = None,
                functions: list[tuple[str, int, int]] = ()) -> str:
-    lines = ["/*", " * Address  : 0x%08X" % a,
+    lines = ["/*"] + ([" * Symbol   : `%s`" % name] if m.get("cplusplus") else [])
+    lines += [" * Address  : 0x%08X" % a,
              " * Extent   : 0x%08X .. 0x%08X (%d bytes, %d instructions)"
              % (a, a + size, size, size // 4)]
     slots = sorted(m["slots"])
@@ -586,7 +593,7 @@ def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[s
             lines[-1] += " (disc)"
     if m.get("compiler", vb.MAIN_COMPILER) != vb.MAIN_COMPILER:
         lines += body_text.compiler_lines(m["compiler"])
-    lines += [" * Flags    : " + m["flags"], " */", ""]
+    lines += body_text.flag_lines(m) + [" */", ""]
     return "\n".join(lines) + "\n" + code
 
 
@@ -594,7 +601,7 @@ def clear(folder: str) -> None:
     """Empty a folder of the drafts this tool wrote there before."""
     os.makedirs(folder, exist_ok=True)
     for name in os.listdir(folder):
-        if name.endswith(".c"):
+        if vb.is_source(name):
             os.remove(os.path.join(folder, name))
 
 
@@ -651,6 +658,10 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     table = read_table()
     pairs = read_pairs(args.pairs)
     taken = set() if args.include_claimed else claimed(args.src)
+    in_c = set()
+    if args.in_c:
+        with open(args.in_c, encoding="utf-8") as handle:
+            in_c = {int(x, 16) for x in json.load(handle)}
 
     def alias(a):
         t = table.get(a)
@@ -684,6 +695,18 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                      if g != readonly}
         constants = {g: held[g] if how == "shared" else 0
                      for g, how in constants.items() if how is not None}
+        if ppu_handles.is_cplusplus(m["code"]):
+            code = ppu_handles.source(m["code"])
+            if code is None:
+                why["a statement not read as C++"] += 1
+                continue
+            m = dict(m, plain=m["code"].removeprefix(ppu_cxx.MARK), code=code, cplusplus=True,
+                     language="code")
+        elif ppu_language.is_cplusplus(a) and a not in in_c:
+            # a file of the game's, in its language where the statements are read
+            code = ppu_cxx.cplusplus(m["code"])
+            if code is not None:
+                m = dict(m, plain=m["code"], code=code, cplusplus=True, language="file")
         # the slots in the order the code first reads them: in another order
         # than the disc lays them, each entry is placed at its own too
         m = dict(m, reordered=m["slots"] != sorted(m["slots"]))
@@ -716,8 +739,11 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         # a function whose address the code takes and does not call is no callee
         taken = set(m.get("functions", {}).values())
         cs = [x for x in cs if x not in taken or m["code"].count("{callee:%X}(" % x) > 1]
-        code = m["code"].replace("{fn}", name)
-        code = re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: alias(int(x.group(1), 16)), code)
+
+        def named(code):
+            return re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: alias(int(x.group(1), 16)),
+                          code.replace("{fn}", name))
+        code = named(m["code"])
         globs = sorted({int(g, 16) for g in re.findall(r"\bg_([0-9A-F]{8})\b", code)})
         callee_names = [(alias(x), x) for x in cs]
         pad = padding(m, dis["%X" % a], a, sizes[a], elf)
@@ -726,7 +752,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         strings = min(literals) if literals and not body_text.apart(m) and \
             not body_text.laid(m) else None
         functions = sorted((alias(f), f, int(g, 16)) for g, f in m.get("functions", {}).items())
-        with open(os.path.join(out, name + ".c"), "w", encoding="utf-8", newline="\n") as handle:
+        with open(os.path.join(out, body_text.file_name(name, m)), "w", encoding="utf-8",
+                  newline="\n") as handle:
             handle.write(draft_text(name, a, sizes[a] + pad, m, callee_names, globs, code,
                                     strings, functions))
         rows = dis["%X" % a]
@@ -746,6 +773,9 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                           flags=m["flags"], key=m["key"], code=code, readonly=m.get("readonly"),
                           constants={"%X" % g: n for g, n in m.get("constants", {}).items()},
                           branches=m.get("branches", False),
+                          cplusplus=m.get("cplusplus", False),
+                          plain=named(m["plain"]) if m.get("cplusplus") else None,
+                          language=m.get("language"),
                           compiler=m.get("compiler", vb.MAIN_COMPILER))
     with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
         json.dump(meta, handle, indent=1)
@@ -870,6 +900,19 @@ def as_pointer_index(code: str) -> str:
     return "".join(out) + code[at:]
 
 
+def as_c(text: str) -> str | None:
+    """A C++ draft as the C file of the same statements; None when it holds
+    a class C does not have."""
+    head, sep, code = text.partition("*/")
+    if re.search(r"~\w+\(\) \{\}", code):
+        return None
+    head = re.sub(r"^ \* Symbol   : [^\n]*\n", "", head, flags=re.M)
+    head = re.sub(r" (?:-fno-exceptions|-ffunction-sections)(?= |$)", "", head, flags=re.M)
+    code = re.sub(r'^extern "C" \{\n(.*?)^\}\n', r"\1", code, count=1, flags=re.M | re.S)
+    code = re.sub(r'^extern "C" ', "", code, flags=re.M)
+    return head + sep + re.sub(r"\bbool\b", "_Bool", code)
+
+
 def controls_of(text: str) -> dict[str, str]:
     """The negative controls of one draft, by folder."""
     head, sep, code = text.partition("*/")
@@ -955,15 +998,23 @@ def controls_of(text: str) -> dict[str, str]:
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
     counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0,
-              "nosum": 0, "record": 0, "index": 0, "compiler": 0, "own": 0}
+              "nosum": 0, "record": 0, "index": 0, "compiler": 0, "own": 0, "language": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []
     for name in sorted(os.listdir(src)):
-        if not name.endswith(".c"):
+        if not vb.is_source(name):
             continue
         with open(os.path.join(src, name), encoding="utf-8") as handle:
-            found = controls_of(handle.read())
+            text = handle.read()
+        found = controls_of(text)
+        plain = as_c(text) if name.endswith(".cpp") else None
+        if plain is not None:
+            # the same statements compiled as C
+            with open(os.path.join(args.work, "controls", "language", name[:-4] + ".c"), "w",
+                      encoding="utf-8", newline="\n") as handle:
+                handle.write(plain)
+            counts["language"] += 1
         if not found:
             without.append(name)
         for folder, text in found.items():
@@ -974,6 +1025,9 @@ def cmd_controls(args: argparse.Namespace) -> int:
     print("controls: %s; without a control: %s" % (counts, without or "none"))
     print("each must fail on every file: python tools/verify_bodies.py --disc-only --src %s"
           % os.path.join(args.work, "controls", "<folder>"))
+    if counts["language"]:
+        print("but language, which only says what `write` writes of it: with --tsv %s"
+              % os.path.join(args.work, "controls", "language.tsv"))
     return 0
 
 
@@ -985,7 +1039,17 @@ def cmd_write(args: argparse.Namespace) -> int:
         dis = json.load(handle)
     gate_path = args.gate or os.path.join(args.work, "gate.tsv")
     with open(gate_path, encoding="utf-8") as handle:
-        gate = {r["file"][:-2]: r for r in csv.DictReader(handle, delimiter="\t")}
+        gate = {os.path.splitext(r["file"])[0]: r for r in csv.DictReader(handle, delimiter="\t")}
+    same_in_c = set()
+    in_c_path = os.path.join(args.work, "controls", "language.tsv")
+    if os.path.exists(in_c_path):
+        with open(in_c_path, encoding="utf-8") as handle:
+            same_in_c = {os.path.splitext(r["file"])[0] for r in csv.DictReader(handle, delimiter="\t")
+                         if r["disc_result"].startswith("match")}
+    elif any(m.get("cplusplus") for m in meta.values()):
+        print("error: %s is not there: the gate of controls/language says whether C gives the "
+              "same bytes" % in_c_path, file=sys.stderr)
+        return 2
     elf = load_elf(args.disc)
     target = ppu_lift.Target(elf)
     target.measure(dis)
@@ -1003,6 +1067,10 @@ def cmd_write(args: argparse.Namespace) -> int:
             continue
         listing = dis["%X" % meta[name]["disc"]]
         m = dict(meta[name], tables=ppu_tables.count(listing))
+        if m.get("cplusplus") and name in same_in_c:
+            m["language"] = "file"
+        elif m.get("language") == "file":
+            m["language"] = "other"
         if m.get("branches"):
             lifted = ppu_branch.function(listing, m["disc"], target)
         else:
@@ -1023,19 +1091,19 @@ def cmd_write(args: argparse.Namespace) -> int:
             print(text)
         print("%d checked" % len(files))
         return 0
-    taken = [n for n, *_ in files
-             if os.path.exists(os.path.join(args.src, n + ".c")) and n not in mine]
+    taken = [n for n, *_ in files if n not in mine and any(
+        os.path.exists(os.path.join(args.src, n + suffix)) for suffix in vb.SOURCE_SUFFIXES)]
     if taken:
         print("error: %d files exist in %s, and this tool did not write them: %s"
               % (len(taken), args.src, ", ".join(taken[:5])), file=sys.stderr)
         return 2
     rows = []
     for name, m, text, title in files:
-        with open(os.path.join(args.src, name + ".c"), "w", encoding="utf-8",
-                  newline="\n") as handle:
+        file = body_text.file_name(name, m)
+        with open(os.path.join(args.src, file), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(text)
-        rows.append("| [`text/%s.c`](text/%s.c) | %s | `0x%X` | - | %d | **byte-exact on the disc** |"
-                    % (name, name, body_text.kind_of(title), m["disc"], m["size"]))
+        rows.append("| [`text/%s`](text/%s) | %s | `0x%X` | - | %d | **byte-exact on the disc** |"
+                    % (file, file, body_text.kind_of(title), m["disc"], m["size"]))
     with open(mine_path, "w", encoding="utf-8") as handle:
         json.dump(sorted(mine | {n for n, *_ in files}), handle, indent=0)
     with open(os.path.join(args.work, "rows.md"), "w", encoding="utf-8", newline="\n") as handle:
@@ -1084,6 +1152,8 @@ def main(argv: list[str] | None = None) -> int:
     drafts.add_argument("--pairs", help="the pairing of the two builds (package, disc, evidence)")
     drafts.add_argument("--include-claimed", action="store_true",
                         help="keep the functions src/text claims already (to write them again)")
+    drafts.add_argument("--in-c", help="a JSON list of addresses to write in C, for what the "
+                        "gate refuses in C++ (docs/COMPILER.md, the language of the game's files)")
     steps.add_parser("controls", parents=[common], help="write the negative controls")
     write = steps.add_parser("write", parents=[common], help="write the files of src/text")
     write.add_argument("--gate", help="the gate's TSV for the drafts (default: WORK/gate.tsv)")

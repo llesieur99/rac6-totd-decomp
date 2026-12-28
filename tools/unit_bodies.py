@@ -86,6 +86,7 @@ import body_text  # noqa: E402
 import check_repository  # noqa: E402
 import lift_bodies as lb  # noqa: E402
 import ppu_branch  # noqa: E402
+import ppu_handles  # noqa: E402
 import ppu_lift  # noqa: E402
 import verify_bodies as vb  # noqa: E402
 
@@ -619,6 +620,8 @@ def viewed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
 
 
 EXTERN_RESULT = re.compile(r"^extern ([^;(]*?)\b(\w+)\s*\(", re.M)
+# a routine with the types of its parameters, hidden or not
+EXTERN_TYPES = re.compile(r"^extern ([^;(]*?)\b(\w+)\s*\(([^()]*)\)[^;]*;", re.M)
 
 
 def returns(body: str) -> list[tuple[int, int]]:
@@ -979,10 +982,143 @@ def one_result(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return out
 
 
+def handed(body: str, takes: dict[str, list[str]], names: set[str]) -> dict[str, list]:
+    """Where a code hands a name on, as it is, to a routine whose arguments
+    `takes` types: name -> [(routine, which argument, its type)]."""
+    out = collections.defaultdict(list)
+    for callee, lo, hi in calls(body, names):
+        for k, arg in enumerate(arguments(body, lo, hi)[:len(takes[callee])]):
+            if re.fullmatch(r"[A-Za-z_]\w*", arg):
+                out[arg].append((callee, k, takes[callee][k]))
+    return out
+
+
+def retyped(own: str, pn: str, ty: str, result: str | None = None) -> str:
+    """The prototype `own` with its parameter `pn` of the type `ty`, and
+    with another result when one is given."""
+    name = re.search(r"(\w+)\s*\(", own)[1]
+    inner = ", ".join("%s%s%s" % (t, "" if t.endswith("*") else " ", n)
+                      for t, n in [(ty if n == pn else t, n) for t, n in params(own)])
+    head = own[:own.index("(") + 1]
+    if result is not None:
+        head = result + ("" if result.endswith("*") else " ") + name + "("
+    return head + inner + ")"
+
+
+def passed_on(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with a value a function only passes on, between routines
+    of the file, of the type the other end gives it: its chain saw the
+    register go through, and the type it wrote would be extended again.
+
+    A parameter the function hands to a routine that takes a pointer, and
+    returns, is that pointer, and so is the result, where no caller takes
+    it as an integer.  One it only hands on is `unsigned int` or `int` as
+    the routine takes it.  A routine's result a function only hands on, or
+    compares with 0, is of the routine's own type there, and so is the
+    parameter of the routine of another file it goes to."""
+    codes, names = dict(members), {n for n, _c in members}
+    for _turn in range(4 * len(members)):
+        protos = {n: definition(n, c) for n, c in codes.items()}
+        file_takes = {n: [" ".join(t.split()) for t, _pn in params(own)]
+                      for n, own in protos.items()}
+        results = {n: " ".join(own[:own.index(n + "(")].split()) for n, own in protos.items()}
+        seen = collections.defaultdict(set)     # what the callers take each result as
+        for name, code in codes.items():
+            for found in EXTERN_RESULT.finditer(code):
+                if found[2] in names and found[2] != name:
+                    seen[found[2]].add(" ".join(found[1].split()))
+        for name, code in codes.items():
+            own = protos[name]
+            head, _own, body = code.partition(own)
+            syntax = body_text.outside_literals(body)
+            takes = {m[2]: [" ".join(t.split()) for t in m[3].split(",")]
+                     for m in re.finditer(PLAIN_EXTERN, code, re.M) if m[2] not in names}
+            takes.update(file_takes)
+            sites = handed(syntax, takes, set(takes) - {name})
+
+            def uses(what: str) -> int:
+                return len(re.findall(r"\b%s\b" % what, syntax))
+            given = [syntax[a:b].strip() for a, b in returns(syntax)]
+            changed = None
+            for t, pn in params(own):
+                t, at = " ".join(t.split()), sites.get(pn, [])
+                ways = [ty for c, _k, ty in at if c in names]
+                if t not in WORD or not ways or len(ways) != len(at):
+                    continue
+                pointers = [ty for ty in ways if ty.endswith("*")]
+                if pointers and given and set(given) == {pn} and results[name] in WORD \
+                        and uses(pn) == len(at) + len(given) \
+                        and all(r.endswith("*") or r == "void" for r in seen[name]):
+                    changed = head + retyped(own, pn, pointers[0], pointers[0]) + body
+                elif uses(pn) == len(at) and set(ways) <= set(WORD) - {t}:
+                    changed = head + retyped(own, pn, ways[0]) + body
+                if changed:
+                    break
+            if changed is None:
+                for m in re.finditer(r"^( +)((?:unsigned )?int) (\w+) = (\w+)\(", syntax, re.M):
+                    ty, var, at = results.get(m[4]), m[3], sites.get(m[3], [])
+                    if m[4] == name or ty not in WORD or ty == m[2] or not at:
+                        continue
+                    tests = len(re.findall(r"\b%s [!=]= 0\b" % var, syntax))
+                    if uses(var) != 1 + len(at) + tests or any(w not in WORD for _c, _k, w in at):
+                        continue
+                    changed = code[:len(code) - len(body)] + body[:m.start(2)] + ty + body[m.end(2):]
+                    for callee, k, _way in at:
+                        for found in re.finditer(PLAIN_EXTERN, changed, re.M):
+                            if found[2] == callee and callee not in names:
+                                types = [x.strip() for x in found[3].split(",")]
+                                types[k] = ty
+                                changed = changed.replace(found[0], found[0].replace(
+                                    "(%s)" % found[3], "(%s)" % ", ".join(types)), 1)
+                                break
+                    break
+            if changed is not None and changed != code:
+                codes[name] = changed
+                break
+        else:
+            break
+    return [(n, codes[n]) for n, _c in members]
+
+
+def as_handed(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The codes with an integer parameter of a routine of the file as its
+    callers extend it: one that hands it a value it computes, or a
+    pointer, shows whether the parameter has a sign, where the routine's
+    own code may read either."""
+    names = {n for n, _c in members}
+    protos = {n: params(definition(n, c)) for n, c in members}
+    shown: dict[tuple[str, int], set[str]] = collections.defaultdict(set)
+    for name, code in members:
+        syntax = body_text.outside_literals(code.partition(definition(name, code))[2])
+        own = {pn for _t, pn in protos[name]}
+        takes = {m[2]: [" ".join(t.split()) for t in m[3].split(",")]
+                 for m in EXTERN_TYPES.finditer(code) if m[2] in names and m[2] != name}
+        for callee, lo, hi in calls(syntax, set(takes)):
+            for k, arg in enumerate(arguments(syntax, lo, hi)[:len(takes[callee])]):
+                if arg not in own and not re.fullmatch(r"-?\d\w*|r\d+", arg):
+                    shown[callee, k].add("unsigned int" if takes[callee][k].endswith("*")
+                                         else takes[callee][k])
+    out = []
+    for name, code in members:
+        for k, (t, pn) in enumerate(protos[name]):
+            types = shown[name, k]
+            if t.strip() in WORD and len(types) == 1 and types <= set(WORD) - {t.strip()}:
+                own, new = definition(name, code), min(types)
+                head, _own, body = code.partition(own)
+                if re.search(r"^ +%s x\d+ = %s;" % (t.strip(), pn), body, re.M):
+                    # the variable that starts at it, and those of its sums
+                    body = re.sub(r"^( +)%s (?=x\d+(?: = [^;]*)?;)" % t.strip(),
+                                  lambda m: m[1] + new + " ", body, flags=re.M)
+                code = head + retyped(own, pn, new) + body
+        out.append((name, code))
+    return out
+
+
 def joined(members: list[tuple[str, str]]) -> list[tuple[str, str]]:
     """The codes of one file's functions, each seen by the others as it is."""
     members = viewed(one_object(shared_objects(one_result(members))))
-    return handed_on(kin(filled(ignored(pointed(results_passed(members))))))
+    return handed_on(passed_on(as_handed(kin(filled(ignored(pointed(
+        results_passed(members))))))))
 
 
 INTEGERS = ("signed char", "unsigned char", "_Bool", "short", "unsigned short", "int",
@@ -1307,6 +1443,8 @@ class Inputs:
             return None, "a routine no chain matched"
         if a in self.table:
             return None, "a function the package table places"
+        if ppu_handles.is_cplusplus(m["code"]):
+            return None, "a function in C++"
         name = self.alias(a)
         code = m["code"].replace("{fn}", name)
         code = re.sub(r"\{callee:([0-9A-F]+)\}", lambda x: self.alias(int(x.group(1), 16)), code)

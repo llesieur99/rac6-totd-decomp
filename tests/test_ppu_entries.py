@@ -42,6 +42,25 @@ class ValuesTest(unittest.TestCase):
         self.assertEqual(ppu_entries.split(ppu_entries.plus(a, 4)), (a, 4))
 
 
+class FirstRoundTest(unittest.TestCase):
+    def test_an_operation_on_numbers_is_done(self):
+        self.assertEqual(ppu_entries.reckon(("op", "rlwinm", "", "R", "2", "0", "29", ("const", 5))),
+                         ("const", 20))
+        self.assertEqual(ppu_entries.reckon(("op", "slw", "", "R", "R", ("const", 1), ("const", 0))),
+                         ("const", 1))
+        one = ("op", "and", "", "R", "R", ("reg", "r4"), ("const", 1))
+        self.assertEqual(ppu_entries.reckon(one), ("op", "clrlwi", "", "R", "31", ("reg", "r4")))
+
+    def test_a_register_the_first_round_starts_with(self):
+        value = ("op", "mulli", "", "R", "24", ppu_entries.plus(("reg", "r9"), 1))
+        self.assertEqual(ppu_entries.settle(value, {"r9": ("const", 0)}), ("const", 24))
+        self.assertEqual(ppu_entries.settle(value, {}), value)
+
+    def test_a_rotation(self):
+        self.assertEqual(ppu_entries.rotated(0x80000001, 1, 0, 31), 3)
+        self.assertEqual(ppu_entries.rotated(0xFF, 4, 24, 27), 0xF0)
+
+
 class EnterTest(unittest.TestCase):
     LOOP = ("    char *x1 = p0;\n    int x2 = 0;\n    while (x1 != 0) {\n"
             "        if (*(unsigned int const *)(x1 + 0x0) == p1) {\n            break;\n        }\n"

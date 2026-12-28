@@ -50,7 +50,9 @@ not a MIPS one, and the retail build is stripped.
    match, the answer is the *source*, not the compiler's mood. Recover the
    authentic form of the routine: where the values live, how many are live at
    once, in which order they are produced. A construct whose only purpose is
-   to move a value into a different register is not accepted.
+   to move a value into a different register is not accepted.  The language
+   is part of the form: C++ where the disc shows the studio's file was C++,
+   C where it was C (docs/COMPILER.md, the language of the game's files).
 10. **One writer in the clone.** Only the root integrates. Agents write in
     their own directory under `work/drafts/`.
 

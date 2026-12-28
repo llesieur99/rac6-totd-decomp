@@ -26,6 +26,7 @@ from __future__ import annotations
 from ppu_copies import EXIT, RETURNED, Code, Row, loops_of, reached
 
 MAX_ENTRIES = 4
+KINDS = ("reg", "const", "plus", "sum", "load", "op", "after")
 NOP = (0x60000000, "nop")
 WIDTHS = ("extsw", "clrldi")
 TESTS = ("cond", "condret")     # a branch, or a return, under a condition
@@ -91,7 +92,7 @@ class Values:
             for r in code.written(k):
                 self.held[r] = ("after", k, r)
                 self.fields.pop(r, None)
-                self.sources[r] = None      # not one to take out
+                self.sources[r] = set()     # the call is not one to take out
             return
         if kind[0] != "row":
             return
@@ -101,8 +102,7 @@ class Values:
             return
         used = {k}
         for r in row.reads:
-            had = self.sources.get(r, set())
-            used = None if used is None or had is None else used | had
+            used |= self.sources.get(r, set())
         value = self.value(row, k)
         for r in row.writes:
             if r.startswith("cr"):
@@ -138,7 +138,7 @@ class Values:
             return ("load", mn.rstrip("x")) + (where,)
         if row.opaque:
             return ("after", k, "")
-        return ("op",) + shape[:1] + tuple(shape[1:]) + tuple(read)
+        return reckon(("op",) + shape[:1] + tuple(shape[1:]) + tuple(read))
 
 
 def match(want: tuple, have: tuple, given: dict) -> bool:
@@ -185,12 +185,109 @@ def match(want: tuple, have: tuple, given: dict) -> bool:
         return want == have
     for a, b in zip(want[1:], have[1:]):
         if isinstance(a, tuple) and a and isinstance(b, tuple) and b and isinstance(a[0], str) \
-                and a[0] in ("reg", "const", "plus", "sum", "load", "op", "after"):
+                and a[0] in KINDS:
             if not match(a, b, given):
                 return False
         elif a != b:
             return False
     return True
+
+
+EQUALITY = {"cmpw": "cmpw", "cmplw": "cmpw", "cmpd": "cmpw", "cmpld": "cmpw",
+            "cmpwi": "cmpwi", "cmplwi": "cmpwi", "cmpdi": "cmpwi", "cmpldi": "cmpwi"}
+
+
+def rotated(value: int, n: int, first: int, last: int) -> int:
+    """`rlwinm` of a word."""
+    value &= 0xFFFFFFFF
+    value = (value << n | value >> 32 - n) & 0xFFFFFFFF
+    mask = 0xFFFFFFFF >> first & 0xFFFFFFFF << 31 - last
+    return value & mask if first <= last else value & (
+        0xFFFFFFFF >> first | 0xFFFFFFFF << 31 - last) & 0xFFFFFFFF
+
+
+def reckon(value: tuple) -> tuple:
+    """The operation on constants done: what an index is worth in the first
+    round."""
+    mn, reads = value[1], [x for x in value[2:] if isinstance(x, tuple)]
+    ns = [signed(x) for x in value[2:] if isinstance(x, str) and signed(x) is not None]
+    held = [x[1] if x[0] == "const" else None for x in reads]
+    if mn == "and" and len(held) == 2 and 1 in held:
+        return ("op", "clrlwi", "", "R", "31", reads[1 - held.index(1)])
+    if not held or None in held:
+        return value
+    if mn == "rlwinm" and len(ns) == 3:
+        return ("const", rotated(held[0], *ns))
+    if mn == "clrlwi" and len(ns) == 1:
+        return ("const", held[0] & 0xFFFFFFFF >> ns[0])
+    if mn == "mulli" and len(ns) == 1:
+        return ("const", held[0] * ns[0])
+    if mn == "slw" and len(held) == 2 and 0 <= held[1] < 32:
+        return ("const", held[0] << held[1] & 0xFFFFFFFF)
+    if mn in ("extsw", "extsh", "extsb"):
+        return ("const", held[0])
+    if mn == "not":
+        return ("const", ~held[0])
+    if mn == "neg":
+        return ("const", -held[0])
+    if mn == "srawi" and len(ns) == 1:
+        return ("const", held[0] >> ns[0])
+    if mn in ("xor", "or", "and", "subf", "mullw") and len(held) == 2:
+        a, b = held
+        return ("const", {"xor": a ^ b, "or": a | b, "and": a & b, "subf": b - a,
+                          "mullw": a * b}[mn])
+    return value
+
+
+def goes(test: tuple | None, term: tuple) -> int | None:
+    """The side a branch goes to when what it tests is a number."""
+    if test is None or test[:1] != ("op",) or EQUALITY.get(test[1]) != "cmpwi" \
+            or test[-1][0] != "const" or signed(test[-2]) is None:
+        return None
+    one, other = test[-1][1], signed(test[-2])
+    held = {"lt": one < other, "gt": one > other, "eq": one == other}.get(term[-2])
+    return None if held is None or one < 0 and test[1] in ("cmplwi", "cmpldi") \
+        else int(held == bool(term[-1]))
+
+
+def settle(value: tuple, given: dict) -> tuple:
+    """The value with each register `given` holds replaced by what it is
+    worth."""
+    if value[0] == "reg":
+        return given.get(value[1], value)
+    if value[0] == "plus":
+        return plus(settle(value[1], given), value[2])
+    if value[0] == "sum":
+        out = settle(value[1], given)
+        for x in value[2:]:
+            out = total(out, settle(x, given))
+        return out
+    if value[0] not in ("op", "load"):
+        return value
+    parts = tuple(settle(x, given) if isinstance(x, tuple) and x and isinstance(x[0], str)
+                  and x[0] in KINDS else x for x in value)
+    return reckon(parts) if value[0] == "op" else parts
+
+
+def same_test(want: tuple, have: tuple, equal: bool, given: dict) -> bool:
+    """Whether the loop's test is the one before it for some value of the
+    registers the loop starts with, which `given` takes; for `equal`,
+    values compared for equality are in either order, words with or
+    without a sign."""
+    trials = [(want, have)]
+    if equal and want[:1] == have[:1] == ("op",) and EQUALITY.get(want[1]):
+        want, have = (x[:1] + (EQUALITY.get(x[1], x[1]),) + x[2:] for x in (want, have))
+        trials.append((want, have))
+        if want[1] == "cmpw":
+            trials.append((want[:-2] + (want[-1], want[-2]), have))
+    elif equal and swapped(want) is not None:
+        trials.append((swapped(want), have))
+    for one, other in trials:
+        found = dict(given)
+        if one == other or match(one, other, found):
+            given.update(found)
+            return True
+    return False
 
 
 class Way:
@@ -235,22 +332,35 @@ def ending(bl: dict, rows: list, b: int) -> tuple:
 def leaves_alike(bl: dict, live: dict, code: Code, ways: list, values: list,
                  given: dict) -> bool:
     """Whether the two ways out of the test, from what the registers hold
-    there, end at the same place with the same values."""
+    there, end at the same place with the same values.  A branch on a
+    number goes one way: the first round knows its index."""
+    before, loop = values
+    first = loop.copy()                 # the loop's, in its first round
+    first.held = dict(given)
+    first.held.update((r, settle(v, given)) for r, v in loop.held.items())
     ends = []
-    for b, held in zip(ways, values):
-        held = held.copy()
+    for b, held in ((ways[0], [before.copy()]), (ways[1], [first, loop.copy()])):
         seen = set()
-        while b != EXIT and b not in seen and bl[b].term[0] in ("fall", "goto", "ret"):
+        while b != EXIT and b not in seen:
             seen.add(b)
-            for k in bl[b].rows:
-                held.run(code, k)
-            b = EXIT if bl[b].term[0] == "ret" else bl[b].succ[0]
+            for values_ in held:
+                for k in bl[b].rows:
+                    values_.run(code, k)
+            term = bl[b].term
+            if term[0] in TESTS:
+                side = goes(held[0].fields.get(term[-3]), term)
+            else:
+                side = 0 if term[0] in ("fall", "goto", "ret") else None
+            if side is None:
+                break
+            b = EXIT if term[0] == "ret" else bl[b].succ[side]
         ends.append((b, held))
-    (a, have), (b, want) = ends
+    (a, (have,)), (b, (first, want)) = ends
     if a != b:
         return False
     reads = RETURNED if b == EXIT else live[code.past(bl[b].rows[0])]
-    return all(match(want.get(r), have.get(r), given) for r in sorted(reads))
+    return all(first.get(r) == have.get(r) or match(want.get(r), have.get(r), dict(given))
+               for r in sorted(reads))
 
 
 def sense(term: tuple, side: int) -> tuple:
@@ -389,6 +499,18 @@ def next_test(bl: dict, before: dict, body: set, b: int) -> int | None:
     return way.test
 
 
+def first_round(reads, want: Values, have: Values, given: dict) -> dict:
+    """The registers the loop starts with that the registers `reads`, read
+    where a round starts, give a value to: what a round leaves there, a
+    register or that and a number, is what the code before it has there."""
+    out = dict(given)
+    for r in sorted(reads):
+        value, n = split(want.get(r))
+        if value[0] == "reg" and value[1] not in out:
+            out[value[1]] = plus(have.get(r), -n)
+    return out
+
+
 def find(bl: dict, rows: list, address: int, start: int) -> Entry | None:
     seen = reached(bl, start)
     before: dict = {}
@@ -436,18 +558,21 @@ def find(bl: dict, rows: list, address: int, start: int) -> Entry | None:
         written = {r for k in rows_in for r in code.written(k)}
         fixed = {r: have.get(r) for k in rows_in for r in code.read(k) if r not in written}
         given: dict = dict(fixed)
-        if not match(tested[0], test[0], given):
-            given = dict(fixed)
-            other = swapped(tested[0]) if a.term[-2] == "eq" else None
-            if other is None or not match(other, test[0], given):
+        equal = a.term[-2] == "eq"
+        reads = live[code.past(bl[header].rows[0])]
+        if not same_test(tested[0], test[0], equal, given):
+            # what a round leaves in a register is what the first starts
+            # with: with that, an index is a number
+            given = first_round(reads, want, have, fixed)
+            if not same_test(settle(tested[0], given), test[0], equal, given):
                 continue
+        given = first_round(reads, want, have, given)
         if ending(bl, rows, outs[0]) != ending(bl, rows, outs[1]) \
                 and not leaves_alike(bl, live, code, outs, [there, here], given):
             continue
         held = have.copy()              # the test that made it known goes
         known(have, a.term, sides[0], test[0])
         known(want, b.term, sides[1], tested[0])
-        reads = live[code.past(bl[header].rows[0])]
         if not all(match(want.get(r), have.get(r), given) for r in sorted(reads)
                    if r in want.held or r not in given):
             continue

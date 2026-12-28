@@ -1289,9 +1289,27 @@
 > stand-alone matches left, 54 make a reference outside a single string
 > literal, 34 are placed by the package's table, 25 name an address
 > outside the writable data, 42 fail the gate and 4 have a changed copy
-> it accepts.  The bodies are
-> 1,220,072 bytes of the disc's 8,510,696 of code, 14.3 %.
-> The project has **12,622 byte-exact bodies** on the disc, 780 of them
+> it accepts.
+>
+> **The language of the game's files** (28 December 2026).  The disc shows
+> C++ where the game's own code lies: its classes, and the names of its
+> source files.  The lifter now writes a body in the language of its
+> place, C++ there, C in Lua and in the libraries, and compiles a
+> comparison used as a value as the `bool` it is in C++; it reads small
+> objects returned in memory, records copied in two halves and choices by
+> the sign of a difference ([COMPILER.md](COMPILER.md)).  Routines that
+> several functions of their file call are matched, `0x782B28` with 21
+> callers and `0x466258` among them; the tool that joins a file gives a
+> value passed between two routines one type at both ends.  **192 bodies
+> are promoted**, 34,080 bytes, on the disc only: 112 alone, 105 of them in
+> C++, and 80 with the routines of their file, in 23 files.  The gate
+> refuses every changed copy of the 112; `0x651A38` has none to change.
+> It refuses changed copies of each joined file, and of each new function
+> in them but `0x691B10`.  Files of several functions, and the bodies
+> written before, are still in C whatever their place: of 5,536 of those
+> compiled as C++ too, 5,504 give the same code.  The bodies are
+> 1,254,152 bytes of the disc's 8,510,696 of code, 14.7 %.
+> The project has **12,814 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

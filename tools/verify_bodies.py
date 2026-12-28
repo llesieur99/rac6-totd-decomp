@@ -167,7 +167,7 @@ TOC_REACH = 0x8000
 FLAGS = re.compile(r"^\s*\*\s*Flags\s*:\s*(.+?)\s*$", re.M)
 # a line that carries the flags on: only more flags, indented under them
 MORE_FLAGS = re.compile(r"\A\s*\*\s{4,}(-.*?)\s*$")
-DEFINITION = re.compile(r"^[A-Za-z_][\w \*]*?\b(\w+)\s*\([^;{}]*?\)\s*\{", re.M)
+DEFINITION = re.compile(r"^(?:extern \"C\" )?[A-Za-z_][\w \*]*?\b(\w+)\s*\([^;{}]*?\)\s*\{", re.M)
 CALL = re.compile(r"\b(sub_[0-9A-Fa-f]+)\s*\(")
 # a file that claims its functions by symbol: one block of these fields per
 # function, the other fields shared by all of them

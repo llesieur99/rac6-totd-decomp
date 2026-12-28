@@ -76,12 +76,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ppu_arity  # noqa: E402
 import ppu_blocks  # noqa: E402
 import ppu_inline  # noqa: E402
+import ppu_handles  # noqa: E402
 import ppu_lift  # noqa: E402
+import ppu_records  # noqa: E402
 import ppu_copies  # noqa: E402
+import ppu_cxx  # noqa: E402
 import ppu_entries  # noqa: E402
 import ppu_returns  # noqa: E402
 import ppu_second  # noqa: E402
 import ppu_signed  # noqa: E402
+import ppu_signs  # noqa: E402
 import ppu_switch  # noqa: E402
 import ppu_tables  # noqa: E402
 import ppu_zeros  # noqa: E402
@@ -265,6 +269,8 @@ def blocks(rows: list, address: int, loops: bool = False) -> dict[int, Block]:
         for k in range(k0, k1 - 1):
             if info[k] is not None:
                 raise Unknown("branch inside a block")
+        if last is None and e < end and k1 - k0 == 1 and rows[k0][1].strip() == "nop":
+            term = ("goto", e)          # a place kept for the alignment of what follows
         out[s] = Block(s, e, list(range(k0, k1)), term, succ)
     if not loops:
         acyclic(out, address)
@@ -659,6 +665,28 @@ def one_loop(bl: dict[int, Block], header: int, back: list[int], body: set, pred
     loop.free, loop.broken = free, broken
     loop.kind = "free" if free else "top" if top is not None else bl[min(latches)].term[0]
     return loop
+
+
+def one_round(every: dict[int, Block], rows: list, address: int, unguarded=()) -> tuple:
+    """(the blocks, the rows) with the copies of a loop's code before it in
+    the loop: those that are its rows (ppu_copies), then the tests that
+    compute the same (ppu_entries), or these alone when the rows found
+    first are not a whole test and leave a loop nothing reads."""
+    found = None
+    for steps in ((ppu_copies.fold, ppu_entries.enter), (ppu_entries.enter, ppu_copies.fold),
+                  (ppu_entries.enter,)):
+        bl, mine = dict(every), list(rows)
+        if not sum([step(bl, mine, address, address, Block) for step in steps]):
+            continue
+        found = found or (bl, mine)
+        try:
+            find_loops(dict(bl), address, unguarded)
+        except Unknown:
+            continue
+        return bl, mine
+    if found is None:
+        raise Unknown("no copy of a loop's code")
+    return found
 
 
 def dests(word: int, text: str) -> set:
@@ -1111,9 +1139,7 @@ class Function:
         if folded:
             if len(every) > MAX_BLOCKS:
                 raise Unknown("no copy of a loop's code")
-            copied = ppu_copies.fold(every, rows, address, address, Block)
-            if not ppu_entries.enter(every, rows, address, address, Block) and not copied:
-                raise Unknown("no copy of a loop's code")
+            every, rows = one_round(every, rows, address, unguarded)
         if shared and not shared_tails(every, rows, address):
             raise Unknown("no copy of a return")
         self.every = every
@@ -2004,18 +2030,19 @@ class Function:
         for _w, e, regs, _wr in ends:
             if e[0] != "exit":
                 continue
-            for v in sorted(after & set(found)):
+            for v in sorted((after | outer) & set(found)):
                 own = not loop.free and loop.latches.get(e[1]) is not None
                 got = regs.get(by_vid[v])
-                if key(got) != key(loop.update[v] if own else Node("V", v)):
-                    if own or got is None or not (loop.free or loop.broken) \
-                            or v in leaves.get(e[1], {}) and leaves[e[1]][v] is None \
-                            or key(leaves.setdefault(e[1], {}).setdefault(v, got)) != key(got):
-                        raise Unknown("a variable the way out of the loop changes")
-                elif leaves.get(e[1], {}).get(v) is not None:
+                sets = leaves.setdefault(e[1], {})
+                if key(got) == key(loop.update[v] if own else Node("V", v)):
+                    if sets.setdefault(v, None) is None:
+                        continue
+                elif not own and got is not None and (loop.free or loop.broken) \
+                        and sets.setdefault(v, got) is not None and key(sets[v]) == key(got):
+                    continue
+                if v in after:
                     raise Unknown("a variable the way out of the loop changes")
-                else:
-                    leaves.setdefault(e[1], {}).setdefault(v, None)
+                sets[v] = None          # only what a caller may read, or not
         self.ends += ends
         # the body as code of its own: the test goes to LATCH, the way out
         # of the loop to BREAK
@@ -6105,6 +6132,9 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
     for way in ppu_zeros.float_zeros(rows, address) if fn is not None else ():
         found += [(k + "|float-zero", flags, code) for k, flags, code in
                   first_variants(way, address, target, orders)[1]]
+    found = ppu_signs.with_signs(ppu_records.with_records(found))
+    if hasattr(target, "makes"):
+        found = ppu_handles.with_handles(found, target.makes)
     found = ppu_switch.with_switches(ppu_blocks.with_blocks(found))
     if tables and fn is not None:
         with_tables(fn, whole, tables, target)
@@ -6113,7 +6143,8 @@ def lift_variants(rows: list, address: int, target: ppu_lift.Target,
                  if (new := ppu_tables.labelled(code, tables)) is not None]
     if found and getattr(target, "compiler", None) == ppu_second.COMPILER:
         found = ppu_second.with_second(found, rows)
-    return fn, ppu_returns.with_returns(found, getattr(target, "returns", None))
+    return fn, ppu_cxx.with_cplusplus(
+        ppu_returns.with_returns(found, getattr(target, "returns", None)))
 
 
 def with_tables(fn: Function, rows: list, tables: list, target: ppu_lift.Target) -> None:

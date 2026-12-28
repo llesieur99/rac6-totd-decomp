@@ -521,6 +521,12 @@ class SymbolClaimTest(unittest.TestCase):
         self.assertLess(script.index("_ZN1BD1Ev 0x10000"), script.index("_ZN1BD0Ev 0x10010"))
 
 
+class DefinitionTest(unittest.TestCase):
+    def test_a_function_in_c_linkage_is_a_definition(self):
+        text = 'extern "C" void sub_10000(int p0)\n{\n}\n\nint sub_10010(void)\n{\n}\n'
+        self.assertEqual(vb.DEFINITION.findall(text), ["sub_10000", "sub_10010"])
+
+
 class LinkStepTest(unittest.TestCase):
     BASE = 0x2000
 

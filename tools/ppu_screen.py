@@ -29,6 +29,9 @@ is compiled in a section of its own (`-ffunction-sections`): a label the
 compiler aligns falls where it falls when the function is alone in its
 file, whatever comes before it in the unit.
 
+A candidate to compile as C++ (`ppu_handles.is_cplusplus`) is written so
+(ppu_cxx.py) in a unit of C++ files.
+
 It is a screen, not the gate: what it keeps still goes through
 `verify_bodies.py`, which links each candidate at its address with its
 callees, its globals and its TOC entries placed, and compares every byte.
@@ -48,6 +51,7 @@ from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import ppu_handles  # noqa: E402
 import verify_bodies as vb  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
 
@@ -226,6 +230,27 @@ def failing_functions(err: str) -> set[str]:
 JOBS = 8                # the compilers one screening runs at once in its container
 
 
+CXX = "x"               # what the name of a unit of C++ files starts with
+
+
+def file_of(unit: str) -> str:
+    """The name of a unit's file."""
+    return unit + (".cpp" if unit.startswith(CXX) else ".c")
+
+
+def refused(err: str, parts: dict[str, str]) -> set[str]:
+    """The functions of a C++ unit with an error in their lines: g++ names
+    a declaration by its line only."""
+    bad = {int(n) for n in re.findall(r"\.cpp:(\d+):(?:\d+:)? error:", err)}
+    out, line = set(), 1
+    for fn, code in parts.items():
+        after = line + code.count("\n") + 1
+        if any(line <= n < after for n in bad):
+            out.add(fn)
+        line = after
+    return out
+
+
 def past_the_reach(err: str) -> bool:
     """Whether the assembler refused a unit for a displacement out of the
     reach of its 16 bits: the TOC of a unit of many candidates grows past
@@ -234,7 +259,8 @@ def past_the_reach(err: str) -> bool:
 
 
 def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str | None) -> None:
-    """Compile run/<name>.c to run/<name>.o with each unit's flags."""
+    """Compile each unit's file (`file_of`) in `run` to run/<name>.o with
+    its flags."""
     if image:
         gcc = "%s/%s/ppu-lv2-gcc" % (vb.CELL_IN_IMAGE, vb.BIN)
         # the commands go in scripts in the run folder - on Windows, a
@@ -242,8 +268,8 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
         # one for each of JOBS compilers the container runs at once
         jobs = min(JOBS, len(units))
         for j in range(jobs):
-            script = "".join("%s %s %s -o /w/%s.o /w/%s.c 2>/w/%s.err\n"
-                             % (gcc, " ".join(COMPILE), flags, n, n, n)
+            script = "".join("%s %s %s -o /w/%s.o /w/%s 2>/w/%s.err\n"
+                             % (gcc, " ".join(COMPILE), flags, n, file_of(n), n)
                              for n, flags in units[j::jobs])
             with open(os.path.join(run, "compile%d.sh" % j), "w", encoding="utf-8",
                       newline="\n") as handle:
@@ -259,7 +285,7 @@ def compile_units(units: list[tuple[str, str]], run: str, cell: str, image: str 
     for n, flags in units:
         with open(os.path.join(run, n + ".err"), "w", encoding="utf-8") as err:
             subprocess.run([gcc] + COMPILE + shlex.split(flags)
-                           + ["-o", os.path.join(run, n + ".o"), os.path.join(run, n + ".c")],
+                           + ["-o", os.path.join(run, n + ".o"), os.path.join(run, file_of(n))],
                            stdout=subprocess.DEVNULL, stderr=err, env={**os.environ, "LC_ALL": "C"})
 
 
@@ -286,16 +312,22 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
         groups[c[2]].append(c)
     units, index, texts = [], {}, {}
     for g, (flags, items) in enumerate(groups.items()):
-        for b in range(0, len(items), batch):
-            name = "t%d_%d" % (g, b // batch)
-            texts[name] = unit_text(items[b:b + batch], name, index)
-            units.append((name, flags))
+        plain = [c for c in items if not ppu_handles.is_cplusplus(c[3])]
+        # the known unit is in C: a candidate in C++ does not go after it
+        cxx = [(a, key, f, text) for a, key, f, code in items if not prefix
+               and ppu_handles.is_cplusplus(code)
+               and (text := ppu_handles.source(code)) is not None]
+        for start, some, more in (("t", plain, ""), (CXX, cxx, " " + ppu_handles.NO_EXCEPTIONS)):
+            for b in range(0, len(some), batch):
+                name = "%s%d_%d" % (start, g, b // batch)
+                texts[name] = unit_text(some[b:b + batch], name, index)
+                units.append((name, flags + more))
     pending = units
     compiled = []
     result = {(address, key): None if detail else False for address, key, _, _ in cands}
     while pending:
         for name, _flags in pending:
-            with open(os.path.join(run, name + ".c"), "w", encoding="utf-8", newline="\n") as h:
+            with open(os.path.join(run, file_of(name)), "w", encoding="utf-8", newline="\n") as h:
                 if prefix:
                     h.write(prefix + "\n")
                 h.write("\n".join(texts[name].values()))
@@ -309,6 +341,8 @@ def screen(cands: list[tuple[int, str, str, str]], elf: PpuElf, sizes: dict[int,
                 err = h.read()
             parts = texts[name]
             bad = failing_functions(err).intersection(parts)
+            if name.startswith(CXX):
+                bad |= refused(err, parts)
             # a unit too large for its TOC is compiled again in halves
             too_large = not bad and len(parts) > 1 and past_the_reach(err)
             if not bad and not too_large:

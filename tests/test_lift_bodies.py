@@ -1789,6 +1789,34 @@ class ChainTest(unittest.TestCase):
         self.assertEqual(changed, text.replace("GCC 4.0.2", "GCC 4.1.1"))
         self.assertNotEqual(changed, text)
 
+    CXX = ("/*\n * Symbol   : `sub_10000`\n * Address  : 0x00010000\n"
+           " * Flags    : -O2 -falign-functions=4 -fno-exceptions -ffunction-sections\n */\n\n"
+           "struct sub_10000_s0 {\n    bool f_0;\n};\n\n"
+           'extern "C" {\nextern int sub_10200(int);\n}\n\n'
+           'extern "C" void sub_10000(struct sub_10000_s0 *p0)\n{\n    p0->f_0 = (sub_10200(1) == 3);\n}\n')
+
+    def test_the_control_of_the_language(self):
+        self.assertEqual(lift_bodies.as_c(self.CXX),
+                         "/*\n * Address  : 0x00010000\n * Flags    : -O2 -falign-functions=4\n */\n\n"
+                         "struct sub_10000_s0 {\n    _Bool f_0;\n};\n\n"
+                         "extern int sub_10200(int);\n\n"
+                         "void sub_10000(struct sub_10000_s0 *p0)\n{\n"
+                         "    p0->f_0 = (sub_10200(1) == 3);\n}\n")
+
+    def test_a_class_with_a_destructor_has_no_text_in_c(self):
+        self.assertIsNone(lift_bodies.as_c(self.CXX.replace("bool f_0;", "bool f_0;\n    ~sub_10000_s0() {}")))
+
+    def test_the_file_and_the_flags_of_a_body_in_cplusplus(self):
+        m = {"flags": "-O2 -falign-functions=4 -frename-registers -fno-strict-aliasing"}
+        self.assertEqual(body_text.file_name("sub_10000", m), "sub_10000.c")
+        self.assertEqual(body_text.flag_lines(m), [" * Flags    : " + m["flags"]])
+        m["cplusplus"] = True
+        self.assertEqual(body_text.file_name("sub_10000", m), "sub_10000.cpp")
+        lines = body_text.flag_lines(m)
+        self.assertEqual(" ".join(x[13:].strip() for x in lines),
+                         m["flags"] + " -fno-exceptions -ffunction-sections")
+        self.assertLessEqual(max(map(len, lines)), 79)
+
     def test_controls_of_a_caller(self):
         out = lift_bodies.controls_of(DRAFT_CALL)
         self.assertEqual(list(out), ["other"])

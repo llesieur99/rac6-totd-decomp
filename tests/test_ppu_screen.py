@@ -113,6 +113,33 @@ class UnitTest(unittest.TestCase):
         self.assertEqual(sizes, [4, 2, 2, 1, 1, 1, 1])
         self.assertEqual(result, {(0x10000, "k%d" % k): False for k in range(4)})
 
+    def test_a_candidate_in_cplusplus_has_a_unit_of_its_own(self):
+        seen = {}
+
+        def compile_units(units, run, cell, image):
+            for name, flags in units:
+                with open(os.path.join(run, ppu_screen.file_of(name)), encoding="utf-8") as handle:
+                    seen[ppu_screen.file_of(name)] = (flags, handle.read())
+                open(os.path.join(run, name + ".o"), "wb").close()
+
+        code = "void {fn}(int *p0, int p1)\n{\n    *p0 = (p1 == 3);\n}\n"
+        cands = [(0x10000, "c", "-O2", code), (0x10000, "x", "-O2", ppu_screen.ppu_handles.ppu_cxx.MARK + code)]
+        with tempfile.TemporaryDirectory() as work, \
+                mock.patch.object(ppu_screen, "compile_units", compile_units), \
+                mock.patch.object(ppu_screen, "elf_functions", lambda *_a: {}):
+            result = ppu_screen.screen(cands, None, {0x10000: 4}, work, "", None)
+        self.assertEqual(result, {(0x10000, "c"): False, (0x10000, "x"): False})
+        (plain,), (cxx,) = ([v for n, v in seen.items() if n.endswith(e)] for e in (".c", ".cpp"))
+        self.assertEqual((plain[0], cxx[0]), ("-O2", "-O2 -fno-exceptions"))
+        self.assertNotIn('extern "C"', plain[1])
+        self.assertIn('extern "C" void ', cxx[1])
+
+    def test_the_functions_a_cplusplus_error_names_by_its_line(self):
+        parts = {"a": "int x;\nint y;\n", "b": "int z;\n"}
+        self.assertEqual(ppu_screen.refused("/w/x0_0.cpp:2: error: no\n", parts), {"a"})
+        self.assertEqual(ppu_screen.refused("/w/x0_0.cpp:4: error: no\n", parts), {"b"})
+        self.assertEqual(ppu_screen.refused("/w/x0_0.cpp:4: warning: well\n", parts), set())
+
     def test_another_failure_of_a_unit_is_reported(self):
         def compile_units(units, run, cell, image):
             for name, _flags in units:

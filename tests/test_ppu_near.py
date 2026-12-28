@@ -142,6 +142,33 @@ class LoopTest(unittest.TestCase):
             ["do {", "    p1--;", "} while (p1 != 0);"], "void {fn}(int p0, int p1)")))
 
 
+class ValueTest(unittest.TestCase):
+    HEAD = ("struct {fn}_s0;\nstruct {fn}_s0 {\n    unsigned int f_0;\n    unsigned int f_4;\n"
+            "    float f_8;\n};\n\n")
+
+    def test_a_field_read_twice_is_held_in_a_variable(self):
+        code = function(["p0->f_4 = p0->f_0;", "p1 = (p0->f_0 == 3);"], head=self.HEAD)
+        self.assertEqual([function(["unsigned int w0 = p0->f_0;", "p0->f_4 = w0;", "p1 = (w0 == 3);"],
+                                   head=self.HEAD)], ppu_near.loaded(code))
+
+    def test_a_field_written_or_a_call_between_ends_what_the_variable_holds(self):
+        for between in ("p0->f_0 = 1;", "{callee:10000}();"):
+            code = function(["p1 = p0->f_0;", between, "p1 = p0->f_0;"], head=self.HEAD)
+            self.assertEqual([], ppu_near.loaded(code))
+
+    def test_the_same_code_in_the_other_language(self):
+        code = function(["p0->f_0 = (p1 == 3);"], head=self.HEAD)
+        (other,) = ppu_near.as_cplusplus(code)
+        self.assertNotEqual(other, code)
+        self.assertEqual([code], ppu_near.as_cplusplus(other))
+
+    def test_words_only_cleared_are_tried_as_floats(self):
+        code = function(["p0->f_0 = 0;", "p0->f_4 = p1;"], head=self.HEAD)
+        (told,) = ppu_near.float_zeros(code)
+        self.assertIn("    float f_0;\n    unsigned int f_4;", told)
+        self.assertIn("p0->f_0 = 0.0f;", told)
+
+
 class RewritesTest(unittest.TestCase):
     def test_each_code_once(self):
         code = function(["p0->f_0 = 0;", "p0->f_4 = 1;"])
