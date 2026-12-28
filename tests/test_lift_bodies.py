@@ -1772,6 +1772,15 @@ class ChainTest(unittest.TestCase):
         self.assertIn("Slots    : 0x0001800C, 0x00018014 (disc)", out["slot"])
         self.assertIn("at 0x10100004 (disc)", out["entries"])
 
+    def test_controls_of_the_files_own_toc(self):
+        text = DRAFT_TOC.replace(" * Slot     : 0x00018008 (disc)\n",
+                                 " * Slot     : 0x00018008 (disc)\n * File TOC : 0x00020000 (disc)\n"
+                                 " * File slots : 0x00020010, 0x00020018 (disc)\n")
+        out = lift_bodies.controls_of(text)
+        self.assertIn("File slots : 0x00020014, 0x0002001C (disc)", out["own"])
+        self.assertIn("File TOC : 0x00020000 (disc)", out["own"])
+        self.assertNotIn("own", lift_bodies.controls_of(DRAFT_TOC))
+
     def test_the_control_of_the_second_compiler(self):
         self.assertNotIn("compiler", lift_bodies.controls_of(DRAFT_TOC))
         lines = "\n".join(body_text.compiler_lines("4.0.2")) + "\n"
@@ -1852,11 +1861,33 @@ class ChainTest(unittest.TestCase):
                       lift_bodies.controls_of(text)["level"])
         self.assertNotIn("level", lift_bodies.controls_of(text.replace("-O1", "-O2")))
         # alone in a file, a function reads its file's own TOC from the first entry
-        self.assertTrue(lift_bodies.first_entries({"file_toc": 0x100,
+        self.assertTrue(body_text.first_entries({"file_toc": 0x100,
                                                    "file_slots": [[0x108, "G"], [0x100, "KF"]]}))
-        self.assertFalse(lift_bodies.first_entries({"file_toc": 0x100,
+        self.assertFalse(body_text.first_entries({"file_toc": 0x100,
                                                     "file_slots": [[0x104, "G"]]}))
-        self.assertTrue(lift_bodies.first_entries({"slots": []}))
+        self.assertTrue(body_text.first_entries({"slots": []}))
+
+    def test_a_long_path_is_cut_after_a_slash(self):
+        path = "code/" + "directory/" * 8 + "file.cpp"
+        pieces = body_text.literal_pieces('"%s"' % path, 60, 2)
+        self.assertEqual("".join(p[1:-1] for p in pieces), path)
+        self.assertTrue(all(p.endswith('/"') and len(p) <= 60 for p in pieces[:-1]))
+        with self.assertRaises(ValueError):
+            body_text.literal_pieces('"%s"' % ("a" * 90), 60, 2)
+
+    def test_strings_with_others_between_them(self):
+        near = {"slots": [0x100, 0x104], "literals": {"1008": "b", "1000": "seven c"}}
+        self.assertFalse(body_text.strings_gapped(near))
+        self.assertFalse(body_text.apart(near))
+        # eight characters and a NUL take sixteen bytes
+        self.assertTrue(body_text.strings_gapped(dict(near, literals={"1008": "b", "1000": "eight ch"})))
+        far = dict(near, literals={"1010": "b", "1000": "seven c"})
+        self.assertTrue(body_text.apart(far))
+        own = dict(far, slots=[0x100], file_toc=0x200, file_slots=[[0x200, "G"], [0x204, "G"]])
+        self.assertTrue(body_text.first_entries(own))
+        self.assertTrue(body_text.laid(own))
+        self.assertFalse(body_text.apart(own))
+        self.assertFalse(body_text.laid(dict(own, literals=near["literals"])))
 
     def test_string_control_changes_a_plain_byte_before_an_escape(self):
         code = r'send("abc123\n");'

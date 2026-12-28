@@ -23,7 +23,10 @@ from ppu_lift import ALIASING, COMPARE_TUNE, FAST, MINIMAL_TOC, NO_SUM, Lifted, 
 PASSES = {"hash": "its unique bytes", "hash-order": "its repeated bytes, in address order",
           "order": "its order", "shape": "its shape, the immediates masked",
           "call": "a call that names it", "call-site": "the call site of a body matched in both"}
-ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
+ORD = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth",
+       "tenth", "eleventh", "twelfth", "thirteenth", "fourteenth", "fifteenth", "sixteenth",
+       "seventeenth", "eighteenth", "nineteenth", "twentieth"]
+ORD += ["twenty-" + word for word in ORD[:9]] + ["thirtieth"] + ["thirty-" + word for word in ORD[:9]]
 NUM = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
        "eleven", "twelve"]
 WIDTH = {"unsigned int": "32-bit", "int": "32-bit", "unsigned char": "byte",
@@ -195,11 +198,14 @@ def call_args(text: str) -> list[str]:
 
 
 def literal_pieces(literal: str, width: int, tail: int) -> list[str]:
-    """A string literal cut after its spaces into literals of at most
-    `width` characters, the last one with `tail` more after it."""
+    """A string literal cut after its spaces - one without a space there,
+    a file's path, after its slashes - into literals of at most `width`
+    characters, the last one with `tail` more after it."""
     inner, pieces = literal[1:-1], []
     while len(inner) + 2 + tail > width:
         cut = inner.rfind(" ", 0, width - 2)
+        if cut <= 0:
+            cut = inner.rfind("/", 0, width - 2)
         if cut <= 0:
             raise ValueError("cannot fold: %r" % literal)
         pieces.append('"%s"' % inner[:cut + 1])
@@ -318,7 +324,7 @@ def node_text(n, depth: int = 0) -> str:
     if k == "C":
         return "the result of the %s call" % ORD[n.args[0]]
     if k == "G" and n.args[0] in LITERALS:
-        return "the string `%s`" % c_text(LITERALS[n.args[0]])
+        return string_text(LITERALS[n.args[0]])
     if k == "G" and n.args[0] in FUNCTIONS:
         return "the address of the function `%s`" % FUNCTIONS[n.args[0]]
     if k == "G":
@@ -369,7 +375,7 @@ def base_text(b, depth: int = 0) -> str:
     if b.kind == "C":
         return "the object the %s call returns" % ORD[b.args[0]]
     if b.kind == "G" and b.args[0] in LITERALS:
-        return "the string `%s`" % c_text(LITERALS[b.args[0]])
+        return string_text(LITERALS[b.args[0]])
     if b.kind == "G" and b.args[0] in FUNCTIONS:
         return "the function `%s`" % FUNCTIONS[b.args[0]]
     if b.kind == "G":
@@ -838,15 +844,60 @@ def kind_of(title: str) -> str:
 # ---------------------------------------------------------------- the header
 def apart(m: dict) -> bool:
     """Whether the TOC entries a function reads are placed each at its own
-    slot: when they do not follow each other, or when the code first reads
-    them in another order than the disc lays them (`reordered`)."""
-    return gapped(m) or bool(m.get("reordered"))
+    slot: when they do not follow each other, when the code first reads
+    them in another order than the disc lays them (`reordered`), or when
+    its strings do not follow each other (`strings_gapped`)."""
+    return gapped(m) or bool(m.get("reordered")) or (
+        m.get("file_toc") is None and strings_gapped(m))
 
 
 def gapped(m: dict) -> bool:
     """Whether the TOC entries a function reads do not follow each other."""
     slots = sorted(m["slots"])
     return any(b - a != 4 for a, b in zip(slots, slots[1:]))
+
+
+def strings_gapped(m: dict) -> bool:
+    """Whether the disc has something else between the string literals a
+    function reads - strings other functions of the file read first -,
+    which the compiler writes one after the other, each on eight bytes."""
+    at = None
+    for address, text in sorted((int(g, 16), t) for g, t in (m.get("literals") or {}).items()):
+        if at is not None and address != at:
+            return True
+        at = address + (len(text) + 8) // 8 * 8
+    return False
+
+
+def laid(m: dict) -> bool:
+    """Whether the entries a function reads of its file's own TOC are laid
+    each at its slot: when they are not the first of it, or when its
+    strings do not follow each other."""
+    return m.get("file_toc") is not None and (not first_entries(m) or strings_gapped(m))
+
+
+def first_entries(m: dict) -> bool:
+    """Whether the entries a match reads of its file's own TOC are the first
+    of it, one after the other - a global's address on four bytes, a float
+    on eight -; true when it reads none.  Alone in a file, a function's
+    displacements count from the first."""
+    if m.get("file_toc") is None:
+        return True
+    at = m["file_toc"]
+    for e, kind in sorted(m["file_slots"]):
+        if e != at:
+            return False
+        at += 8 if kind in ("KF", "KD") else 4
+    return True
+
+
+def string_text(text: str) -> str:
+    """A string literal in a sentence; a file's path too long for a line
+    of the comment, which has no space to break it at, by its length."""
+    quoted = c_text(text)
+    if " " not in quoted and len(quoted) > 70:
+        return "a string of %d characters" % len(text)
+    return "the string `%s`" % quoted
 
 
 def slot_list(slots: list[int], first: int, rest: str = " *            ") -> list[str]:
@@ -919,10 +970,13 @@ def toc_text(m: dict, first_toc: str, ctx: Context) -> str:
                 % (num(n), insn,
                    "they do not follow each other" if gapped(m) else
                    "they follow each other, but the code first reads them in another order "
-                   "than the disc lays them",
+                   "than the disc lays them" if m.get("reordered") else
+                   "they follow each other, but the strings they hold the addresses of do not",
                    "other functions of the game's file read the entries between them first"
                    if gapped(m) else "another function of the game's file reads one of them "
-                   "first, or the compiler's order of their first use is not the code's",
+                   "first, or the compiler's order of their first use is not the code's"
+                   if m.get("reordered") else "it writes the strings so too, and other "
+                   "functions of the game's file read the ones between them first",
                    "the disc's only one" if ctx.bases == 1 else
                    "one of the disc's %s" % num(ctx.bases), held))
     return ("The function reads %s, the first time with `%s`.  The base is the module "
@@ -968,6 +1022,32 @@ def file_toc_text(m: dict, insn: str, ctx: Context) -> str:
         kinds.append("an entry that holds a float constant is the constant itself, its bits "
                      "and four bytes of zeros, so the literal of the source is checked bit "
                      "for bit")
+    at_slots = laid(m)
+    if m.get("literals"):
+        kinds.append("an entry that holds the address of a string is relocated to the literal "
+                     "of the source, which the link places at %s, and the gate compares its "
+                     "bytes with the disc's there"
+                     % ("the address the disc's entry holds" if at_slots else
+                        "the `Strings` line's address"))
+    if at_slots:
+        return ("The function reads one entry of the TOC, with `%s`: the pointer to its file's "
+                "own TOC.  The base is the module descriptor's for this function - %s - and the "
+                "gate checks it; the slot is the base plus the displacement.  With "
+                "-mminimal-toc the compiler writes the file's entries in a section of the "
+                "file's own (`.toc1`), in the order of their first use, and in the TOC one "
+                "entry for the file, the address 0x8000 past their start (`.tc32`).  The code "
+                "reads %s there, through the pointer, from -0x8000 on; %s.  The gate lays each entry the compiler "
+                "writes, in the compiler's assembly, at the slot of the `File slots` line that "
+                "holds its value on the disc, one slot each, and the assembler computes the "
+                "displacements.  The bytes of the entries are compared too: the pointer is the "
+                "disc's, and %s."
+                % (insn, "the disc's only one" if ctx.bases == 1 else
+                   "one of the disc's %s" % num(ctx.bases),
+                   "one entry" if n == 1 else "%s entries" % num(n),
+                   "the strings other functions of the game's file read lie between its own"
+                   if first_entries(m) else
+                   "the other functions of the game's file read the ones before",
+                   "; ".join(kinds) if kinds else "the entries hold what the disc's hold"))
     return ("The function reads one entry of the TOC, with `%s`: the pointer to its file's "
             "own TOC.  The base is the module descriptor's for this function - %s - and the "
             "gate checks it; the slot is the base plus the displacement.  With "
@@ -1068,11 +1148,18 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     for fname, fn, desc in m.get("functions", []):
         lines.append(" * Function : `%s`, at 0x%08X (disc), its descriptor at 0x%08X"
                      % (fname, fn, desc))
-    if m.get("literals") and not apart(m):
+    if m.get("literals") and not apart(m) and not laid(m):
         lines.append(" * Strings  : 0x%08X (disc), the file's string literals" % m["strings"])
     if m.get("file_toc") is not None:
         lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)"
                      % m["file_toc"])
+        if laid(m):
+            listed = slot_list(sorted(e for e, _k in m["file_slots"]), len(" * File slots : "))
+            listed[0] = " * File slots : " + listed[0]
+            listed[-1] += " (disc),"
+            lines += listed + [" *            the %s of that TOC the code reads"
+                               % ("entry" if len(m["file_slots"]) == 1 else "%s entries"
+                                  % num(len(m["file_slots"])))]
     lines += compiler_lines(m.get("compiler")) + [" * Flags    : " + m["flags"]]
     res = "**byte-exact on the disc**, the target.  The %d bytes at 0x%08X are reproduced" % (
         size, a)
@@ -1084,12 +1171,17 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                 % ("" if m.get("literals") or m.get("file_toc") is not None else "and ",
                    "entry holds" if n_slots == 1 else "entries hold",
                    "holds" if n_slots == 1 else "hold", m["slots"][0]))
+    at_slots = laid(m)
     if m.get("literals") and apart(m):
         res += " and the linked strings are the disc's bytes at the addresses the entries hold"
+    elif m.get("literals") and at_slots:
+        res += ", the linked strings are the disc's bytes at the addresses the entries hold"
     elif m.get("literals"):
         res += ("%s the linked strings are the disc's bytes at 0x%08X"
                 % ("," if m.get("file_toc") is not None else " and", m["strings"]))
-    res += (" and the linked file's TOC is the disc's bytes at 0x%08X." % m["file_toc"]
+    res += (" and the linked entries of the file's TOC hold what the disc's hold at their "
+            "slots." if at_slots else
+            " and the linked file's TOC is the disc's bytes at 0x%08X." % m["file_toc"]
             if m.get("file_toc") is not None else ".")
     lines.append(" * Result   : " + wrap(res, len(" * Result   : "), rest=" *            "))
     lines += [" *", " * The proof", " * ---------"]
@@ -1144,10 +1236,25 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     else:
         lines.append(" *     disc: match: %d bytes at 0x%X" % (size, a)
                      + (", and its TOC entries at 0x%X" % m["slots"][0] if n_slots else ""))
-    if m.get("literals") and not apart(m):
+    if m.get("literals") and not apart(m) and not at_slots:
         lines[-1] += ","
         lines.append(" *       and its strings at 0x%X" % m["strings"])
-    if m.get("file_toc") is not None:
+    if at_slots:
+        parts = ["and its file's TOC entries at " + ", ".join(
+            "0x%X" % e for e in sorted(e for e, _k in m["file_slots"]))]
+        if m.get("literals"):
+            parts.append("and its strings at " + ", ".join(
+                "0x%X" % x for x in sorted(int(x, 16) for x in m["literals"])))
+        for part in parts:
+            lines[-1] += ","
+            line = " *      "
+            for word in part.split(" "):
+                if len(line) + 1 + len(word) > 79:
+                    lines.append(line)
+                    line = " *      "
+                line += " " + word
+            lines.append(line)
+    elif m.get("file_toc") is not None:
         lines[-1] += ","
         lines.append(" *       and its file's TOC at 0x%X" % m["file_toc"])
     lines += [" *", " * What the code does", " * ------------------", " * " + para(does)]
@@ -1258,12 +1365,16 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
         hyp.append("The file.  Other functions of the game's file read first the TOC "
                    "entries that lie between this function's; they are not written here, and "
                    "the gate places the function's own entries at their slots.")
-    elif m["slots"] and apart(m):
+    elif m["slots"] and m.get("reordered"):
         hyp.append("The order of the entries.  The disc lays the function's TOC entries in "
                    "another order than the one in which its code first reads them; what put "
                    "them in that order - another function of the game's file, or the "
                    "compiler's order of their first use - is not known, and the gate places "
                    "each at its slot.")
+    elif m["slots"] and apart(m):
+        hyp.append("The file.  Other functions of the game's file read first the strings "
+                   "that lie between this function's; they are not written here, and the "
+                   "gate places each of the function's own strings where the disc has it.")
     if MINIMAL_TOC in m["flags"] and m.get("file_toc") is None:
         hyp.append("The frame.  `%s` is the file's: the compiler keeps room in every frame "
                    "for r30, the pointer to the file's own TOC, and r31, whether the "
@@ -1273,10 +1384,11 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
     elif MINIMAL_TOC in m["flags"]:
         hyp.append("The TOC.  `%s` is the file's: the code reads its entries through a "
                    "pointer to the file's own TOC, which only that option writes, and the "
-                   "same source without it fails (docs/COMPILER.md, the minimal TOC).  The "
-                   "entries it reads are the first of the file's TOC, where a file that "
-                   "holds this function alone lays them; what the other functions of the "
-                   "game's file read is not reproduced here." % MINIMAL_TOC)
+                   "same source without it fails (docs/COMPILER.md, the minimal TOC).  %s; "
+                   "what the other functions of the game's file read is not reproduced here."
+                   % (MINIMAL_TOC, "The entries it reads are the first of the file's TOC, where "
+                      "a file that holds this function alone lays them" if not laid(m) else
+                      "The gate lays the entries it reads at their slots"))
     structs = sorted(set(re.findall(r"^struct (\w+) \{$", m["code"], re.M)))
     word = next((s for s in structs if s.endswith("_word")), None)
     if word is not None:

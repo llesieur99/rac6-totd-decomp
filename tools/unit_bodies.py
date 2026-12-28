@@ -1321,7 +1321,7 @@ class Inputs:
             code = lb.with_literals(code, texts)
             if code is None:
                 return None, "a reference outside a single string literal"
-            if any(check_repository.PERSONAL_PATH.search(t.decode()) for t in texts.values()):
+            if any(lb.names_a_machine(t.decode()) for t in texts.values()):
                 return None, "a string that names a path of one machine"
             globs = [g for g in globs if g not in texts]
         if any(not any(lo <= g < hi for lo, hi in self.writable)

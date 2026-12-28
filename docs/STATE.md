@@ -1273,9 +1273,25 @@
 > `...`; both are corrected ([GATES.md](GATES.md)).  **71 bodies are
 > promoted**, 12,860 bytes, on the disc only: 53 with the routines of
 > their file, in 20 files, one of 242 functions, and 18 alone.  Twelve of
-> those 18 are small leaves with no control to refuse.  The bodies are
-> 1,166,804 bytes of the disc's 8,510,696 of code, 13.7 %.
-> The project has **12,288 byte-exact bodies** on the disc, 780 of them
+> those 18 are small leaves with no control to refuse.
+>
+> **Entries past the first of a file's own TOC** (28 December 2026).  A
+> function that is not the first of its file to read that TOC reads
+> entries that a file of its own lays elsewhere.  The header's `File
+> slots` line gives their addresses, and the gate lays each entry there
+> and compares it ([GATES.md](GATES.md)).  A first link lays the strings
+> on sixteen bytes: a TOC base that is not a multiple of eight had them
+> looked for four bytes too early.  Strings that do not follow each other
+> on the disc are placed each at its address.  A string that names a
+> source file of the game's own build tree, which its assertions print,
+> is a string like the others.  **334 bodies are promoted**, 53,268
+> bytes, on the disc only; every changed copy of them is refused.  Of the
+> stand-alone matches left, 54 make a reference outside a single string
+> literal, 34 are placed by the package's table, 25 name an address
+> outside the writable data, 42 fail the gate and 4 have a changed copy
+> it accepts.  The bodies are
+> 1,220,072 bytes of the disc's 8,510,696 of code, 14.3 %.
+> The project has **12,622 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

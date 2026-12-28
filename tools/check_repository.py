@@ -49,6 +49,21 @@ PERSONAL_PATH = re.compile(
     r"|(?<![\w.])/(?:Users|home)/[\w.-]+"       # /Users/<name>, /home/<name>
 )
 
+# What an assertion of the game prints is the source file it is in, as the
+# game's build named it: a string literal of the body, whose bytes the gate
+# compares.  It names the studio's build tree, not a machine of this work.
+# That one root is allowed, in the string literals of the bodies only.
+GAME_SOURCE = re.compile(r'"x:/rcf/code/[\w./+-]+"')
+BODIES = "src/text/"
+
+
+def personal_path(line: str, rel: str) -> re.Match | None:
+    """The personal path of a line of the file `rel`, or None."""
+    if rel.startswith(BODIES):
+        line = GAME_SOURCE.sub('""', line)
+    return PERSONAL_PATH.search(line)
+
+
 # The public text describes the code, the measurements, the method and the
 # tools, never the history of the work (AGENTS.md): no batch of the work is
 # named or counted.  "a lot" and "lots of" are quantities, not batches.
@@ -139,7 +154,7 @@ def check() -> list[str]:
         except OSError:
             continue
         for number, line in enumerate(text.splitlines(), 1):
-            hit = PERSONAL_PATH.search(line)
+            hit = personal_path(line, rel)
             if hit and rel != "tools/check_repository.py":
                 problems.append(f"personal path in {rel}:{number}: {line.strip()[:80]!r}")
                 break

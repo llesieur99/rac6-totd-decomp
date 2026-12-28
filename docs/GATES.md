@@ -70,6 +70,9 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
   address of the same bytes on the disc, and the string goes there -,
   one slot each, every slot taken; the file is linked again so, and the
   entries and the strings are compared with the disc's, byte for byte.
+  It serves as well for entries that follow each other when the strings
+  they hold the addresses of do not: other functions of the game's file
+  read first the strings between them.
   A `Strings` or a `File TOC` line does not go with a `Slots` line;
 * a function whose address the code takes is the address of its
   descriptor: the header's `Function` line gives the function's code
@@ -91,6 +94,22 @@ python tools/verify_bodies.py --cell <the compiler's root> [--docker <image>] \
   the slot holds the disc's pointer, and the gate compares the linked
   entries, byte for byte, with the disc's: the globals' addresses and
   the float constants;
+* the entries a function reads of that TOC are the first of it only when
+  it is the first function of its file to read some.  The header's
+  `File slots` line gives the address of each entry the code reads there
+  (the disc only), and serves too when the strings do not follow each
+  other.  The displacements are counted by the assembler, from the start
+  of `.toc1`: the gate takes the entries out of the compiler's assembly,
+  every instruction left as the compiler wrote it, and lays them one
+  after another for a first link that reads what each holds.  Each entry
+  then goes to the slot of the line that holds its value on the disc -
+  for the address of a string, the slot whose value is the address of the
+  same bytes, and the string goes there -, one slot each, every slot
+  taken, zeros between them.  The file is assembled and linked again so,
+  and the code, the pointer, the entries and the strings are compared
+  with the disc's, byte for byte.  The bytes between the entries are
+  those of other functions and are not claimed.  An `own` control moves
+  the slots of the line by four bytes: the gate must refuse it;
 * every byte of the extent is compared, and a body of another size
   fails;
 * a C++ file (`.cpp`) claims its functions **by symbol**, since one
@@ -142,7 +161,7 @@ python tools/lift_bodies.py lift --cell <root> --docker <image> --class toc --cl
 python tools/lift_bodies.py drafts
 python tools/verify_bodies.py --disc-only --src work/lift/drafts --tsv work/lift/gate.tsv
 python tools/lift_bodies.py controls
-python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|entries|other|test|strings|level|record|index>
+python tools/verify_bodies.py --disc-only --src work/lift/controls/<slot|own|entries|other|test|strings|level|record|index|compiler>
 python tools/lift_bodies.py write
 ```
 

@@ -68,6 +68,18 @@ class PersonalPathTest(unittest.TestCase):
             line = "cd /" + home + "/someone/projects"
             self.assertTrue(check_repository.PERSONAL_PATH.search(line), line)
 
+    def test_a_source_file_of_the_games_build_is_not(self):
+        path = self.DRIVE.lower() + "/rcf/code/devel/a_file.cpp"
+        call = '    sub_1000(2, "%s", 0x44, "allocate");'
+        body, other = "src/text/sub_2000.c", "docs/STATE.md"
+        self.assertIsNone(check_repository.personal_path(call % path, body))
+        # in a body only, in a string only, and that root only
+        self.assertTrue(check_repository.personal_path(call % path, other))
+        self.assertTrue(check_repository.personal_path(" * see " + path, body))
+        for line in (path.replace("rcf", "work"), path.replace(self.DRIVE.lower(), "c" + ":"),
+                     path + " " + self.DRIVE + "/games"):
+            self.assertTrue(check_repository.personal_path(call % line, body), line)
+
     def test_relative_paths_and_addresses_are_not(self):
         for line in ("python tools/compare_body.py --elf work/disc/EBOOT.elf",
                      "see https://github.com/ps3dev/ps3toolchain",

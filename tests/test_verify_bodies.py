@@ -382,6 +382,79 @@ class ApartTest(unittest.TestCase):
         self.assertIn("no label opens", vb.place_apart(stray, slots[:1], 1, 0, retail)[1])
 
 
+# what the compiler writes for a file with a TOC of its own
+FILE_ASM = """\t.section\t".toc","aw"
+\t.section\t".text"
+\t.section\t".toc1","aw"
+.LCTOC1 = .+32768
+.LC1:
+\t.long g_1
+.LC2:
+\t.quad 0x3f80000000000000
+\t.section\t".text"
+.f:
+\tlwz 3,.LC1-.LCTOC1(30)
+\tlfs 1,.LC2-.LCTOC1(30)
+\t.section\t".toc","aw"
+.LCTOC0:
+\t.tc32 .LCTOC1[TC],.LCTOC1
+\t.section\t.rodata.str1.8,"aMS",@progbits,1
+.LC0:
+\t.string\t"invalid"
+"""
+
+
+class FileSlotsTest(unittest.TestCase):
+    TOC = " * File TOC : 0x008570EC (disc)\n"
+
+    def test_the_slots_of_the_files_own_toc(self):
+        claim = vb.parse_claim("x.c", toc_source(
+            slot=" * Slot     : 0x0088AA84 (disc)\n" + self.TOC
+            + " * File slots : 0x00857100, 0x00857120 (disc),"))
+        self.assertEqual(claim.file_slots, {"disc": [0x857100, 0x857120]})
+        self.assertEqual(claim.file_toc, {"disc": 0x8570EC})
+
+    def test_what_the_slots_do_not_take(self):
+        slot = " * Slot     : 0x0088AA84 (disc)\n"
+        for header in (slot + " * File slots : 0x00857100 (disc)",
+                       slot + self.TOC + " * File slots : 0x00857120, 0x00857100 (disc)",
+                       slot + self.TOC + " * File slots : 0x00857100, 0x00857100 (disc)",
+                       slot + self.TOC + " * File slots : 0x008570E8 (disc)",
+                       slot + self.TOC + " * File slots : 0x008670EC (disc)",
+                       slot + self.TOC + " * Strings  : 0x100067A8 (disc)\n"
+                       " * File slots : 0x00857100 (disc)"):
+            with self.assertRaises(vb.ClaimError, msg=header):
+                vb.parse_claim("x.c", toc_source(slot=header))
+
+    def test_the_entries_leave_the_assembly_whole(self):
+        asm, entries, pieces = vb.split_file_toc(FILE_ASM)
+        self.assertEqual([(lines[0], size) for lines, size in entries], [(".LC1:", 4), (".LC2:", 8)])
+        self.assertEqual(pieces, 1)
+        self.assertNotIn(".LCTOC1 =", asm)
+        # every instruction and the pointer's entry stay as the compiler wrote them
+        kept = [line for line in FILE_ASM.split("\n") if line.startswith("\tl") or ".tc32" in line]
+        self.assertEqual([line for line in asm.split("\n") if line in kept], kept)
+
+    def test_an_unknown_line_of_the_files_toc_is_refused(self):
+        with self.assertRaises(vb.ElfError):
+            vb.split_file_toc(FILE_ASM.replace("\t.long g_1", "\t.byte 1"))
+
+    def test_each_entry_is_laid_at_its_offset(self):
+        entries = vb.split_file_toc(FILE_ASM)[1]
+        lines = vb.laid_file_toc(entries, [0x20, 0x8]).split("\n")
+        self.assertEqual(lines[:8], ['\t.section\t".toc1","aw"', ".LCTOC1 = .+32768", "\t.space 8",
+                                     ".LC2:", "\t.quad 0x3f80000000000000", "\t.space 16",
+                                     ".LC1:", "\t.long g_1"])
+        with self.assertRaises(vb.ElfError):
+            vb.laid_file_toc(entries, [0xC, 0x8])
+
+    def test_the_first_link_lays_the_strings_on_their_alignment(self):
+        for base in (0x8AFE5C, 0x88FF78):
+            at = vb.past_reach(base)
+            self.assertEqual(at % 16, 0)
+            self.assertTrue(0 <= at - base - 2 * vb.TOC_REACH < 16)
+
+
 def cpp_source(flags="-O2 -falign-functions=4 -ffunction-sections -fno-rtti", second=True):
     """A C++ file that claims two functions of one definition by symbol."""
     lines = ["/*", " * The destructor of a class.", " *",

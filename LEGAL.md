@@ -6,7 +6,8 @@ C/C++ source, tools, research metadata and documentation.
 ## What this repository never contains
 
 * The game package, disc image, retail executable, extracted modules,
-  instruction listings, disassembly or any other game-derived byte.
+  instruction listings, disassembly or any other extract of the game's
+  files.
 * Game assets: models, textures, audio, video, fonts, levels.
 * Console key material: `NP_KLIC_*`, `RAP_KEY`, the NPDRM key vault, a
   `.rap` licence file, a `klic`, or a console dump.
@@ -15,6 +16,15 @@ C/C++ source, tools, research metadata and documentation.
 
 The tools in `tools/` read a package and a decrypted executable from a path
 the contributor chooses; they never ship one.
+
+## What a body quotes
+
+A function that uses a short text - the name of an item, a message, the
+source file an assertion prints - compiles to the same bytes only with that
+text, so its source holds it as a string literal. The same goes for the
+constants a function computes with. These literals come from the game, are
+quoted for that purpose only, and are not covered by this repository's
+licence. No dialogue, script or table of texts is reproduced.
 
 ## What a contributor needs
 
@@ -45,8 +55,8 @@ formats.
 
 Ratchet &amp; Clank is a trademark of Sony Interactive Entertainment. The game
 was developed by Insomniac Games. This project is an unofficial fan work, not
-affiliated with, authorised by or endorsed by either, and it hosts no game
-content.
+affiliated with, authorised by or endorsed by either, and it hosts none of
+the game's files or assets.
 
 ## Licence
 

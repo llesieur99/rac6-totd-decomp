@@ -114,6 +114,10 @@ class Claim:
     # build -> the start of the file's own TOC (-mminimal-toc), when it
     # keeps one
     file_toc: dict[str, int] = field(default_factory=dict)
+    # build -> the addresses of the entries the function reads of that TOC,
+    # when they are not its first (the disc only): each entry the compiler
+    # writes is laid at the one of them that holds its value
+    file_slots: dict[str, list[int]] = field(default_factory=dict)
     # alias -> (code, descriptor): a function whose address the code takes,
     # placed by its descriptor (the disc only)
     descriptors: dict[str, tuple[int, int]] = field(default_factory=dict)
@@ -156,6 +160,8 @@ COMPILER = re.compile(r"^\s*\*\s*Compiler\s*:\s*SCEI PPC GCC (\S+)", re.M)
 # first does not reproduce
 MAIN_COMPILER, SECOND_COMPILER = "4.1.1", "4.0.2"
 ROOTS = {MAIN_COMPILER: "--cell", SECOND_COMPILER: "--cell-402"}
+FILE_SLOTS = re.compile(r"^\s*\*\s*File slots\s*:\s*(" + HEX + r"(?:,\s*(?:\*\s+)?" + HEX
+                        + r")*) \(disc\)", re.M)
 # a TOC displacement is a signed 16-bit offset from the base
 TOC_REACH = 0x8000
 FLAGS = re.compile(r"^\s*\*\s*Flags\s*:\s*(.+?)\s*$", re.M)
@@ -270,6 +276,19 @@ def parse_claim(name: str, text: str) -> Claim:
             raise ClaimError("the package is claimed, but its file's TOC is not placed")
         if "disc" not in claim.toc:
             raise ClaimError("a file's own TOC is reached through the TOC: its slot is not given")
+    file_slots = FILE_SLOTS.search(head)
+    if file_slots:
+        if not file_toc:
+            raise ClaimError("the entries of a file's own TOC need its start, the File TOC line")
+        if claim.package is not None or claim.strings:
+            raise ClaimError("the entries of a file's own TOC are laid at their slots on the disc "
+                             "only, and each string at the address its entry holds")
+        at = [int(x, 16) for x in re.findall(HEX, file_slots.group(1))]
+        if at != sorted(set(at)):
+            raise ClaimError("the slots of a file's own TOC are not given once each, in order")
+        if any(not 0 <= x - claim.file_toc["disc"] < 2 * TOC_REACH for x in at):
+            raise ClaimError("a slot is out of the reach of the file's own TOC")
+        claim.file_slots["disc"] = at
     defined = set(DEFINITION.findall(code))
     called = set(CALL.findall(code)) - defined
     missing = sorted(called - set(claim.callees) - set(claim.descriptors))
@@ -510,13 +529,69 @@ def split_entries(asm: str) -> tuple[str, int, int]:
     return "\n".join(out), entries, pieces
 
 
+ENTRY_DATA = re.compile(r"^\s*\.(long|quad)\s+\S")
+
+
+def split_file_toc(asm: str) -> tuple[str, list[tuple[list[str], int]], int]:
+    """The compiler's assembly without the entries of the file's own TOC
+    (`.toc1`), those entries - the lines of each and its size -, and the
+    number of the pieces of its read-only data, each in a section of its
+    own as `split_entries` puts it."""
+    out, entries, pieces = [], [], 0
+    current, previous = ".text", ".text"
+    for line in asm.split("\n"):
+        found = SECTION.match(line)
+        if found:
+            current, previous = found.group(1), current
+        elif line.strip() == ".previous":
+            current, previous = previous, current
+        elif line.strip() in (".text", ".data"):
+            current, previous = line.strip(), current
+        elif current == ".toc1":
+            if LOCAL_LABEL.match(line):
+                entries.append(([line], 0))
+            elif ENTRY_DATA.match(line) and entries:
+                lines, size = entries[-1]
+                size += 4 if ENTRY_DATA.match(line).group(1) == "long" else 8
+                entries[-1] = (lines + [line], size)
+            elif line.strip() and not line.startswith(FILE_TOC_BASE):
+                raise ElfError("the file's own TOC holds %s" % line.strip())
+            continue
+        elif LOCAL_LABEL.match(line) and current.startswith(".rodata"):
+            out.append('\t.section\t".rodata.l%d","a"' % pieces)
+            current, previous = ".rodata.l%d" % pieces, current
+            pieces += 1
+        out.append(line)
+    return "\n".join(out), entries, pieces
+
+
+# the compiler's name for the address 0x8000 past the start of the file's
+# own TOC, from which the code counts the displacements
+FILE_TOC_BASE = ".LCTOC1 "
+
+
+def laid_file_toc(entries: list[tuple[list[str], int]], offsets: list[int]) -> str:
+    """The section of the file's own TOC with each entry at its offset,
+    and zeros between them."""
+    out, at = ['\t.section\t".toc1","aw"', FILE_TOC_BASE + "= .+32768"], 0
+    for offset, (lines, size) in sorted(zip(offsets, entries), key=lambda e: e[0]):
+        if offset < at:
+            raise ElfError("two entries of the file's own TOC overlap")
+        if offset > at:
+            out.append("\t.space %d" % (offset - at))
+        out += lines
+        at = offset + size
+    return "\n".join(out + ['\t.section\t".text"', ""])
+
+
 def apart_commands(stage: str, source: str, out_dir: str, flags: list[str], cell: str,
                    image: str | None) -> list[list[str]]:
     """The commands of a stage of the build of a file whose TOC entries are
     apart: "asm" compiles it to the compiler's assembly; "probe" assembles
     it with its entries split (`candidate-apart.s`) and links it with the
     entries one after another (`probe.lds`); "link" links it with each
-    entry at its slot (`disc.lds`)."""
+    entry at its slot (`disc.lds`), and "relink" assembles it again
+    first."""
     flags = ["-nostdinc", "-fno-builtin"] + flags
     if image:
         def tool(name):
@@ -542,7 +617,10 @@ def apart_commands(stage: str, source: str, out_dir: str, flags: list[str], cell
                    at("candidate.o")]],
         "link": [[tool("ppu-lv2-ld"), "-T", at("disc.lds"), "-o", at("disc.elf"),
                   at("candidate.o")]],
-    }[stage]
+    }
+    # the entries of a file's own TOC are laid in the assembly
+    steps["relink"] = [steps["probe"][0]] + steps["link"]
+    steps = steps[stage]
     if not image:
         return steps
     return [["docker", "run", "--rm",
@@ -566,14 +644,25 @@ def place_apart(data: bytes, slots: list[int], entries: int, pieces: int,
         if size and (name in (b".toc", b".rodata") or (
                 name.startswith(b".rodata.") and not re.fullmatch(rb"\.rodata\.l\d+", name))):
             return None, "TOC: the candidate writes data no label opens, in %s" % name.decode()
+    values = []
+    for k in range(entries):
+        offset, _address, size = sections[b".toc.e%d" % k]
+        values.append(data[offset:offset + size])
+    return place_values(data, sections, values, slots, pieces, retail)
+
+
+def place_values(data: bytes, sections: dict, values: list[bytes], slots: list[int], pieces: int,
+                 retail) -> tuple[tuple[list[int], list[int]] | None, str]:
+    """The slot of the entry that holds each of `values`, and the address
+    of each piece of the read-only data (`place_apart`)."""
+    entries = len(values)
     piece_at = {}
     for j in range(pieces):
         offset, address, size = sections[b".rodata.l%d" % j]
         piece_at[address] = (j, data[offset:offset + size])
     placed, addresses = [], [None] * pieces
-    for k in range(entries):
-        offset, _address, size = sections[b".toc.e%d" % k]
-        value = data[offset:offset + size]
+    for k, value in enumerate(values):
+        size = len(value)
         piece = piece_at.get(struct.unpack(">I", value)[0]) if size == 4 else None
         hits = []
         for slot in slots:
@@ -602,6 +691,14 @@ def place_apart(data: bytes, slots: list[int], entries: int, pieces: int,
     if None in addresses:
         return None, "TOC: the candidate writes read-only data no entry of the TOC holds"
     return (placed, addresses), ""
+
+
+def past_reach(base: int) -> int:
+    """The address where a first link lays the pieces of the read-only data:
+    past the reach of the TOC base, where no entry is, on 16 bytes - the
+    linker moves a piece to the alignment of its content, and an entry then
+    holds an address that is not the start of its section."""
+    return (base + 2 * TOC_REACH + 15) & ~15
 
 
 def build_apart(claim: "Claim", script, source: str, out_dir: str,
@@ -638,8 +735,7 @@ def build_apart(claim: "Claim", script, source: str, out_dir: str,
     probe = [slots[0] + 8 * k for k in range(count)]
     if probe[-1] - claim.toc["disc"] >= TOC_REACH:
         return None, "TOC: the entries do not fit after the first slot to read them"
-    # the pieces past the reach of the base, where no entry is
-    first_piece = claim.toc["disc"] + 2 * TOC_REACH
+    first_piece = past_reach(claim.toc["disc"])
     with open(os.path.join(out_dir, "probe.lds"), "w", encoding="utf-8", newline="\n") as handle:
         handle.write(script(probe, [first_piece] + [None] * (pieces - 1) if pieces else []))
     failed = run("probe")
@@ -654,6 +750,70 @@ def build_apart(claim: "Claim", script, source: str, out_dir: str,
         handle.write(script(*placement))
     failed = run("link")
     return (placement, "") if not failed else (None, failed)
+
+
+def build_file_slots(claim: "Claim", script, source: str, out_dir: str,
+                     options: dict) -> tuple[tuple[list[int], list[int], list[int]] | None, str]:
+    """Link disc.elf for a file whose code reads entries of the file's own
+    TOC that are not its first: ((the slot of each entry the compiler
+    writes there, the address of each piece of its read-only data, the
+    size of each entry), '') or (None, what failed).  The code counts an entry's displacement from the
+    start of that TOC, in the assembler: the entries are laid in the
+    compiler's assembly, one after another for a first link that reads what
+    each holds, then each at the offset of its slot (`laid_file_toc`)."""
+    def run(stage: str) -> str:
+        log = ""
+        for command in apart_commands(stage, source, out_dir, claim.flags, options["cell"],
+                                      options["image"]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            log += done.stdout + done.stderr
+            if done.returncode != 0:
+                return "compile/link failed: " + " ".join(log.split())[-200:]
+        return ""
+
+    def write(name: str, text: str) -> None:
+        with open(os.path.join(out_dir, name), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+    slots, start = claim.file_slots["disc"], claim.file_toc["disc"]
+    failed = run("asm")
+    if failed:
+        return None, failed
+    try:
+        with open(os.path.join(out_dir, "candidate.s"), encoding="utf-8") as handle:
+            asm, entries, pieces = split_file_toc(handle.read())
+    except ElfError as error:
+        return None, "file TOC: %s" % error
+    if len(entries) != len(slots):
+        return None, ("file TOC: the header gives %d slots, the candidate writes %d entries"
+                      % (len(slots), len(entries)))
+    offsets = [sum(size for _lines, size in entries[:k]) for k in range(len(entries))]
+    write("candidate-apart.s", laid_file_toc(entries, offsets) + asm)
+    first_piece = past_reach(claim.toc["disc"])
+    write("probe.lds", script([first_piece] + [None] * (pieces - 1) if pieces else []))
+    failed = run("probe")
+    if failed:
+        return None, failed
+    with open(os.path.join(out_dir, "probe.elf"), "rb") as handle:
+        data = handle.read()
+    sections = elf_sections(data)
+    if any(size and name.startswith(b".rodata") and not re.fullmatch(rb"\.rodata\.l\d+", name)
+           for name, (_offset, _address, size) in sections.items()):
+        return None, "file TOC: the candidate writes read-only data no label opens"
+    at = sections[b".toc1"][0]
+    values = [data[at + offset:at + offset + size]
+              for offset, (_lines, size) in zip(offsets, entries)]
+    placement, failed = place_values(data, sections, values, slots, pieces, _WORKER["elf"]["disc"])
+    if placement is None:
+        return None, failed
+    try:
+        write("candidate-apart.s",
+              laid_file_toc(entries, [slot - start for slot in placement[0]]) + asm)
+    except ElfError as error:
+        return None, "file TOC: %s" % error
+    write("disc.lds", script(placement[1]))
+    failed = run("relink")
+    sizes = [size for _lines, size in entries]
+    return (placement + (sizes,), "") if not failed else (None, failed)
 
 
 def toc_entries(path: str) -> tuple[int, bytes] | None:
@@ -798,6 +958,17 @@ def gate(claims: list[Claim]) -> list[dict]:
         links = {}
         source = os.path.join(options["src"], first.file)
         log = ""
+        staged = bool(first.slots or first.file_slots)
+        if first.file_slots:
+            builds = [b for b in builds if b == "disc"]
+            at = next(c for c in claims if c.address("disc") is not None)
+            blocks = ([(c.symbol, c.address("disc"), c.size) for c in claims] if by_symbol else None)
+            apart, apart_failed = build_file_slots(
+                first, lambda pieces: linker_script(
+                    at.address("disc"), first.symbols("disc"), first.toc["disc"],
+                    first.slot["disc"], blocks, None,
+                    {a: d for a, (_c, d) in first.descriptors.items()},
+                    first.file_toc["disc"], None, pieces), source, out_dir, options)
         if first.slots:
             # entries apart: the disc only, built in stages (build_apart)
             builds = [b for b in builds if b == "disc"]
@@ -812,7 +983,7 @@ def gate(claims: list[Claim]) -> list[dict]:
                                      None, slots, pieces, first.bss)
             if builds:
                 apart, apart_failed = build_apart(first, script, source, out_dir, options)
-        for build in builds if not first.slots else ():
+        for build in builds if not staged else ():
             placed = [c for c in claims if c.address(build) is not None]
             sections = ([(c.symbol, c.address(build), c.size) for c in placed]
                         if by_symbol else None)
@@ -828,7 +999,7 @@ def gate(claims: list[Claim]) -> list[dict]:
             links["%s.elf" % build] = script
         for command in (compile_commands(source, out_dir, first.flags, links,
                                          options["cell"], options["image"])
-                        if not first.slots else ()):
+                        if not staged else ()):
             done = subprocess.run(command, capture_output=True, text=True)
             log += done.stdout + done.stderr
             if done.returncode != 0:
@@ -839,7 +1010,7 @@ def gate(claims: list[Claim]) -> list[dict]:
                 address = claim.address(build)
                 if address is None:
                     continue
-                if first.slots and apart is None:
+                if staged and apart is None:
                     result[build + "_result"] = apart_failed
                     continue
                 if not os.path.exists(linked):
@@ -868,7 +1039,14 @@ def gate(claims: list[Claim]) -> list[dict]:
                 if outcome.startswith("match:") and build in claim.strings:
                     outcome = check_strings(claim, build, linked) or (
                         outcome + ", and its strings at 0x%X" % claim.strings[build])
-                if outcome.startswith("match:") and build in claim.file_toc:
+                if outcome.startswith("match:") and claim.file_slots:
+                    outcome = check_file_slots(claim, linked, apart) or (
+                        outcome + ", and its file's TOC entries at %s" % ", ".join(
+                            "0x%X" % s for s in sorted(apart[0])))
+                    if apart[1] and outcome.startswith("match:"):
+                        outcome += ", and its strings at %s" % ", ".join(
+                            "0x%X" % s for s in sorted(apart[1]))
+                elif outcome.startswith("match:") and build in claim.file_toc:
                     outcome = check_file_toc(claim, build, linked) or (
                         outcome + ", and its file's TOC at 0x%X" % claim.file_toc[build])
                 result[build + "_result"] = outcome
@@ -928,21 +1106,47 @@ def check_toc(claim: Claim, build: str, address: int, linked: str,
             problem = compare_toc(retail.read_vaddr(at, size), data[offset:offset + size], at)
             if problem:
                 return problem
-        for j, at in enumerate(apart[1]):
-            offset, address_j, size = text_section(data, b".rodata.l%d" % j)
-            if address_j != at:
-                return "string %d is linked at 0x%X, the disc's is at 0x%X" % (j, address_j, at)
-            piece = data[offset:offset + size]
-            held = retail.read_vaddr(at, size)
-            for index in range(size):
-                if held[index] != piece[index]:
-                    return "strings: difference at 0x%X (+%d bytes in)" % (at + index, index)
-        return ""
+        return check_pieces(data, apart[1], retail)
     entries = toc_entries(linked)
     if entries is None or not entries[1]:
         return "TOC: the header gives a slot, the candidate has no TOC entry"
     retail = _WORKER["elf"][build].read_vaddr(entries[0], len(entries[1]))
     return compare_toc(retail, entries[1], entries[0])
+
+
+def check_pieces(data: bytes, addresses: list[int], retail) -> str:
+    """'' when each piece of the read-only data is linked at its address and
+    holds what the retail holds there."""
+    for j, at in enumerate(addresses):
+        offset, address_j, size = text_section(data, b".rodata.l%d" % j)
+        if address_j != at:
+            return "string %d is linked at 0x%X, the disc's is at 0x%X" % (j, address_j, at)
+        piece = data[offset:offset + size]
+        held = retail.read_vaddr(at, size)
+        for index in range(size):
+            if held[index] != piece[index]:
+                return "strings: difference at 0x%X (+%d bytes in)" % (at + index, index)
+    return ""
+
+
+def check_file_slots(claim: Claim, linked: str,
+                     placement: tuple[list[int], list[int], list[int]]) -> str:
+    """'' when the file's own TOC is linked at its start and each entry the
+    compiler writes there, at its slot, holds what the retail holds, and
+    each piece of the read-only data what it holds at its address."""
+    with open(linked, "rb") as handle:
+        data = handle.read()
+    retail = _WORKER["elf"]["disc"]
+    offset, address, size = text_section(data, b".toc1")
+    if address != claim.file_toc["disc"] or not size:
+        return "file TOC: the header places it, the candidate has none"
+    for at, width in zip(placement[0], placement[2]):
+        entry = data[offset + at - address:offset + at - address + width]
+        held = retail.read_vaddr(at, width)
+        if entry != held:
+            return ("file TOC: the entry at 0x%X: the retail holds %s, the candidate %s"
+                    % (at, held.hex().upper(), entry.hex().upper()))
+    return check_pieces(data, placement[1], retail)
 
 
 def check_descriptors(claim: Claim) -> str:

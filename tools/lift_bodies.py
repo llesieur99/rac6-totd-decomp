@@ -48,15 +48,13 @@ The steps, in the order they are run (every path below is the default):
   outside the writable data, except a constant object of the read-only
   data that several files name or that a variable indexes (a function's
   descriptor is written as the function, which the header's `Function`
-  line places by its descriptor;
-  a string literal is written as the literal, and the header's `Strings`
-  line places the file's strings, whose bytes the gate compares); a
-  string or a descriptor the code reads as a structure; entries of the
-  file's own TOC (`-mminimal-toc`) after its first, which a function
-  alone in a file cannot read where the disc does; a function the
-  package table
-  places (its claim must name the package, which this chain does not
-  measure); a callee declared hidden,
+  line places by its descriptor; a string literal is written as the
+  literal, and the header's `Strings` line places the file's strings,
+  whose bytes the gate compares); a string or a descriptor the code reads
+  as a structure; entries of the file's own TOC (`-mminimal-toc`) beside
+  entries of the TOC that do not follow each other; a function the
+  package table places (its claim must name the package, which this chain
+  does not measure); a callee declared hidden,
   which stands for a routine of the function's own file (docs/STATE.md,
   what is left); a function src/text already claims; a function with
   branches whose section the assembler pads (`ppu_branch.section_padding`)
@@ -581,6 +579,11 @@ def draft_text(name: str, a: int, size: int, m: dict, callee_names: list[tuple[s
         lines.append(" * Strings  : 0x%08X (disc)" % strings)
     if m.get("file_toc") is not None:
         lines.append(" * File TOC : 0x%08X (disc)" % m["file_toc"])
+        if body_text.laid(m):
+            listed = body_text.slot_list(sorted(e for e, _k in m["file_slots"]),
+                                         len(" * File slots : "))
+            lines += [" * File slots : " + listed[0]] + listed[1:]
+            lines[-1] += " (disc)"
     if m.get("compiler", vb.MAIN_COMPILER) != vb.MAIN_COMPILER:
         lines += body_text.compiler_lines(m["compiler"])
     lines += [" * Flags    : " + m["flags"], " */", ""]
@@ -611,19 +614,10 @@ def padding(m: dict, rows: list, address: int, size: int, elf) -> int | None:
     return pad
 
 
-def first_entries(m: dict) -> bool:
-    """Whether the entries a match reads of its file's own TOC are the first
-    of it, one after the other - a global's address on four bytes, a float
-    on eight -; true when it reads none.  Alone in a file, a function's
-    displacements count from the first."""
-    if m.get("file_toc") is None:
-        return True
-    at = m["file_toc"]
-    for e, kind in sorted(m["file_slots"]):
-        if e != at:
-            return False
-        at += 8 if kind in ("KF", "KD") else 4
-    return True
+def names_a_machine(text: str) -> bool:
+    """Whether a string literal holds a path the repository does not take:
+    a source file of the game's own build tree is not one."""
+    return bool(check_repository.personal_path('"%s"' % text, check_repository.BODIES))
 
 
 def readonly_indexed_table(match, rows, address, target, elf):
@@ -696,9 +690,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         apart = body_text.apart(m)
         if apart and m.get("file_toc") is not None:
             why["TOC entries that do not follow each other, with a file's own TOC"] += 1
-        elif not first_entries(m):
-            why["entries of a file's own TOC after the first"] += 1
-        elif any(check_repository.PERSONAL_PATH.search(t) for t in m.get("literals", {}).values()):
+        elif any(names_a_machine(t) for t in m.get("literals", {}).values()):
             # the repository's text takes no path of one machine
             why["a string that names a path of one machine"] += 1
         elif a in taken:
@@ -731,7 +723,8 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         pad = padding(m, dis["%X" % a], a, sizes[a], elf)
         literals = {int(g, 16): t for g, t in m.get("literals", {}).items()}
         # with entries apart, each string is placed at the address its entry holds
-        strings = min(literals) if literals and not body_text.apart(m) else None
+        strings = min(literals) if literals and not body_text.apart(m) and \
+            not body_text.laid(m) else None
         functions = sorted((alias(f), f, int(g, 16)) for g, f in m.get("functions", {}).items())
         with open(os.path.join(out, name + ".c"), "w", encoding="utf-8", newline="\n") as handle:
             handle.write(draft_text(name, a, sizes[a] + pad, m, callee_names, globs, code,
@@ -903,6 +896,12 @@ def controls_of(text: str) -> dict[str, str]:
             moved = re.sub(r"0x([0-9A-F]+)", lambda m: "0x%08X" % (int(m.group(1), 16) + 4),
                            listed.group(1))
             out["slot"] = head[:listed.start(1)] + moved + head[listed.end(1):] + sep + code
+        listed = vb.FILE_SLOTS.search(head)
+        if listed:
+            # the entries of the file's own TOC, each four bytes further
+            moved = re.sub(r"0x([0-9A-F]+)", lambda m: "0x%08X" % (int(m.group(1), 16) + 4),
+                           listed.group(1))
+            out["own"] = head[:listed.start(1)] + moved + head[listed.end(1):] + sep + code
         b_head = re.sub(r"(\* Global   : `g_[0-9A-F]+`, at 0x)([0-9A-F]+)",
                         lambda m: m.group(1) + "%08X" % (int(m.group(2), 16) + 4), head)
         b_head = re.sub(r"(its descriptor at 0x)([0-9A-F]+)",
@@ -931,7 +930,7 @@ def controls_of(text: str) -> dict[str, str]:
     indexed = re.sub(r"(return (?:g_[0-9A-F]{8}|p\d+(?:->table)?)\[p\d+)\];", r"\1 + 1];", code, count=1)
     if indexed != code:
         out["other"] = head + sep + indexed
-    if " * Strings  :" in head or (" * Slots    :" in head and '"' in code):
+    if '"' in code and re.search(r"^ \* (?:Strings|Slots|File slots)\s*:", head, re.M):
         # the same entries, the same code: only the bytes of a string differ
         changed = changed_string(code)
         if changed != code:
@@ -956,7 +955,7 @@ def controls_of(text: str) -> dict[str, str]:
 def cmd_controls(args: argparse.Namespace) -> int:
     src = os.path.join(args.work, "drafts")
     counts = {"slot": 0, "entries": 0, "other": 0, "test": 0, "strings": 0, "level": 0, "tune": 0,
-              "nosum": 0, "record": 0, "index": 0, "compiler": 0}
+              "nosum": 0, "record": 0, "index": 0, "compiler": 0, "own": 0}
     for folder in counts:
         clear(os.path.join(args.work, "controls", folder))
     without = []
