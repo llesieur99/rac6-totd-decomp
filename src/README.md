@@ -10136,7 +10136,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_773690.c`](text/sub_773690.c) | an accessor with no tests | `0x773690` | - | 24 | **byte-exact on the disc** |
 | [`text/sub_78EA68.c`](text/sub_78EA68.c) | an accessor with no tests | `0x78EA68` | - | 24 | **byte-exact on the disc** |
 | [`text/sub_798ACC.c`](text/sub_798ACC.c) | an accessor with no tests | `0x798ACC` | - | 24 | **byte-exact on the disc** |
-| [`text/sub_B5B08.cpp`](text/sub_B5B08.cpp) | a routine of three calls | `0xB5B08` | - | 96 | **byte-exact on the disc** |
 | [`text/sub_294570.cpp`](text/sub_294570.cpp) | a routine of nine calls | `0x294570` | - | 216 | **byte-exact on the disc** |
 | [`text/sub_633CE0.cpp`](text/sub_633CE0.cpp) | a routine of three calls | `0x633CE0` | - | 96 | **byte-exact on the disc** |
 | [`text/sub_66BCB0.c`](text/sub_66BCB0.c) | a routine with one test | `0x66BCB0` | - | 232 | **byte-exact on the disc** |
@@ -10303,15 +10302,468 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_758C28.c`](text/sub_758C28.c) | a setter with one test | `0x758C28` | - | 140 | **byte-exact on the disc** |
 | [`text/sub_758E5C.c`](text/sub_758E5C.c) | a setter with one test | `0x758E5C` | - | 140 | **byte-exact on the disc** |
 | [`text/sub_810300.c`](text/sub_810300.c) | a routine with one test | `0x810300` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_143D0.c`](text/sub_143D0.c) | a routine of six calls | `0x143D0` | - | 84 | **byte-exact on the disc** |
+| [`text/sub_14628.c`](text/sub_14628.c) | a routine of two calls and three branches | `0x14628` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_14768.c`](text/sub_14768.c) | a leaf routine | `0x14768` | - | 40 | **byte-exact on the disc** |
+| [`text/sub_14898.c`](text/sub_14898.c) | a leaf routine | `0x14898` | - | 68 | **byte-exact on the disc** |
+| [`text/sub_14900.c`](text/sub_14900.c) | a routine of one call and five branches | `0x14900` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_14A48.c`](text/sub_14A48.c) | a routine of two calls and 12 branches | `0x14A48` | - | 424 | **byte-exact on the disc** |
+| [`text/sub_15610.cpp`](text/sub_15610.cpp) | a routine of two calls and 16 branches | `0x15610` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_179B8.cpp`](text/sub_179B8.cpp) | a routine of four calls and one branch | `0x179B8` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_17B70.cpp`](text/sub_17B70.cpp) | a routine of five calls and two branches | `0x17B70` | - | 272 | **byte-exact on the disc** |
+| [`text/sub_18030.cpp`](text/sub_18030.cpp) | a routine of four calls and two branches | `0x18030` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_18170.cpp`](text/sub_18170.cpp) | a routine of eight calls and three branches | `0x18170` | - | 528 | **byte-exact on the disc** |
+| [`text/unit_18748.cpp`](text/unit_18748.cpp) | two functions of one source file | `0x18748`, `0x18848` | - | 600 | **byte-exact on the disc** |
+| [`text/sub_18BC0.cpp`](text/sub_18BC0.cpp) | a routine of five calls and six branches | `0x18BC0` | - | 376 | **byte-exact on the disc** |
+| [`text/sub_18EB0.cpp`](text/sub_18EB0.cpp) | a routine of four calls and one branch | `0x18EB0` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_19068.cpp`](text/sub_19068.cpp) | a leaf routine and eight branches | `0x19068` | - | 416 | **byte-exact on the disc** |
+| [`text/sub_19290.cpp`](text/sub_19290.cpp) | a routine of two calls and two branches | `0x19290` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_19EA8.cpp`](text/sub_19EA8.cpp) | a routine of three calls and three branches | `0x19EA8` | - | 256 | **byte-exact on the disc** |
+| [`text/sub_1A350.cpp`](text/sub_1A350.cpp) | a routine of one call and two branches | `0x1A350` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_1A548.cpp`](text/sub_1A548.cpp) | a routine of five calls and seven branches | `0x1A548` | - | 312 | **byte-exact on the disc** |
+| [`text/sub_1B3F8.cpp`](text/sub_1B3F8.cpp) | a routine of three calls and one branch | `0x1B3F8` | - | 344 | **byte-exact on the disc** |
+| [`text/sub_1BAC8.cpp`](text/sub_1BAC8.cpp) | a routine of nine calls and 48 branches | `0x1BAC8` | - | 1512 | **byte-exact on the disc** |
+| [`text/sub_1C1F0.cpp`](text/sub_1C1F0.cpp) | a routine of eight calls and seven branches | `0x1C1F0` | - | 256 | **byte-exact on the disc** |
+| [`text/sub_1C2F0.cpp`](text/sub_1C2F0.cpp) | a routine of six calls and six branches | `0x1C2F0` | - | 544 | **byte-exact on the disc** |
+| [`text/sub_1C900.cpp`](text/sub_1C900.cpp) | a leaf routine and one branch | `0x1C900` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_1D400.cpp`](text/sub_1D400.cpp) | a routine of seven calls and 25 branches | `0x1D400` | - | 936 | **byte-exact on the disc** |
+| [`text/sub_1E050.cpp`](text/sub_1E050.cpp) | a routine of one call and two branches | `0x1E050` | - | 104 | **byte-exact on the disc** |
+| [`text/sub_1E0B8.cpp`](text/sub_1E0B8.cpp) | a routine of four calls and seven branches | `0x1E0B8` | - | 416 | **byte-exact on the disc** |
+| [`text/sub_1E258.cpp`](text/sub_1E258.cpp) | a routine of five calls and three branches | `0x1E258` | - | 360 | **byte-exact on the disc** |
+| [`text/sub_1ED20.cpp`](text/sub_1ED20.cpp) | a routine of seven calls and four branches | `0x1ED20` | - | 440 | **byte-exact on the disc** |
+| [`text/sub_1EF80.cpp`](text/sub_1EF80.cpp) | a routine of three calls and two branches | `0x1EF80` | - | 648 | **byte-exact on the disc** |
+| [`text/sub_1F210.cpp`](text/sub_1F210.cpp) | a routine of one call and two branches | `0x1F210` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_1F390.c`](text/sub_1F390.c) | a leaf routine and one branch | `0x1F390` | - | 584 | **byte-exact on the disc** |
+| [`text/sub_1F9D8.cpp`](text/sub_1F9D8.cpp) | a routine of three calls and five branches | `0x1F9D8` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_20270.cpp`](text/sub_20270.cpp) | a routine of one call and two branches | `0x20270` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_20E18.cpp`](text/sub_20E18.cpp) | the destructors of a class (C++) | `0x20E18`, `0x20E78` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_20EC8.cpp`](text/sub_20EC8.cpp) | a routine of one call and two branches | `0x20EC8` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_21AE8.cpp`](text/sub_21AE8.cpp) | a routine of one call and two branches | `0x21AE8` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_24A80.cpp`](text/sub_24A80.cpp) | a leaf routine | `0x24A80` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_25088.cpp`](text/sub_25088.cpp) | a routine of two calls and four branches | `0x25088` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_25110.cpp`](text/sub_25110.cpp) | a routine of two calls and four branches | `0x25110` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_252A0.cpp`](text/sub_252A0.cpp) | a routine of four calls and two branches | `0x252A0` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_25C60.cpp`](text/sub_25C60.cpp) | a routine of two calls and two branches | `0x25C60` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_25CF0.cpp`](text/sub_25CF0.cpp) | a routine of two calls and two branches | `0x25CF0` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_265C8.cpp`](text/sub_265C8.cpp) | a routine of two calls and one branch | `0x265C8` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_26E20.cpp`](text/sub_26E20.cpp) | a routine of one call and five branches | `0x26E20` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_273D0.cpp`](text/sub_273D0.cpp) | a routine of one call and two branches | `0x273D0` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_27460.cpp`](text/sub_27460.cpp) | a leaf routine and one branch | `0x27460` | - | 60 | **byte-exact on the disc** |
+| [`text/sub_274A0.cpp`](text/sub_274A0.cpp) | a leaf routine and two branches | `0x274A0` | - | 72 | **byte-exact on the disc** |
+| [`text/sub_27568.cpp`](text/sub_27568.cpp) | a routine of two calls and three branches | `0x27568` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_27608.cpp`](text/sub_27608.cpp) | a routine of one call and three branches | `0x27608` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_27760.cpp`](text/sub_27760.cpp) | a routine of three calls and three branches | `0x27760` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_27948.cpp`](text/sub_27948.cpp) | a leaf routine and one branch | `0x27948` | - | 60 | **byte-exact on the disc** |
+| [`text/sub_27988.cpp`](text/sub_27988.cpp) | a leaf routine | `0x27988` | - | 48 | **byte-exact on the disc** |
+| [`text/sub_27B40.cpp`](text/sub_27B40.cpp) | a routine of nine calls and five branches | `0x27B40` | - | 360 | **byte-exact on the disc** |
+| [`text/sub_27CA8.cpp`](text/sub_27CA8.cpp) | a routine of nine calls and five branches | `0x27CA8` | - | 360 | **byte-exact on the disc** |
+| [`text/sub_27E10.cpp`](text/sub_27E10.cpp) | a routine of seven calls and four branches | `0x27E10` | - | 512 | **byte-exact on the disc** |
+| [`text/sub_28010.cpp`](text/sub_28010.cpp) | a routine of 11 calls and seven branches | `0x28010` | - | 432 | **byte-exact on the disc** |
+| [`text/sub_281C0.cpp`](text/sub_281C0.cpp) | a routine of 13 calls and eight branches | `0x281C0` | - | 504 | **byte-exact on the disc** |
+| [`text/sub_28440.cpp`](text/sub_28440.cpp) | a routine of 636 calls | `0x28440` | - | 13064 | **byte-exact on the disc** |
+| [`text/sub_35430.cpp`](text/sub_35430.cpp) | a routine of two calls | `0x35430` | - | 156 | **byte-exact on the disc** |
+| [`text/sub_3A030.cpp`](text/sub_3A030.cpp) | a routine of 12 calls and one branch | `0x3A030` | - | 344 | **byte-exact on the disc** |
+| [`text/sub_3A308.cpp`](text/sub_3A308.cpp) | a routine of three calls and one branch | `0x3A308` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_3A3D8.cpp`](text/sub_3A3D8.cpp) | a routine of two calls and four branches | `0x3A3D8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_3A570.cpp`](text/sub_3A570.cpp) | a routine of two calls | `0x3A5A0` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_3DE88.cpp`](text/sub_3DE88.cpp) | a routine of three calls and one branch | `0x3DE88` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_41C20.cpp`](text/sub_41C20.cpp) | a routine of two calls and two branches | `0x41C20` | - | 328 | **byte-exact on the disc** |
+| [`text/sub_440B8.cpp`](text/sub_440B8.cpp) | a leaf routine and seven branches | `0x440B8` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_44B90.cpp`](text/sub_44B90.cpp) | a routine of one call and three branches | `0x44B90` | - | 120 | **byte-exact on the disc** |
+| [`text/sub_44C08.cpp`](text/sub_44C08.cpp) | a routine of 11 calls and nine branches | `0x44C08` | - | 512 | **byte-exact on the disc** |
+| [`text/sub_44E08.cpp`](text/sub_44E08.cpp) | a routine of seven calls and six branches | `0x44E08` | - | 448 | **byte-exact on the disc** |
+| [`text/sub_49890.cpp`](text/sub_49890.cpp) | a routine of five calls and eight branches | `0x49890` | - | 776 | **byte-exact on the disc** |
+| [`text/sub_49B98.cpp`](text/sub_49B98.cpp) | a routine of five calls and eight branches | `0x49B98` | - | 752 | **byte-exact on the disc** |
+| [`text/sub_4B208.cpp`](text/sub_4B208.cpp) | a routine of eight calls and three branches | `0x4B208` | - | 1032 | **byte-exact on the disc** |
+| [`text/sub_4E4C8.cpp`](text/sub_4E4C8.cpp) | a routine of 22 calls and three branches | `0x4E4C8` | - | 1064 | **byte-exact on the disc** |
+| [`text/sub_4E8F0.cpp`](text/sub_4E8F0.cpp) | a routine of 15 calls and three branches | `0x4E8F0` | - | 776 | **byte-exact on the disc** |
+| [`text/sub_4F070.cpp`](text/sub_4F070.cpp) | a routine of four calls and three branches | `0x4F070` | - | 720 | **byte-exact on the disc** |
+| [`text/sub_4F610.cpp`](text/sub_4F610.cpp) | a routine of six calls and one branch | `0x4F610` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_574E8.cpp`](text/sub_574E8.cpp) | a routine of three calls and four branches | `0x574E8` | - | 408 | **byte-exact on the disc** |
+| [`text/sub_57680.cpp`](text/sub_57680.cpp) | a routine of one call and five branches | `0x57680` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_57E50.cpp`](text/sub_57E50.cpp) | a routine of eight calls and two branches | `0x57E50` | - | 656 | **byte-exact on the disc** |
+| [`text/sub_586A8.cpp`](text/sub_586A8.cpp) | a routine of five calls and seven branches | `0x586A8` | - | 384 | **byte-exact on the disc** |
+| [`text/sub_59B98.cpp`](text/sub_59B98.cpp) | a routine of eight calls and five branches | `0x59B98` | - | 836 | **byte-exact on the disc** |
+| [`text/sub_5A238.cpp`](text/sub_5A238.cpp) | a routine of eight calls and two branches | `0x5A238` | - | 504 | **byte-exact on the disc** |
+| [`text/sub_5A5C8.cpp`](text/sub_5A5C8.cpp) | a routine of four calls and two branches | `0x5A5C8` | - | 528 | **byte-exact on the disc** |
+| [`text/sub_5B068.cpp`](text/sub_5B068.cpp) | a routine of one call and two branches | `0x5B068` | - | 108 | **byte-exact on the disc** |
+| [`text/sub_5C260.cpp`](text/sub_5C260.cpp) | a routine of six calls and three branches | `0x5C260` | - | 528 | **byte-exact on the disc** |
+| [`text/sub_5C470.cpp`](text/sub_5C470.cpp) | a routine of one call and two branches | `0x5C470` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_5C578.cpp`](text/sub_5C578.cpp) | a routine of six calls and five branches | `0x5C578` | - | 408 | **byte-exact on the disc** |
+| [`text/sub_5C8D8.cpp`](text/sub_5C8D8.cpp) | a leaf routine and four branches | `0x5C8D8` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_5D428.cpp`](text/sub_5D428.cpp) | a routine of two calls and three branches | `0x5D428` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_5D598.cpp`](text/sub_5D598.cpp) | a routine of three calls and three branches | `0x5D598` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_5EA38.cpp`](text/sub_5EA38.cpp) | a routine of two calls | `0x5EA38` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_5F6C8.cpp`](text/sub_5F6C8.cpp) | a routine of six calls and one branch | `0x5F6C8` | - | 336 | **byte-exact on the disc** |
+| [`text/sub_61BA8.cpp`](text/sub_61BA8.cpp) | a routine of one call and three branches | `0x61BA8` | - | 88 | **byte-exact on the disc** |
+| [`text/sub_61C00.cpp`](text/sub_61C00.cpp) | a routine of five calls and seven branches | `0x61C00` | - | 376 | **byte-exact on the disc** |
+| [`text/sub_61D48.cpp`](text/sub_61D48.cpp) | a routine of five calls and five branches | `0x61D78` | - | 488 | **byte-exact on the disc** |
+| [`text/sub_626E0.cpp`](text/sub_626E0.cpp) | a routine of one call | `0x62710` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_62718.cpp`](text/sub_62718.cpp) | a leaf routine | `0x62748` | - | 12 | **byte-exact on the disc** |
+| [`text/sub_638C8.cpp`](text/sub_638C8.cpp) | a routine of four calls and five branches | `0x638F8` | - | 680 | **byte-exact on the disc** |
+| [`text/sub_64938.cpp`](text/sub_64938.cpp) | a routine of six calls | `0x64938` | - | 236 | **byte-exact on the disc** |
+| [`text/sub_64AC0.cpp`](text/sub_64AC0.cpp) | a routine of nine calls and three branches | `0x64AF0` | - | 244 | **byte-exact on the disc** |
+| [`text/sub_64CA8.cpp`](text/sub_64CA8.cpp) | a routine of three calls and two branches | `0x64CA8` | - | 208 | **byte-exact on the disc** |
+| [`text/sub_65120.cpp`](text/sub_65120.cpp) | a leaf routine | `0x65150` | - | 24 | **byte-exact on the disc** |
+| [`text/sub_65138.cpp`](text/sub_65138.cpp) | a routine of one call | `0x65168` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_661D8.cpp`](text/sub_661D8.cpp) | a leaf routine | `0x66208` | - | 24 | **byte-exact on the disc** |
+| [`text/sub_661F0.cpp`](text/sub_661F0.cpp) | a routine of one call | `0x66220` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_666D8.cpp`](text/sub_666D8.cpp) | a routine of three calls and two branches | `0x666D8` | - | 120 | **byte-exact on the disc** |
+| [`text/sub_66B88.cpp`](text/sub_66B88.cpp) | a routine of nine calls and three branches | `0x66BB8` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_67A28.cpp`](text/sub_67A28.cpp) | a leaf routine | `0x67A58` | - | 24 | **byte-exact on the disc** |
+| [`text/sub_67A40.cpp`](text/sub_67A40.cpp) | a routine of one call | `0x67A70` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_67DC8.cpp`](text/sub_67DC8.cpp) | a routine of one call and four branches | `0x67DC8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_68870.cpp`](text/sub_68870.cpp) | a routine of one call | `0x688A0` | - | 52 | **byte-exact on the disc** |
+| [`text/sub_697A0.cpp`](text/sub_697A0.cpp) | a leaf routine | `0x697A0` | - | 40 | **byte-exact on the disc** |
+| [`text/sub_69B68.cpp`](text/sub_69B68.cpp) | a routine of one call and three branches | `0x69B68` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_69BD8.cpp`](text/sub_69BD8.cpp) | a routine of seven calls and four branches | `0x69BD8` | - | 256 | **byte-exact on the disc** |
+| [`text/sub_6A258.cpp`](text/sub_6A258.cpp) | a leaf routine | `0x6A258` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_6A2E0.cpp`](text/sub_6A2E0.cpp) | a routine of one call | `0x6A2E0` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_6AA98.cpp`](text/sub_6AA98.cpp) | a routine of one call | `0x6AA98` | - | 148 | **byte-exact on the disc** |
+| [`text/sub_6AFD0.cpp`](text/sub_6AFD0.cpp) | a leaf routine | `0x6AFD0` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_6B0D8.cpp`](text/sub_6B0D8.cpp) | a routine of four calls | `0x6B0D8` | - | 272 | **byte-exact on the disc** |
+| [`text/sub_6B9C8.cpp`](text/sub_6B9C8.cpp) | a routine of one call | `0x6B9C8` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_6C148.cpp`](text/sub_6C148.cpp) | a leaf routine | `0x6C148` | - | 68 | **byte-exact on the disc** |
+| [`text/sub_6CDD0.cpp`](text/sub_6CDD0.cpp) | a leaf routine | `0x6CDD0` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_73F88.cpp`](text/sub_73F88.cpp) | a routine of three calls | `0x73F88` | - | 388 | **byte-exact on the disc** |
+| [`text/sub_74158.cpp`](text/sub_74158.cpp) | a leaf routine | `0x74158` | - | 72 | **byte-exact on the disc** |
+| [`text/sub_76F18.cpp`](text/sub_76F18.cpp) | a routine of five calls and one branch | `0x76F18` | - | 308 | **byte-exact on the disc** |
+| [`text/sub_77FC8.cpp`](text/sub_77FC8.cpp) | a routine of two calls | `0x77FC8` | - | 220 | **byte-exact on the disc** |
+| [`text/sub_78638.cpp`](text/sub_78638.cpp) | a routine of two calls | `0x78638` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_78900.cpp`](text/sub_78900.cpp) | a routine of three calls and one branch | `0x78900` | - | 232 | **byte-exact on the disc** |
+| [`text/sub_78A98.cpp`](text/sub_78A98.cpp) | a routine of one call and two branches | `0x78A98` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_790C0.cpp`](text/sub_790C0.cpp) | a routine of two calls | `0x790C0` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_7A378.cpp`](text/sub_7A378.cpp) | a leaf routine | `0x7A378` | - | 32 | **byte-exact on the disc** |
+| [`text/sub_7AB18.cpp`](text/sub_7AB18.cpp) | a leaf routine | `0x7AB18` | - | 288 | **byte-exact on the disc** |
+| [`text/class_843B90.cpp`](text/class_843B90.cpp) | the destructors of a class (C++) | `0x7ACD8`, `0x7AD00` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_7BED0.cpp`](text/sub_7BED0.cpp) | a routine of 12 calls and 17 branches | `0x7BED0` | - | 888 | **byte-exact on the disc** |
+| [`text/sub_7C7D8.cpp`](text/sub_7C7D8.cpp) | a routine of one call and three branches | `0x7C7D8` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_7C888.cpp`](text/sub_7C888.cpp) | a routine of three calls and three branches | `0x7C888` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_7CBC8.cpp`](text/sub_7CBC8.cpp) | a routine of two calls and two branches | `0x7CBC8` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_7CC78.cpp`](text/sub_7CC78.cpp) | a routine of three calls and two branches | `0x7CC78` | - | 272 | **byte-exact on the disc** |
+| [`text/sub_7CD88.cpp`](text/sub_7CD88.cpp) | a routine of four calls and four branches | `0x7CD88` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_7D100.cpp`](text/sub_7D100.cpp) | a routine of one call and two branches | `0x7D100` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_7EAB8.cpp`](text/sub_7EAB8.cpp) | a leaf routine | `0x7EAB8` | - | 140 | **byte-exact on the disc** |
+| [`text/sub_7ED88.cpp`](text/sub_7ED88.cpp) | a leaf routine and one branch | `0x7ED88` | - | 100 | **byte-exact on the disc** |
+| [`text/sub_80100.cpp`](text/sub_80100.cpp) | a routine of four calls and two branches | `0x80100` | - | 272 | **byte-exact on the disc** |
+| [`text/sub_8D598.cpp`](text/sub_8D598.cpp) | a routine of six calls and two branches | `0x8D598` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8D678.cpp`](text/sub_8D678.cpp) | a routine of six calls and two branches | `0x8D678` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8D758.cpp`](text/sub_8D758.cpp) | a routine of five calls and two branches | `0x8D758` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8D838.cpp`](text/sub_8D838.cpp) | a routine of five calls and two branches | `0x8D838` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8D918.cpp`](text/sub_8D918.cpp) | a routine of five calls and two branches | `0x8D918` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8D9F8.cpp`](text/sub_8D9F8.cpp) | a routine of five calls and two branches | `0x8D9F8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8DAD8.cpp`](text/sub_8DAD8.cpp) | a routine of five calls and two branches | `0x8DAD8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8DBB8.cpp`](text/sub_8DBB8.cpp) | a routine of five calls and two branches | `0x8DBB8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8DC98.cpp`](text/sub_8DC98.cpp) | a routine of five calls and two branches | `0x8DC98` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8DD78.cpp`](text/sub_8DD78.cpp) | a routine of five calls and two branches | `0x8DD78` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8DE58.cpp`](text/sub_8DE58.cpp) | a routine of five calls and two branches | `0x8DE58` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8DF38.cpp`](text/sub_8DF38.cpp) | a routine of five calls and two branches | `0x8DF38` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E018.cpp`](text/sub_8E018.cpp) | a routine of six calls and two branches | `0x8E018` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E0F8.cpp`](text/sub_8E0F8.cpp) | a routine of six calls and two branches | `0x8E0F8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E1D8.cpp`](text/sub_8E1D8.cpp) | a routine of six calls and two branches | `0x8E1D8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E2B8.cpp`](text/sub_8E2B8.cpp) | a routine of six calls and two branches | `0x8E2B8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E398.cpp`](text/sub_8E398.cpp) | a routine of six calls and two branches | `0x8E398` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E478.cpp`](text/sub_8E478.cpp) | a routine of six calls and two branches | `0x8E478` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E558.cpp`](text/sub_8E558.cpp) | a routine of six calls and two branches | `0x8E558` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E638.cpp`](text/sub_8E638.cpp) | a routine of six calls and two branches | `0x8E638` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E718.cpp`](text/sub_8E718.cpp) | a routine of six calls and two branches | `0x8E718` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E7F8.cpp`](text/sub_8E7F8.cpp) | a routine of six calls and two branches | `0x8E7F8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E8D8.cpp`](text/sub_8E8D8.cpp) | a routine of six calls and two branches | `0x8E8D8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8E9B8.cpp`](text/sub_8E9B8.cpp) | a routine of six calls and two branches | `0x8E9B8` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8EA98.cpp`](text/sub_8EA98.cpp) | a routine of six calls and two branches | `0x8EA98` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8EB78.cpp`](text/sub_8EB78.cpp) | a routine of six calls and two branches | `0x8EB78` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_8EC58.cpp`](text/sub_8EC58.cpp) | a routine of six calls and two branches | `0x8EC58` | - | 224 | **byte-exact on the disc** |
+| [`text/config_collectors.cpp`](text/config_collectors.cpp) | the collectors of 22 configuration classes | `0xB5B08`, `0xB5B68`, `0xB5BD0`, `0xB5C38`, `0xB5CA0`, `0xB5D08`, `0xB5D70`, `0xB5DD8`, `0xB5E40`, `0xB5EA8`, `0xB5F10`, `0xB5F78`, `0xB5FE0`, `0xB6048`, `0xB60B0`, `0xB6118`, `0xB6180`, `0xB61E8`, `0xB6250`, `0xB62B8`, `0xB6320`, `0xB6388` | - | 2196 | **byte-exact on the disc** |
+| [`text/sub_B6A00.cpp`](text/sub_B6A00.cpp) | a routine of five calls and three branches | `0xB6A00` | - | 220 | **byte-exact on the disc** |
+| [`text/sub_B6B90.cpp`](text/sub_B6B90.cpp) | a routine of eight calls and two branches | `0xB6B90` | - | 376 | **byte-exact on the disc** |
+| [`text/sub_B6D08.cpp`](text/sub_B6D08.cpp) | a routine of eight calls and two branches | `0xB6D08` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_B6E20.cpp`](text/sub_B6E20.cpp) | a routine of eight calls and two branches | `0xB6E20` | - | 392 | **byte-exact on the disc** |
+| [`text/sub_B6FA8.cpp`](text/sub_B6FA8.cpp) | a routine of eight calls and two branches | `0xB6FA8` | - | 272 | **byte-exact on the disc** |
+| [`text/sub_B70B8.cpp`](text/sub_B70B8.cpp) | a routine of nine calls and two branches | `0xB70B8` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_B72F0.cpp`](text/sub_B72F0.cpp) | a routine of eight calls and two branches | `0xB72F0` | - | 384 | **byte-exact on the disc** |
+| [`text/sub_B79E0.cpp`](text/sub_B79E0.cpp) | a routine of eight calls and two branches | `0xB79E0` | - | 336 | **byte-exact on the disc** |
+| [`text/sub_B7B30.cpp`](text/sub_B7B30.cpp) | a routine of eight calls and two branches | `0xB7B30` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_B9A98.cpp`](text/sub_B9A98.cpp) | a routine of five calls and two branches | `0xB9A98` | - | 296 | **byte-exact on the disc** |
+| [`text/unit_B9B90.cpp`](text/unit_B9B90.cpp) | three functions of one source file | `0xB9BC0`, `0xB9C40`, `0xB9C50` | - | 228 | **byte-exact on the disc** |
+| [`text/sub_BA0D8.cpp`](text/sub_BA0D8.cpp) | a routine of 15 calls and 21 branches | `0xBA108` | - | 1120 | **byte-exact on the disc** |
+| [`text/unit_BBA28.cpp`](text/unit_BBA28.cpp) | a routine of three calls | `0xBBAE8` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_BBB78.c`](text/sub_BBB78.c) | a routine of four calls and 13 branches | `0xBBB78` | - | 456 | **byte-exact on the disc** |
+| [`text/sub_BBD40.cpp`](text/sub_BBD40.cpp) | a leaf routine and one branch | `0xBBD40` | - | 112 | **byte-exact on the disc** |
+| [`text/sub_BE298.cpp`](text/sub_BE298.cpp) | a leaf routine and seven branches | `0xBE298` | - | 384 | **byte-exact on the disc** |
+| [`text/sub_BE530.cpp`](text/sub_BE530.cpp) | a routine of six calls and eight branches | `0xBE530` | - | 696 | **byte-exact on the disc** |
+| [`text/sub_BE958.cpp`](text/sub_BE958.cpp) | a routine of one call and ten branches | `0xBE958` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_BECB0.cpp`](text/sub_BECB0.cpp) | a routine of four calls and four branches | `0xBECB0` | - | 256 | **byte-exact on the disc** |
+| [`text/sub_BF018.cpp`](text/sub_BF018.cpp) | a routine of seven calls and five branches | `0xBF018` | - | 352 | **byte-exact on the disc** |
+| [`text/sub_BF610.cpp`](text/sub_BF610.cpp) | a routine of one call and one branch | `0xBF610` | - | 92 | **byte-exact on the disc** |
+| [`text/sub_BF670.cpp`](text/sub_BF670.cpp) | a routine of three calls and five branches | `0xBF670` | - | 312 | **byte-exact on the disc** |
+| [`text/sub_C0258.cpp`](text/sub_C0258.cpp) | a routine of one call and 13 branches | `0xC0258` | - | 632 | **byte-exact on the disc** |
+| [`text/sub_C0CF0.cpp`](text/sub_C0CF0.cpp) | a routine of five calls and four branches | `0xC0CF0` | - | 488 | **byte-exact on the disc** |
+| [`text/sub_C1028.cpp`](text/sub_C1028.cpp) | a routine of five calls and four branches | `0xC1028` | - | 304 | **byte-exact on the disc** |
+| [`text/sub_C2900.cpp`](text/sub_C2900.cpp) | a routine of three calls and six branches | `0xC2900` | - | 344 | **byte-exact on the disc** |
+| [`text/sub_C2D60.cpp`](text/sub_C2D60.cpp) | a leaf routine and ten branches | `0xC2D60` | - | 424 | **byte-exact on the disc** |
+| [`text/unit_C4588.cpp`](text/unit_C4588.cpp) | two functions of one source file | `0xC4588`, `0xC45F0` | - | 108 | **byte-exact on the disc** |
+| [`text/sub_C46A8.cpp`](text/sub_C46A8.cpp) | a routine of seven calls | `0xC46A8` | - | 1524 | **byte-exact on the disc** |
+| [`text/sub_C4CA0.cpp`](text/sub_C4CA0.cpp) | a routine of four calls | `0xC4CA0` | - | 664 | **byte-exact on the disc** |
+| [`text/sub_C4F38.cpp`](text/sub_C4F38.cpp) | a routine of seven calls | `0xC4F38` | - | 1376 | **byte-exact on the disc** |
+| [`text/sub_C5498.cpp`](text/sub_C5498.cpp) | a routine of seven calls | `0xC5498` | - | 1320 | **byte-exact on the disc** |
+| [`text/sub_C6E38.cpp`](text/sub_C6E38.cpp) | a routine of one call and three branches | `0xC6E38` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_C6F50.cpp`](text/sub_C6F50.cpp) | a routine of six calls and seven branches | `0xC6F50` | - | 704 | **byte-exact on the disc** |
+| [`text/sub_C7558.cpp`](text/sub_C7558.cpp) | a routine of four calls and 12 branches | `0xC7558` | - | 768 | **byte-exact on the disc** |
+| [`text/sub_C7AA0.cpp`](text/sub_C7AA0.cpp) | a routine of one call and 12 branches | `0xC7AA0` | - | 496 | **byte-exact on the disc** |
+| [`text/sub_C8128.cpp`](text/sub_C8128.cpp) | a routine of one call and one branch | `0xC8128` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_C8280.cpp`](text/sub_C8280.cpp) | a routine of two calls and three branches | `0xC8280` | - | 400 | **byte-exact on the disc** |
+| [`text/sub_C8410.cpp`](text/sub_C8410.cpp) | a routine of four calls and two branches | `0xC8410` | - | 416 | **byte-exact on the disc** |
+| [`text/sub_C85B0.cpp`](text/sub_C85B0.cpp) | a routine of one call and four branches | `0xC85B0` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_C87C8.cpp`](text/sub_C87C8.cpp) | a routine of six calls and four branches | `0xC87C8` | - | 624 | **byte-exact on the disc** |
+| [`text/sub_C8A38.cpp`](text/sub_C8A38.cpp) | a routine of five calls and two branches | `0xC8A38` | - | 476 | **byte-exact on the disc** |
+| [`text/sub_C8E30.cpp`](text/sub_C8E30.cpp) | a routine of six calls and four branches | `0xC8E30` | - | 624 | **byte-exact on the disc** |
+| [`text/sub_C9990.cpp`](text/sub_C9990.cpp) | a routine of two calls and three branches | `0xC9990` | - | 168 | **byte-exact on the disc** |
+| [`text/sub_C9AE0.cpp`](text/sub_C9AE0.cpp) | a routine of three calls and six branches | `0xC9AE0` | - | 384 | **byte-exact on the disc** |
+| [`text/sub_C9E00.cpp`](text/sub_C9E00.cpp) | a leaf routine and four branches | `0xC9E00` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_C9FA8.cpp`](text/sub_C9FA8.cpp) | a leaf routine | `0xC9FA8` | - | 76 | **byte-exact on the disc** |
+| [`text/sub_C9FF8.cpp`](text/sub_C9FF8.cpp) | a leaf routine and five branches | `0xC9FF8` | - | 248 | **byte-exact on the disc** |
+| [`text/sub_CA130.cpp`](text/sub_CA130.cpp) | a routine of three calls and four branches | `0xCA130` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_CA3D8.cpp`](text/sub_CA3D8.cpp) | a routine of three calls and ten branches | `0xCA3D8` | - | 424 | **byte-exact on the disc** |
+| [`text/sub_CABB0.cpp`](text/sub_CABB0.cpp) | a leaf routine and four branches | `0xCABB0` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_CAD70.cpp`](text/sub_CAD70.cpp) | a leaf routine and three branches | `0xCAD70` | - | 168 | **byte-exact on the disc** |
+| [`text/sub_CB2C0.cpp`](text/sub_CB2C0.cpp) | a routine of one call and five branches | `0xCB2C0` | - | 280 | **byte-exact on the disc** |
+| [`text/class_8441D8.cpp`](text/class_8441D8.cpp) | the destructors of a class (C++) | `0xCB478`, `0xCB488` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_CB508.cpp`](text/sub_CB508.cpp) | a leaf routine and one branch | `0xCB508` | - | 60 | **byte-exact on the disc** |
+| [`text/sub_CB688.cpp`](text/sub_CB688.cpp) | a routine of two calls and seven branches | `0xCB688` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_CB8F8.cpp`](text/sub_CB8F8.cpp) | a routine of one call and four branches | `0xCB8F8` | - | 232 | **byte-exact on the disc** |
+| [`text/class_844220.cpp`](text/class_844220.cpp) | the destructors of a class (C++) | `0xCBBA8`, `0xCBBB8` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_CBCC8.cpp`](text/sub_CBCC8.cpp) | a routine of three calls and 23 branches | `0xCBCC8` | - | 968 | **byte-exact on the disc** |
+| [`text/sub_CC090.cpp`](text/sub_CC090.cpp) | a routine of four calls and seven branches | `0xCC090` | - | 360 | **byte-exact on the disc** |
+| [`text/sub_CC4F8.cpp`](text/sub_CC4F8.cpp) | a leaf routine and five branches | `0xCC4F8` | - | 256 | **byte-exact on the disc** |
+| [`text/sub_CC738.cpp`](text/sub_CC738.cpp) | a leaf routine and four branches | `0xCC738` | - | 232 | **byte-exact on the disc** |
+| [`text/sub_CEF50.cpp`](text/sub_CEF50.cpp) | a routine of two calls and two branches | `0xCEF50` | - | 568 | **byte-exact on the disc** |
+| [`text/sub_D0430.cpp`](text/sub_D0430.cpp) | a routine of two calls and two branches | `0xD0430` | - | 124 | **byte-exact on the disc** |
+| [`text/sub_D0E68.cpp`](text/sub_D0E68.cpp) | a routine of one call and one branch | `0xD0E68` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_D1220.cpp`](text/sub_D1220.cpp) | a leaf routine and four branches | `0xD1220` | - | 408 | **byte-exact on the disc** |
+| [`text/sub_D15D8.cpp`](text/sub_D15D8.cpp) | a routine of one call and one branch | `0xD15D8` | - | 276 | **byte-exact on the disc** |
+| [`text/sub_D1BE0.cpp`](text/sub_D1BE0.cpp) | a leaf routine | `0xD1BE0` | - | 96 | **byte-exact on the disc** |
+| [`text/sub_D1C40.cpp`](text/sub_D1C40.cpp) | a routine of two calls and four branches | `0xD1C40` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_D2AF0.cpp`](text/sub_D2AF0.cpp) | a routine of five calls | `0xD2AF0` | - | 332 | **byte-exact on the disc** |
+| [`text/sub_D3CE0.cpp`](text/sub_D3CE0.cpp) | a routine of two calls | `0xD3CE0` | - | 220 | **byte-exact on the disc** |
+| [`text/sub_D3EE8.cpp`](text/sub_D3EE8.cpp) | a leaf routine | `0xD3EE8` | - | 140 | **byte-exact on the disc** |
+| [`text/sub_D48D0.cpp`](text/sub_D48D0.cpp) | a routine of seven calls and one branch | `0xD48D0` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_D4A98.cpp`](text/sub_D4A98.cpp) | a routine of seven calls and one branch | `0xD4A98` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_D4CA8.cpp`](text/sub_D4CA8.cpp) | a routine of seven calls and one branch | `0xD4CA8` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_D4E70.cpp`](text/sub_D4E70.cpp) | a routine of seven calls and one branch | `0xD4E70` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_D51D8.cpp`](text/sub_D51D8.cpp) | a routine of seven calls and one branch | `0xD51D8` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_D53A0.cpp`](text/sub_D53A0.cpp) | a routine of two calls | `0xD53A0` | - | 188 | **byte-exact on the disc** |
+| [`text/sub_D5548.cpp`](text/sub_D5548.cpp) | a routine of seven calls and one branch | `0xD5548` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_D5750.cpp`](text/sub_D5750.cpp) | a routine of seven calls and one branch | `0xD5750` | - | 364 | **byte-exact on the disc** |
+| [`text/sub_D5CF8.cpp`](text/sub_D5CF8.cpp) | a routine of nine calls and one branch | `0xD5CF8` | - | 420 | **byte-exact on the disc** |
+| [`text/sub_D6268.cpp`](text/sub_D6268.cpp) | a routine of seven calls and one branch | `0xD6268` | - | 376 | **byte-exact on the disc** |
+| [`text/sub_D6A08.cpp`](text/sub_D6A08.cpp) | a routine of one call and one branch | `0xD6A08` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_D6A88.cpp`](text/sub_D6A88.cpp) | a routine of four calls and two branches | `0xD6A88` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_D7138.cpp`](text/sub_D7138.cpp) | a routine of ten calls and three branches | `0xD7138` | - | 576 | **byte-exact on the disc** |
+| [`text/sub_D7E70.cpp`](text/sub_D7E70.cpp) | a routine of one call and two branches | `0xD7E70` | - | 184 | **byte-exact on the disc** |
+| [`text/class_8448E8.cpp`](text/class_8448E8.cpp) | the destructors of a class (C++) | `0xD9198`, `0xD91A8` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_D93A0.cpp`](text/sub_D93A0.cpp) | a routine of one call and one branch | `0xD93A0` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_D9760.c`](text/sub_D9760.c) | a routine of four calls and 27 branches | `0xD9760` | - | 960 | **byte-exact on the disc** |
+| [`text/sub_DA6E8.cpp`](text/sub_DA6E8.cpp) | a routine of five calls and four branches | `0xDA6E8` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_DA800.cpp`](text/sub_DA800.cpp) | a routine of five calls and four branches | `0xDA800` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_DA918.cpp`](text/sub_DA918.cpp) | a routine of four calls and two branches | `0xDA918` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_DADE0.cpp`](text/sub_DADE0.cpp) | a routine of five calls and 26 branches | `0xDADE0` | - | 920 | **byte-exact on the disc** |
+| [`text/sub_DBA28.cpp`](text/sub_DBA28.cpp) | a routine of five calls and 26 branches | `0xDBA28` | - | 808 | **byte-exact on the disc** |
+| [`text/sub_DCD58.cpp`](text/sub_DCD58.cpp) | a routine of six calls and 26 branches | `0xDCD58` | - | 864 | **byte-exact on the disc** |
+| [`text/sub_DE6E8.cpp`](text/sub_DE6E8.cpp) | a routine of four calls and two branches | `0xDE6E8` | - | 376 | **byte-exact on the disc** |
+| [`text/sub_E0980.cpp`](text/sub_E0980.cpp) | a routine of one call and one branch | `0xE0980` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_E4328.cpp`](text/sub_E4328.cpp) | a routine of five calls and 26 branches | `0xE4328` | - | 864 | **byte-exact on the disc** |
+| [`text/sub_E4D30.cpp`](text/sub_E4D30.cpp) | a routine of four calls and three branches | `0xE4D30` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_E4F28.cpp`](text/sub_E4F28.cpp) | a routine of one call and one branch | `0xE4F28` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_E5008.c`](text/sub_E5008.c) | a routine of seven calls and five branches | `0xE5008` | - | 408 | **byte-exact on the disc** |
+| [`text/sub_E56C8.c`](text/sub_E56C8.c) | a routine of seven calls and five branches | `0xE56C8` | - | 408 | **byte-exact on the disc** |
+| [`text/sub_E5DD8.cpp`](text/sub_E5DD8.cpp) | a routine of three calls and two branches | `0xE5DD8` | - | 208 | **byte-exact on the disc** |
+| [`text/sub_E6CE8.cpp`](text/sub_E6CE8.cpp) | a routine of three calls and two branches | `0xE6CE8` | - | 528 | **byte-exact on the disc** |
+| [`text/sub_E95A0.cpp`](text/sub_E95A0.cpp) | a routine of nine calls and 11 branches | `0xE95A0` | - | 872 | **byte-exact on the disc** |
+| [`text/class_844E30.cpp`](text/class_844E30.cpp) | the destructors of a class (C++) | `0xE9948`, `0xE9958` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_E9B00.cpp`](text/sub_E9B00.cpp) | a routine of two calls and five branches | `0xE9B00` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_E9E80.cpp`](text/sub_E9E80.cpp) | a routine of nine calls and 11 branches | `0xE9E80` | - | 872 | **byte-exact on the disc** |
+| [`text/class_844E60.cpp`](text/class_844E60.cpp) | the destructors of a class (C++) | `0xEA4B8`, `0xEA4C8` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_EBD98.cpp`](text/sub_EBD98.cpp) | a routine of three calls and four branches | `0xEBD98` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_ECEB8.cpp`](text/sub_ECEB8.cpp) | a routine of five calls and four branches | `0xECEB8` | - | 448 | **byte-exact on the disc** |
+| [`text/sub_EDAA8.cpp`](text/sub_EDAA8.cpp) | a routine of six calls and four branches | `0xEDAA8` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_EDBD0.cpp`](text/sub_EDBD0.cpp) | a routine of one call and one branch | `0xEDBD0` | - | 212 | **byte-exact on the disc** |
+| [`text/sub_EDCA8.cpp`](text/sub_EDCA8.cpp) | a routine of three calls and four branches | `0xEDCA8` | - | 392 | **byte-exact on the disc** |
+| [`text/sub_EDE88.cpp`](text/sub_EDE88.cpp) | a routine of one call and one branch | `0xEDE88` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_EEC30.cpp`](text/sub_EEC30.cpp) | a routine of six calls and four branches | `0xEEC30` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_EFD50.c`](text/sub_EFD50.c) | a routine of five calls and 26 branches | `0xEFD50` | - | 968 | **byte-exact on the disc** |
+| [`text/sub_F0118.cpp`](text/sub_F0118.cpp) | a routine of six calls and 26 branches | `0xF0118` | - | 888 | **byte-exact on the disc** |
+| [`text/sub_F09B8.cpp`](text/sub_F09B8.cpp) | a routine of five calls and 26 branches | `0xF09B8` | - | 880 | **byte-exact on the disc** |
+| [`text/sub_F0D28.cpp`](text/sub_F0D28.cpp) | a routine of five calls and 26 branches | `0xF0D28` | - | 888 | **byte-exact on the disc** |
+| [`text/sub_F14F8.cpp`](text/sub_F14F8.cpp) | a routine of six calls and four branches | `0xF14F8` | - | 264 | **byte-exact on the disc** |
+| [`text/sub_F1600.cpp`](text/sub_F1600.cpp) | a routine of five calls and 26 branches | `0xF1600` | - | 808 | **byte-exact on the disc** |
+| [`text/sub_F1CB8.cpp`](text/sub_F1CB8.cpp) | a routine of six calls and 29 branches | `0xF1CB8` | - | 1072 | **byte-exact on the disc** |
+| [`text/sub_F22C8.cpp`](text/sub_F22C8.cpp) | a routine of five calls and 26 branches | `0xF22C8` | - | 888 | **byte-exact on the disc** |
+| [`text/sub_F4680.cpp`](text/sub_F4680.cpp) | a routine of five calls and 26 branches | `0xF4680` | - | 808 | **byte-exact on the disc** |
+| [`text/sub_F4AD0.cpp`](text/sub_F4AD0.cpp) | a routine of four calls and two branches | `0xF4AD0` | - | 312 | **byte-exact on the disc** |
+| [`text/sub_F4C08.cpp`](text/sub_F4C08.cpp) | a routine of five calls and 26 branches | `0xF4C08` | - | 808 | **byte-exact on the disc** |
+| [`text/sub_F5158.cpp`](text/sub_F5158.cpp) | a routine of one call and two branches | `0xF5158` | - | 104 | **byte-exact on the disc** |
+| [`text/sub_F63D8.cpp`](text/sub_F63D8.cpp) | a routine of one call and one branch | `0xF63D8` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_F6DB8.cpp`](text/sub_F6DB8.cpp) | a routine of six calls | `0xF6DB8` | - | 208 | **byte-exact on the disc** |
+| [`text/sub_F7108.cpp`](text/sub_F7108.cpp) | a routine of four calls and eight branches | `0xF7108` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_F9A38.cpp`](text/sub_F9A38.cpp) | a routine of one call and one branch | `0xF9A38` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_F9B40.cpp`](text/sub_F9B40.cpp) | a routine of one call and two branches | `0xF9B40` | - | 168 | **byte-exact on the disc** |
+| [`text/sub_F9D20.cpp`](text/sub_F9D20.cpp) | a routine of two calls and one branch | `0xF9D20` | - | 224 | **byte-exact on the disc** |
+| [`text/sub_FA618.cpp`](text/sub_FA618.cpp) | a routine of five calls and four branches | `0xFA618` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_FA730.cpp`](text/sub_FA730.cpp) | a routine of five calls and four branches | `0xFA730` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_FA848.cpp`](text/sub_FA848.cpp) | a routine of four calls and two branches | `0xFA848` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_FAC98.cpp`](text/sub_FAC98.cpp) | a routine of five calls and 26 branches | `0xFAC98` | - | 920 | **byte-exact on the disc** |
+| [`text/sub_FB1F0.cpp`](text/sub_FB1F0.cpp) | a routine of two calls and four branches | `0xFB1F0` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_FB278.cpp`](text/sub_FB278.cpp) | a routine of eight calls and eight branches | `0xFB278` | - | 336 | **byte-exact on the disc** |
+| [`text/sub_FC718.cpp`](text/sub_FC718.cpp) | a routine of five calls and four branches | `0xFC718` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_FC830.cpp`](text/sub_FC830.cpp) | a routine of five calls and four branches | `0xFC830` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_FC948.cpp`](text/sub_FC948.cpp) | a routine of four calls and two branches | `0xFC948` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_FCC68.cpp`](text/sub_FCC68.cpp) | a routine of five calls and 26 branches | `0xFCC68` | - | 920 | **byte-exact on the disc** |
+| [`text/sub_FD350.cpp`](text/sub_FD350.cpp) | a routine of five calls and 26 branches | `0xFD350` | - | 920 | **byte-exact on the disc** |
+| [`text/sub_FF178.cpp`](text/sub_FF178.cpp) | a routine of five calls and 26 branches | `0xFF178` | - | 840 | **byte-exact on the disc** |
+| [`text/sub_FF690.cpp`](text/sub_FF690.cpp) | a routine of five calls and 26 branches | `0xFF690` | - | 808 | **byte-exact on the disc** |
+| [`text/sub_100F20.cpp`](text/sub_100F20.cpp) | a routine of two calls and three branches | `0x100F20` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_101728.cpp`](text/sub_101728.cpp) | a routine of one call and one branch | `0x101728` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_105058.cpp`](text/sub_105058.cpp) | a routine of two calls and three branches | `0x105058` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_109368.cpp`](text/sub_109368.cpp) | a routine of six calls and two branches | `0x109368` | - | 480 | **byte-exact on the disc** |
+| [`text/sub_109548.cpp`](text/sub_109548.cpp) | a routine of three calls and one branch | `0x109548` | - | 164 | **byte-exact on the disc** |
+| [`text/sub_1097B8.cpp`](text/sub_1097B8.cpp) | a routine of five calls and 26 branches | `0x1097B8` | - | 832 | **byte-exact on the disc** |
+| [`text/sub_109D38.cpp`](text/sub_109D38.cpp) | a routine of five calls and 26 branches | `0x109D38` | - | 832 | **byte-exact on the disc** |
+| [`text/sub_10A2B8.cpp`](text/sub_10A2B8.cpp) | a routine of six calls and five branches | `0x10A2B8` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_10ACC0.cpp`](text/sub_10ACC0.cpp) | a routine of five calls and four branches | `0x10ACC0` | - | 288 | **byte-exact on the disc** |
+| [`text/sub_10BD80.cpp`](text/sub_10BD80.cpp) | a routine of four calls and seven branches | `0x10BD80` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_10D600.cpp`](text/sub_10D600.cpp) | a routine of one call and two branches | `0x10D600` | - | 104 | **byte-exact on the disc** |
+| [`text/sub_10D668.cpp`](text/sub_10D668.cpp) | a routine of two calls and three branches | `0x10D668` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_10DF70.cpp`](text/sub_10DF70.cpp) | a leaf routine | `0x10DF70` | - | 64 | **byte-exact on the disc** |
+| [`text/sub_10F2B8.cpp`](text/sub_10F2B8.cpp) | a leaf routine | `0x10F2B8` | - | 68 | **byte-exact on the disc** |
+| [`text/sub_110E40.cpp`](text/sub_110E40.cpp) | a routine of four calls and one branch | `0x110E40` | - | 448 | **byte-exact on the disc** |
+| [`text/sub_111000.cpp`](text/sub_111000.cpp) | a routine of seven calls and eight branches | `0x111000` | - | 472 | **byte-exact on the disc** |
+| [`text/sub_1111D8.cpp`](text/sub_1111D8.cpp) | a routine of two calls and one branch | `0x1111D8` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_1113F0.cpp`](text/sub_1113F0.cpp) | a routine of six calls and 26 branches | `0x1113F0` | - | 832 | **byte-exact on the disc** |
+| [`text/sub_111898.cpp`](text/sub_111898.cpp) | a routine of five calls and 26 branches | `0x111898` | - | 832 | **byte-exact on the disc** |
+| [`text/sub_111CE8.c`](text/sub_111CE8.c) | a routine of seven calls and seven branches | `0x111CE8` | - | 368 | **byte-exact on the disc** |
+| [`text/sub_1126E0.cpp`](text/sub_1126E0.cpp) | a routine of six calls and six branches | `0x1126E0` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_1129B0.cpp`](text/sub_1129B0.cpp) | a routine of two calls and one branch | `0x1129B0` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_114B30.cpp`](text/sub_114B30.cpp) | a routine of eight calls and six branches | `0x114B30` | - | 408 | **byte-exact on the disc** |
+| [`text/sub_114EE0.cpp`](text/sub_114EE0.cpp) | a routine of four calls and two branches | `0x114EE0` | - | 376 | **byte-exact on the disc** |
+| [`text/sub_1183C8.cpp`](text/sub_1183C8.cpp) | a routine of five calls and two branches | `0x1183C8` | - | 520 | **byte-exact on the disc** |
+| [`text/sub_11C998.c`](text/sub_11C998.c) | a routine of one call and 15 branches | `0x11C998` | - | 744 | **byte-exact on the disc** |
+| [`text/sub_11EE30.cpp`](text/sub_11EE30.cpp) | a routine of six calls and one branch | `0x11EE30` | - | 260 | **byte-exact on the disc** |
+| [`text/sub_1254A8.cpp`](text/sub_1254A8.cpp) | a routine of nine calls and 26 branches | `0x1254A8` | - | 920 | **byte-exact on the disc** |
+| [`text/sub_125840.cpp`](text/sub_125840.cpp) | a routine of 11 calls and 31 branches | `0x125840` | - | 1152 | **byte-exact on the disc** |
+| [`text/sub_125DC8.cpp`](text/sub_125DC8.cpp) | a routine of two calls and two branches | `0x125DC8` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_126E90.cpp`](text/sub_126E90.cpp) | a routine of 12 calls and 27 branches | `0x126E90` | - | 984 | **byte-exact on the disc** |
+| [`text/sub_1275D0.cpp`](text/sub_1275D0.cpp) | a routine of five calls and five branches | `0x1275D0` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_1277B8.cpp`](text/sub_1277B8.cpp) | a routine of five calls and two branches | `0x1277B8` | - | 352 | **byte-exact on the disc** |
+| [`text/sub_127EB8.c`](text/sub_127EB8.c) | a routine of three calls and four branches | `0x127EB8` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_128848.cpp`](text/sub_128848.cpp) | a routine of four calls and three branches | `0x128848` | - | 184 | **byte-exact on the disc** |
+| [`text/sub_128B80.cpp`](text/sub_128B80.cpp) | a routine of three calls and three branches | `0x128B80` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_129788.cpp`](text/sub_129788.cpp) | a routine of ten calls and ten branches | `0x129788` | - | 704 | **byte-exact on the disc** |
+| [`text/sub_12B780.cpp`](text/sub_12B780.cpp) | a routine of three calls and three branches | `0x12B780` | - | 216 | **byte-exact on the disc** |
+| [`text/sub_12F230.cpp`](text/sub_12F230.cpp) | a routine of one call and two branches | `0x12F230` | - | 180 | **byte-exact on the disc** |
+| [`text/sub_12F7A0.cpp`](text/sub_12F7A0.cpp) | a routine of five calls and 26 branches | `0x12F7A0` | - | 840 | **byte-exact on the disc** |
+| [`text/sub_130380.cpp`](text/sub_130380.cpp) | a routine of five calls and seven branches | `0x130380` | - | 504 | **byte-exact on the disc** |
+| [`text/sub_1306F8.cpp`](text/sub_1306F8.cpp) | a routine of three calls and three branches | `0x1306F8` | - | 536 | **byte-exact on the disc** |
+| [`text/sub_136550.cpp`](text/sub_136550.cpp) | a routine of two calls and six branches | `0x136550` | - | 256 | **byte-exact on the disc** |
+| [`text/sub_137B88.cpp`](text/sub_137B88.cpp) | a routine of ten calls and eight branches | `0x137B88` | - | 720 | **byte-exact on the disc** |
+| [`text/sub_137E58.cpp`](text/sub_137E58.cpp) | a routine of one call and two branches | `0x137E58` | - | 208 | **byte-exact on the disc** |
+| [`text/sub_138028.cpp`](text/sub_138028.cpp) | a routine of one call and nine branches | `0x138028` | - | 432 | **byte-exact on the disc** |
+| [`text/sub_139250.cpp`](text/sub_139250.cpp) | a routine of two calls and one branch | `0x139250` | - | 268 | **byte-exact on the disc** |
+| [`text/sub_139600.cpp`](text/sub_139600.cpp) | a routine of two calls and four branches | `0x139600` | - | 360 | **byte-exact on the disc** |
+| [`text/sub_139A30.cpp`](text/sub_139A30.cpp) | a routine of one call and one branch | `0x139A30` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_139D20.cpp`](text/sub_139D20.cpp) | a routine of three calls and three branches | `0x139D20` | - | 496 | **byte-exact on the disc** |
+| [`text/sub_13AC78.cpp`](text/sub_13AC78.cpp) | a routine of four calls and five branches | `0x13AC78` | - | 640 | **byte-exact on the disc** |
+| [`text/sub_13D108.cpp`](text/sub_13D108.cpp) | a routine of one call and three branches | `0x13D108` | - | 344 | **byte-exact on the disc** |
+| [`text/sub_13F2A8.cpp`](text/sub_13F2A8.cpp) | a routine of four calls and four branches | `0x13F2A8` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_13F3E8.cpp`](text/sub_13F3E8.cpp) | a routine of seven calls and 26 branches | `0x13F3E8` | - | 880 | **byte-exact on the disc** |
+| [`text/sub_140050.cpp`](text/sub_140050.cpp) | a routine of 11 calls and 50 branches | `0x140050` | - | 1544 | **byte-exact on the disc** |
+| [`text/sub_140730.cpp`](text/sub_140730.cpp) | a routine of ten calls and 51 branches | `0x140730` | - | 1544 | **byte-exact on the disc** |
+| [`text/sub_141348.cpp`](text/sub_141348.cpp) | a routine of five calls and 26 branches | `0x141348` | - | 840 | **byte-exact on the disc** |
+| [`text/sub_141728.cpp`](text/sub_141728.cpp) | a routine of two calls and two branches | `0x141728` | - | 212 | **byte-exact on the disc** |
+| [`text/sub_1423D8.cpp`](text/sub_1423D8.cpp) | a routine of one call and five branches | `0x1423D8` | - | 304 | **byte-exact on the disc** |
+| [`text/sub_142AC8.cpp`](text/sub_142AC8.cpp) | a routine of four calls and three branches | `0x142AC8` | - | 288 | **byte-exact on the disc** |
+| [`text/sub_143560.cpp`](text/sub_143560.cpp) | a routine of four calls and three branches | `0x143560` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_145240.cpp`](text/sub_145240.cpp) | a routine of three calls and six branches | `0x145240` | - | 344 | **byte-exact on the disc** |
+| [`text/sub_147EF8.cpp`](text/sub_147EF8.cpp) | a routine of five calls and two branches | `0x147EF8` | - | 520 | **byte-exact on the disc** |
+| [`text/sub_149F48.cpp`](text/sub_149F48.cpp) | a routine of one call and one branch | `0x149F48` | - | 276 | **byte-exact on the disc** |
+| [`text/sub_14CF30.cpp`](text/sub_14CF30.cpp) | a routine of one call and three branches | `0x14CF30` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_14F598.cpp`](text/sub_14F598.cpp) | a routine of five calls and ten branches | `0x14F598` | - | 672 | **byte-exact on the disc** |
+| [`text/sub_150420.cpp`](text/sub_150420.cpp) | a routine of one call and one branch | `0x150420` | - | 516 | **byte-exact on the disc** |
+| [`text/sub_150628.cpp`](text/sub_150628.cpp) | a routine of three calls and four branches | `0x150628` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_152310.cpp`](text/sub_152310.cpp) | a routine of one call and one branch | `0x152310` | - | 204 | **byte-exact on the disc** |
+| [`text/sub_152B80.c`](text/sub_152B80.c) | a routine of six calls and 25 branches | `0x152B80` | - | 968 | **byte-exact on the disc** |
+| [`text/sub_153CB0.cpp`](text/sub_153CB0.cpp) | a routine of two calls and two branches | `0x153CB0` | - | 328 | **byte-exact on the disc** |
+| [`text/sub_156678.cpp`](text/sub_156678.cpp) | a routine of five calls and nine branches | `0x156678` | - | 432 | **byte-exact on the disc** |
+| [`text/sub_156FC0.cpp`](text/sub_156FC0.cpp) | a routine of one call and one branch | `0x156FC0` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_157268.cpp`](text/sub_157268.cpp) | a routine of two calls and two branches | `0x157268` | - | 284 | **byte-exact on the disc** |
+| [`text/sub_157730.cpp`](text/sub_157730.cpp) | a routine of six calls and 27 branches | `0x157730` | - | 896 | **byte-exact on the disc** |
+| [`text/sub_159430.cpp`](text/sub_159430.cpp) | a routine of two calls and six branches | `0x159430` | - | 320 | **byte-exact on the disc** |
+| [`text/sub_159570.cpp`](text/sub_159570.cpp) | a routine of six calls | `0x159570` | - | 180 | **byte-exact on the disc** |
+| [`text/sub_15BE80.c`](text/sub_15BE80.c) | a routine of five calls and nine branches | `0x15BE80` | - | 568 | **byte-exact on the disc** |
+| [`text/sub_15D0B0.cpp`](text/sub_15D0B0.cpp) | a routine of one call and one branch | `0x15D0B0` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_15D168.cpp`](text/sub_15D168.cpp) | a routine of eight calls and two branches | `0x15D168` | - | 448 | **byte-exact on the disc** |
+| [`text/sub_15D858.cpp`](text/sub_15D858.cpp) | a routine of seven calls and four branches | `0x15D858` | - | 384 | **byte-exact on the disc** |
+| [`text/sub_15DFD0.cpp`](text/sub_15DFD0.cpp) | a routine of six calls and 26 branches | `0x15DFD0` | - | 872 | **byte-exact on the disc** |
+| [`text/sub_15FA88.cpp`](text/sub_15FA88.cpp) | a routine of two calls and one branch | `0x15FA88` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_1608C8.cpp`](text/sub_1608C8.cpp) | a routine of one call and seven branches | `0x1608C8` | - | 424 | **byte-exact on the disc** |
+| [`text/sub_160D40.cpp`](text/sub_160D40.cpp) | a routine of one call and two branches | `0x160D40` | - | 208 | **byte-exact on the disc** |
+| [`text/sub_161820.cpp`](text/sub_161820.cpp) | a routine of eight calls and one branch | `0x161820` | - | 960 | **byte-exact on the disc** |
+| [`text/sub_161C08.cpp`](text/sub_161C08.cpp) | a routine of one call and six branches | `0x161C08` | - | 232 | **byte-exact on the disc** |
+| [`text/sub_162A28.cpp`](text/sub_162A28.cpp) | a routine of one call and four branches | `0x162A28` | - | 240 | **byte-exact on the disc** |
+| [`text/sub_162B18.cpp`](text/sub_162B18.cpp) | a routine of five calls and seven branches | `0x162B18` | - | 304 | **byte-exact on the disc** |
+| [`text/sub_162C48.cpp`](text/sub_162C48.cpp) | a routine of two calls and three branches | `0x162C48` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_1630A0.cpp`](text/sub_1630A0.cpp) | a routine of four calls and three branches | `0x1630A0` | - | 200 | **byte-exact on the disc** |
+| [`text/sub_163E68.cpp`](text/sub_163E68.cpp) | a routine of four calls and three branches | `0x163E68` | - | 288 | **byte-exact on the disc** |
+| [`text/sub_164FE0.cpp`](text/sub_164FE0.cpp) | a routine of three calls and seven branches | `0x164FE0` | - | 464 | **byte-exact on the disc** |
+| [`text/sub_1669F8.cpp`](text/sub_1669F8.cpp) | a routine of five calls and two branches | `0x1669F8` | - | 520 | **byte-exact on the disc** |
+| [`text/sub_1687E0.cpp`](text/sub_1687E0.cpp) | a routine of one call and one branch | `0x1687E0` | - | 276 | **byte-exact on the disc** |
+| [`text/sub_169550.cpp`](text/sub_169550.cpp) | a routine of four calls and three branches | `0x169550` | - | 296 | **byte-exact on the disc** |
+| [`text/sub_169820.c`](text/sub_169820.c) | a leaf routine and one branch | `0x169820` | - | 584 | **byte-exact on the disc** |
+| [`text/sub_16AD50.c`](text/sub_16AD50.c) | a leaf routine and one branch | `0x16AD50` | - | 584 | **byte-exact on the disc** |
+| [`text/sub_16CA90.cpp`](text/sub_16CA90.cpp) | a routine of three calls and three branches | `0x16CA90` | - | 192 | **byte-exact on the disc** |
+| [`text/sub_16DE50.cpp`](text/sub_16DE50.cpp) | a leaf routine and six branches | `0x16DE50` | - | 456 | **byte-exact on the disc** |
+| [`text/sub_16E9C8.cpp`](text/sub_16E9C8.cpp) | a routine of one call and seven branches | `0x16E9C8` | - | 424 | **byte-exact on the disc** |
+| [`text/sub_170D90.cpp`](text/sub_170D90.cpp) | a routine of one call and one branch | `0x170D90` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_172860.cpp`](text/sub_172860.cpp) | a routine of two calls and two branches | `0x172860` | - | 176 | **byte-exact on the disc** |
+| [`text/sub_174000.cpp`](text/sub_174000.cpp) | a routine of one call and one branch | `0x174000` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_174690.cpp`](text/sub_174690.cpp) | a routine of five calls and 26 branches | `0x174690` | - | 808 | **byte-exact on the disc** |
+| [`text/sub_174C28.cpp`](text/sub_174C28.cpp) | a routine of six calls and two branches | `0x174C28` | - | 280 | **byte-exact on the disc** |
+| [`text/sub_1756D8.cpp`](text/sub_1756D8.cpp) | a routine of one call and one branch | `0x1756D8` | - | 172 | **byte-exact on the disc** |
+| [`text/sub_177170.cpp`](text/sub_177170.cpp) | a routine of one call and one branch | `0x177170` | - | 132 | **byte-exact on the disc** |
+| [`text/sub_177AA0.cpp`](text/sub_177AA0.cpp) | a routine of one call and one branch | `0x177AA0` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_177EC8.cpp`](text/sub_177EC8.cpp) | a routine of seven calls and eight branches | `0x177EC8` | - | 392 | **byte-exact on the disc** |
+| [`text/sub_1780B0.cpp`](text/sub_1780B0.cpp) | a routine of one call | `0x1780B0` | - | 188 | **byte-exact on the disc** |
+| [`text/sub_179C00.cpp`](text/sub_179C00.cpp) | a routine of five calls and seven branches | `0x179C00` | - | 376 | **byte-exact on the disc** |
+| [`text/sub_17AC68.cpp`](text/sub_17AC68.cpp) | a routine of one call and three branches | `0x17AC68` | - | 168 | **byte-exact on the disc** |
+| [`text/sub_17C458.cpp`](text/sub_17C458.cpp) | a routine of six calls and two branches | `0x17C458` | - | 496 | **byte-exact on the disc** |
+| [`text/sub_17D250.cpp`](text/sub_17D250.cpp) | a routine of six calls and four branches | `0x17D250` | - | 488 | **byte-exact on the disc** |
+| [`text/sub_17D538.cpp`](text/sub_17D538.cpp) | a routine of two calls and 14 branches | `0x17D538` | - | 568 | **byte-exact on the disc** |
+| [`text/sub_17E6E8.cpp`](text/sub_17E6E8.cpp) | a routine of one call and six branches | `0x17E6E8` | - | 160 | **byte-exact on the disc** |
+| [`text/sub_17FCB0.cpp`](text/sub_17FCB0.cpp) | a leaf routine and one branch | `0x17FCB0` | - | 56 | **byte-exact on the disc** |
+| [`text/sub_181790.cpp`](text/sub_181790.cpp) | a routine of nine calls and two branches | `0x181790` | - | 448 | **byte-exact on the disc** |
+| [`text/sub_181950.cpp`](text/sub_181950.cpp) | a routine of one call and four branches | `0x181950` | - | 136 | **byte-exact on the disc** |
+| [`text/sub_182000.cpp`](text/sub_182000.cpp) | a routine of three calls and four branches | `0x182000` | - | 232 | **byte-exact on the disc** |
+| [`text/sub_182110.cpp`](text/sub_182110.cpp) | a routine of eight calls and two branches | `0x182110` | - | 504 | **byte-exact on the disc** |
+| [`text/sub_1844E0.cpp`](text/sub_1844E0.cpp) | a routine of eight calls and two branches | `0x1844E0` | - | 504 | **byte-exact on the disc** |
+| [`text/sub_186818.cpp`](text/sub_186818.cpp) | a routine of one call and two branches | `0x186818` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_188FC8.cpp`](text/sub_188FC8.cpp) | a routine of one call and three branches | `0x188FC8` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_18AC40.cpp`](text/sub_18AC40.cpp) | a leaf routine | `0x18AC40` | - | 40 | **byte-exact on the disc** |
+| [`text/sub_18AC68.cpp`](text/sub_18AC68.cpp) | a leaf routine | `0x18AC68` | - | 100 | **byte-exact on the disc** |
+| [`text/sub_18C218.cpp`](text/sub_18C218.cpp) | a routine of one call and two branches | `0x18C218` | - | 128 | **byte-exact on the disc** |
+| [`text/sub_18DDC8.cpp`](text/sub_18DDC8.cpp) | a routine of eight calls and two branches | `0x18DDC8` | - | 504 | **byte-exact on the disc** |
+| [`text/sub_18F480.cpp`](text/sub_18F480.cpp) | a routine of two calls and two branches | `0x18F480` | - | 104 | **byte-exact on the disc** |
+| [`text/sub_18F838.cpp`](text/sub_18F838.cpp) | a routine of two calls | `0x18F838` | - | 144 | **byte-exact on the disc** |
+| [`text/sub_190678.cpp`](text/sub_190678.cpp) | a routine of six calls and two branches | `0x190678` | - | 496 | **byte-exact on the disc** |
+| [`text/sub_191058.cpp`](text/sub_191058.cpp) | a routine of two calls and three branches | `0x191058` | - | 248 | **byte-exact on the disc** |
+| [`text/sub_195B50.cpp`](text/sub_195B50.cpp) | a routine of six calls and two branches | `0x195B50` | - | 464 | **byte-exact on the disc** |
 
-**12,814 byte-exact bodies on the disc, the target; 780 of them matched in
+**13,298 byte-exact bodies on the disc, the target; 780 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
 with the same source and the same flags (see
 [docs/TARGET.md](../docs/TARGET.md)); so are 191 of the other leaves,
 402 of the bodies written from source forms or by the lifter, 47 of
-the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 10,334 are claimed on the
+the twins, nine packed-word setters, a four-word packer, three comparisons and four further packed-word functions.  For 15 further functions, the corresponding global is verified through its TOC entry in each build. The other 10,818 are claimed on the
 disc only: the column *Package* says `-`.
 The aliases of the first 34 keep the package address they were coined
 on; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) gives

@@ -1311,7 +1311,20 @@
 > Of 8,525 functions compiled in both languages from the same statements,
 > which all match in C++, 7,728 match in C.  The bodies are 1,254,152
 > bytes of the disc's 8,510,696 of code, 14.7 %.
-> The project has **12,814 byte-exact bodies** on the disc, 780 of them
+> **Bodies written by hand from the European build** (28 December 2026).
+> cadelass wrote functions of the European disc, `BCES00052` v01.00, in
+> C and C++ with their structures and the inline routines they share,
+> and matched them there.  At this disc's addresses, which the distances
+> between the functions of the two builds give, their sources give this
+> disc's bytes too.  **485 functions are promoted**, 174,236 bytes, in
+> 453 files and 32 shared headers; the 484 that were not matched before
+> add 174,140 bytes.  They are the ones that call nothing hidden in
+> their own file.  434 of the files are in C++, as the game's own are;
+> 13 stay in C, for no C++ form of theirs that gives the disc's bytes is
+> known, and six lie before the range where the disc shows C++.  The
+> gate refuses a changed copy of each file.  The bodies are 1,428,292
+> bytes of the disc's 8,510,696 of code, 16.8 %.
+> The project has **13,298 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

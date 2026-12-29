@@ -769,7 +769,7 @@ starts at `0x667290`, inside the range, and no class is found from there to
 `0x690440`: bodies there are in C.  A body that matches only in C stays in
 C, and one that matches only in C++ is in C++ wherever it lies.
 
-Of the 10,996 functions of the range, 10,944 are in C++.  52, in 38
+Of the 11,474 functions of the range, 11,409 are in C++.  65, in 51
 files, stay in C: no C++ form that gives the disc's bytes is known for
 them, and each file says so.
 
