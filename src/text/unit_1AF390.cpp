@@ -1,28 +1,32 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A routine with 6 callees.
+ * Two functions of one source file: one calls the other as a routine of
+ * its own file, and the compiler makes the call so only when it has both.
  *
  * Target   : disc BCUS98127 v02.00, rebuilt PPU ELF
  * Package  : not claimed
  * Symbol   : `sub_1AF390`
  * Address  : 0x001AF390 (disc)
  * Extent   : 0x001AF390 .. 0x001AF580 (496 bytes, 124 instructions)
- * Callee   : `sub_14250`, at 0x00014250 (disc)
- * Callee   : `sub_13F70`, at 0x00013F70 (disc)
- * Callee   : `sub_BBAE8`, at 0x000BBAE8 (disc)
+ * Symbol   : `sub_1AF580`
+ * Address  : 0x001AF580 (disc)
+ * Extent   : 0x001AF580 .. 0x001AF590 (16 bytes, 4 instructions)
  * Callee   : `_ZN12QueryContextC1Eiii`, at 0x00011690 (disc)
- * Callee   : `sub_B9DF8`, at 0x000B9DF8 (disc)
  * Callee   : `_ZN12QueryContextD1Ev`, at 0x00011960 (disc)
+ * Callee   : `sub_13F70`, at 0x00013F70 (disc)
+ * Callee   : `sub_14250`, at 0x00014250 (disc)
+ * Callee   : `sub_B9DF8`, at 0x000B9DF8 (disc)
+ * Callee   : `sub_BBAE8`, at 0x000BBAE8 (disc)
  * TOC      : 0x0088FF38 (disc)
- * Slot     : 0x008944E8 (disc)
+ * Slots    : 0x008944E8, 0x00894514 (disc)
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, revision 1835)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing -fno-rtti -fno-exceptions -ffunction-sections
  *
- * The body was matched on the European disc, BCES00052 v01.00.  The
- * addresses here are the US disc's, translated from that build; the
- * gate has not been run on the US disc.  The names, the types and the
- * layouts are inferences.
+ * The two were matched on the European disc, BCES00052 v01.00, and have
+ * the disc's addresses here; the gate has not been run on them on the
+ * US disc.
+ * The names, the types and the layouts are inferences.
  */
 
 struct Vec { float x, y, z, w; } __attribute__((aligned(16)));
@@ -134,4 +138,11 @@ void sub_1AF390(Holder *self, float radius, float damage, unsigned int index)
     context.id = self->moby->id;
     context.entry = self->moby;
     sub_B9DF8(&position, radius, &context, &reaction);
+}
+
+extern "C" {
+void sub_1AF580(Holder *object)
+{
+    sub_1AF390(object, 2.0f, 1.0f, 3);
+}
 }

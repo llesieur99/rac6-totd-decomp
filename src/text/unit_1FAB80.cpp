@@ -1,13 +1,17 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * A routine with 7 callees.
+ * Two functions of one source file: one calls the other as a routine of
+ * its own file, and the compiler makes the call so only when it has both.
  *
  * Target   : disc BCUS98127 v02.00, rebuilt PPU ELF
  * Package  : not claimed
  * Symbol   : `sub_1FAB80`
  * Address  : 0x001FAB80 (disc)
  * Extent   : 0x001FAB80 .. 0x001FAC7C (252 bytes, 63 instructions)
+ * Symbol   : `sub_1FAC80`
+ * Address  : 0x001FAC80 (disc)
+ * Extent   : 0x001FAC80 .. 0x001FAC84 (4 bytes, 1 instructions)
  * Callee   : `sub_10340`, at 0x00010340 (disc)
  * Callee   : `sub_10500`, at 0x00010500 (disc)
  * Callee   : `sub_10A40`, at 0x00010A40 (disc)
@@ -21,19 +25,19 @@
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, revision 1835)
  * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing -fno-exceptions -ffunction-sections
  *
- * The body was matched on the European disc, BCES00052 v01.00.  The
- * addresses here are the US disc's, translated from that build; the
- * gate has not been run on the US disc.  The names, the types and the
- * layouts are inferences.
+ * The two were matched on the European disc, BCES00052 v01.00, and have
+ * the disc's addresses here; the gate has not been run on them on the
+ * US disc.
+ * The names, the types and the layouts are inferences.
  */
 
 extern "C" {
-typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec_1FAB50;
+typedef struct { float x, y, z, w; } __attribute__((aligned(16))) Vec_1FAB80;
 
-struct Self_1FAB80 {
+struct Self {
     char pad_0[0xA0];
-    Vec_1FAB50 from;
-    Vec_1FAB50 to;
+    Vec_1FAB80 from;
+    Vec_1FAB80 to;
 };
 
 extern char g_106EE894[];
@@ -42,14 +46,14 @@ extern void sub_10500(unsigned int);
 extern void sub_10A40(int);
 extern char *sub_13850(char *, short);
 extern void sub_10340(char *);
-extern void sub_12F00(Vec_1FAB50 *, Vec_1FAB50 *, float, float, int);
-extern void sub_10DB0(Vec_1FAB50 *, float, float, float);
+extern void sub_12F00(Vec_1FAB80 *, Vec_1FAB80 *, float, float, int);
+extern void sub_10DB0(Vec_1FAB80 *, float, float, float);
 
-void sub_1FAB80(struct Self_1FAB80 *self)
+void sub_1FAB80(struct Self *self)
 {
     sub_13C40();
-    Vec_1FAB50 from = self->from;
-    Vec_1FAB50 to = self->to;
+    Vec_1FAB80 from = self->from;
+    Vec_1FAB80 to = self->to;
     sub_10500(0xAF0000FF);
     sub_10A40(9);
     sub_10340(sub_13850(g_106EE894, 51));
@@ -57,5 +61,12 @@ void sub_1FAB80(struct Self_1FAB80 *self)
     sub_10500(0xFFFFFFFF);
     sub_10340(sub_13850(g_106EE894, 1));
     sub_10DB0(&self->to, 0.0f, 0.3f, 0.3f);
+}
+}
+
+extern "C" {
+void sub_1FAC80(struct Self *self)
+{
+    sub_1FAB80(self);
 }
 }
