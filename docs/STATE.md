@@ -1322,9 +1322,12 @@
 > their own file.  434 of the files are in C++, as the game's own are;
 > 13 stay in C, for no C++ form of theirs that gives the disc's bytes is
 > known, and six lie before the range where the disc shows C++.  The
-> gate refuses a changed copy of each file.  The bodies are 1,428,292
-> bytes of the disc's 8,510,696 of code, 16.8 %.
-> The project has **13,298 byte-exact bodies** on the disc, 780 of them
+> gate refuses a changed copy of each file.  **68 more**, 22,420 bytes,
+> call a routine of their own file that was matched already: each is
+> joined with it, in 64 files, and the gate refuses changed copies of
+> each.  The bodies are 1,450,712 bytes of the disc's 8,510,696 of code,
+> 17.0 %.
+> The project has **13,366 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
