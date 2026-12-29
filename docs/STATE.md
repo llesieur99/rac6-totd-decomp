@@ -1345,7 +1345,16 @@
 > claimed ([LUA.md](LUA.md)).  The gate refuses the changed copies of the
 > code, of the tables, of the strings and of their addresses.  The bodies
 > are 1,634,936 bytes of the disc's 8,510,696 of code, 19.2 %.
-> The project has **13,713 byte-exact bodies** on the disc, 780 of them
+> **Callers joined with the routines of their file** (29 December 2026).
+> In 14 files, functions that call a routine of their own file stand with
+> it, with one structure for each object they share: the routines were
+> matched already but for two.  With one function that stands alone, **34
+> functions are promoted**, 8,104 bytes; 25 of them, 6,980 bytes, are
+> cadelass's, from the European build.  Three of the files are in C, for
+> no C++ form of one of their functions that gives the disc's bytes is
+> known.  The gate refuses a changed copy of each function.  The bodies
+> are 1,643,040 bytes of the disc's 8,510,696 of code, 19.3 %.
+> The project has **13,747 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

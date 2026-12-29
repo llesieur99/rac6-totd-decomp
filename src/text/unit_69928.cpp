@@ -1,146 +1,81 @@
 /*
  * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
  *
- * Two functions of one source file: `sub_69960` calls `sub_69928`, a
- * routine of its own file.
+ * Three functions of one source file: a function here calls another as a
+ * routine of its own file, and the compiler makes the call so only when it
+ * has both.
  *
- * Target   : the disc, BCUS98127 v02.00 - PS3_GAME/USRDIR/EBOOT.BIN,
- *            rebuilt PPU ELF
- * Package  : not claimed.  The package is not run for these sources, and
- *            a match there is not claimed
+ * * `sub_69928`: a leaf routine.
+ * * `sub_69960`: a routine of one call and one branch.
+ * * `sub_69E48`: a routine of one call and two branches.
+ *
+ * Target   : disc BCUS98127 v02.00, rebuilt PPU ELF
+ * Package  : not claimed
  * Symbol   : `sub_69928`
- * Address  : 0x00069928
+ * Address  : 0x00069928 (disc)
  * Extent   : 0x00069928 .. 0x00069960 (56 bytes, 14 instructions)
  * Symbol   : `sub_69960`
- * Address  : 0x00069960
+ * Address  : 0x00069960 (disc)
  * Extent   : 0x00069960 .. 0x00069994 (52 bytes, 13 instructions)
- * TOC      : 0x0088FF38 (disc), the base the module descriptor
- *            gives the functions
- * Slot     : 0x0088AA90 (disc), the first of the TOC entries the file
- *            reads
+ * Symbol   : `sub_69E48`
+ * Address  : 0x00069E48 (disc)
+ * Extent   : 0x00069E48 .. 0x00069F28 (224 bytes, 56 instructions)
  * Global   : `g_10027BC0`, at 0x10027BC0 (disc)
  * Global   : `g_10027BE0`, at 0x10027BE0 (disc)
- * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
- *            target ppu-lv2 - the published sources of the SDK 1.9.0
- *            generation
+ * TOC      : 0x0088FF38 (disc)
+ * Slots    : 0x0088AA90, 0x0088AA94 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, revision 1835)
  * Flags    : -O2 -falign-functions=4 -frename-registers
- *            -ffunction-sections -fno-exceptions
- * Result   : **byte-exact on the disc**, the target.  The 108 bytes of
- *            the two functions are reproduced at their addresses, and the
- *            linked TOC entries hold what the disc's hold from
- *            0x0088AA90.
+ *            -fno-strict-aliasing -fno-exceptions -ffunction-sections
  *
- * The proof
- * ---------
- * The file is compiled once, each function in a section of its own, and
- * linked once with each claimed function's section at its address, the
- * callees and the globals at theirs, the TOC entries from the slot and
- * the TOC base at the disc's; each function is compared with the disc's
- * bytes, and so are the entries:
+ *     python tools/verify_bodies.py --disc-only unit_69928.cpp
  *
- *     python tools/verify_bodies.py --disc-only --tsv gate.tsv unit_69928.cpp
- *     disc: match: 56 bytes at 0x69928, and its TOC entries at 0x88AA90
- *     disc: match: 52 bytes at 0x69960, and its TOC entries at 0x88AA90
+ * The source of `sub_69E48` is by cadelass, who wrote it from the European
+ * build, BCES00052 v01.00, and matched it there.  Here it has the disc's
+ * addresses, and callers and callees stand in one file and share their
+ * types.  The names, the types and the layouts are inferences.
  *
- * The file
- * --------
- * The call has no `nop` after it, and a call last in a function is a
- * jump: the compiler knew that the callee binds locally, which it does
- * for a function defined in the same file, and then never leaves the
- * linker a TOC to restore.  So the functions are written in one file, in
- * the order of their addresses, each routine declared before the first
- * function that calls it; `-ffunction-sections` puts each in a section of
- * its own, which the gate links at its address.  With the routine
- * declared apart, in a file of its own, the call is followed by a `nop`,
- * and the function is longer.
- *
- * What the code does
- * ------------------
- * * `sub_69928`.  It returns a value.
- * * `sub_69960`.  It calls `sub_69928`. It tests `r0 != -1`: when it
- *   holds, it returns `1`; otherwise it returns `0`. It returns an `int`.
- *
- * The TOC
- * -------
- * The functions read the TOC from the entry at 0x0088AA90 on.  The
- * compiler writes the entries of a file in the order of their first use,
- * and the link lays them one after the other from the slot; the disc's
- * entries follow each other the same way, and each one holds the address
- * of what the code names.
- *
- * What is still a hypothesis
- * --------------------------
- * * The flag.  `-frename-registers` is the file's: the same file without
- *   it fails (both its functions differ).
- * * The language.  The file is C++, as the game's own files are where
- *   these functions lie: classes and their destructors are found all
- *   around them, and the source names the executable keeps end in `.cpp`.
- *   The code does not show it: the same statements in C give the same
- *   bytes (docs/COMPILER.md, the language of the game's files).
- * * The linkage.  `extern "C"` keeps the aliases as the symbols the gate
- *   places; the authors' names, and their parameters' types, are not
- *   known.  `-fno-exceptions` keeps the file from naming the exception
- *   runtime; it is not measured on the code.
- * * The file.  It holds the functions that show they share it; the game's
- *   file held others too, whose calls to these do not show it.  The order
- *   of the functions in it is their order on the disc.
- * * The types and the prototypes.  The widths of the loads and stores are
- *   the code's, and a pointer and a 32-bit integer often give the same
- *   bytes; the callees' prototypes are read from what the code hands over
- *   and uses.  A parameter `sub_69960` hands unchanged to a routine of
- *   the file has the type of the routine's parameter: as an integer, the
- *   compiler would extend it at the call, which the disc does not do.
- * * The names.  Each is an alias: it says the place on the disc, the
- *   target, where the function was found.
- *
- * Reopening condition
- * -------------------
- * The source is a match; it is promoted.  If the build's compiler or its
- * flags ever change, the comparison has to be run again before the bodies
- * are counted.
+ * The file is C++, as the game's own files are where these functions lie
+ * (docs/COMPILER.md, the language of the game's files).  `extern "C"`
+ * keeps the aliases as the symbols the gate places.
  */
 
-struct sub_69928_s0;
-struct sub_69928_s1;
-struct sub_69928_s2;
-extern "C" {
-int sub_69928(char *p0, struct sub_69928_s2 *p1);
-int sub_69960(char *p0, struct sub_69928_s2 *p1);
-}
+typedef unsigned long long Handle;
 
-struct sub_69928_a0 {
-    char pad_0[0x4];
-    unsigned int a[1];
-};
-
-struct sub_69928_s0 {
-    unsigned long long f_0;
-};
-struct sub_69928_s1 {
-    unsigned long long f_0;
-};
-struct sub_69928_s2 {
+struct Group {
     char pad_0[0x2130];
-    unsigned long long f_2130;
+    Handle handle;
+    char pad_2138[0x98];
 };
 
-extern "C" {
-extern struct sub_69928_s0 g_10027BC0[];
-extern struct sub_69928_s1 g_10027BE0[];
+struct Manager {
+    char pad_0[4];
+    Group *items[4];
+    int index[4];
+    int count;
+};
+
+extern const Handle g_10027BC0, g_10027BE0;
+
+extern "C" int sub_69928(Manager *self, Group *group)
+{
+    return self->index[(group->handle & g_10027BE0) >> g_10027BC0];
 }
 
-extern "C" int sub_69928(char *p0, struct sub_69928_s2 *p1)
+extern "C" bool sub_69960(Manager *self, Group *group)
 {
-    return ((struct sub_69928_a0 *)p0)->a[((p1->f_2130 & g_10027BE0->f_0)
-            >> g_10027BC0->f_0) + 4];
+    return sub_69928(self, group) != -1;
 }
 
-extern "C" int sub_69960(char *p0, struct sub_69928_s2 *p1)
+extern "C" void sub_69E48(Manager *self, Group *group)
 {
-    int r0 = sub_69928(p0, p1);
-    if (r0 != -1) {
-        return 1;
-    } else {
-        return 0;
+    int index = sub_69928(self, group);
+    if (index != -1) {
+        self->index[(group->handle & g_10027BE0) >> g_10027BC0] = -1;
+        if (index < --self->count) {
+            Group *last = self->items[self->count];
+            self->items[index] = last;
+            self->index[(last->handle & g_10027BE0) >> g_10027BC0] = index;
+        }
     }
 }

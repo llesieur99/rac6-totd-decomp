@@ -781,9 +781,9 @@ starts at `0x667290`, inside the range, and no class is found from there to
 `0x690440`: bodies there are in C.  A body that matches only in C stays in
 C, and one that matches only in C++ is in C++ wherever it lies.
 
-Of the 11,633 functions of the range, 11,568 are in C++.  65, in 51
+Of the 11,667 functions of the range, 11,596 are in C++.  71, in 51
 files, stay in C: no C++ form that gives the disc's bytes is known for
-them, and each file says so.
+them or for a function of their file, and each file says so.
 
 Some of the code does show the language.  7,348 of the C++ files were
 compiled as C too, the same statements with the same flags:
@@ -807,7 +807,7 @@ A form that matches in C can need another in C++:
 | the address of an array of bytes handed over | the address of an object (an object's address handed over) |
 | a structure filled field by field and returned | its constructor (a structure returned in memory) |
 
-Functions joined in one file can need the types they share.  In 43 files
+Functions joined in one file can need the types they share.  In 57 files
 written again by hand, these changes gave the disc's bytes:
 
 | What the file had | What gives the disc's bytes |
@@ -817,6 +817,7 @@ written again by hand, these changes gave the disc's bytes:
 | a routine's yes or no as `int` | `bool`, where the caller clears the upper bits before it compares; `int`, where it does not |
 | a field read again after a store | the field held in a local before the store |
 | a call as an argument of another call | its result in a local first: the arguments are set in another order |
+| a value from a search with several ways out, or else from a call | an inline function that writes the value through a reference and returns whether it found one |
 | two stores in the order of their addresses | the other order, where the TOC entries they read say so |
 
 The language can stand for a flag: in C, `0x27C108` needs
