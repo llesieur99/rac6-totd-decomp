@@ -97,6 +97,8 @@ HIDDEN_CALLEE = re.compile(r"\{callee:([0-9A-F]+)\}\([^)]*\)" + re.escape(ppu_li
 RENAME, ALIASING, FAST = "-frename-registers", ppu_lift.ALIASING, ppu_lift.FAST
 NO_UNIT = ppu_lift.NO_UNIT
 NO_EXCEPTIONS = "-fno-exceptions"
+# a file with no class in its own right gives the same code with it or without
+NO_RTTI = "-fno-rtti"
 # the folders of the negative controls, each a change the gate must refuse
 FOLDERS = ("test", "slot", "entries", "other", "strings", "rename", "alias", "fast", "minimal",
            "level", "tune", "nosum", "record", "index", "unit", "compiler")
@@ -1378,9 +1380,10 @@ class Member:
 
 
 def flag_text(flags: list[str]) -> str:
-    """The flags of a file's header, without the claim's own option and the
-    one every file in C++ has."""
-    return " ".join(f for f in flags if f not in (vb.FUNCTION_SECTIONS, NO_EXCEPTIONS))
+    """The flags of a file's header, without the claim's own option, the one
+    every file in C++ has, and the one only a vtable shows."""
+    return " ".join(f for f in flags
+                    if f not in (vb.FUNCTION_SECTIONS, NO_EXCEPTIONS, NO_RTTI))
 
 
 def in_language(members: list[Member], text: str, in_c: set[int] = frozenset(),

@@ -769,7 +769,7 @@ starts at `0x667290`, inside the range, and no class is found from there to
 `0x690440`: bodies there are in C.  A body that matches only in C stays in
 C, and one that matches only in C++ is in C++ wherever it lies.
 
-Of the 11,542 functions of the range, 11,477 are in C++.  65, in 51
+Of the 11,633 functions of the range, 11,568 are in C++.  65, in 51
 files, stay in C: no C++ form that gives the disc's bytes is known for
 them, and each file says so.
 
@@ -794,6 +794,18 @@ A form that matches in C can need another in C++:
 | an `if` that joins tests, where C lays them out as the disc does | the tests as `if`s one inside the other |
 | the address of an array of bytes handed over | the address of an object (an object's address handed over) |
 | a structure filled field by field and returned | its constructor (a structure returned in memory) |
+
+Functions joined in one file can need the types they share.  In 43 files
+written again by hand, these changes gave the disc's bytes:
+
+| What the file had | What gives the disc's bytes |
+|---|---|
+| an object seen through casts, each function with its own | one structure for the object, and its fields |
+| two tests joined in an `if` | an `if` inside the other, or one `if` for each, each returning |
+| a routine's yes or no as `int` | `bool`, where the caller clears the upper bits before it compares; `int`, where it does not |
+| a field read again after a store | the field held in a local before the store |
+| a call as an argument of another call | its result in a local first: the arguments are set in another order |
+| two stores in the order of their addresses | the other order, where the TOC entries they read say so |
 
 The language can stand for a flag: in C, `0x27C108` needs
 `-mno-sum-in-toc`; in C++, it has the game's usual flags.

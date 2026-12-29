@@ -1325,9 +1325,18 @@
 > gate refuses a changed copy of each file.  **68 more**, 22,420 bytes,
 > call a routine of their own file that was matched already: each is
 > joined with it, in 64 files, and the gate refuses changed copies of
-> each.  The bodies are 1,450,712 bytes of the disc's 8,510,696 of code,
-> 17.0 %.
-> The project has **13,366 byte-exact bodies** on the disc, 780 of them
+> each.
+> **Files written again with one type for each object** (28 December
+> 2026).  Joined with the other functions of their file, some bodies gave
+> other bytes: each function had its own view of the same object, through
+> casts.  With one structure for each object, `bool` where the disc
+> clears the upper bits of a result, and tests as `if`s one inside the
+> other, 43 files give the disc's bytes.  With the ones that needed no
+> change, **94 functions are promoted**, 23,404 bytes, in 57 files; 64 of
+> them, 20,080 bytes, are cadelass's.  The gate refuses a changed copy of
+> each function.  The bodies are 1,474,116 bytes of the disc's 8,510,696
+> of code, 17.3 %.
+> The project has **13,460 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
