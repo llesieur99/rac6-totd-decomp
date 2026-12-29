@@ -708,6 +708,129 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(commands[1][0], os.path.join("cell", "host-linux", "ppu", "bin", "ppu-lv2-ld"))
 
 
+def whole_source(data=" * Data     : `.opd`, at 0x0087E108 (disc)\n", slot=" * Slot     : 0x008AA088 (disc)\n",
+                 extra="", package=False, base=" * TOC      : 0x008AFE5C (disc)\n"):
+    """A C file that gives its data, claims two functions and leaves one."""
+    return ("/*\n * Symbol   : `first`\n * Address  : 0x00677818\n"
+            " * Extent   : 0x00677818 .. 0x00677820 (8 bytes, 2 instructions)\n"
+            + (" * Package  : NPUA80965 v01.00, at 0x00691190 .. 0x00691198\n" if package else "")
+            + " * Symbol   : `second`\n * Address  : 0x00677828\n"
+            " * Extent   : 0x00677828 .. 0x00677830 (8 bytes, 2 instructions)\n"
+            " * Placed   : `third`, at 0x00677820 (disc)\n" + base + slot + data + extra
+            + " * Flags    : -O3 -ffunction-sections\n */\nint first(void) { return 1; }\n")
+
+
+# what the compiler writes for the strings of a file and a table of them
+WHOLE_ASM = """\t.section\t".toc","aw"
+\t.section\t".text"
+\t.section\t.rodata.str1.8,"aMS",@progbits,1
+\t.align 3
+.LC0:
+\t.string\t"a closed file"
+\t.zero\t2
+.LC1:
+\t.string\t"file"
+\t.section\t".data.rel.ro.local","aw"
+table.1:
+\t.long\t.LC1
+\t.section\t.rodata
+flags.2:
+.L5:
+\t.long\t1
+\t.section\t".toc","aw"
+.LC2:
+\t.tc32 .LC0[TC],.LC0
+"""
+
+
+class WholeFileTest(unittest.TestCase):
+    """A file given with its data: every section of it at its address."""
+
+    def test_the_data_and_the_functions_left_unclaimed(self):
+        first, second = vb.parse_claims("x.c", whole_source(
+            " * Data     : `.opd`, at 0x0087E108 (disc)\n"
+            " * Data     : `.data.rel.ro.local`, at 0x00840E48 (disc), 200 bytes\n"))
+        self.assertEqual(first.data, {".opd": 0x87E108, ".data.rel.ro.local": 0x840E48})
+        self.assertEqual(first.placed, {"third": 0x677820})
+        self.assertEqual((second.symbol, second.slot), ("second", {"disc": 0x8AA088}))
+
+    def test_a_file_without_an_entry_gives_its_base_alone(self):
+        claim = vb.parse_claims("x.c", whole_source(slot=""))[0]
+        self.assertEqual((claim.toc, claim.slot), ({"disc": 0x8AFE5C}, {}))
+
+    def test_what_a_whole_file_does_not_take(self):
+        opd = " * Data     : `.opd`, at 0x0087E108 (disc)\n"
+        for text in (whole_source(opd + opd),
+                     whole_source(opd.replace(".opd", ".text")),
+                     whole_source(""),                         # a function placed, no data
+                     whole_source(base=""),
+                     whole_source(slot=" * Slots    : 0x008AA088, 0x008AA090 (disc)\n"),
+                     whole_source(slot=" * Slot     : 0x009AA088 (disc)\n"),
+                     whole_source(extra=" * Strings  : 0x1002B400 (disc)\n"),
+                     whole_source(extra=" * Placed   : `third`, at 0x00677900 (disc)\n"),
+                     whole_source(extra=" * Placed   : `first`, at 0x00677900 (disc)\n"),
+                     toc_source(glob=" * Data     : `.opd`, at 0x0087E108 (disc)")):
+            with self.subTest(text=text), self.assertRaises(vb.ClaimError):
+                vb.parse_claims("x.c", text)
+
+    def test_each_section_and_function_has_its_place(self):
+        lines = vb.linker_script(0x677818, {}, 0x8AFE5C, 0x8AA088,
+                                 [("first", 0x677818, 8), ("second", 0x677828, 8)], None, pieces=[None],
+                                 data={".opd": 0x87E108, ".rodata": 0x1002B510},
+                                 placed={"third": 0x677820}).split("\n")
+        self.assertIn("  .opd 0x87E108 : { *(.opd) }", lines)
+        self.assertIn("  .rodata 0x1002B510 : { *(.rodata) }", lines)
+        at = [lines.index("  .text.%s 0x%X : { *(.text.%s) }" % (name, address, name))
+              for name, address in (("first", 0x677818), ("third", 0x677820), ("second", 0x677828))]
+        self.assertEqual(at, list(range(at[0], at[0] + 3)))
+        self.assertEqual(lines[at[2] + 1], "  .text ALIGN(16) : { *(.text*) }")
+
+    def test_the_other_build_links_the_claimed_functions_alone(self):
+        script = vb.linker_script(0x691190, {}, None, None, [("first", 0x691190, 8)], alone=True)
+        self.assertIn("/DISCARD/", script)
+        self.assertNotIn("  .text 0x", script)
+
+    def test_a_function_that_reads_the_toc_is_seen(self):
+        self.assertTrue(vb.reads_toc(struct.pack(">2I", 0x80629AA8, 0x4E800020)))   # lwz r3,x(r2)
+        self.assertFalse(vb.reads_toc(struct.pack(">2I", 0xE8410028, 0x4E800020)))  # ld r2,40(r1)
+
+    def test_only_the_strings_leave_their_section(self):
+        asm, pieces = vb.split_strings(WHOLE_ASM)
+        self.assertEqual(pieces, 2)
+        self.assertEqual(asm.count('.section\t".rodata.l'), 2)
+        self.assertEqual([line for line in asm.split("\n") if '".rodata.l' not in line],
+                         WHOLE_ASM.split("\n"))
+
+    def linked(self, table):
+        text = b"a closed file\0\0\0", b"file\0\0\0\0"
+        return sections_elf([(b".toc", 0x8AA088, struct.pack(">I", 0x8BFE60)),
+                             (b".data.rel.ro.local", 0x840E48, struct.pack(">2I", table, 7)),
+                             (b".rodata.l0", 0x8BFE60, text[0]), (b".rodata.l1", 0x8BFE70, text[1])])
+
+    def test_a_string_goes_where_the_word_that_holds_it_says(self):
+        retail = Memory((0x8AA088, struct.pack(">I", 0x10048998)),
+                        (0x840E48, struct.pack(">2I", 0x100489B0, 7)))
+        holders = [".toc", ".data.rel.ro.local"]
+        self.assertEqual(vb.place_strings(self.linked(0x8BFE70), holders, 2, retail),
+                         ([0x10048998, 0x100489B0], ""))
+        # the same string through two words, at two addresses
+        self.assertIn("two addresses", vb.place_strings(self.linked(0x8BFE60), holders, 2, retail)[1])
+        # a string no word holds
+        self.assertIn("no word", vb.place_strings(self.linked(0), holders, 2, retail)[1])
+
+    def test_a_string_kept_as_the_end_of_another(self):
+        self.assertEqual(vb.shared_ends([0x100, 0x108, 0x200], [16, 8, 8]), {1: (0, 8)})
+        self.assertEqual(vb.shared_ends([0x100, 0x110], [16, 8]), {})
+        # the end of an end: both stand in the longest
+        self.assertEqual(vb.shared_ends([0x110, 0x108, 0x100], [8, 16, 24]), {0: (2, 16), 1: (2, 8)})
+        asm = vb.join_ends(vb.split_strings(WHOLE_ASM)[0], {1: (0, 8)}).split("\n")
+        self.assertIn("\t.set\t.LC1,.LC0+8", asm)
+        self.assertNotIn(".LC1:", asm)
+        self.assertNotIn('\t.string\t"file"', asm)
+        for line in ("\t.long\t.LC1", "table.1:", "\t.tc32 .LC0[TC],.LC0", '\t.string\t"a closed file"'):
+            self.assertIn(line, asm)
+
+
 class MainTest(unittest.TestCase):
     ENV = ("RAC6_CELL", "RAC6_DOCKER_IMAGE", "RAC6_DISC_ELF", "RAC6_PACKAGE_ELF")
 

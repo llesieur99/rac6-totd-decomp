@@ -497,6 +497,37 @@ GCC symbols; its control is the same file with a single object, whose
 call the compiler drops.  A routine src/text claims alone joins its file,
 which `replaced.json` lists.
 
+### A whole file and its data
+
+A file the studio compiled whole can be claimed so: its functions by
+symbol, and its data with them.  The header then gives
+
+* `TOC`, the base, and `Slot`, the first of the file's TOC entries, which
+  the compiler writes in one run; no `Slot` for a file without entries;
+* one `Data` line for each section of data the compiler writes - `.opd`,
+  the descriptors of the file's functions in their order; `.rodata`, its
+  constants; `.data.rel.ro.local`, its tables of addresses - with its
+  address;
+* a `Placed` line for each function of the file that no block claims, with
+  the address the file's own calls and tables give it.
+
+The strings have no line.  The disc's linker kept one copy of a string
+that several files write, so those of one file do not follow each other,
+and one that is the end of another has no room of its own.  The gate gives
+each string a section, links once to read which words of the file's data
+hold it, and takes its address from the same words of the disc; the words
+must agree, and every string must have one.  A string that then lies in
+another one becomes its end, when the disc holds its bytes there.
+
+After the second link each claimed function is compared, and with it every
+byte of the TOC entries, of each `Data` section and of each string.  A
+section the compiler writes and the header does not place is refused, and
+so are a `Slots`, a `Strings`, a `File TOC` or a `BSS` line.  A function
+of the file claimed in the package too is linked there alone, without the
+data, and may not read a TOC entry.
+
+The 25 files of Lua are claimed so ([LUA.md](LUA.md)).
+
 ### The second compiler
 
 The compiler's line of a header, `SCEI PPC GCC 4.1.1` or `4.0.2`, says

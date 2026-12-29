@@ -126,6 +126,10 @@ class Claim:
     symbol: str | None = None
     # A defined, zero-filled object, distinct from an external Global.
     bss: tuple[str, int, int] | None = None
+    # a whole file: the address of each section of data the compiler writes
+    # for it, and of its functions that no block claims (the disc only)
+    data: dict[str, int] = field(default_factory=dict)
+    placed: dict[str, int] = field(default_factory=dict)
 
     def address(self, build: str) -> int | None:
         return self.disc if build == "disc" else self.package
@@ -141,6 +145,11 @@ class Claim:
 
 HEX = r"0x[0-9A-Fa-f]+"
 BSS = re.compile(r"\s*\*\s*BSS\s*:\s*`(\w+)`, at (" + HEX + r") \(disc\), (\d+) bytes\s*")
+# the sections of data of a whole file, and its functions left unclaimed
+DATA = re.compile(r"^\s*\*\s*Data\s*:\s*`([\w.]+)`, at (" + HEX + r") \(disc\)", re.M)
+DATA_SECTION = re.compile(r"\.(?:opd|rodata|data(?:\.rel(?:\.ro)?(?:\.local)?)?)")
+PLACED = re.compile(r"^\s*\*\s*Placed\s*:\s*`([\w.$]+)`, at (" + HEX + r") \(disc\)", re.M)
+BSS_LINE = re.compile(r"^[ \t]*\*\s*BSS\b.*$", re.M)
 ADDRESS = re.compile(r"^\s*\*\s*Address\s*:\s*(" + HEX + r")", re.M)
 EXTENT = re.compile(r"^\s*\*\s*Extent\s*:\s*(" + HEX + r")\s*\.\.\s*(" + HEX + r")\s*\((\d+) bytes", re.M)
 PACKAGE = re.compile(r"^\s*\*\s*Package\s*:\s*[A-Z]{4}\d{5} v\d\d\.\d\d, at (" + HEX + r")\s*\.\.\s*(" + HEX + r")", re.M)
@@ -217,9 +226,23 @@ def parse_claim(name: str, text: str) -> Claim:
     for alias, disc_addr, package_addr in CALLEE.findall(head):
         claim.callees[alias] = (int(disc_addr, 16), int(package_addr, 16) if package_addr else None)
     base, slot, slots = TOC_BASE.search(head), TOC_SLOT.search(head), TOC_SLOTS.search(head)
+    for section, addr in DATA.findall(head):
+        if not DATA_SECTION.fullmatch(section) or section in claim.data:
+            raise ClaimError("a Data line places one section of data of the file, once")
+        claim.data[section] = int(addr, 16)
+    for symbol, addr in PLACED.findall(head):
+        if symbol in claim.placed:
+            raise ClaimError("the function %s is placed twice" % symbol)
+        claim.placed[symbol] = int(addr, 16)
+    if claim.placed and not claim.data:
+        raise ClaimError("an unclaimed function is placed in a whole file: its data is not given")
+    if claim.data and (not base or slots or any(
+            pattern.search(head) for pattern in (STRINGS, FILE_TOC, FILE_SLOTS, BSS_LINE))):
+        raise ClaimError("a whole file gives its TOC base, its TOC entries in one run and its data: "
+                         "each string is placed at the address its holder has on the disc")
     if slot and slots:
         raise ClaimError("a slot and the slots of entries apart are given both")
-    if bool(base) != bool(slot or slots):
+    if bool(base) != bool(slot or slots) and not claim.data:
         raise ClaimError("a TOC base needs its slot, and a slot its TOC base")
     if slots:
         if claim.package is not None or base.group(2):
@@ -236,6 +259,14 @@ def parse_claim(name: str, text: str) -> Claim:
         if any(not -TOC_REACH <= s - claim.toc["disc"] < TOC_REACH for s in claim.slots["disc"]):
             raise ClaimError("a slot is out of the reach of the TOC base")
         claim.slot["disc"] = claim.slots["disc"][0]
+    elif claim.data:
+        if base.group(2) or slot and slot.group(2):
+            raise ClaimError("the data of a whole file is placed on the disc only")
+        claim.toc["disc"] = int(base.group(1), 16)
+        if slot:
+            claim.slot["disc"] = int(slot.group(1), 16)
+            if not -TOC_REACH <= claim.slot["disc"] - claim.toc["disc"] < TOC_REACH:
+                raise ClaimError("the disc's slot is out of the reach of its TOC base")
     elif base:
         for build, index in (("disc", 1), ("package", 2)):
             if base.group(index) and slot.group(index):
@@ -249,7 +280,7 @@ def parse_claim(name: str, text: str) -> Claim:
             raise ClaimError("the package is claimed, but its TOC base and slot are not given")
     for alias, code_addr, desc in FUNCTION.findall(head):
         claim.descriptors[alias] = (int(code_addr, 16), int(desc, 16))
-    for line in re.findall(r"^[ \t]*\*\s*BSS\b.*$", head, re.M):
+    for line in BSS_LINE.findall(head):
         match = BSS.fullmatch(line)
         if not match or claim.bss or not slots:
             raise ClaimError("one BSS object requires its name, address, size and disc Slots")
@@ -258,7 +289,7 @@ def parse_claim(name: str, text: str) -> Claim:
                 or int(addr, 16) + int(count) > 1 << 32):
             raise ClaimError("BSS needs a non-empty object with its own name")
         claim.bss = (alias, int(addr, 16), int(count))
-    if claim.descriptors and claim.package is not None:
+    if claim.descriptors and claim.package is not None and not claim.data:
         raise ClaimError("a function placed by its descriptor is placed on the disc only")
     strings = STRINGS.search(head)
     if strings:
@@ -312,6 +343,8 @@ def parse_claims(name: str, text: str) -> list[Claim]:
     if not sep:
         raise ClaimError("no header comment")
     if not SYMBOL.search(head):
+        if DATA.search(head):
+            raise ClaimError("a whole file claims its functions by symbol")
         if name.endswith(".cpp"):
             raise ClaimError("a C++ file names the symbol of each function it claims")
         return [parse_claim(name, text)]
@@ -333,6 +366,8 @@ def parse_claims(name: str, text: str) -> list[Claim]:
         claim.symbol = SYMBOL.search(block[0]).group(1)
         if claim.symbol in seen:
             raise ClaimError("the symbol %s is claimed twice" % claim.symbol)
+        if claim.symbol in claim.placed:
+            raise ClaimError("the symbol %s is claimed, and placed as unclaimed" % claim.symbol)
         seen.add(claim.symbol)
         claims.append(claim)
     if FUNCTION_SECTIONS not in claims[0].flags:
@@ -368,7 +403,10 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
                   file_toc: int | None = None,
                   apart: list[int] | None = None,
                   pieces: list[int | None] | None = None,
-                  bss: tuple[str, int, int] | None = None) -> str:
+                  bss: tuple[str, int, int] | None = None,
+                  data: dict[str, int] | None = None,
+                  placed: dict[str, int] | None = None,
+                  alone: bool = False) -> str:
     """A minimal script: the body at its address, the callees at theirs.
 
     With `sections` - (symbol, address, size) for each function a file
@@ -399,7 +437,12 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
     With `apart` - the slot of each TOC entry, in the order the compiler
     writes them - each entry, in a section of its own (`split_entries`),
     is placed at its slot; with `pieces`, each piece of the read-only data
-    at its address, or after the one before it, on eight bytes, for None."""
+    at its address, or after the one before it, on eight bytes, for None.
+
+    For a whole file, `data` gives the address of each section of data the
+    compiler writes, and `placed` that of its functions no block claims.
+    With `alone`, only the functions of `sections` are linked: the file's
+    other code and its data, whose places this build does not give, go."""
     lines = ["SECTIONS", "{"]
     descriptors = descriptors or {}
     for name in sorted(symbols):
@@ -414,7 +457,7 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
             # by address, so that the sections the script does not name go after them
             for k, at in sorted(enumerate(apart), key=lambda e: e[1]):
                 lines.append("  .toc.e%d 0x%X : { *(.toc.e%d) }" % (k, at, k))
-        else:
+        elif slot is not None:
             lines.append("  .toc 0x%X : { *(.toc) }" % slot)
     if pieces:
         order = sorted(range(len(pieces)), key=lambda j: (pieces[j] is None, pieces[j] or 0, j))
@@ -425,11 +468,23 @@ def linker_script(address: int, symbols: dict[str, int], toc: int | None = None,
         lines.append("  .rodata 0x%X : { *(.rodata*) }" % strings)
     if file_toc is not None:
         lines.append("  .toc1 0x%X : { *(.toc1) }" % file_toc)
-    if sections:
+    for name, at in sorted((data or {}).items(), key=lambda s: s[1]):
+        lines.append("  %s 0x%X : { *(%s) }" % (name, at, name))
+    if sections and placed:
+        # the length of a function no block claims is not known: the file's
+        # other code goes after the last one, wherever it ends
+        for at, symbol in sorted([(at, symbol) for symbol, at, _size in sections]
+                                 + [(at, symbol) for symbol, at in placed.items()]):
+            lines.append("  .text.%s 0x%X : { *(.text.%s) }" % (symbol, at, symbol))
+        lines.append("  .text ALIGN(16) : { *(.text*) }")
+    elif sections:
         for symbol, at, _size in sorted(sections, key=lambda s: s[1]):
             lines.append("  .text.%s 0x%X : { *(.text.%s) }" % (symbol, at, symbol))
         rest = (max(at + size for _symbol, at, size in sections) + 15) & ~15
-        lines.append("  .text 0x%X : { *(.text*) }" % rest)
+        if alone:
+            lines.append("  /DISCARD/ : { *(.text*) *(.opd) *(.toc) *(.rodata*) *(.data*) *(.bss) }")
+        else:
+            lines.append("  .text 0x%X : { *(.text*) }" % rest)
     else:
         lines.append("  .text 0x%X : { *(.text) }" % address)
     if bss is not None:
@@ -816,6 +871,189 @@ def build_file_slots(claim: "Claim", script, source: str, out_dir: str,
     return (placement + (sizes,), "") if not failed else (None, failed)
 
 
+def split_strings(asm: str) -> tuple[str, int]:
+    """The compiler's assembly with each string literal - what a label of a
+    `.rodata.str` section opens - in a section of its own, `.rodata.l<j>`,
+    and the number of them."""
+    out, pieces = [], 0
+    current, previous = ".text", ".text"
+    for line in asm.split("\n"):
+        found = SECTION.match(line)
+        if found:
+            current, previous = found.group(1), current
+        elif line.strip() == ".previous":
+            current, previous = previous, current
+        elif line.strip() in (".text", ".data"):
+            current, previous = line.strip(), current
+        elif LOCAL_LABEL.match(line) and (current.startswith(".rodata.str")
+                                          or re.fullmatch(r"\.rodata\.l\d+", current)):
+            out.append('\t.section\t".rodata.l%d","a"' % pieces)
+            current, previous = ".rodata.l%d" % pieces, current
+            pieces += 1
+        out.append(line)
+    return "\n".join(out), pieces
+
+
+def place_strings(linked: bytes, holders: list[str], pieces: int,
+                  retail) -> tuple[list[int] | None, str]:
+    """From a link of a whole file with its sections `holders` at their
+    addresses and its strings anywhere (`linked`), the address of each
+    string on the disc, which the words of these sections that hold it
+    give: (addresses, '') or (None, what failed)."""
+    sections = elf_sections(linked)
+    opened = {sections[b".rodata.l%d" % j][1]: j for j in range(pieces)}
+    addresses: list[int | None] = [None] * pieces
+    for name in holders:
+        offset, start, size = sections.get(name.encode(), (0, 0, 0))
+        for at in range(0, size - 3, 4):
+            piece = opened.get(struct.unpack_from(">I", linked, offset + at)[0])
+            if piece is None:
+                continue
+            held = struct.unpack(">I", retail.read_vaddr(start + at, 4))[0]
+            if addresses[piece] not in (None, held):
+                return None, ("strings: two words of the disc that hold string %d of the candidate "
+                              "give it two addresses" % piece)
+            addresses[piece] = held
+    if None in addresses:
+        return None, "strings: no word of the file's data holds string %d of the candidate" % (
+            addresses.index(None))
+    return addresses, ""
+
+
+def shared_ends(addresses: list[int], sizes: list[int]) -> dict[int, tuple[int, int]]:
+    """The strings that lie inside another one, at their addresses: string
+    -> (the other one, the offset there)."""
+    out = {}
+    for j, at in enumerate(addresses):
+        around = [(start, k) for k, start in enumerate(addresses) if start < at < start + sizes[k]]
+        if around:
+            start, k = min(around)      # the longest: the others may be ends of it
+            out[j] = (k, at - start)
+    return out
+
+
+def join_ends(asm: str, shared: dict[int, tuple[int, int]]) -> str:
+    """The split assembly (`split_strings`) with each string of `shared` as
+    the end of the other one: the linker of the disc kept one copy of the
+    two.  Its label stands for its offset in the other, and its own section
+    goes."""
+    label = re.compile(r'\t\.section\t"\.rodata\.l(\d+)","a"')
+    lines = asm.split("\n")
+    names = {int(found.group(1)): lines[i + 1].rstrip()[:-1]
+             for i, found in ((i, label.fullmatch(line)) for i, line in enumerate(lines)) if found}
+    out, skipping = [], False
+    for line in lines:
+        found = label.fullmatch(line)
+        if found and int(found.group(1)) in shared:
+            j = int(found.group(1))
+            other, offset = shared[j]
+            out.append("\t.set\t%s,%s+%d" % (names[j], names[other], offset))
+            # the section the string stood in goes on, without the string
+            out.append('\t.section\t".rodata.l%d","a"' % other)
+            skipping = True
+            continue
+        if skipping and (SECTION.match(line) or line.strip() in (".text", ".data", ".previous")):
+            skipping = False
+        if not skipping:
+            out.append(line)
+    return "\n".join(out)
+
+
+def build_whole(claim: "Claim", script, source: str, out_dir: str,
+                options: dict) -> tuple[list[int] | None, str]:
+    """Link disc.elf for a whole file: (the address of each of its strings,
+    '') or (None, what failed).  Its TOC entries are one run and each of its
+    sections of data lies at the address the header gives; the disc's linker
+    kept one copy of a string several files write, so a string lies where the
+    words that hold it say.  A first link reads which words those are.
+    `script(pieces)` writes the linker script of a placement of the strings;
+    one the disc's linker kept as the end of another (None there) follows it."""
+    def run(stage: str) -> str:
+        log = ""
+        for command in apart_commands(stage, source, out_dir, claim.flags, options["cell"],
+                                      options["image"]):
+            done = subprocess.run(command, capture_output=True, text=True)
+            log += done.stdout + done.stderr
+            if done.returncode != 0:
+                return "compile/link failed: " + " ".join(log.split())[-200:]
+        return ""
+
+    def write(name: str, text: str) -> None:
+        with open(os.path.join(out_dir, name), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+    failed = run("asm")
+    if failed:
+        return None, failed
+    with open(os.path.join(out_dir, "candidate.s"), encoding="utf-8") as handle:
+        asm, pieces = split_strings(handle.read())
+    write("candidate-apart.s", asm)
+    first_piece = past_reach(claim.toc["disc"])
+    write("probe.lds", script([first_piece] + [None] * (pieces - 1) if pieces else []))
+    failed = run("probe")
+    if failed:
+        return None, failed
+    with open(os.path.join(out_dir, "probe.elf"), "rb") as handle:
+        linked = handle.read()
+    for name, (_offset, _address, size) in elf_sections(linked).items():
+        named = name.decode()
+        if not size or not named.startswith((".opd", ".rodata", ".data", ".sdata", ".bss", ".toc")):
+            continue
+        if named == ".toc":
+            if "disc" not in claim.slot:
+                return None, "TOC: the candidate writes entries, the header gives no slot"
+        elif named not in claim.data and not re.fullmatch(r"\.rodata\.l\d+", named):
+            return None, "data: the candidate writes %s, which the header does not place" % named
+    addresses, failed = place_strings(linked, [".toc"] + sorted(claim.data), pieces,
+                                      _WORKER["elf"]["disc"])
+    if addresses is None:
+        return None, failed
+    held = [elf_sections(linked)[b".rodata.l%d" % j] for j in range(pieces)]
+    shared = shared_ends(addresses, [size for _offset, _address, size in held])
+    for j in shared:
+        offset, _address, size = held[j]
+        if _WORKER["elf"]["disc"].read_vaddr(addresses[j], size) != linked[offset:offset + size]:
+            return None, "strings: the disc holds another string than %d at 0x%X" % (j, addresses[j])
+    write("candidate-apart.s", join_ends(asm, shared))
+    write("disc.lds", script([None if j in shared else at for j, at in enumerate(addresses)]))
+    failed = run("relink")
+    addresses = [None if j in shared else at for j, at in enumerate(addresses)]
+    return (addresses, "") if not failed else (None, failed)
+
+
+def check_whole(claim: Claim, linked: str, addresses: list[int]) -> str:
+    """'' when the linked data of a whole file is the disc's: its TOC base,
+    its TOC entries, each of its sections of data and each of its strings,
+    byte for byte."""
+    retail = _WORKER["elf"]["disc"]
+    base = _WORKER["bases"]["disc"].get(claim.disc)
+    if base != claim.toc["disc"]:
+        return ("TOC base: the header says 0x%X, the module descriptor %s"
+                % (claim.toc["disc"], "nothing" if base is None else "0x%X" % base))
+    with open(linked, "rb") as handle:
+        data = handle.read()
+    sections = elf_sections(data)
+    wanted = dict(claim.data)
+    if "disc" in claim.slot:
+        wanted[".toc"] = claim.slot["disc"]
+    for name, at in sorted(wanted.items()):
+        offset, address, size = sections.get(name.encode(), (0, None, 0))
+        if address != at or not size:
+            return "data: the header places %s at 0x%X, the candidate has none there" % (name, at)
+        held = retail.read_vaddr(at, size)
+        for index in range(0, size, 4):
+            if held[index:index + 4] != data[offset + index:offset + min(index + 4, size)]:
+                return ("%s: difference at 0x%X: the retail holds %s, the candidate %s"
+                        % (name, at + index, held[index:index + 4].hex().upper(),
+                           data[offset + index:offset + min(index + 4, size)].hex().upper()))
+    return check_pieces(data, addresses, retail)
+
+
+def reads_toc(code: bytes) -> bool:
+    """Whether a load or a store of `code` is based on the TOC pointer, r2."""
+    return any(word >> 26 >= 32 and word >> 16 & 31 == 2
+               for word in struct.unpack(">%dI" % (len(code) // 4), code))
+
+
 def toc_entries(path: str) -> tuple[int, bytes] | None:
     """The address and the bytes of a linked candidate's TOC entries."""
     with open(path, "rb") as handle:
@@ -969,6 +1207,16 @@ def gate(claims: list[Claim]) -> list[dict]:
                     first.slot["disc"], blocks, None,
                     {a: d for a, (_c, d) in first.descriptors.items()},
                     first.file_toc["disc"], None, pieces), source, out_dir, options)
+        if first.data and "disc" in builds:
+            # a whole file: its data is the disc's, and a function of it the
+            # package is claimed for too is linked there alone
+            placed_disc = [c for c in claims if c.address("disc") is not None]
+            apart, apart_failed = build_whole(
+                first, lambda pieces: linker_script(
+                    placed_disc[0].disc, first.symbols("disc"), first.toc["disc"],
+                    first.slot.get("disc"), [(c.symbol, c.disc, c.size) for c in placed_disc], None,
+                    {a: d for a, (_c, d) in first.descriptors.items()}, None, None, pieces,
+                    data=first.data, placed=first.placed), source, out_dir, options)
         if first.slots:
             # entries apart: the disc only, built in stages (build_apart)
             builds = [b for b in builds if b == "disc"]
@@ -983,7 +1231,8 @@ def gate(claims: list[Claim]) -> list[dict]:
                                      None, slots, pieces, first.bss)
             if builds:
                 apart, apart_failed = build_apart(first, script, source, out_dir, options)
-        for build in builds if not staged else ():
+        plain = [b for b in builds if not (staged or first.data and b == "disc")]
+        for build in plain:
             placed = [c for c in claims if c.address(build) is not None]
             sections = ([(c.symbol, c.address(build), c.size) for c in placed]
                         if by_symbol else None)
@@ -995,11 +1244,11 @@ def gate(claims: list[Claim]) -> list[dict]:
                                            first.strings.get(build),
                                            {a: d for a, (_c, d) in first.descriptors.items()}
                                            if build == "disc" else None,
-                                           first.file_toc.get(build)))
+                                           first.file_toc.get(build), alone=bool(first.data)))
             links["%s.elf" % build] = script
         for command in (compile_commands(source, out_dir, first.flags, links,
                                          options["cell"], options["image"])
-                        if not staged else ()):
+                        if plain else ()):
             done = subprocess.run(command, capture_output=True, text=True)
             log += done.stdout + done.stderr
             if done.returncode != 0:
@@ -1010,7 +1259,8 @@ def gate(claims: list[Claim]) -> list[dict]:
                 address = claim.address(build)
                 if address is None:
                     continue
-                if staged and apart is None:
+                whole = bool(first.data) and build == "disc"
+                if (staged or whole) and apart is None:
                     result[build + "_result"] = apart_failed
                     continue
                 if not os.path.exists(linked):
@@ -1024,7 +1274,16 @@ def gate(claims: list[Claim]) -> list[dict]:
                     continue
                 retail = _WORKER["elf"][build].read_vaddr(address, claim.size)
                 outcome = compare_code(retail, code, address, claim.size)
-                if outcome.startswith("match:") and build in claim.toc and first.slots:
+                if outcome.startswith("match:") and first.data:
+                    if whole:
+                        outcome = check_whole(claim, linked, apart) or (
+                            outcome + ", and its file's data: " + ", ".join(
+                                "%s at 0x%X" % (name, at) for name, at in sorted(
+                                    list(first.data.items())
+                                    + [(".toc", at) for at in first.slot.values()])))
+                    elif reads_toc(code):
+                        outcome = "TOC: a whole file's entries are placed on the disc only"
+                elif outcome.startswith("match:") and build in claim.toc and first.slots:
                     outcome = check_toc(claim, build, address, linked, apart) or (
                         outcome + ", and its TOC entries at %s" % ", ".join(
                             "0x%X" % s for s in sorted(apart[0])))
@@ -1118,6 +1377,8 @@ def check_pieces(data: bytes, addresses: list[int], retail) -> str:
     """'' when each piece of the read-only data is linked at its address and
     holds what the retail holds there."""
     for j, at in enumerate(addresses):
+        if at is None:                  # the end of another one, compared before the link
+            continue
         offset, address_j, size = text_section(data, b".rodata.l%d" % j)
         if address_j != at:
             return "string %d is linked at 0x%X, the disc's is at 0x%X" % (j, address_j, at)

@@ -83,4 +83,6 @@ catalogue of the globals is in [GLOBALS.md](GLOBALS.md).
   engine's classes have to come from the code and from the sibling
   projects, not from a table of names.
 * The third-party libraries' names come from their own sources, which
-  are not the studio's and are not in the repository.
+  are not the studio's.  Lua's are the only ones in the repository: its
+  files are published under its licence, with its names
+  ([LUA.md](LUA.md)).

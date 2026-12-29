@@ -1,43 +1,101 @@
 # Lua on the PPU
 
-The disc identifies its scripting engine as Lua 5.0.2. The sources in
-[`src/text`](../src/text) use address aliases. Their type and function
-names describe the evidence in the executable, including any differences
-from the public Lua release.
+The disc identifies its scripting engine as Lua 5.0.2.  The public
+release, compiled whole with the compiler of the game and the flags of
+the table below, gives the disc's code: 25 of its files are in
+[`src/text`](../src/text) under their own names, from
+[`lapi.c`](../src/text/lapi.c) to [`lzio.c`](../src/text/lzio.c), with
+Lua's headers in [`src/text/lua`](../src/text/lua).
 
 ## Sources and scope
 
-The [Qwark's Awakening error-handling notes](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/port/rc/tods/tods_lua_ljmp.inc)
-identify the protected call, the throw and the string loader. The
-[override list](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/port/rc/tods/ppu_overrides.txt)
-gives the host entry points. These addresses are leads for the US disc.
-The matching sources implement PPU behaviour without the PC hooks.
+The sources are those of
+[Lua 5.0.2](https://www.lua.org/ftp/lua-5.0.2.tar.gz), archive SHA-256
+`a6c85d85f912e1c321723084389d63dee7660b81b8292452b190ea7190dd73bc`,
+under its [copyright and licence](LUA-LICENSE.txt), which `lua.h` states
+too.  The names of the functions, the types and the fields are Lua's.
 
-The Lua API, library and execution routines adapt the algorithms in
-[Lua 5.0.2](https://www.lua.org/ftp/lua-5.0.2.tar.gz), notably
-`src/lapi.c`, `src/ldo.c`, `src/lib/lauxlib.c` and `src/lib/lbaselib.c`.
-See the [Lua copyright and licence](LUA-LICENSE.txt).
-The archive SHA-256 is
-`a6c85d85f912e1c321723084389d63dee7660b81b8292452b190ea7190dd73bc`.
-The shared [PPU declarations](../src/text/lua_vm.h) model only the
-observed fields. The layout is specific to this executable. A value
-has a four-byte tag and a four-byte payload, including a single-precision
-number. The state holds the stack cursor at offset 8, the current error
-handler at 80 and the error-function offset at 84.
+The files hold 400 functions.  All but two give the disc's bytes, and
+395 are claimed, 180,460 bytes, with the data of their files: the
+descriptors, the TOC entries, the tables, the constants and the strings
+([GATES.md](GATES.md#a-whole-file-and-its-data)).
+
+| Not claimed | Why |
+|---|---|
+| `match` in `lstrlib.c`, `0x680450` | two additions have their operands in the other order |
+| `luaG_symbexec` in `ldebug.c`, `0x670198` | some comparisons and additions have their operands in the other order |
+| `lua_settop`, `luaL_addlstring`, `luaD_call` | the bytes are the disc's; [`config/package-to-disc.tsv`](../config/package-to-disc.tsv) pairs them with functions of the package, where these sources are not verified |
+
+## What the game's copy changes
+
+The differences are the ones the disc shows; nothing else is changed but
+the lines that include the C library's headers.
+
+| File | On the disc |
+|---|---|
+| `lua.h` | a number is a `float`, read with `%f` |
+| `lmem.c` | a block comes from the studio's allocator, which is given the file, the line and the function of the call: lines 88 and 80 of the studio's `lmem.c`, whose path is in the executable |
+| `lbaselib.c` | the search path is not read from the environment |
+| `liolib.c` | the system library has no `clock`, `execute`, `getenv`, `remove`, `rename` and `tmpname` |
+| `lmathlib.c` | the functions are the single-precision ones and pi is a `float`; `math.random` still rounds with the double `floor` |
+
+The C library is the console's, whose headers are not in the repository.
+[`src/text/lua/libc`](../src/text/lua/libc) declares what Lua uses of it,
+from the C standard and from the disc's code: the character classes are
+flags in a table of halfwords, the error number is reached through a
+call, a time is 64 bits wide, a saved context 544 bytes, and one routine
+serves the sine and the cosine, another the two logarithms.  The gate
+compiles with `-fno-builtin`; these headers give back to the compiler the
+names it knows, as the disc's inlined copies and comparisons ask.
+
+The number of declarations the headers hold moves the order of the
+operands of a few comparisons and additions, in functions the headers say
+nothing else about.  That is what keeps the two functions above apart: a
+longer list of the standard's functions gives `luaG_symbexec` its bytes
+and takes them from others.
+
+## The flags of its files
+
+Of the 399 functions with an address of their own in the comparison, the
+number that have the disc's code with each set of flags, all with
+`-falign-functions=4 -fno-strict-aliasing`:
+
+| Flags | Same code |
+|---|---:|
+| `-O3 -frename-registers` | 397 |
+| `-O2 -finline-functions -frename-registers` | 392 |
+| `-O2 -frename-registers` | 219 |
+| `-O3` | 19 |
+| `-O3 -frename-registers`, with strict aliasing | 238 |
+
+So Lua is at `-O3`, where the functions the project has matched elsewhere
+are at `-O2` ([COMPILER.md](COMPILER.md#the-level-of-luas-files)).
+`lparser.c` takes one parameter more, `--param large-function-insns`:
+with the default, 2,700, the compiler leaves `forstat` out of
+`statement`, and at 3,300 `whilestat`, where the disc has both inlined.
+Every value measured from 3,400 to 20,000 gives the disc's code; the
+header has 4,000.  No other function of the file depends on it.
+
+The files also lie on the disc as the linker took them from one archive.
+The descriptors of `lapi.c` start at `0x87DB10`, and those of the files
+from `lauxlib.c` to `lzio.c` follow, in alphabetical order, each file's
+run whole; `lcode.c` and `llex.c`, at `0x87FAE8`, and `ldblib.c` and
+`liolib.c`, at `0x886F40`, were taken later.  The TOC entries follow the
+same order.
 
 ## Protected execution
 
-The [execution unit](../src/text/unit_671CA8.c) links four functions.
-The parser and protected call invoke `0x671CA8` directly in their own
-file. A declaration for an external call would leave a linker patch
+[`ldo.c`](../src/text/ldo.c) holds the protected call and the throw.
+The parser and the protected call invoke `luaD_rawrunprotected` directly
+in their own file. A declaration for an external call would leave a linker patch
 point there. The nonlocal control transfers do cross TOC boundaries.
 
 | Disc entry | Evidence |
 |---|---|
-| `0x671CA8` | Saves the previous link and calls `0x826A10` through `0x59E630`. Only the zero return invokes the callback. Both paths restore the link. |
-| `0x671D38` | Writes the error at handler offset 548 and calls `0x826B34` through `0x59DE10`. The other path calls the panic hook and exits. |
-| `0x671DA8` | Saves the stack position, invokes the parser through the descriptor at `0x87E038` and frees its buffer before handling the status. |
-| `0x671F10` | Saves the frame offset and hook state, closes pending values on error and restores the stack and frame limits. |
+| `luaD_rawrunprotected`, `0x671CA8` | Saves the previous link and calls `0x826A10` through `0x59E630`. Only the zero return invokes the callback. Both paths restore the link. |
+| `luaD_throw`, `0x671D38` | Writes the error at handler offset 548 and calls `0x826B34` through `0x59DE10`. The other path calls the panic hook and exits. |
+| `luaD_protectedparser`, `0x671DA8` | Saves the stack position, invokes the parser through the descriptor at `0x87E038` and frees its buffer before handling the status. |
+| `luaD_pcall`, `0x671F10` | Saves the frame offset and hook state, closes pending values on error and restores the stack and frame limits. |
 
 The handler's saved context starts four bytes after the link and
 occupies 544 bytes. Its status is volatile across the nonlocal return.
@@ -54,40 +112,31 @@ The loader, reader and protected-call preparation are checked separately.
 The comparisons establish code and data placement. They do not establish
 how a host recompiler unwinds its own stack.
 
-## Lifting and verification
+## Leads and verification
 
-Use a fresh work directory with `RAC6_DISC_ELF` and `RAC6_CELL` set as
-in [GATES.md](GATES.md). The list from `tools/todo.py` normally omits
-accepted bodies. For a replay, supply a private tab-separated list with
-columns `address`, `size` and `class` containing `0x671CA8`, `144` and
-`ready`. The address argument selects that entry explicitly.
+The [Qwark's Awakening error-handling notes](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/port/rc/tods/tods_lua_ljmp.inc)
+identify the protected call, the throw and the string loader. The
+[override list](https://github.com/undecuple/qwarks-awakening/blob/7c2ad813e493e1dca8b9886ee325df969e186550/port/rc/tods/ppu_overrides.txt)
+gives the host entry points. These addresses are leads for the US disc.
+The matching sources implement PPU behaviour without the PC hooks.
 
 ```sh
-python tools/lift_bodies.py lift --branches --returns-twice 826A10 \
-    --address 671CA8 --work work/protected --todo work/replay.tsv
-python tools/verify_bodies.py --disc-only unit_671CA8.c sub_6670C8.cpp
-python tools/verify_bodies.py sub_668750.c sub_6687A0.c
+python tools/verify_bodies.py --disc-only lapi.c ldo.c lvm.c sub_6670C8.cpp
+python tools/verify_bodies.py lapi.c lcode.c ldebug.c lstrlib.c
 ```
 
-Only supply a known returns-twice target. The recogniser checks the
-linked handler, the parameter saves, the callback arguments, the branch
-sense and both returns. A recognised stub retains its direct destination
-in the link. The generated candidate still needs the body gate.
+Ten functions, in the four files of the second command, match in the
+package too: the gate links them there alone, without their file's data.
 
-For stack operations the lifter distinguishes two loads of the same
-field by their instruction addresses. A store through the cursor can
-alias the state. Saving the old cursor for the final increment loses a
-reload. The number and light-userdata pushes at `0x668750` and
-`0x6687A0` also match at `0x691254` and `0x691528` in the package.
-Each complete body is unique there and has a procedure descriptor.
-Replacing the reload with the saved cursor fails in both editions.
+The gate refuses the changed copies: `-O2` in the header of 22 of the 25
+files, whose functions then differ - `lfunc.c`, `lmathlib.c` and `ltm.c`
+give the same bytes at both levels -, two entries of a table exchanged or
+one that names another function, a letter of a string, a digit of pi, a
+constant of a table, the line and the file given to the allocator, the
+version string, the mask of a character class, the address of a section
+of data, of a TOC run, of a callee or of a function left unclaimed, and a
+section of data the header does not place.
 
-Negative controls change individual arguments, tag values, conditions,
-callees, descriptors and TOC entries. String placements move by eight
-bytes to respect linker alignment. Changing the literal itself checks
-the stored bytes independently. Each file also fails without register
-renaming. The files using `-fno-strict-aliasing` fail without that option.
-
-[Setting the stack top](../nonmatching/text/sub_668698.c) is still
-uncredited. The disc body matches, but the paired package body has a
-different length and instruction sequence.
+Two bodies near Lua's, the [string runner](../src/text/sub_6670C8.cpp) and
+[`0x667290`](../src/text/sub_667290.c), keep the
+[declarations](../src/text/lua_vm.h) that model only the fields they use.

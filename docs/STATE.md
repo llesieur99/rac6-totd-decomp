@@ -1144,7 +1144,7 @@
 > axes match at their disc addresses. See
 > [GATES.md](GATES.md#static-registration-of-an-spu-job).
 > **Lua execution** (17 December 2026). The [protected execution
-> unit](../src/text/unit_671CA8.c) matches through the parser and the
+> unit](../src/text/ldo.c) matches through the parser and the
 > protected call. The lifter distinguishes repeated loads at different
 > instructions and recognises a callback guarded by a verified
 > returns-twice call. The number and light-userdata pushes also match
@@ -1336,7 +1336,16 @@
 > them, 20,080 bytes, are cadelass's.  The gate refuses a changed copy of
 > each function.  The bodies are 1,474,116 bytes of the disc's 8,510,696
 > of code, 17.3 %.
-> The project has **13,460 byte-exact bodies** on the disc, 780 of them
+> **Lua, whole** (28 December 2026).  25 files of the public release of
+> Lua 5.0.2 give the disc's code at `-O3`, with their descriptors, their
+> TOC entries, their tables and their strings; the gate now verifies a
+> whole file with its data.  They claim 395 functions, 180,460 bytes, in
+> place of 134 files that held 142 of them: **253 functions are
+> promoted**, 160,820 bytes.  Five functions of these files are not
+> claimed ([LUA.md](LUA.md)).  The gate refuses the changed copies of the
+> code, of the tables, of the strings and of their addresses.  The bodies
+> are 1,634,936 bytes of the disc's 8,510,696 of code, 19.2 %.
+> The project has **13,713 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

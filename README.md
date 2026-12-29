@@ -39,7 +39,7 @@ The target, the USA retail disc, has been read and measured:
 | Text segment | `0x10000`, 8,570,696 bytes |
 | Symbol table | **none** - the retail executable is stripped |
 | Function catalogue | 22,134 addresses ([config/functions.tsv](config/functions.tsv)) |
-| Byte-exact bodies | **13,460** on the disc; 780 of them matched in the package too ([src/](src/README.md)) |
+| Byte-exact bodies | **13,713** on the disc; 780 of them matched in the package too ([src/](src/README.md)) |
 | On ByteMatch | [the share of the catalogue the bodies cover](https://bytematch.dev/llesieur99/rac6-totd-decomp) - not a match of the program ([docs/EVIDENCE.md](docs/EVIDENCE.md)) |
 
 The second build, the USA package, is kept with its own measurements:
@@ -184,8 +184,9 @@ The [lifting guide](docs/LIFTING.md) covers adding callers to a verified
 C unit, interpreting compiler differences, recovering nested searches
 and recognising library and AltiVec operations.
 
-The [Lua execution notes](docs/LUA.md) cover nonlocal returns, stack
-loads, shared PPU types and the evidence for each edition.
+The [Lua notes](docs/LUA.md) cover the 25 files of Lua 5.0.2 that give
+the disc's code whole, what the game's copy changes, its flags and the
+nonlocal returns.
 
 ## Public boundary
 

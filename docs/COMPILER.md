@@ -735,6 +735,18 @@ both builds. The screen tries this tuning for unmatched functions that
 read a condition field. The measurement establishes a reproducing option.
 The options used for the original translation units are unknown.
 
+## The level of Lua's files
+
+The bodies the project has matched one by one are at `-O2`, and a few at
+`-O1`.  Lua's files are at `-O3`: the public source, compiled whole with
+`-falign-functions=4 -frename-registers -fno-strict-aliasing`, has the
+disc's code in 397 functions of 399 at `-O3` and in 219 at `-O2`
+([LUA.md](LUA.md#the-flags-of-its-files)).  What separates them is mostly
+the inlining of functions that are not declared `inline`.
+
+The game's own C++ is not at `-O3` throughout: of 1,081 bodies matched at
+`-O2`, 122 have other bytes at `-O3`.  The 959 others do not say which.
+
 ## The language of the game's files
 
 A matching source is written in the language the studio wrote the file in,
