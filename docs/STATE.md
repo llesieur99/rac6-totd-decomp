@@ -1354,7 +1354,11 @@
 > no C++ form of one of their functions that gives the disc's bytes is
 > known.  The gate refuses a changed copy of each function.  The bodies
 > are 1,643,040 bytes of the disc's 8,510,696 of code, 19.3 %.
-> The project has **13,747 byte-exact bodies** on the disc, 780 of them
+> **Bodies from the European build** (29 December 2026): 79 functions,
+> 20,600 bytes, in 67 files, matched on BCES00052 and written here with the
+> US disc's addresses; the gate has not been run on them on the US disc.
+> With them the bodies are 1,663,640 bytes.
+> The project has **13,826 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

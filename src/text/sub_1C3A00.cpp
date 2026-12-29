@@ -1,0 +1,102 @@
+/*
+ * Ratchet & Clank Future: Tools of Destruction (PS3, USA BCUS98127)
+ *
+ * A routine with 8 callees.
+ *
+ * Target   : disc BCUS98127 v02.00, rebuilt PPU ELF
+ * Package  : not claimed
+ * Symbol   : `sub_1C3A00`
+ * Address  : 0x001C3A00 (disc)
+ * Extent   : 0x001C3A00 .. 0x001C3BF8 (504 bytes, 126 instructions)
+ * Callee   : `sub_14250`, at 0x00014250 (disc)
+ * Callee   : `sub_13F70`, at 0x00013F70 (disc)
+ * Callee   : `_ZN12QueryContextC1Eiii`, at 0x00011690 (disc)
+ * Callee   : `sub_BBAE8`, at 0x000BBAE8 (disc)
+ * Callee   : `sub_BBB78`, at 0x000BBB78 (disc)
+ * Callee   : `sub_BB9D8`, at 0x000BB9D8 (disc)
+ * Callee   : `sub_B9DF8`, at 0x000B9DF8 (disc)
+ * Callee   : `_ZN12QueryContextD1Ev`, at 0x00011960 (disc)
+ * Global   : `g_101B9EE8`, at 0x101B9EE8 (disc)
+ * TOC      : 0x0088FF38 (disc)
+ * Slots    : 0x00894B4C, 0x00894B60, 0x00894B7C, 0x00894B80 (disc)
+ * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, revision 1835)
+ * Flags    : -O2 -falign-functions=4 -frename-registers -fno-strict-aliasing -fno-rtti -fno-exceptions -ffunction-sections
+ *
+ * The body was matched on the European disc, BCES00052 v01.00.  The
+ * addresses here are the US disc's, translated from that build; the
+ * gate has not been run on the US disc.  The names, the types and the
+ * layouts are inferences.
+ */
+
+#include "moby.h"
+
+struct Reaction {
+    int words[11];
+};
+
+struct QueryContext {
+    QueryContext(int, int, int);
+    ~QueryContext();
+    char pad_0[16];
+    Moby *entry;
+    unsigned int id;
+    char pad_18[16];
+};
+
+struct Holder {
+    char pad_0[0x14];
+    Moby *moby;
+};
+
+struct MobyId {
+    char pad_0[0x90];
+    unsigned int id;
+};
+
+struct Tuning {
+    char pad_0[0x708];
+    float amount;
+};
+
+extern "C" {
+extern Tuning g_101B9EE8;
+void sub_BBAE8(Reaction *);
+void sub_BBB78(Reaction *, Moby *, int);
+void sub_BB9D8(Reaction *, float, unsigned int, int, int, float);
+void sub_B9DF8(const Vec *, float, QueryContext *, const Reaction *);
+}
+
+extern "C"
+void sub_1C3A00(Holder *self)
+{
+    Moby *m = self->moby;
+    float amount = g_101B9EE8.amount;
+    Part *part = find_part(m->model->table, 0);
+    sub_14250(m);
+    Matrix matrix = m->pose[part->index];
+    float scale = m->scale;
+    matrix.row3.x *= scale;
+    matrix.row3.y *= scale;
+    matrix.row3.z *= scale;
+    m->transform.row0.w = 0.0f;
+    m->transform.row1.w = 0.0f;
+    m->transform.row2.w = 0.0f;
+    m->transform.row3.w = 1.0f;
+    sub_13F70(&matrix, &matrix, m);
+
+    Vec position;
+    position.x = matrix.row3.x;
+    position.y = matrix.row3.y;
+    position.z = matrix.row3.z;
+    position.w = matrix.row3.w;
+    Reaction reaction;
+    sub_BBAE8(&reaction);
+    sub_BBB78(&reaction, self->moby, 1);
+    sub_BB9D8(&reaction, amount, 1, 0, 10, 0.0f);
+    QueryContext context(0, 0, 0);
+    Moby *owner = self->moby;
+    unsigned int id = reinterpret_cast<MobyId *>(owner)->id;
+    context.entry = owner;
+    context.id = id;
+    sub_B9DF8(&position, 0.5f, &context, &reaction);
+}
