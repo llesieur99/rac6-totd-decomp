@@ -57,6 +57,10 @@
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
  *   it fails (both its functions differ).
+ * * The language.  The file is in C, though the game's own files are C++
+ *   where these functions lie: the same statements in C++ give other
+ *   bytes, and no C++ form that gives the disc's is known
+ *   (docs/COMPILER.md, the language of the game's files).
  * * The file.  It holds the functions that show they share it; the game's
  *   file held others too, whose calls to these do not show it.  The order
  *   of the functions in it is their order on the disc.

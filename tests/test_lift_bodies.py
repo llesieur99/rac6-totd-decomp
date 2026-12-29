@@ -1805,6 +1805,18 @@ class ChainTest(unittest.TestCase):
 
     def test_a_class_with_a_destructor_has_no_text_in_c(self):
         self.assertIsNone(lift_bodies.as_c(self.CXX.replace("bool f_0;", "bool f_0;\n    ~sub_10000_s0() {}")))
+        self.assertIsNone(lift_bodies.as_c(self.CXX.replace(
+            "bool f_0;", "bool f_0;\n    sub_10000_s0(bool a_)\n        : f_0(a_) {}")))
+
+    def test_a_file_of_two_functions_keeps_its_symbols(self):
+        text = ("/*\n * Symbol   : `sub_1`\n * Symbol   : `sub_2`\n"
+                " * Flags    : -O2 -fno-exceptions -ffunction-sections\n */\n\n"
+                'extern "C" {\nint sub_1(void);\n}\n\nextern "C" int sub_1(void)\n{\n    return 1;\n}\n\n'
+                'extern "C" int sub_2(void)\n{\n    return 2;\n}\n')
+        out = lift_bodies.as_c(text)
+        self.assertIn(" * Symbol   : `sub_1`\n * Symbol   : `sub_2`\n"
+                      " * Flags    : -O2 -ffunction-sections\n", out)
+        self.assertNotIn('extern "C"', out)
 
     def test_the_file_and_the_flags_of_a_body_in_cplusplus(self):
         m = {"flags": "-O2 -falign-functions=4 -frename-registers -fno-strict-aliasing"}

@@ -73,6 +73,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import body_text  # noqa: E402
 import class_bodies as cb  # noqa: E402
 import class_text  # noqa: E402
+import lift_bodies as lb  # noqa: E402
 import todo  # noqa: E402
 import verify_bodies as vb  # noqa: E402
 from ppu_elf import PpuElf  # noqa: E402
@@ -1058,16 +1059,15 @@ class Disc:
         self.blocks, self.changed = corrected(self.tree, self.header.blocks)
 
     def source(self, address: int) -> str:
-        with open(os.path.join(self.src, self.claims[address].file), encoding="utf-8") as handle:
-            return handle.read()
+        return lb.read_as_c(os.path.join(self.src, self.claims[address].file)) or ""
 
     def methods(self, vt: int) -> list[int]:
-        """The class's own methods a C file claims alone, on the disc only."""
+        """The class's own methods a file claims alone, on the disc only."""
         out = []
         for f in self.tree.defines(vt):
             c = self.claims.get(f)
-            if c and c.file.endswith(".c") and self.alone[c.file] == 1 and c.package is None \
-                    and not c.symbol:
+            if c and c.file.startswith("sub_") and self.alone[c.file] == 1 \
+                    and c.package is None:
                 out.append(f)
         return out
 

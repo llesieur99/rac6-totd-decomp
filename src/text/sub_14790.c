@@ -9,7 +9,7 @@
  * Extent   : 0x00014790 .. 0x00014794 (4 bytes, 1 instruction)
  * Package  : not claimed.  The pairing of the two builds (docs/TARGET.md)
  *            does not place it, and a match in the package is not claimed
- * Source   : the code of its twin, `sub_429624.c`, renamed
+ * Source   : the code of its twin, `sub_429624.cpp`, renamed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
@@ -29,7 +29,7 @@
  * The twin
  * --------
  * Its 4 bytes are those of `sub_429624`, accepted before
- * (`src/text/sub_429624.c`): the same instruction, and no call and no
+ * (`src/text/sub_429624.cpp`): the same instruction, and no call and no
  * global that would tie them to an address.  The code below is that
  * file's, with only the function's name changed, and this function's own
  * gate is the proof.

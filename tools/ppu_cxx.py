@@ -15,6 +15,7 @@ type; `Unread` says a statement is not one of those.
 
 from __future__ import annotations
 
+import itertools
 import re
 
 TOKEN = re.compile(r"""\s*(?:
@@ -97,7 +98,7 @@ def converted(kind, found, text: str) -> str:
         or re.match(r"^\{callee:[0-9A-F]+\}\([^()]*\)$", text) is not None \
         or closed(text)
     if pointer(kind):
-        if found == ZERO or kind == "void *" and pointer(found):
+        if found == ZERO or kind == "void *" and pointer(found) and "(*)" not in found:
             return text
         return "(%s)%s" % (kind, text if atom else "(%s)" % text)
     if pointer(found) and not kind.startswith("struct"):
@@ -273,7 +274,14 @@ class Reader:
             return "bool", "!" + text
         if t == "*":
             self.take()
+            at = self.at
             kind, text = self.unary()
+            if self.toks[at][1] == "(" and self.toks[at + 1][1] in WORDS and "(*)" not in kind:
+                # what is read through a cast keeps its `const`
+                end = next(i for i in range(at, len(self.toks)) if self.toks[i][1] == ")")
+                was = " ".join(x for _g, x in self.toks[at + 1:end])
+                shown = re.sub(r"\* (?=[*c])", "*", was)
+                text = "(%s)%s" % (shown, text[text.index(")") + 1:])
             return pointed(kind), "*" + text
         if t == "&":
             self.take()
@@ -327,6 +335,8 @@ class Reader:
         for i, (found, value) in enumerate(args):
             want = params[i] if params is not None and i < len(params) and params[i] != "..." else None
             literal = value.startswith('"')
+            if literal and want == "void *" and text not in self.scope.calls:
+                value = "(char *)" + value      # a type written at the call
             self.scope.handed.setdefault((text, i), set()).add(TEXT if literal else found)
             if params is not None and i >= len(params) and "..." not in params:
                 raise Unread("an argument the declaration does not have")
@@ -345,11 +355,15 @@ class Reader:
             self.take(")")
             return kind, "(%s)" % text
         if group == "num":
+            if re.fullmatch(r"0[xX][0-9a-fA-F]+", t) and int(t, 16) >> 32:
+                t += "LL"           # C++ of 1998 has no wider constant without it
             if re.fullmatch(r"0[xX]?0*[uUlL]*", t):
                 return ZERO, t
             return ("float" if t[-1] in "fF" and not t.lower().startswith("0x") else
                     "double" if "." in t else NUMBER), t
         if group == "text":
+            while self.at < len(self.toks) and self.toks[self.at][0] == "text":
+                t += " " + self.take()          # one string in several literals
             return "char *", t
         if group == "name" and t not in WORDS:
             if t in self.scope.calls and self.peek() != "(":
@@ -359,11 +373,12 @@ class Reader:
         raise Unread(t)
 
 
-DECLARED = re.compile(r"^((?:(?:const|volatile|unsigned|signed|struct \{fn\}_\w+|char|short|int|long|float|"
-                      r"double|_Bool|void)\s+)+\**\s*)(\w+)((?:\[\w+\])*)(?: = (.*))?;$")
-STRUCT = re.compile(r"^struct (\{fn\}_\w+) \{\n(.*?)^\}([^\n]*);\n", re.M | re.S)
-EXTERN = re.compile(r"^extern (.*?)((?:\{callee:[0-9A-F]+\}|\{fn\})?\w*)\((.*?)\)((?: __attribute__\(\(.*\)\))*);$")
-FUNCTION = re.compile(r"^(static inline )?(.*?)((?:\{callee:[0-9A-F]+\}|\{fn\})\w*)\(([^;]*)\)$")
+DECLARED = re.compile(r"^((?:(?:const|volatile|unsigned|signed|struct (?:\{fn\}_)?\w+|char|short|int|long|"
+                      r"float|double|_Bool|bool|void)\s+)+\**\s*)(\w+)((?:\[\w+\])*)(?: = (.*))?;$")
+NAME = r"(?:(?:\{callee:[0-9A-F]+\}|\{fn\})\w*|\w+)"
+STRUCT = re.compile(r"^struct ((?:\{fn\}_)?\w+) \{\n(.*?)^\}([^\n]*);\n", re.M | re.S)
+EXTERN = re.compile(r"^(extern )?((?:(?:\{fn\}_)?\w+ )+\**)(%s)\((.*?)\)((?: __attribute__\(\(.*\)\))*);$" % NAME)
+FUNCTION = re.compile(r"^(static inline )?((?:(?:\{fn\}_)?\w+ )+\**)(%s)\(([^;]*)\)$" % NAME)
 
 
 def array(kind: str, sizes: str) -> str:
@@ -410,8 +425,9 @@ def statement(scope: Scope, line: str, result: str) -> str:
 
     def read(x: str):
         return Reader(scope, tokens(x)).whole()
-    if text in ("", "{", "}", "} else {", "do {", "break;", "continue;", "return;", "default:", ";") \
-            or re.match(r"^(?:goto \w+;|\w+:;?|case .*:|/\*.*\*/)$", text):
+    if text in ("", "{", "}", "} else {", "else", "do {", "for (;;) {", "break;", "continue;",
+                "return;", ";") \
+            or re.match(r"^(?:goto \w+;|\w+:;?|(?:case .*|default):(?: \{)?|/\*.*\*/)$", text):
         return line
     m = DECLARED.match(text)
     if m:
@@ -425,13 +441,14 @@ def statement(scope: Scope, line: str, result: str) -> str:
     if m:
         found, value = read(m[1])
         return "%sreturn %s;" % (pad, converted(result, found, value))
-    m = re.match(r"^((?:\} else )?if|while|switch|\} while) \((.*)\)( \{|;)$", text)
+    m = re.match(r"^((?:\}? ?else )?if|while|switch|\} while) \((.*)\)( \{|;|)$", text)
     if m:
         return "%s%s (%s)%s" % (pad, m[1], read(m[2])[1], m[3])
-    m = re.match(r"^for \((.*?); (.*?); (.*)\) \{$", text)
+    m = re.match(r"^for \((.*?); (.*?); (.*)\)( \{|)$", text)
     if m:
         first = statement(scope, m[1] + ";", result)[:-1] if m[1] else ""
-        return "%sfor (%s; %s; %s) {" % (pad, first, read(m[2])[1] if m[2] else "", read(m[3])[1] if m[3] else "")
+        return "%sfor (%s; %s; %s)%s" % (pad, first, read(m[2])[1] if m[2] else "",
+                                         read(m[3])[1] if m[3] else "", m[4])
     if text.endswith(";"):
         return "%s%s;" % (pad, read(text[:-1])[1])
     raise Unread(text)
@@ -454,6 +471,119 @@ def with_cplusplus(found: list) -> list:
     return out
 
 
+# a line that goes to the block of C linkage in its place
+LINKED = object()
+
+
+# a line of a body that ends no statement, and the condition of one written
+# without braces, which ends there
+OPEN = re.compile(r"^ .*(?<![;{}:/])$")
+CONDITION = re.compile(r"^ *(?:(?:\} )?else|(?:(?:\} )?else )?(?:if|while|for) \(.*\))$")
+
+
+def unfolded(code: str) -> str:
+    """The code with each statement, prototype and condition on one line, as
+    the reader takes them; src/text folds them at 79 columns."""
+    out: list[str] = []
+    depth = 0
+    for line in code.split("\n"):
+        if depth:
+            out[-1] += ("" if out[-1].endswith("(") else " ") + line.strip()
+        elif out and OPEN.match(out[-1]) and not CONDITION.match(out[-1]):
+            out[-1] += " " + line.strip()
+        else:
+            out.append(line)
+            depth = 0
+        plain_line = re.sub(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'', "", line)
+        depth += plain_line.count("(") - plain_line.count(")")
+    return "\n".join(out)
+
+
+HELD = re.compile(r"^( *)(?:_Bool|bool) (c\d+) = (.*);\n\1if \(\2\)", re.M)
+
+
+def conditions(code: str) -> str:
+    """The code with each condition the lifter holds in a truth value for C's
+    sake, `bool c0 = a || b; if (c0)`, written in its `if`: the condition of
+    a C++ `if` is a `bool`, and the compiler lays both out alike
+    (docs/COMPILER.md, a test and a call as one truth value)."""
+    def inside(m: re.Match) -> str:
+        if len(re.findall(r"\b%s\b" % m[2], m.string)) != 2 * len(
+                re.findall(r"\b(?:_Bool|bool) %s = " % m[2], m.string)):
+            return m[0]                 # read again, or tested elsewhere
+        return "%sif (%s)" % (m[1], m[3])
+    return HELD.sub(inside, code)
+
+
+REPORT = re.compile(r"^( *)if \((.*)\) \{\n"
+                    r"(?: +[\w ]+[ *](?P<held>v\d+) = (?P<value>[^;\n]*);\n)?"
+                    r" +(?:int \w+ = )?(?P<call>\w+\(.*\));\n\1\}(?! else)$", re.M)
+FAILS = {" == ": " != ", " != ": " == ", " < ": " >= ", " >= ": " < ", " > ": " <= ", " <= ": " > "}
+
+
+def outer_split(text: str, op: str) -> list[str]:
+    """`text` cut at each `op` outside its parentheses and strings."""
+    out, depth, at, i = [], 0, 0, 0
+    while i < len(text):
+        c = text[i]
+        if c in "\"'":
+            i += 1
+            while text[i] != c:
+                i += 2 if text[i] == "\\" else 1
+        elif c in "([":
+            depth += 1
+        elif c in ")]":
+            depth -= 1
+        elif depth == 0 and text.startswith(op, i):
+            out.append(text[at:i])
+            at = i + len(op)
+            i = at - 1
+        i += 1
+    return out + [text[at:]]
+
+
+def holds(failure: str) -> str:
+    """The test that holds where `failure` does not."""
+    parts = outer_split(failure, " || ")
+    if len(parts) > 1:
+        return " && ".join(holds(p) for p in parts)
+    if len(outer_split(failure, " && ")) == 1:
+        for op, other in FAILS.items():
+            sides = outer_split(failure, op)
+            if len(sides) == 2:
+                return sides[0] + other + sides[1]
+        if re.fullmatch(r"!\w+(?:\(.*\))?", failure):
+            return failure[1:]
+    return "!%s" % failure if re.fullmatch(r"\w+(?:\([^()]*\))?", failure) else "!(%s)" % failure
+
+
+def checks(code: str, routine: str) -> str:
+    """The code with each `if (failure) { routine(...); }` written as an
+    assertion's macro expands, `(test) ? (void)0 : (void)routine(...);`: the
+    condition is then no `if`'s, and C++ lays its tests out as C does those
+    of an `if` (docs/COMPILER.md, checks that report)."""
+    def one(m: re.Match) -> str:
+        call = m["call"]
+        if not call.startswith(routine + "("):
+            return m[0]
+        if m["held"]:
+            if len(re.findall(r"\b%s\b" % m["held"], call)) != 1:
+                return m[0]
+            call = re.sub(r"\b%s\b" % m["held"], lambda _x: m["value"], call)
+        test = holds(m[2])
+        shown = test if re.fullmatch(r"\w+(?:\([^()]*\))?", test) else "(%s)" % test
+        return "%s%s ? (void)0 : (void)%s;" % (m[1], shown, call)
+    return REPORT.sub(one, code)
+
+
+def joined(code: str) -> str:
+    """What joins the tests of the conditions `conditions` writes in their
+    `if`: "&&", "||", both or neither."""
+    found = {op for m in HELD.finditer(code) if conditions(m[0]) != m[0]
+             for op in re.findall(r"&&|\|\|", m[3])}
+    return " ".join(sorted(found))
+
+
 def cplusplus(code: str) -> str | None:
     """The code as C++; None when a statement of it is not read."""
     try:
@@ -467,6 +597,7 @@ def written(code: str) -> str:
     for m in STRUCT.finditer(code):
         fields(scope, "struct " + m[1], m[2])
     out, linked, body, result = [], [], False, ""
+    ours = set(re.findall(r"^(?!extern |static )(?:(?:\{fn\}_)?\w+ )+\**(%s)\([^;]*\)\n\{$" % NAME, code, re.M))
     for line in code.split("\n"):
         if body:
             if line == "}":
@@ -478,17 +609,22 @@ def written(code: str) -> str:
             continue
         m = EXTERN.match(line)
         if m:
-            kind = plain(m[1])
-            params = Reader(scope, tokens(m[3])).params() if m[3] else []
-            scope.calls[m[2]] = (kind, params)
-            linked.append((kind, m[2], m[4]))
-            out.append(None)
+            if m[3] in ours:
+                # a function of this file: its own types, `(void)` as written
+                scope.calls[m[3]] = (plain(m[2]), [k for k, _n in parameters(m[4])])
+                linked.append(line)
+            else:
+                kind = plain(m[2])
+                params = Reader(scope, tokens(m[4])).params() if m[4] else []
+                scope.calls[m[3]] = (kind, params)
+                linked.append((kind, m[3], m[5]))
+            out.append(LINKED)
             continue
         m = re.match(r"^extern (.*?)(\w+)((?:\[\w*\])*);$", line)
         if m:
             scope.names[m[2]] = array(plain(m[1]), m[3])
             linked.append(line)
-            out.append(None)
+            out.append(LINKED)
             continue
         m = FUNCTION.match(line)
         if m and not line.startswith((" ", "typedef")):
@@ -501,11 +637,16 @@ def written(code: str) -> str:
             out.append(line if m[1] else 'extern "C" ' + line)
             continue
         out.append(line)
-    if None in out:
-        at = out.index(None)
-        out[at] = 'extern "C" {\n%s\n}' % "\n".join(
-            x if isinstance(x, str) else "extern %s%s%s(%s)%s;"
-            % (x[0], "" if x[0].endswith("*") else " ", x[1], ", ".join(scope.params(x[1])) or "void",
-               x[2]) for x in linked)
-        out = [x for x in out if x is not None]
-    return re.sub(r"\b_Bool\b", "bool", "\n".join(out))
+    text, rest = [], iter(linked)
+    for alike, lines in itertools.groupby(out, key=lambda x: x is LINKED):
+        if not alike:
+            text += lines
+            continue
+        text.append('extern "C" {')
+        for _line in lines:
+            x = next(rest)
+            text.append(x if isinstance(x, str) else "extern %s%s%s(%s)%s;"
+                        % (x[0], "" if x[0].endswith("*") else " ", x[1],
+                           ", ".join(scope.params(x[1])) or "void", x[2]))
+        text.append("}")
+    return re.sub(r"\b_Bool\b", "bool", "\n".join(text))

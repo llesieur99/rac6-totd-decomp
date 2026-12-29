@@ -60,6 +60,10 @@
  * * The flag.  `-frename-registers` is the file's: the leaf's values sit
  *   in the registers the renaming pass gives them, and the same source
  *   without the flag fails (docs/COMPILER.md, the link register).
+ * * The language.  The file is in C, though the game's own files are C++
+ *   where this function lies: the same statements in C++ give other
+ *   bytes, and no C++ form that gives the disc's is known
+ *   (docs/COMPILER.md, the language of the game's files).
  * * The routine in line.  `sub_300058_find` stands for a routine whose
  *   body the compiler copied into its callers, this one among them: the
  *   low half of a handle is an index in a table, and a mask made of the

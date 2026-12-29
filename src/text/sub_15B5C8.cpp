@@ -88,10 +88,10 @@
  *   the compiler's order of their first use - is not known, and the gate
  *   places each at its slot.
  * * The language.  The file is C++, as the game's own files are where
- *   this function lies: classes and their destructors are found all
- *   around it, and the source names the executable keeps end in `.cpp`.
- *   The code does not show it: the same statements in C give the same
- *   bytes (docs/COMPILER.md, the language of the game's files).
+ *   this function lies (docs/COMPILER.md, the language of the game's
+ *   files), and the code agrees: the condition of a C++ `if` is a `bool`,
+ *   and the compiler lays the tests out as the disc has them; the same
+ *   `if` in C gives other bytes.
  * * The linkage.  `extern "C"` keeps the aliases as the symbols the gate
  *   places; the authors' names, and their parameters' types, are not
  *   known.  `-fno-exceptions` keeps the file from naming the exception
@@ -113,12 +113,11 @@
  *   those that give the disc's layout of the blocks; another arrangement
  *   of the same logic gives other bytes, but the authors' own spelling is
  *   not known.
- * * The tests in one value.  `c0` holds both conditions as one `_Bool`,
- *   which the compiler lays out as the disc does: the side that returns
- *   falls through with a copy of the epilogue of its own.  It lays out a
- *   C++ `if (a && f(a))` so too, and C's `&&` in the `if`, or the tests
- *   as two `if`s, otherwise (docs/COMPILER.md, a test and a call as one
- *   truth value).
+ * * The tests in one condition.  An `if` joins the tests with `&&`: the
+ *   side that returns falls through with a copy of the epilogue of its
+ *   own, as on the disc.  C lays out the same `if`, or the tests as two
+ *   `if`s, otherwise (docs/COMPILER.md, a test and a call as one truth
+ *   value).
  * * The globals.  Their types are not known: a global the code reaches by
  *   fields is declared as an array of the structure the code reaches,
  *   which places its first field at the global's address; `g_` and the
@@ -185,8 +184,7 @@ extern "C" void sub_15B5C8(struct sub_15B5C8_s2 *p0)
             q0->f_4 = g_10731D00->f_b4;
         }
     } else {
-        bool c0 = q0->f_0 == 2 && sub_11330(p0->f_4) != 0;
-        if (c0) {
+        if (q0->f_0 == 2 && sub_11330(p0->f_4) != 0) {
             p0->f_40 = 3;
             p0->f_3c = p0->f_44;
             q0->f_0 = 0;

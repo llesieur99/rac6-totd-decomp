@@ -696,5 +696,65 @@ class Text(unittest.TestCase):
         self.assertEqual(ub.differ(3, 3), "each of its functions differs")
 
 
+class Language(unittest.TestCase):
+    TEXT = ("/*\n * Flags    : -O2 -ffunction-sections\n */\n\nvoid sub_%X(int p0)\n{\n"
+            "    _Bool c0 = p0 == 1 || p0 == 3;\n    if (c0)\n        goto e0;\n"
+            "    p0 = 2;\ne0:\n    return;\n}\n")
+
+    def draft(self, address, **lists):
+        member = SimpleNamespace(address=address)
+        return ub.in_language([member], self.TEXT % address, **lists)
+
+    def test_a_file_of_the_game_is_in_cplusplus(self):
+        suffix, text = self.draft(0x20000)
+        self.assertEqual(suffix, ".cpp")
+        self.assertIn("-fno-exceptions -ffunction-sections", text)
+        self.assertIn('extern "C" void sub_20000(int p0)', text)
+        self.assertIn("    if (p0 == 1 || p0 == 3)\n", text)
+        _suffix, text = self.draft(0x20000, held={0x20000})
+        self.assertIn("    bool c0 = p0 == 1 || p0 == 3;\n", text)
+
+    def test_a_check_that_reports_is_an_assertion(self):
+        text = ("/*\n * Flags    : -O2 -ffunction-sections\n */\n\nvoid sub_20000(int p0)\n{\n"
+                "    if (p0 == 0) {\n        sub_20100(\"no\");\n    }\n}\n")
+        member = SimpleNamespace(address=0x20000)
+        _suffix, out = ub.in_language([member], text, reports="sub_20100")
+        self.assertIn('    (p0 != 0) ? (void)0 : (void)sub_20100("no");\n', out)
+        _suffix, out = ub.in_language([member], text)
+        self.assertIn("    if (p0 == 0) {\n", out)
+
+    def test_a_library_or_a_named_file_is_in_c(self):
+        self.assertEqual(self.draft(0x700000), (".c", self.TEXT % 0x700000))
+        self.assertEqual(self.draft(0x20000, in_c={0x20000}), (".c", self.TEXT % 0x20000))
+
+    def test_the_header_says_which_language(self):
+        def member(address, code):
+            return ub.Member(address, "sub_%X" % address, code, 4, "-O2", None, [], [], [],
+                             does="It returns.")
+        members = [member(0x20000, "int sub_20000(void)\n{\n    return 1;\n}\n"),
+                   member(0x20100, "int sub_20100(void)\n{\n    return sub_20000();\n}\n")]
+
+        def header(language, tests=""):
+            text = ub.unit_header("unit_20000", members, "-O2", self.inputs(), {}, language, tests)
+            return " ".join(line.lstrip(" *") for line in text.splitlines())
+
+        out = header("file", "&&?")
+        self.assertIn("unit_20000.cpp", out)
+        self.assertIn("-fno-exceptions -ffunction-sections", out)
+        self.assertIn("The tests in one condition.", out)
+        self.assertIn("The checks that report.", out)
+        out = header("c")
+        self.assertIn("unit_20000.c ", out + " ")
+        self.assertNotIn("-fno-exceptions", out)
+        self.assertIn("The file is in C, though the game's own files are C++", out)
+
+    @staticmethod
+    def inputs():
+        return SimpleNamespace(listing={}, target=None, elf=None, matches={}, claimed={})
+
+    def test_the_flags_of_a_cplusplus_file_are_its_c_ones(self):
+        self.assertEqual(ub.flag_text(["-O2", "-fno-exceptions", "-ffunction-sections"]), "-O2")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -658,10 +658,11 @@ def cmd_drafts(args: argparse.Namespace) -> int:
     table = read_table()
     pairs = read_pairs(args.pairs)
     taken = set() if args.include_claimed else claimed(args.src)
-    in_c = set()
-    if args.in_c:
-        with open(args.in_c, encoding="utf-8") as handle:
-            in_c = {int(x, 16) for x in json.load(handle)}
+    in_c, held_first = set(), set()
+    for path, found in ((args.in_c, in_c), (args.held, held_first)):
+        if path:
+            with open(path, encoding="utf-8") as handle:
+                found.update(int(x, 16) for x in json.load(handle))
 
     def alias(a):
         t = table.get(a)
@@ -707,6 +708,10 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             code = ppu_cxx.cplusplus(m["code"])
             if code is not None:
                 m = dict(m, plain=m["code"], code=code, cplusplus=True, language="file")
+                if a not in held_first:
+                    m = dict(m, code=ppu_cxx.conditions(code), joined=ppu_cxx.joined(code))
+        elif ppu_language.is_cplusplus(a):
+            m = dict(m, language="c")
         # the slots in the order the code first reads them: in another order
         # than the disc lays them, each entry is placed at its own too
         m = dict(m, reordered=m["slots"] != sorted(m["slots"]))
@@ -775,6 +780,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                           branches=m.get("branches", False),
                           cplusplus=m.get("cplusplus", False),
                           plain=named(m["plain"]) if m.get("cplusplus") else None,
+                          joined=m.get("joined", ""),
                           language=m.get("language"),
                           compiler=m.get("compiler", vb.MAIN_COMPILER))
     with open(os.path.join(args.work, "drafts.json"), "w", encoding="utf-8") as handle:
@@ -902,15 +908,31 @@ def as_pointer_index(code: str) -> str:
 
 def as_c(text: str) -> str | None:
     """A C++ draft as the C file of the same statements; None when it holds
-    a class C does not have."""
+    a class C does not have, or a constructor."""
     head, sep, code = text.partition("*/")
-    if re.search(r"~\w+\(\) \{\}", code):
+    if re.search(r"~\w+\(\) \{\}|^ +\w+\([^;{]*\)\s*: [^;{]*\{\}$", code, re.M):
         return None
-    head = re.sub(r"^ \* Symbol   : [^\n]*\n", "", head, flags=re.M)
-    head = re.sub(r" (?:-fno-exceptions|-ffunction-sections)(?= |$)", "", head, flags=re.M)
-    code = re.sub(r'^extern "C" \{\n(.*?)^\}\n', r"\1", code, count=1, flags=re.M | re.S)
+    dropped = "-fno-exceptions"
+    if len(re.findall(r"^ \* Symbol   : ", head, re.M)) == 1:
+        # one function: its file names no symbol, nor a section, in C
+        head = re.sub(r"^ \* Symbol   : [^\n]*\n", "", head, flags=re.M)
+        dropped = "(?:-fno-exceptions|-ffunction-sections)"
+    head = re.sub(r" %s(?= |$)" % dropped, "", head, flags=re.M)
+    code = re.sub(r'^extern "C" \{\n(.*?)^\}\n', r"\1", code, flags=re.M | re.S)
     code = re.sub(r'^extern "C" ', "", code, flags=re.M)
     return head + sep + re.sub(r"\bbool\b", "_Bool", code)
+
+
+def read_as_c(path: str) -> str | None:
+    """A file of src/text, a C++ one as the C of the same statements; None
+    when it holds what C does not have."""
+    with open(path, encoding="utf-8") as handle:
+        text = handle.read()
+    if not path.endswith(".cpp"):
+        return text
+    if re.search(r"\b(?:class|virtual|operator|template|this)\b|::|_Z", text.partition("*/")[2]):
+        return None
+    return as_c(text)
 
 
 def controls_of(text: str) -> dict[str, str]:
@@ -1154,6 +1176,9 @@ def main(argv: list[str] | None = None) -> int:
                         help="keep the functions src/text claims already (to write them again)")
     drafts.add_argument("--in-c", help="a JSON list of addresses to write in C, for what the "
                         "gate refuses in C++ (docs/COMPILER.md, the language of the game's files)")
+    drafts.add_argument("--held", help="a JSON list of addresses whose joined tests stay in a "
+                        "`bool` before the `if`, for what the gate refuses with the tests in "
+                        "the `if` (docs/COMPILER.md, a test and a call as one truth value)")
     steps.add_parser("controls", parents=[common], help="write the negative controls")
     write = steps.add_parser("write", parents=[common], help="write the files of src/text")
     write.add_argument("--gate", help="the gate's TSV for the drafts (default: WORK/gate.tsv)")

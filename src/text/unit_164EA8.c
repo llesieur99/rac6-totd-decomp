@@ -76,6 +76,10 @@
  * --------------------------
  * * The flag.  `-frename-registers` is the file's: the same file without
  *   it fails (each of its functions differs).
+ * * The language.  The file is in C, though the game's own files are C++
+ *   where these functions lie: the same statements in C++ give other
+ *   bytes, and no C++ form that gives the disc's is known
+ *   (docs/COMPILER.md, the language of the game's files).
  * * The aliasing rule.  `-fno-strict-aliasing` is the file's: the same
  *   file without it fails (one of its four functions differs).
  * * The file.  It holds the functions that show they share it; the game's

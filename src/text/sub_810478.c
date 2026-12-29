@@ -9,7 +9,7 @@
  * Extent   : 0x00810478 .. 0x0081047C (4 bytes, 1 instruction)
  * Package  : NPUA80965 v01.00, at 0x0083B914 .. 0x0083B918
  *            (the second build; the same source matches there too)
- * Source   : the code of its twin, `sub_429624.c`, renamed
+ * Source   : the code of its twin, `sub_429624.cpp`, renamed
  * Compiler : SCEI PPC GCC 4.1.1 (CELL 4.1.2.7, RTTI, $Rev: 1835 $),
  *            target ppu-lv2 - the published sources of the SDK 1.9.0
  *            generation
@@ -30,7 +30,7 @@
  * The twin
  * --------
  * Its 4 bytes are those of `sub_429624`, accepted before
- * (`src/text/sub_429624.c`): the same instruction, and no call and no
+ * (`src/text/sub_429624.cpp`): the same instruction, and no call and no
  * global that would tie them to an address.  The code below is that
  * file's, with only the function's name changed, and this function's own
  * gate is the proof.

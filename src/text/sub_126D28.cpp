@@ -125,12 +125,11 @@
  *   those that give the disc's layout of the blocks; another arrangement
  *   of the same logic gives other bytes, but the authors' own spelling is
  *   not known.
- * * The tests in one value.  `c0` holds both conditions as one `_Bool`,
- *   which the compiler lays out as the disc does: the side that returns
- *   falls through with a copy of the epilogue of its own.  It lays out a
- *   C++ `if (a && f(a))` so too, and C's `&&` in the `if`, or the tests
- *   as two `if`s, otherwise (docs/COMPILER.md, a test and a call as one
- *   truth value).
+ * * The tests in one condition.  An `if` joins the tests with `&&`: the
+ *   side that returns falls through with a copy of the epilogue of its
+ *   own, as on the disc.  C lays out the same `if`, or the tests as two
+ *   `if`s, otherwise (docs/COMPILER.md, a test and a call as one truth
+ *   value).
  * * The global.  Its type is not known: it is reached as bytes, and no
  *   structure is invented for it.  `g_` and the address on the disc make
  *   its alias.
@@ -225,8 +224,7 @@ extern "C" void sub_126D28(struct sub_126D28_s4 *p0)
     if (p0->f_10 != 0) {
         sub_1A1100(p0->f_10, 0.1f, 0.1f);
         char *q0 = (char *)p0 + 0x14;
-        bool c0 = p0->f_14 > -100.0f && sub_14000(g_10731DA0, q0, 1.0f) != 0;
-        if (c0) {
+        if (p0->f_14 > -100.0f && sub_14000(g_10731DA0, q0, 1.0f) != 0) {
             p0->f_14 = -100.0f;
             sub_12580((unsigned int)p0->f_4, -1);
             struct sub_126D28_s2 *v0 = p0->f_10;

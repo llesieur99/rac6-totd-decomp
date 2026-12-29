@@ -16,6 +16,11 @@
  *
  * Names and original types are hypotheses. See docs/LIFTING.md for
  * the comparison rules, placement evidence and negative controls.
+ *
+ * The file is in C, though the game's own files are C++ where this
+ * function lies: the same statements in C++ give other bytes, and no C++
+ * form that gives the disc's is known (docs/COMPILER.md, the language of
+ * the game's files).
  */
 
 typedef vector float V;

@@ -92,5 +92,66 @@ void {fn}(struct {fn}_s0 *p0)
         self.assertIn("(int, void *, const void *, ...);", code)
 
 
+class Files(unittest.TestCase):
+    """The code of a published file: aliases for names, statements folded."""
+
+    def test_a_folded_statement_is_one_line_again(self):
+        code = ("int sub_10000(int p0)\n{\n    int r0 =\n        sub_10200(p0,\n"
+                "                  \"a; b\");\n    if (p0 == 1\n            && r0 == 2)\n"
+                "        goto e0;\n    return r0;\ne0:\n    return 0;\n}\n")
+        self.assertEqual(ppu_cxx.unfolded(code),
+                         "int sub_10000(int p0)\n{\n    int r0 = sub_10200(p0, \"a; b\");\n"
+                         "    if (p0 == 1 && r0 == 2)\n        goto e0;\n    return r0;\n"
+                         "e0:\n    return 0;\n}\n")
+
+    def test_the_functions_of_a_file_have_c_linkage(self):
+        code = ppu_cxx.cplusplus(
+            "int sub_10000(int p0);\nvoid sub_10100(void);\n\n"
+            "extern void sub_10200(char *);\n\n"
+            "int sub_10000(int p0)\n{\n    return p0;\n}\n\n"
+            "void sub_10100(void)\n{\n    sub_10000(1);\n}\n")
+        self.assertIn('extern "C" {\nint sub_10000(int p0);\nvoid sub_10100(void);\n', code)
+        self.assertIn('extern "C" int sub_10000(int p0)\n{', code)
+        self.assertIn('extern "C" void sub_10100(void)\n{', code)
+
+    def test_a_wide_constant_has_its_suffix(self):
+        code = ppu_cxx.cplusplus("void sub_1(char *p0)\n{\n"
+                                 "    *(unsigned long long *)p0 = (-1 & 0x3FFFFFFFFFFFFFF);\n}\n")
+        self.assertIn("(-1 & 0x3FFFFFFFFFFFFFFLL)", code)
+
+
+class Conditions(unittest.TestCase):
+    HELD = "    bool c0 = a == 0 || f(a) == 0;\n    if (c0)\n        goto e0;\n"
+
+    def test_a_held_condition_goes_into_its_if(self):
+        self.assertEqual(ppu_cxx.conditions(self.HELD),
+                         "    if (a == 0 || f(a) == 0)\n        goto e0;\n")
+        self.assertEqual(ppu_cxx.joined(self.HELD), "||")
+
+    def test_one_read_again_stays(self):
+        code = self.HELD + "    p->f_0 = c0;\n"
+        self.assertEqual(ppu_cxx.conditions(code), code)
+
+
+class Checks(unittest.TestCase):
+    def test_a_report_becomes_an_assertion(self):
+        code = ("    if (p == 0 || f(p, 3) == 0) {\n        unsigned int v0 = g->f_4;\n"
+                "        say(v0, \"a || b\");\n    }\n")
+        self.assertEqual(ppu_cxx.checks(code, "say"),
+                         "    (p != 0 && f(p, 3) != 0) ? (void)0 : (void)say(g->f_4, \"a || b\");\n")
+
+    def test_another_routine_or_an_else_stays(self):
+        code = "    if (p == 0) {\n        say(p);\n    }\n"
+        self.assertEqual(ppu_cxx.checks(code, "tell"), code)
+        code = "    if (p == 0) {\n        say(p);\n    } else {\n        k(p);\n    }\n"
+        self.assertEqual(ppu_cxx.checks(code, "say"), code)
+
+    def test_the_test_that_holds(self):
+        for failure, test in (("!valid(&p0)", "valid(&p0)"), ("t0", "!t0"), ("a > 3", "a <= 3"),
+                              ("a < 0 || b != c", "a >= 0 && b == c"),
+                              ("a == 0 && b == 0", "!(a == 0 && b == 0)")):
+            self.assertEqual(ppu_cxx.holds(failure), test)
+
+
 if __name__ == "__main__":
     unittest.main()

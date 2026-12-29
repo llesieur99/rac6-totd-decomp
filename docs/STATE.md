@@ -565,7 +565,7 @@
 > past its first entry, a reference outside a single string literal, or
 > an address outside the writable data.  Of the 27 drafted alone, the
 > gate matches 14; two groups of one file join 20 more with two
-> functions src/text claimed alone (`unit_20CFD0.c`, `unit_463190.c`).
+> functions src/text claimed alone (`unit_20CFD0.cpp`, `unit_463190.cpp`).
 > **34 bodies are promoted**, on the disc only.  The controls fail on
 > every body: the TOC slot moved and the entries changed (0 of 5 each),
 > another constant (0 of 9) and without `-frename-registers` (0 of 14);
@@ -913,7 +913,7 @@
 > **The other functions the changed lifter matches** (12 December 2026):
 > over 6,000 of the open functions, the variants the changed branch
 > lifter gives and the published one does not match 87.  4 are promoted
-> alone, and 2 with the routine of their file, which `unit_5AC708.c` now
+> alone, and 2 with the routine of their file, which `unit_5AC708.cpp` now
 > claims with them: **6 bodies are promoted**, on the disc only.  Of the
 > others, 42 call a routine of their own file that no chain matches, and
 > 37 hand on strings that follow each other in the read-only data, 34 of
@@ -937,7 +937,7 @@
 > 2026): over 6,754 more of the open functions, the variants the
 > changed branch lifter gives and the published one did not match 28.
 > 14 are promoted alone, and 1 with the routine of its file, which
-> `unit_100738.c` now claims with it: **15 bodies are promoted**, on the
+> `unit_100738.cpp` now claims with it: **15 bodies are promoted**, on the
 > disc only.  Of the others, 9 name an address outside the writable
 > data segment, 3 call a routine of their own file that no unit
 > promotes with them, and 1 names an address outside a single string
@@ -958,7 +958,7 @@
 > their own file that no unit promotes with them.  The last is the
 > routine at `0x278878`; with the 22 other functions of its file that
 > call it or the accessor they share, and the accessor, which src/text
-> claimed alone, `unit_276D48.c` claims 24 together, with three types
+> claimed alone, one file, now `unit_276CE8.cpp`, claims 24 together, with three types
 > the file had to agree on, now general in `unit_bodies.py`
 > ([GATES.md](GATES.md)): a routine's pointer parameter of the type its
 > callers give it when it reads it as bytes or as a one-field structure,
@@ -1001,7 +1001,7 @@
 > hands unchanged to routines of its file that take pointers of
 > different types takes the first one's type, and the others see it
 > through a cast, which costs no instruction ([GATES.md](GATES.md)):
-> `unit_19C178.c` claims four functions together, one of them new, in
+> `unit_19C178.cpp` claims four functions together, one of them new, in
 > place of three files that claimed the routines alone.  And the branch
 > lifter's removal of dead definitions looks only at the lines that
 > hold each name: a render takes about a seventh of the time, with the
@@ -1305,10 +1305,12 @@
 > C++, and 80 with the routines of their file, in 23 files.  The gate
 > refuses every changed copy of the 112; `0x651A38` has none to change.
 > It refuses changed copies of each joined file, and of each new function
-> in them but `0x691B10`.  Files of several functions, and the bodies
-> written before, are still in C whatever their place: of 5,536 of those
-> compiled as C++ too, 5,504 give the same code.  The bodies are
-> 1,254,152 bytes of the disc's 8,510,696 of code, 14.7 %.
+> in them but `0x691B10`.  The bodies that were in C where the game's
+> files lie are in C++ too, 10,944 functions of the 10,996 there; 52 stay
+> in C, for no C++ form of theirs that gives the disc's bytes is known.
+> Of 8,525 functions compiled in both languages from the same statements,
+> which all match in C++, 7,728 match in C.  The bodies are 1,254,152
+> bytes of the disc's 8,510,696 of code, 14.7 %.
 > The project has **12,814 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >

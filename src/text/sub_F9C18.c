@@ -84,6 +84,10 @@
  * * The flag.  `-frename-registers` is the file's: the prologue keeps the
  *   link register out of `r0`, as the renaming pass does, and the same
  *   source without the flag fails (docs/COMPILER.md, the link register).
+ * * The language.  The file is in C, though the game's own files are C++
+ *   where this function lies: the same statements in C++ give other
+ *   bytes, and no C++ form that gives the disc's is known
+ *   (docs/COMPILER.md, the language of the game's files).
  * * The constant.  `g_10027BC0` is in the read-only data, and 258 entries
  *   of the TOC hold its address: several files name it, so it is declared
  *   `extern`, and the code reads it at run time.  Its extent and its

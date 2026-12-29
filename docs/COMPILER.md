@@ -762,14 +762,38 @@ What shows it is the rest of the executable:
   the MP3 decoder's `libmp3.cpp` among them; which functions are theirs is
   not established.
 
-So a body between those two addresses is written in C++, and in C
+So a body between those two addresses is in C++, and in C
 elsewhere: in Lua, in the libraries, and where nothing shows the language
 ([`tools/ppu_language.py`](../tools/ppu_language.py)).  Lua's interpreter
 starts at `0x667290`, inside the range, and no class is found from there to
-`0x690440`: bodies there are in C.  A body that matches only in C stays in C, and one
-that matches only in C++ is in C++ wherever it lies.  The bodies written
-before this rule, and the files of several functions, are in C whatever
-their place.
+`0x690440`: bodies there are in C.  A body that matches only in C stays in
+C, and one that matches only in C++ is in C++ wherever it lies.
+
+Of the 10,996 functions of the range, 10,944 are in C++.  52, in 38
+files, stay in C: no C++ form that gives the disc's bytes is known for
+them, and each file says so.
+
+Some of the code does show the language.  7,348 of the C++ files were
+compiled as C too, the same statements with the same flags:
+
+| | Files | Functions |
+|---|---:|---:|
+| the same bytes in C | 6,596 | 7,728 |
+| other bytes in C, or a file that does not link at its addresses | 752 | 797 |
+
+In all of the 752 but one, an `if` joins a test and a call
+(the two sections on conditions, below).  The other files hold a class,
+which C does not have, or were not compiled so.
+
+A form that matches in C can need another in C++:
+
+| What the C file has | What gives the same bytes in C++ |
+|---|---|
+| a condition held in a `_Bool` before its `if` | the condition in the `if`; in 19 files, a `bool` before it |
+| an `if` that joins a check and calls a report | an assertion's expression (checks that report) |
+| an `if` that joins tests, where C lays them out as the disc does | the tests as `if`s one inside the other |
+| the address of an array of bytes handed over | the address of an object (an object's address handed over) |
+| a structure filled field by field and returned | its constructor (a structure returned in memory) |
 
 The language can stand for a flag: in C, `0x27C108` needs
 `-mno-sum-in-toc`; in C++, it has the game's usual flags.
@@ -878,7 +902,9 @@ of the structure in which that code is written once, where the paths
 that do not return meet (`Function.meet`).  And an `if` whose only
 statement is another `if` - after, it may be, the call whose result only
 that test reads - gives a variant with the two conditions in one
-`_Bool` ([`ppu_branch.booled`](../tools/ppu_branch.py)).
+`_Bool` ([`ppu_branch.booled`](../tools/ppu_branch.py)).  A body in C++
+has them in the `if` (`ppu_cxx.conditions`), unless the bytes ask for
+the `bool`.
 
 | Run | Lifter | Result |
 |---|---|---|
@@ -920,7 +946,8 @@ Measured on the compiler, `0x2A57D0` alone in a file:
 | the same `_Bool`, the report in the `if` and no `goto`, in C | other bytes |
 
 As for a test and a call held as one value, the condition of a C++
-`if` is a `bool`, which the `_Bool` makes it in C.  The error record
+`if` is a `bool`, which the `_Bool` makes it in C; a body in C++ has the
+failures in the `if`.  The error record
 the checks fill is 12 bytes on the stack, whose address is passed to
 each check; the compiler gives the locals a multiple of 16 bytes, so
 the frame is the same for any record of 9 to 16 bytes.
@@ -944,6 +971,32 @@ keeps the frame's size.
 | the same | without the frame of a multiple of 16 bytes | of 106 |
 | the same | without the variants that return a constant set after the last call first | of 242 |
 | 800 accepted functions of several paths, each with the variant it was promoted with | the published one, and this one | the same 650 give that variant again |
+
+## Checks that report
+
+Many functions of the game check a value, report a failure with a routine
+that takes a message, and go on.  `sub_24F9D8` is one such routine, with
+messages like `"%s: Invalid moby handle."`.  Where the check joins a test
+and a call, C and C++ lay the `if` out otherwise.  Measured on the
+compiler, each function alone in a file:
+
+| Source | Layout |
+|---|---|
+| `if (p == 0 \|\| f(p) == 0) say("no");` in C | the report between the tests and the code after it, which comes once: the disc's |
+| the same in C++ | each test branches to the report, at the end, with a copy of the code after it |
+| `(p != 0 && f(p) != 0) ? (void)0 : (void)say("no");`, in C or C++ | the disc's |
+
+The last is what an `assert` macro expands to: the condition is that of
+an expression, and no `if`'s `bool`.
+[`unit_276CE8.cpp`](../src/text/unit_276CE8.cpp) holds 247 functions of
+one source file.  With its checks as `if`s, 60 of them differ from the
+disc in C++; with the checks written so, none does.  The same file in C
+matches with either, so the studio's macro is likely, not proved.
+
+### In the units
+
+`tools/unit_bodies.py drafts --reports ROUTINE` writes the checks that
+call the routine so (`ppu_cxx.checks`).
 
 ## A truth value handed on
 
@@ -1100,12 +1153,39 @@ through `r3` and gives `r3` back.  Measured the same way:
 | `struct s f(x) { struct s out; ...; return out; }` | extended first, `clrldi rN,r3,32`, and copied back last, `mr r3,rN`: the disc's |
 | `struct s *f(struct s *out, x) { ...; return out; }` | copied first, `mr rN,r3`, and extended last, `clrldi r3,rN,32` |
 
+In C++ a local whose fields are stored one by one can give other bytes.
+Measured on three functions that return a structure of floats, with every
+order of the stores:
+
+| Function | A local filled field by field, in C++ | Built from its fields' values |
+|---|---|---|
+| `0x23E4E0`, four floats | none of 24 orders matches | a routine put in line matches |
+| `0x27BB40`, three floats | none of 6 | its constructor matches |
+| `0x64BE40`, four floats | 3 of 24, not that of the fields | a routine put in line matches |
+
+So those are written with what builds the structure, whose name and form
+are not known.
+
 ### In the lifter
 
 A slot past the locals whose address a call takes first, and whose
 fields the code reads after it, is the structure the call returns: the
 call is written `l2 = f(x)`, and its prototype loses the hidden
 argument ([`ppu_branch.returned`](../tools/ppu_branch.py)).
+
+## An object's address handed over
+
+`while (f(g) == 0) k();` hands over the address of a global at each pass.
+Measured on the compiler, the function alone in a file:
+
+| Declaration and argument | The argument, on each pass |
+|---|---|
+| `extern char g[];`, `g`, in C | `clrldi r3,r31,32`: the disc's |
+| the same, in C++ | `mr r3,r31` |
+| `extern char g;`, `&g`, in C or C++ | `clrldi r3,r31,32` |
+
+In C++ such a global is declared as one object.  Its type is not known: a
+structure gives the same bytes.
 
 ## A small object returned in memory
 

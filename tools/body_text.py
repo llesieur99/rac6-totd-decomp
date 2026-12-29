@@ -80,6 +80,55 @@ def wrap(text: str, first: int, rest: str = " * ", width: int = 74) -> str:
     return out.replace(NBSP, " ")
 
 
+# what a file in C++ says of a condition its `if` holds whole
+TESTS_JOINED = (
+    "The tests in one condition.  An `if` joins the tests with `&&`: the side that returns "
+    "falls through with a copy of the epilogue of its own, as on the disc.  C lays out the "
+    "same `if`, or the tests as two `if`s, otherwise (docs/COMPILER.md, a test and a call as "
+    "one truth value).")
+CHECKS_JOINED = (
+    "The checks that fail into one block.  One `if` joins the failures of the tests with "
+    "`||`, and the code they fail into comes once, at the end, after a `goto`: the compiler "
+    "then lays out the failure after the first test and each later test away from it, as the "
+    "disc does.  Generated bindings check their arguments so, `if (!a || !b) goto error;`; "
+    "two `if`s, or the same `if` in C, put the failure out of the way (docs/COMPILER.md, "
+    "checks that fail into one block).")
+
+REPORTS = (
+    "The checks that report.  Each check is written as an assertion's macro expands, "
+    "`(test) ? (void)0 : (void)report(...);`.  In an `if`, C++ lays out the tests a check "
+    "joins otherwise than the disc (docs/COMPILER.md, checks that report).")
+
+
+def language_said(kind: str, several: bool = False) -> str:
+    """Why a file is in C++: its place, "file", when C gives the same bytes,
+    or its code too, "other"; or why one of that place is in C, "c"."""
+    place, around = ("these functions lie", "them") if several else ("this function lies", "it")
+    if kind == "c":
+        return ("The language.  The file is in C, though the game's own files are C++ where %s: "
+                "the same statements in C++ give other bytes, and no C++ form that gives the "
+                "disc's is known (docs/COMPILER.md, the language of the game's files)." % place)
+    if kind == "file":
+        return ("The language.  The file is C++, as the game's own files are where %s: classes "
+                "and their destructors are found all around %s, and the source names the "
+                "executable keeps end in `.cpp`.  The code does not show it: the same "
+                "statements in C give the same bytes (docs/COMPILER.md, the language of the "
+                "game's files)." % (place, around))
+    return ("The language.  The file is C++, as the game's own files are where %s "
+            "(docs/COMPILER.md, the language of the game's files), and the code shows it: the "
+            "same statements in C, with the same flags, give other bytes." % place)
+
+
+def linkage_said(several: bool = False) -> str:
+    """What `extern "C"` and the flags of a C++ file are for."""
+    return ("The linkage.  `extern \"C\"` keeps the aliases as the symbols the gate places; "
+            "the authors' names, and their parameters' types, are not known.  "
+            "`-fno-exceptions` keeps the file from naming the exception runtime%s" % (
+                "; it is not measured on the code." if several else
+                ", and `-ffunction-sections` places the function; neither is measured on the "
+                "code."))
+
+
 def para(text: str) -> str:
     return wrap(text, 3)
 
@@ -1479,17 +1528,8 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "instead gives the same bytes; which the class has, and its name, are not "
                    "known (docs/COMPILER.md, a small object returned in memory)."
                    % (listed(["`%s`" % x for x in makers]), "s" if len(makers) == 1 else "", made))
-    elif m.get("language") == "file":
-        hyp.append("The language.  The file is C++, as the game's own files are where this "
-                   "function lies: classes and their destructors are found all around it, and "
-                   "the source names the executable keeps end in `.cpp`.  The code does not "
-                   "show it: the same statements in C give the same bytes "
-                   "(docs/COMPILER.md, the language of the game's files).")
-    elif m.get("language") == "other":
-        hyp.append("The language.  The file is C++, as the game's own files are where this "
-                   "function lies (docs/COMPILER.md, the language of the game's files), and "
-                   "the code shows it: the same statements in C, with the same flags, give "
-                   "other bytes.")
+    elif m.get("language") in ("file", "other", "c"):
+        hyp.append(language_said(m["language"]))
     elif m.get("cplusplus"):
         hyp.append("The language.  The file is C++, where a comparison is a `bool`: the "
                    "compiler computes it in a register, without a branch, then converts it.  "
@@ -1497,11 +1537,7 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "conversion to `_Bool` written in C may give the same bytes "
                    "(docs/COMPILER.md, a comparison used as a value).")
     if m.get("cplusplus"):
-        hyp.append("The linkage.  `extern \"C\"` keeps the aliases as the symbols the gate "
-                   "places; the authors' names, and their parameters' types, are not known.  "
-                   "`-fno-exceptions` keeps the file from naming the exception runtime, and "
-                   "`-ffunction-sections` places the function; neither is measured on the "
-                   "code.")
+        hyp.append(linkage_said())
     record = next((s for s in structs if s.endswith("_ivec4")), None)
     if record is not None and not re.search(r"\b%s\(" % record, m["code"]):
         # copied whole, never built: a record, not what a pointer points to
@@ -1580,26 +1616,45 @@ def header(name: str, m: dict, lifted: Lifted, first_toc: str | None,
                    "sense of each `if` and the order of its sides are those that give the "
                    "disc's layout of the blocks; another arrangement of the same logic gives "
                    "other bytes, but the authors' own spelling is not known.")
-    if re.search(r"^\s*_Bool c\d+ = .+ && ", m["code"], re.M):
+    cplusplus = m.get("cplusplus")
+    joined = m.get("joined", "")
+    if "&&" in joined:
+        hyp.append(TESTS_JOINED)
+    elif cplusplus and re.search(r"^\s*bool c\d+ = .+ && ", m["code"], re.M):
+        hyp.append("The tests in one value.  `c0` holds the tests as one `bool`, which the "
+                   "compiler lays out as the disc does; the same tests written in the `if` "
+                   "give other bytes (docs/COMPILER.md, a test and a call as one truth "
+                   "value).")
+    elif re.search(r"^\s*_Bool c\d+ = .+ && ", m["code"], re.M):
         hyp.append("The tests in one value.  `c0` holds both conditions as one `_Bool`, "
                    "which the compiler lays out as the disc does: the side that returns "
                    "falls through with a copy of the epilogue of its own.  It lays out a C++ "
                    "`if (a && f(a))` so too, and C's `&&` in the `if`, or the tests as two "
                    "`if`s, otherwise (docs/COMPILER.md, a test and a call as one truth "
                    "value).")
-    if re.search(r"^\s*_Bool t\d+ = ", m["code"], re.M):
+    truth = "bool" if cplusplus else "_Bool"
+    if re.search(r"^\s*(?:_Bool|bool) t\d+ = ", m["code"], re.M):
         hyp.append("The condition held first.  `t0` holds the tests an `if` joins as one "
-                   "`_Bool` before the `if` reads it; the compiler then lays out the code the "
+                   "`%s` before the `if` reads it; the compiler then lays out the code the "
                    "tests reach as the disc does, and `a && b` written in the `if` gives other "
                    "bytes, in C as in C++ (docs/COMPILER.md, a condition held in a "
-                   "variable).")
-    if re.search(r"^extern [^(;]*\w\([^)]*\b_Bool\b[^)]*\);$", m["code"], re.M):
+                   "variable)." % truth)
+    if re.search(r"^extern [^(;]*\w\([^)]*\b(?:_Bool|bool)\b[^)]*\);$", m["code"], re.M):
         hyp.append("The truth value handed on.  The code computes `x != 0` without a branch "
-                   "and keeps it as a doubleword, as the compiler hands on a `_Bool` "
+                   "and keeps it as a doubleword, as the compiler hands on a `%s` "
                    "argument; for an `int` argument it computes the value as a word and "
-                   "extends its sign.  The callee's parameter is written `_Bool`; its "
-                   "declaration is not known.")
-    if re.search(r"^ *goto e0;$", m["code"], re.M):
+                   "extends its sign.  The callee's parameter is written `%s`; its "
+                   "declaration is not known." % (truth, truth))
+    if "||" in joined and re.search(r"^ *goto e0;$", m["code"], re.M):
+        hyp.append(CHECKS_JOINED)
+    elif cplusplus and re.search(r"^ *goto e0;$", m["code"], re.M):
+        hyp.append("The checks in one value.  `c0` holds the failures of the tests as one "
+                   "`bool`, and the code they fail into comes once, at the end, after a "
+                   "`goto`: the compiler then lays out the failure after the first test and "
+                   "each later test away from it, as the disc does.  The same tests written in "
+                   "the `if` give other bytes here (docs/COMPILER.md, checks that fail into "
+                   "one block).")
+    elif re.search(r"^ *goto e0;$", m["code"], re.M):
         hyp.append("The checks in one value.  `c0` holds the failures of the tests as one "
                    "`_Bool`, and the code they fail into comes once, at the end, after a "
                    "`goto`: the compiler then lays out the failure after the first test and "

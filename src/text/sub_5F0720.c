@@ -82,6 +82,10 @@
  *   has them, and the same source fails with every set of flags without
  *   it (docs/COMPILER.md, aliasing).  `-frename-registers` is the file's
  *   too: the same source without it fails.
+ * * The language.  The file is in C, though the game's own files are C++
+ *   where this function lies: the same statements in C++ give other
+ *   bytes, and no C++ form that gives the disc's is known
+ *   (docs/COMPILER.md, the language of the game's files).
  * * The arguments of `sub_5D34F0`.  The code hands it one, as many as its
  *   own code reads (docs/ABI.md, a routine's arity); what the caller
  *   wrote in `r6`, `r7` is its own.

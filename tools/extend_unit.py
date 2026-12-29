@@ -1,12 +1,13 @@
 """Screen new callers in a translation unit that already owns several functions.
 
-    python tools/extend_unit.py unit_276D48.c --listing LISTING --work DIR \
+    python tools/extend_unit.py unit_276CE8.cpp --listing LISTING --work DIR \
         --disc ELF --cell CELL --max-bytes 200 --forms 52
 
 The listing is the private disasm.json from lift_bodies. The output is
 a private set of C candidates, observations, object comparisons and a
-combined draft. Reconcile external types and recheck all sections
-together with verify_bodies before replacing the source.
+combined draft, in the unit's language: a C++ unit is read as the C of the
+same statements. Reconcile external types and recheck all sections together
+with verify_bodies before replacing the source.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ import body_text
 import lift_bodies
 import ppu_branch
 import ppu_callers
+import ppu_cxx
 import ppu_lift
 import ppu_refine
 import ppu_screen
@@ -29,7 +31,8 @@ import verify_bodies as vb
 
 
 def owner(text, claims):
-    """An existing C unit with one common, reproducible compiler profile."""
+    """An existing unit, read as C, with one common, reproducible compiler
+    profile."""
     if (len(claims) < 2 or any(c.symbol != "sub_%X" % c.disc or c.package is not None
                                or c.flags != claims[0].flags or c.file_toc or c.bss
                                for c in claims)):
@@ -40,7 +43,7 @@ def owner(text, claims):
         prototype = unit_bodies.definition(c.symbol, code)
         if prototype.partition(c.symbol)[0].rstrip().endswith("*"):
             pointers.add(c.disc)
-    flags = " ".join(f for f in claims[0].flags if f != vb.FUNCTION_SECTIONS)
+    flags = unit_bodies.flag_text(claims[0].flags)
     if flags not in ppu_lift.ALL_FLAG_SETS:
         raise ValueError("unsupported compiler profile")
     return code, pointers, flags
@@ -130,6 +133,14 @@ def draft(prefix, members, winners, occupied, paired):
     return "\n".join(lines), refused
 
 
+def in_cplusplus(text):
+    """The draft of a C++ unit in its language; None when a statement of it
+    is not read."""
+    head, sep, code = text.partition("*/")
+    code = ppu_cxx.cplusplus(ppu_cxx.unfolded(code))
+    return code and head + sep + ppu_cxx.conditions(code)
+
+
 def screen(forms, sizes, flags, prefix, elf, args):
     candidates = [(a, key, flags, z) for (a, key), z in forms.items()]
     if not candidates:
@@ -150,7 +161,7 @@ def screen(forms, sizes, flags, prefix, elf, args):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("unit", help="an accepted .c file under --src")
+    p.add_argument("unit", help="an accepted file of several functions under --src")
     p.add_argument("--src", type=Path, default=Path(vb.SRC))
     p.add_argument("--disc", default=os.environ.get("RAC6_DISC_ELF", vb.DEFAULT_ELF["disc"]))
     p.add_argument("--cell", default=os.environ.get("RAC6_CELL"))
@@ -160,8 +171,8 @@ def main(argv=None):
     p.add_argument("--max-bytes", type=int, help="select functions up to this size")
     p.add_argument("--forms", type=int, help="maximum initial distinct C forms per caller")
     args = p.parse_args(argv)
-    if not args.cell or args.work.exists() or not args.unit.endswith(".c"):
-        p.error("supply a C file, a compiler root and a fresh work directory")
+    if not args.cell or args.work.exists() or not args.unit.endswith((".c", ".cpp")):
+        p.error("supply a source file, a compiler root and a fresh work directory")
     if any(n is not None and n < 1 for n in (args.forms, args.max_bytes)):
         p.error("--forms and --max-bytes must be positive")
     claims, errors = vb.read_claims(str(args.src))
@@ -170,8 +181,11 @@ def main(argv=None):
     members = [c for c in claims if c.file == args.unit]
     if not members:
         p.error("the requested unit has no claims under --src")
+    text = lift_bodies.read_as_c(str(args.src / args.unit))
+    if text is None:
+        p.error("the unit holds what C does not have")
     try:
-        prefix, pointers, flags = owner((args.src / args.unit).read_text(encoding="utf-8"), members)
+        prefix, pointers, flags = owner(text, members)
     except ValueError as exc:
         p.error(str(exc))
     taken = {c.disc for c in claims}
@@ -257,7 +271,12 @@ def main(argv=None):
     if combined:
         folder = args.work / "drafts"
         folder.mkdir()
-        (folder / args.unit).write_text(combined, encoding="utf-8", newline="\n")
+        name = args.unit
+        if name.endswith(".cpp"):
+            code = in_cplusplus(combined)
+            combined = code or combined
+            name = name if code else name[:-2]
+        (folder / name).write_text(combined, encoding="utf-8", newline="\n")
     for name, data in (("candidates", winners), ("evidence", evidence), ("review", review),
                        ("deltas", diagnostics), ("rejected", rejected)):
         (args.work / (name + ".json")).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

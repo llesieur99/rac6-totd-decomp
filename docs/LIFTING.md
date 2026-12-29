@@ -8,15 +8,17 @@ The words must agree with the supplied ELF. Keep the listing and the
 generated reports outside the repository. Set `RAC6_DISC_ELF` and
 `RAC6_CELL` as in [GATES.md](GATES.md).
 
-## Extending a C unit
+## Extending a unit
 
 ```sh
-python tools/extend_unit.py unit_276D48.c --listing work/lift/disasm.json \
+python tools/extend_unit.py unit_276CE8.cpp --listing work/lift/disasm.json \
     --work work/extend --max-bytes 200 --forms 52
 python tools/verify_bodies.py --disc-only --src work/extend/drafts --tsv work/extend/gate.tsv
 ```
 
-Use a fresh directory. Already claimed functions are excluded. To
+Use a fresh directory. Already claimed functions are excluded. A C++
+unit is read as the C of the same statements, and its draft is written
+in C++ again. To
 replay the measurement on the 24-member input, supply `--src` with the
 `src/text` directory of the [input revision](https://github.com/llesieur99/rac6-totd-decomp/tree/a2a756db80b3a76560b49b49ace8a16bf569f67f/src/text)
 and use the same private listing. The limits in this example select
@@ -33,9 +35,10 @@ search. The initial comparison found 13 candidates. Two more matched
 after forwarding a pointer. The draft combined 13 with the original
 24, and all 37 sections matched. The other two had competing integer
 and pointer declarations for the first argument to `sub_24F208`.
-The [reviewed unit](../src/text/unit_276D48.c) uses a common pointer
-view and matches all 39 sections, 3,820 bytes on disc. Each of the
-original sections retains its address and extent.
+The reviewed unit used a common pointer view and matched all 39
+sections, 3,820 bytes on disc, each of the original sections at its
+address and extent. Its functions are now part of
+[`unit_276CE8.cpp`](../src/text/unit_276CE8.cpp).
 
 | Private output | Interpretation |
 |---|---|
@@ -79,7 +82,7 @@ all 39, and restoring strict aliasing changes three.
 
 ```sh
 python tools/lift_idioms.py --listing work/lift/disasm.json --work work/forms
-python tools/verify_bodies.py --disc-only unit_276D48.c sub_6928D0.c sub_CC460.c
+python tools/verify_bodies.py --disc-only unit_276CE8.cpp sub_6928D0.cpp unit_CC460.cpp
 python tools/verify_bodies.py sub_81E8D8.c sub_81F0A0.c sub_828840.c \
     sub_828498.c sub_82E4B0.c sub_830650.c
 ```
@@ -122,7 +125,7 @@ The operator form fails the linked comparison in both editions.
 ## AltiVec
 
 ```sh
-python tools/verify_bodies.py --disc-only sub_48E598.c sub_48E878.c sub_4A8038.c
+python tools/verify_bodies.py --disc-only sub_48E598.cpp sub_48E878.cpp sub_4A8038.cpp
 ```
 
 The straight-line lifter tracks vector words through bitwise operations,
@@ -188,8 +191,8 @@ python tools/lift_idioms.py --listing work/lift/disasm.json --work work/predicat
     --address 59A7F0 --address 59AB48 --address 59A628 --address 59A978 \
     --address 6178D8 --address 599F98 --address 5B4F68 --address 5B59B8 --address 5B5A40
 python tools/verify_bodies.py --disc-only sub_4AE528.c sub_59CFD8.c sub_59D4D0.c \
-    sub_59D568.c sub_59A7F0.c sub_59AB48.c sub_59A628.c sub_59A978.c \
-    sub_6178D8.c sub_599F98.c sub_5B4F68.c sub_5B59B8.c sub_5B5A40.c sub_443990.c
+    sub_59D568.cpp sub_59A7F0.c sub_59AB48.c sub_59A628.cpp sub_59A978.cpp \
+    sub_6178D8.cpp sub_599F98.cpp sub_5B4F68.cpp sub_5B59B8.cpp sub_5B5A40.cpp sub_443990.cpp
 ```
 
 Negative controls change the comparison selector, a splat lane, the
@@ -208,7 +211,7 @@ of loads when substituting loop variables. If an intervening write
 makes a repeated memory read unsafe, require a saved local or reject
 the form.
 
-[`0x443990`](../src/text/sub_443990.c) compares the current byte offset
+[`0x443990`](../src/text/sub_443990.cpp) compares the current byte offset
 with 16 before advancing by four. The two calls in its loop therefore
 run five times each. Reversing the test and increment fails the byte
 comparison. [`0x192648`](../nonmatching/text/sub_192648.c) still requires

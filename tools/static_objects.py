@@ -203,7 +203,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
             reason = "the caller is claimed"
         elif sizes.get(caller) != CALLER_SIZE:
             reason = "the caller's extent is not 16 bytes"
-        elif c is not None and (c.symbol or per_file[c.file] > 1 or not c.file.endswith(".c")):
+        elif c is not None and (not c.file.startswith("sub_") or per_file[c.file] > 1):
             reason = "the routine is claimed by symbol or with others"
         elif c is not None and c.package is not None:
             reason = "the routine is claimed in the package"
@@ -212,7 +212,7 @@ def cmd_drafts(args: argparse.Namespace) -> int:
         if reason:
             why[reason] = why.get(reason, 0) + 1
             continue
-        flags = (" ".join(f for f in c.flags if f != vb.FUNCTION_SECTIONS)
+        flags = (" ".join(f for f in c.flags if f not in (vb.FUNCTION_SECTIONS, "-fno-exceptions"))
                  if c is not None else ppu_lift.ALL_FLAG_SETS[0])
         replaces = c.file if c is not None else None
         name = "unit_%X" % routine

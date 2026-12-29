@@ -85,8 +85,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import body_text  # noqa: E402
 import check_repository  # noqa: E402
 import lift_bodies as lb  # noqa: E402
+import ppu_cxx  # noqa: E402
 import ppu_branch  # noqa: E402
 import ppu_handles  # noqa: E402
+import ppu_language  # noqa: E402
 import ppu_lift  # noqa: E402
 import verify_bodies as vb  # noqa: E402
 
@@ -94,6 +96,7 @@ DEFAULT_WORK = os.path.join(vb.ROOT, "work", "units")
 HIDDEN_CALLEE = re.compile(r"\{callee:([0-9A-F]+)\}\([^)]*\)" + re.escape(ppu_lift.HIDDEN))
 RENAME, ALIASING, FAST = "-frename-registers", ppu_lift.ALIASING, ppu_lift.FAST
 NO_UNIT = ppu_lift.NO_UNIT
+NO_EXCEPTIONS = "-fno-exceptions"
 # the folders of the negative controls, each a change the gate must refuse
 FOLDERS = ("test", "slot", "entries", "other", "strings", "rename", "alias", "fast", "minimal",
            "level", "tune", "nosum", "record", "index", "unit", "compiler")
@@ -1375,8 +1378,40 @@ class Member:
 
 
 def flag_text(flags: list[str]) -> str:
-    """The flags of a file's header, without the claim's own option."""
-    return " ".join(f for f in flags if f != vb.FUNCTION_SECTIONS)
+    """The flags of a file's header, without the claim's own option and the
+    one every file in C++ has."""
+    return " ".join(f for f in flags if f not in (vb.FUNCTION_SECTIONS, NO_EXCEPTIONS))
+
+
+def in_language(members: list[Member], text: str, in_c: set[int] = frozenset(),
+                held: set[int] = frozenset(), reports: str = "") -> tuple[str, str]:
+    """The suffix and the text of a file: in C++ where the game's own files
+    are (ppu_language), unless `in_c` names its first function or a
+    statement is not read.  `held` names those that keep a joined test in a
+    `bool` before its `if`, and `reports` the routine whose call reports a
+    failed check, each then an assertion (ppu_cxx.checks)."""
+    first = members[0].address
+    if first in in_c or not all(ppu_language.is_cplusplus(m.address) for m in members):
+        return ".c", text
+    head, sep, code = text.partition("*/")
+    code = ppu_cxx.cplusplus(ppu_cxx.unfolded(code))
+    if code is None:
+        return ".c", text
+    if first not in held:
+        code = ppu_cxx.conditions(code)
+    if reports:
+        code = ppu_cxx.checks(code, reports)
+    head = re.sub(r"(?<= )%s\b" % vb.FUNCTION_SECTIONS,
+                  "%s %s" % (NO_EXCEPTIONS, vb.FUNCTION_SECTIONS), head, count=1)
+    return ".cpp", head + sep + code
+
+
+def addresses(path: str | None) -> set[int]:
+    """A JSON list of addresses, or none."""
+    if not path:
+        return set()
+    with open(path, encoding="utf-8") as handle:
+        return {int(x, 16) for x in json.load(handle)}
 
 
 class Inputs:
@@ -1415,12 +1450,12 @@ class Inputs:
             c = self.claimed[a]
             if c.package is not None:
                 return None, "a function claimed in the package"
-            if c.symbol or len(self.claims[c.file]) > 1:
+            if len(self.claims[c.file]) > 1 or c.symbol and not c.file.endswith(".cpp"):
                 return self.of_unit(c)
-            if not c.file.endswith(".c"):
-                return None, "a function claimed by symbol"
-            with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
-                code = handle.read().partition("*/")[2]
+            text = lb.read_as_c(os.path.join(self.src, c.file))
+            if text is None:
+                return None, "a function in C++ that C does not have"
+            code = text.partition("*/")[2]
             found = re.search(DEFINED, code, re.M)
             if not found:
                 return None, "a file whose definition the tool does not read"
@@ -1429,8 +1464,7 @@ class Inputs:
             callees = sorted(((k, v[0]) for k, v in c.callees.items()
                               if not k.startswith("g_")), key=lambda kv: kv[1])
             globs = sorted(v[0] for k, v in c.callees.items() if k.startswith("g_"))
-            with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
-                does = sections(handle.read()).get("What the code does", "")
+            does = sections(text).get("What the code does", "")
             if c.strings or c.descriptors:
                 return None, "a function with strings or a function's address"
             member = Member(a, name, code, c.size, flag_text(c.flags), c.toc.get("disc"),
@@ -1443,6 +1477,9 @@ class Inputs:
             return None, "a routine no chain matched"
         if a in self.table:
             return None, "a function the package table places"
+        if ppu_language.is_cplusplus(a):
+            # its file is in C++ whole
+            m = dict(m, code=m["code"].removeprefix(ppu_cxx.MARK))
         if ppu_handles.is_cplusplus(m["code"]):
             return None, "a function in C++"
         name = self.alias(a)
@@ -1478,14 +1515,15 @@ class Inputs:
 
     def of_unit(self, c) -> tuple[Member | None, str]:
         """A function of a file of several that this tool wrote."""
-        if not c.file.startswith("unit_") or not c.file.endswith(".c"):
+        if not c.file.startswith("unit_"):
             return None, "a function claimed by symbol"
         if c.strings or c.descriptors or c.bss:
             return None, "a function with strings or a function's address"
         if c.file not in self.units:
-            with open(os.path.join(self.src, c.file), encoding="utf-8") as handle:
-                text = handle.read()
+            text = lb.read_as_c(os.path.join(self.src, c.file))
             try:
+                if text is None:
+                    raise ValueError(c.file)
                 self.units[c.file] = parted(text.partition("*/")[2]), said_of(
                     text, {x.symbol for x in self.claims[c.file]})
             except ValueError:
@@ -1684,6 +1722,7 @@ def unit_name(members: list[Member]) -> str:
 # ---------------------------------------------------------------- drafts
 def cmd_drafts(args: argparse.Namespace) -> int:
     inp = Inputs(args)
+    in_c, held = addresses(args.in_c), addresses(args.held)
     edges = {a: local_callees(m["code"]) for a, m in inp.matches.items()
              if a not in inp.claimed}
     edges = {a: cs for a, cs in edges.items() if cs}
@@ -1761,11 +1800,15 @@ def cmd_drafts(args: argparse.Namespace) -> int:
                 why["a definition the tool does not read"] += 1
                 break
             for d, draft in (("f", text), ("u", apart)):
-                with open(os.path.join(args.work, "%s%d" % (d, k), name + ".c"), "w",
+                suffix, draft = in_language(members, draft, in_c, held, args.reports)
+                with open(os.path.join(args.work, "%s%d" % (d, k), name + suffix), "w",
                           encoding="utf-8", newline="\n") as handle:
                     handle.write(draft)
         else:
-            index[name] = {"members": [m.to_json() for m in members],
+            index[name] = {"suffix": suffix, "in_c": members[0].address in in_c,
+                           "held": members[0].address in held,
+                           "reports": args.reports,
+                           "members": [m.to_json() for m in members],
                            "sets": [ppu_lift.ALL_FLAG_SETS.index(f) for f in sets],
                            "replaces": sorted({m.file for m in members if m.file})}
             why["drafted"] += 1
@@ -1813,20 +1856,27 @@ def cmd_pick(args: argparse.Namespace) -> int:
              for d in "fu" for k in range(len(ppu_lift.ALL_FLAG_SETS))}
     chosen = os.path.join(args.work, "chosen")
     lb.clear(chosen)
-    for f in FOLDERS:
+    for f in FOLDERS + ("language",):
         lb.clear(os.path.join(args.work, "controls", f))
     picks, counts = {}, collections.Counter()
     for name, u in sorted(index.items()):
+        file = name + u.get("suffix", ".c")
         # each set as it is, then each with the file's functions seen apart
         d, k = next(((d, k) for d in "fu" for k in u["sets"]
-                     if all_match(gates[d, k].get(name + ".c", []), len(u["members"]))),
+                     if all_match(gates[d, k].get(file, []), len(u["members"]))),
                     (None, None))
         if k is None:
             counts["no set of flags matches every function"] += 1
             continue
-        shutil.copy(os.path.join(args.work, "%s%d" % (d, k), name + ".c"), chosen)
-        with open(os.path.join(chosen, name + ".c"), encoding="utf-8") as handle:
+        shutil.copy(os.path.join(args.work, "%s%d" % (d, k), file), chosen)
+        with open(os.path.join(chosen, file), encoding="utf-8") as handle:
             text = handle.read()
+        if file.endswith(".cpp"):
+            # the same statements compiled as C: a measure, not a control
+            with open(os.path.join(args.work, "controls", "language", name + ".c"), "w",
+                      encoding="utf-8", newline="\n") as handle:
+                handle.write(lb.as_c(text))
+            counts["language"] += 1
         found = lb.controls_of(text)
         for flag, folder in ((RENAME, "rename"), (ALIASING, "alias"), (FAST, "fast"),
                              (ppu_lift.MINIMAL_TOC, "minimal"), (NO_UNIT, "unit")):
@@ -1834,7 +1884,7 @@ def cmd_pick(args: argparse.Namespace) -> int:
             if other:
                 found[folder] = other
         for folder, control in found.items():
-            with open(os.path.join(args.work, "controls", folder, name + ".c"), "w",
+            with open(os.path.join(args.work, "controls", folder, file), "w",
                       encoding="utf-8", newline="\n") as handle:
                 handle.write(control)
             counts[folder] += 1
@@ -1845,6 +1895,8 @@ def cmd_pick(args: argparse.Namespace) -> int:
     print("next: python tools/verify_bodies.py --disc-only --src %s --tsv %s" % (
         chosen, os.path.join(args.work, "chosen.tsv")))
     print("and each folder of %s, with --tsv <folder>.tsv" % os.path.join(args.work, "controls"))
+    if counts["language"]:
+        print("each must be refused but language, which only says what `write` writes of it")
     return 0 if picks else 1
 
 
@@ -1934,8 +1986,13 @@ def called_most(members: list[Member]) -> str:
 
 
 def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
-                refused: dict[str, tuple[int, int]]) -> str:
-    """The header comment of a written file."""
+                refused: dict[str, tuple[int, int]], language: str = "", tests: str = "") -> str:
+    """The header comment of a written file; `language` is "" for one in C
+    (body_text.language_said), `tests` what joins the tests its `if`s hold
+    whole (ppu_cxx.joined), with "?" when its checks are assertions.  A
+    `language` of "c" says why a file of the game's is not in C++."""
+    stays = language == "c"
+    language = "" if stays else language
     W = body_text.wrap
     names = {m.name for m in members}
     calls = ["`%s` calls `%s`" % (m.name, n) for m in members for n in routines_of(m, names)]
@@ -1988,7 +2045,8 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
     if start is not None:
         lines.append(" * File TOC : 0x%08X (disc), the file's own TOC (-mminimal-toc)" % start)
     lines += body_text.compiler_lines(file_compiler(members)) + [
-              " * Flags    : " + W("%s %s" % (flags, vb.FUNCTION_SECTIONS),
+              " * Flags    : " + W("%s %s%s" % (flags, NO_EXCEPTIONS + " " if language else "",
+                                                vb.FUNCTION_SECTIONS),
                                    len(" * Flags    : "), rest=" *            ")]
     literals = file_literals(members)
     res = ("**byte-exact on the disc**, the target.  The %d bytes of the %s functions are "
@@ -2016,7 +2074,8 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
             ", the TOC entries at their slots and the TOC base at the disc's" if apart else
             ", the TOC entries from the slot and the TOC base at the disc's" if slots else "",
             ", and so are the entries" if slots else "")), " *",
-        " *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s.c" % name]
+        " *     python tools/verify_bodies.py --disc-only --tsv gate.tsv %s%s" % (
+            name, ".cpp" if language else ".c")]
     for m in members[:2] if many else members:
         if apart:
             said = "disc: match: %d bytes at 0x%X, and its TOC entries at %s" % (
@@ -2142,6 +2201,13 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                    "fails (%s): there the compiler knows that a routine only reads memory, "
                    "and its caller reads before the call what the disc reads after it."
                    % differ(*unit))
+    if language:
+        hyp += [body_text.language_said(language, True), body_text.linkage_said(True)]
+        hyp += [body_text.TESTS_JOINED] if "&&" in tests else []
+        hyp += [body_text.CHECKS_JOINED] if "||" in tests else []
+        hyp += [body_text.REPORTS] if "?" in tests else []
+    elif stays:
+        hyp.append(body_text.language_said("c", True))
     hyp.append("The file.  It holds the functions that show they share it; the game's file "
                "held others too, whose calls to these do not show it.  The order of the "
                "functions in it is their order on the disc.%s" % (
@@ -2187,8 +2253,9 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                       ["`%s`" % n for n in handed]) if handed else "")
                + ("  A routine of the file a caller hands more arguments than it reads - "
                   "%s - takes them all: a parameter the code does not read changes none of "
-                  "its bytes, and C does not let a call hand more arguments than the "
-                  "definition takes." % body_text.listed(["`%s`" % n for n in widened])
+                  "its bytes, and %s does not let a call hand more arguments than the "
+                  "definition takes." % (body_text.listed(["`%s`" % n for n in widened]),
+                                         "C++" if language else "C")
                   if widened else "")
                + ("  A register a routine of the file reads and its caller does not set "
                   "before the call holds the caller's own parameter, unchanged: the calls "
@@ -2204,7 +2271,7 @@ def unit_header(name: str, members: list[Member], flags: str, inp: Inputs,
                   "as the integer, on which the compiler lays out the branch otherwise than "
                   "the disc." % body_text.listed(["`%s`" % n for n in results])
                   if results else "")
-               + ("  The functions view %s through two structs; one C file declares an "
+               + ("  The functions view %s through two structs; one file declares an "
                   "object once, so its struct has the members of both, at their offsets."
                   % body_text.listed(["`%s`" % g for g in shared]) if shared else ""))
     hyp.append("The names.  Each is an alias: it says the place on the disc, the target, "
@@ -2225,6 +2292,7 @@ def cmd_write(args: argparse.Namespace) -> int:
     controls = {f: read_gate(os.path.join(args.work, "controls", f + ".tsv"))
                 for f in FOLDERS}
     inp = Inputs(args)
+    in_c = read_gate(os.path.join(args.work, "controls", "language.tsv"))
     mine_path = os.path.join(args.work, "written.json")
     mine = set()
     if os.path.exists(mine_path):
@@ -2232,15 +2300,15 @@ def cmd_write(args: argparse.Namespace) -> int:
             mine = set(json.load(handle))
     files, problems = [], []
     for name, u in sorted(picks.items()):
-        n = len(u["members"])
-        if not all_match(gate.get(name + ".c", []), n):
+        n, file = len(u["members"]), name + u.get("suffix", ".c")
+        if not all_match(gate.get(file, []), n):
             problems.append("%s: the gate does not match every function" % name)
             continue
         refused, kept = {}, True
         for folder, rows in controls.items():
-            if not os.path.exists(os.path.join(args.work, "controls", folder, name + ".c")):
+            if not os.path.exists(os.path.join(args.work, "controls", folder, file)):
                 continue
-            got = rows.get(name + ".c", [])
+            got = rows.get(file, [])
             bad = sum(1 for r in got if not r["disc_result"].startswith("match"))
             if not got or not bad:
                 problems.append("%s: the %s control is not refused" % (name, folder))
@@ -2250,17 +2318,30 @@ def cmd_write(args: argparse.Namespace) -> int:
             continue
         members = [Member.from_json(d) for d in u["members"]]
         flags = ppu_lift.ALL_FLAG_SETS[u["set"]] + (" " + NO_UNIT if u.get("apart") else "")
-        text = unit_header(name, members, flags, inp, refused) + "\n" + body_text.style(
-            compose([(m.name, m.code) for m in members]))
+        code, tests = compose([(m.name, m.code) for m in members]), ""
+        language = "c" if u.get("in_c") else ""
+        if file.endswith(".cpp"):
+            if name + ".c" not in in_c:
+                problems.append("%s: controls/language.tsv does not say what C gives" % name)
+                continue
+            language = "file" if all_match(in_c[name + ".c"], n) else "other"
+            code = ppu_cxx.cplusplus(ppu_cxx.unfolded(code))
+            if not u.get("held"):
+                code, tests = ppu_cxx.conditions(code), ppu_cxx.joined(code)
+            if u.get("reports"):
+                plain, code = code, ppu_cxx.checks(code, u["reports"])
+                tests += "?" if code != plain else ""
+        text = unit_header(name, members, flags, inp, refused, language, tests) + "\n" + \
+            body_text.style(code)
         long_lines = [line for line in text.splitlines() if len(line) > 79]
         if long_lines:
             problems.append("%s: a line over 79 columns" % name)
             continue
-        files.append((name, members, text, refused))
+        files.append((file, members, text, refused))
     for p in problems:
         print("set aside: " + p)
-    taken = [n for n, ms, *_ in files if os.path.exists(os.path.join(args.src, n + ".c"))
-             and n not in mine and n + ".c" not in {m.file for m in ms}]
+    taken = [f for f, ms, *_ in files if os.path.exists(os.path.join(args.src, f))
+             and os.path.splitext(f)[0] not in mine and f not in {m.file for m in ms}]
     if taken:
         print("error: %d files exist in %s, and this tool did not write them: %s"
               % (len(taken), args.src, ", ".join(taken[:5])), file=sys.stderr)
@@ -2271,22 +2352,22 @@ def cmd_write(args: argparse.Namespace) -> int:
         print("%d checked" % len(files))
         return 0
     rows, replaced, report = [], [], collections.Counter()
-    for name, members, text, refused in files:
-        with open(os.path.join(args.src, name + ".c"), "w", encoding="utf-8",
+    for file, members, text, refused in files:
+        with open(os.path.join(args.src, file), "w", encoding="utf-8",
                   newline="\n") as handle:
             handle.write(text)
-        rows.append("| [`text/%s.c`](text/%s.c) | %s | %s | - "
+        rows.append("| [`text/%s`](text/%s) | %s | %s | - "
                     "| %d | **byte-exact on the disc** |" % (
-                        name, name, kind_of(members),
+                        file, file, kind_of(members),
                         ", ".join("`0x%X`" % m.address for m in members),
                         sum(m.size for m in members)))
-        replaced += {m.file for m in members if m.file} - {name + ".c"}
+        replaced += {m.file for m in members if m.file} - {file}
         for folder, (bad, n) in refused.items():
             report[folder + " files"] += 1
             report[folder + " functions refused"] += bad
             report[folder + " functions"] += n
     with open(mine_path, "w", encoding="utf-8") as handle:
-        json.dump(sorted(mine | {n for n, *_ in files}), handle, indent=0)
+        json.dump(sorted(mine | {os.path.splitext(f)[0] for f, *_ in files}), handle, indent=0)
     with open(os.path.join(args.work, "rows.md"), "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(rows) + "\n")
     with open(os.path.join(args.work, "replaced.json"), "w", encoding="utf-8") as handle:
@@ -2315,6 +2396,15 @@ def main(argv: list[str] | None = None) -> int:
     sub.choices["drafts"].add_argument(
         "--without", help="a JSON list of addresses to leave out, in hexadecimal")
     write = sub.add_parser("write", parents=[common])
+    sub.choices["drafts"].add_argument(
+        "--in-c", help="a JSON list of first functions whose files to write in C, for what the "
+        "gate refuses in C++ (docs/COMPILER.md, the language of the game's files)")
+    sub.choices["drafts"].add_argument(
+        "--held", help="a JSON list of first functions whose files keep joined tests in a "
+        "`bool` before the `if` (docs/COMPILER.md, a test and a call as one truth value)")
+    sub.choices["drafts"].add_argument(
+        "--reports", default="", help="the routine whose call reports a failed check: a C++ file "
+        "writes each check as an assertion (docs/COMPILER.md, checks that report)")
     write.add_argument("--dry", action="store_true", help="print two files, write nothing")
     args = parser.parse_args(argv)
     if args.cmd in ("drafts", "write") and not args.sources:

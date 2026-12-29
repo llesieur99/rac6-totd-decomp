@@ -51,6 +51,10 @@
  * * The flag.  `-frename-registers` is the file's: the prologue keeps the
  *   link register out of `r0`, as the renaming pass does, and the same
  *   source without the flag fails (docs/COMPILER.md, the link register).
+ * * The language.  The file is in C, though the game's own files are C++
+ *   where this function lies: the same statements in C++ give other
+ *   bytes, and no C++ form that gives the disc's is known
+ *   (docs/COMPILER.md, the language of the game's files).
  * * The types.  The widths of the loads and stores are the code's, and a
  *   pointer and a 32-bit integer often give the same bytes.
  *   `struct sub_2E71F0_s0`, `struct sub_2E71F0_s1` stand for what a

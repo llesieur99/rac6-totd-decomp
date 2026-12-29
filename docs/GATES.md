@@ -599,7 +599,7 @@ two returns differ only by that sign. The shared camera fields are in
 was written separately from the measured branches and TOC constants.
 
 ```sh
-python tools/verify_bodies.py --disc-only sub_5AAEA0.c sub_5AB198.c sub_6D4D8.c sub_6D548.c
+python tools/verify_bodies.py --disc-only sub_5AAEA0.cpp sub_5AB198.cpp sub_6D4D8.cpp sub_6D548.cpp
 ```
 
 These are disc placements. None of these results establishes a package
