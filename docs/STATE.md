@@ -1362,7 +1362,16 @@
 > (29 December 2026): 14 functions, 3,116 bytes, each in one file with the
 > routine it calls, matched on BCES00052; the gate has not been run on
 > these files on the US disc.  The bodies are 1,666,756 bytes.
-> The project has **13,840 byte-exact bodies** on the disc, 780 of them
+> **Further callers joined with their routines, from the European build**
+> (30 December 2026): 6 functions, 808 bytes, each in one file with the
+> routine it calls, matched on BCES00052; the gate has not been run on
+> these files on the US disc.  The bodies are 1,667,564 bytes.
+> **Routines written with their callers, from the European build**
+> (30 December 2026): 52 functions, 4,692 bytes, matched on BCES00052; the
+> gate has not been run on these files on the US disc.  Three bodies that
+> had files of their own are now in the file of the routine or of the
+> callers they share it with.  The bodies are 1,672,256 bytes.
+> The project has **13,898 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).

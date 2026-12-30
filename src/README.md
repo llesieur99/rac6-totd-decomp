@@ -12,17 +12,30 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | File | Function | Disc (the target) | Package | Bytes | Result |
 |---|---|---|---|---|---|
 | [`text/module_init.c`](text/module_init.c) | the engine's initialisation | `0x10210` | `0x10210` | 44 | **byte-exact on both** |
+| [`text/unit_22B328.cpp`](text/unit_22B328.cpp) | three functions of one source file | `0x22B328`, `0x22B398`, `0x22B3F0` | - | 296 | matched on the European disc; US gate not run |
+| [`text/unit_22C358.cpp`](text/unit_22C358.cpp) | three functions of one source file | `0x22C358`, `0x22C3C8`, `0x22C420` | - | 296 | matched on the European disc; US gate not run |
+| [`text/unit_2D0D60.cpp`](text/unit_2D0D60.cpp) | three functions of one source file | `0x2D0D60`, `0x2D0D88`, `0x2D0DC8` | - | 136 | matched on the European disc; US gate not run |
+| [`text/unit_2D0DF0.cpp`](text/unit_2D0DF0.cpp) | three functions of one source file | `0x2D0DF0`, `0x2D0EB0`, `0x2D0EF0` | - | 136 | matched on the European disc; US gate not run |
+| [`text/unit_2DAC48.cpp`](text/unit_2DAC48.cpp) | three functions of one source file | `0x2DAC48`, `0x2DADD8`, `0x2DAE10` | - | 504 | matched on the European disc; US gate not run |
+| [`text/unit_2EC3C0.cpp`](text/unit_2EC3C0.cpp) | three functions of one source file | `0x2EC3C0`, `0x2EC550`, `0x2EC798` | - | 228 | matched on the European disc; US gate not run |
+| [`text/unit_597580.cpp`](text/unit_597580.cpp) | three functions of one source file | `0x597580`, `0x598570`, `0x598698` | - | 764 | matched on the European disc; US gate not run |
+| [`text/unit_63BE08.cpp`](text/unit_63BE08.cpp) | three functions of one source file | `0x63BE08`, `0x63BED8`, `0x63BEF0` | - | 248 | matched on the European disc; US gate not run |
+| [`text/unit_6AB368.c`](text/unit_6AB368.c) | four functions of one source file | `0x6AB368`, `0x6AB4B8`, `0x6AB4C0`, `0x6AB4F8` | - | 452 | matched on the European disc; US gate not run |
 | [`text/float_to_short_6f0250.c`](text/float_to_short_6f0250.c) | a floating point conversion | `0x6CB290` | `0x6F0250` | 80 | **byte-exact on both** |
+| [`text/unit_2DBD28.cpp`](text/unit_2DBD28.cpp) | three functions of one source file | `0x2DBD28`, `0x2DBDC0`, `0x2DBE30` | - | 312 | joined on the European disc; US gate not run |
 | [`text/sub_7049B4.c`](text/sub_7049B4.c) | a wrapper | `0x6D9344` | `0x7049B4` | 36 | **byte-exact on both** |
 | [`text/sub_7049D8.c`](text/sub_7049D8.c) | a wrapper | `0x6D9368` | `0x7049D8` | 36 | **byte-exact on both** |
 | [`text/sub_7049FC.c`](text/sub_7049FC.c) | a wrapper | `0x6D938C` | `0x7049FC` | 36 | **byte-exact on both** |
+| [`text/unit_6DAA1C.c`](text/unit_6DAA1C.c) | three functions of one source file | `0x6DAA1C`, `0x6DAAE0`, `0x6DAD24` | - | 212 | matched on the European disc; US gate not run |
 | [`text/sub_709AB8.c`](text/sub_709AB8.c) | a wrapper | `0x6DE448` | `0x709AB8` | 36 | **byte-exact on both** |
 | [`text/sub_70BAD4.c`](text/sub_70BAD4.c) | a wrapper | `0x6E0464` | `0x70BAD4` | 36 | **byte-exact on both** |
 | [`text/sub_70BAF8.c`](text/sub_70BAF8.c) | a wrapper | `0x6E0488` | `0x70BAF8` | 36 | **byte-exact on both** |
 | [`text/sub_70BB1C.c`](text/sub_70BB1C.c) | a wrapper | `0x6E04AC` | `0x70BB1C` | 36 | **byte-exact on both** |
 | [`text/sub_70BF74.c`](text/sub_70BF74.c) | a wrapper | `0x6E0904` | `0x70BF74` | 36 | **byte-exact on both** |
+| [`text/unit_6FB4D4.c`](text/unit_6FB4D4.c) | five functions of one source file | `0x6FB4D4`, `0x6FB518`, `0x6FB554`, `0x6FB590`, `0x6FB5CC` | - | 312 | matched on the European disc; US gate not run |
 | [`text/sub_735B40.c`](text/sub_735B40.c) | a wrapper | `0x70A4D0` | `0x735B40` | 36 | **byte-exact on both** |
 | [`text/sub_735BC0.c`](text/sub_735BC0.c) | a wrapper | `0x70A550` | `0x735BC0` | 36 | **byte-exact on both** |
+| [`text/unit_721050.c`](text/unit_721050.c) | two functions of one source file | `0x721050`, `0x728E70` | - | 96 | matched on the European disc; US gate not run |
 | [`text/sub_770698.c`](text/sub_770698.c) | a wrapper | `0x74525C` | `0x770698` | 36 | **byte-exact on both** |
 | [`text/sub_7706BC.c`](text/sub_7706BC.c) | a wrapper | `0x745280` | `0x7706BC` | 36 | **byte-exact on both** |
 | [`text/sub_7706E0.c`](text/sub_7706E0.c) | a wrapper | `0x7452A4` | `0x7706E0` | 36 | **byte-exact on both** |
@@ -31,6 +44,7 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_7734FC.c`](text/sub_7734FC.c) | a wrapper | `0x7480C0` | `0x7734FC` | 36 | **byte-exact on both** |
 | [`text/sub_773520.c`](text/sub_773520.c) | a wrapper | `0x7480E4` | `0x773520` | 36 | **byte-exact on both** |
 | [`text/sub_773544.c`](text/sub_773544.c) | a wrapper | `0x748108` | `0x773544` | 36 | **byte-exact on both** |
+| [`text/unit_758774.c`](text/unit_758774.c) | four functions of one source file | `0x758774`, `0x758864`, `0x758884`, `0x7588B8` | - | 264 | matched on the European disc; US gate not run |
 | [`text/sub_787570.c`](text/sub_787570.c) | a wrapper | `0x75C134` | `0x787570` | 36 | **byte-exact on both** |
 | [`text/sub_787594.c`](text/sub_787594.c) | a wrapper | `0x75C158` | `0x787594` | 36 | **byte-exact on both** |
 | [`text/sub_7875B8.c`](text/sub_7875B8.c) | a wrapper | `0x75C17C` | `0x7875B8` | 36 | **byte-exact on both** |
@@ -42,8 +56,12 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_79F678.c`](text/sub_79F678.c) | a wrapper | `0x77423C` | `0x79F678` | 36 | **byte-exact on both** |
 | [`text/sub_79F69C.c`](text/sub_79F69C.c) | a wrapper | `0x774260` | `0x79F69C` | 36 | **byte-exact on both** |
 | [`text/sub_79F6C0.c`](text/sub_79F6C0.c) | a wrapper | `0x774284` | `0x79F6C0` | 36 | **byte-exact on both** |
+| [`text/unit_797B6C.c`](text/unit_797B6C.c) | two functions of one source file | `0x797B6C`, `0x797C00` | - | 164 | matched on the European disc; US gate not run |
+| [`text/unit_797E88.c`](text/unit_797E88.c) | two functions of one source file | `0x797E88`, `0x797F1C` | - | 164 | matched on the European disc; US gate not run |
 | [`text/sub_7C581C.c`](text/sub_7C581C.c) | a wrapper | `0x79A3E0` | `0x7C581C` | 36 | **byte-exact on both** |
+| [`text/unit_79B1D0.c`](text/unit_79B1D0.c) | three functions of one source file | `0x79B1D0`, `0x79B2BC`, `0x79B2CC` | - | 268 | matched on the European disc; US gate not run |
 | [`text/sub_7D1A7C.c`](text/sub_7D1A7C.c) | a wrapper | `0x7A6640` | `0x7D1A7C` | 36 | **byte-exact on both** |
+| [`text/unit_7BD144.c`](text/unit_7BD144.c) | three functions of one source file | `0x7BD144`, `0x7BD188`, `0x7BD198` | - | 100 | matched on the European disc; US gate not run |
 | [`text/sub_813788.c`](text/sub_813788.c) | a wrapper | `0x7E8350` | `0x813788` | 36 | **byte-exact on both** |
 | [`text/sub_24B88.cpp`](text/sub_24B88.cpp) | returns a constant | `0x24B88` | `0x25FD0` | 8 | **byte-exact on both** |
 | [`text/sub_F6498.cpp`](text/sub_F6498.cpp) | an accessor: a 32-bit field | `0xF6498` | `0xFF3C0` | 8 | **byte-exact on both** |
@@ -432,7 +450,9 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_7EBEA8.c`](text/sub_7EBEA8.c) | returns a constant | `0x7EBEA8` | `0x8172E0` | 8 | **byte-exact on both** |
 | [`text/sub_7F9F88.c`](text/sub_7F9F88.c) | returns a constant | `0x7F9F88` | `0x8253C0` | 8 | **byte-exact on both** |
 | [`text/sub_7F9F90.c`](text/sub_7F9F90.c) | an accessor: a 32-bit field | `0x7F9F90` | `0x8253C8` | 8 | **byte-exact on both** |
+| [`text/sub_817178.c`](text/sub_817178.c) | a routine | `0x817178` | - | 112 | matched on the European disc; US gate not run |
 | [`text/sub_828E88.c`](text/sub_828E88.c) | returns a constant | `0x828E88` | `0x854388` | 8 | **byte-exact on both** |
+| [`text/unit_830FA0.c`](text/unit_830FA0.c) | two functions of one source file | `0x830FA0`, `0x831018` | - | 204 | matched on the European disc; US gate not run |
 | [`text/sub_8327A0.c`](text/sub_8327A0.c) | returns a constant | `0x8327A0` | - | 8 | **byte-exact on the disc** |
 | [`text/sub_8327A8.c`](text/sub_8327A8.c) | returns a constant | `0x8327A8` | - | 8 | **byte-exact on the disc** |
 | [`text/sub_8345A0.c`](text/sub_8345A0.c) | an accessor: a 32-bit field | `0x8345A0` | - | 8 | **byte-exact on the disc** |
@@ -846,7 +866,7 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_112510.cpp`](text/sub_112510.cpp) | a wrapper | `0x112510` | `0x11C07C` | 40 | **byte-exact on both** |
 | [`text/sub_112820.cpp`](text/sub_112820.cpp) | a wrapper | `0x112820` | - | 44 | **byte-exact on the disc** |
 | [`text/sub_114EB0.cpp`](text/sub_114EB0.cpp) | a wrapper | `0x114EB0` | - | 44 | **byte-exact on the disc** |
-| [`text/sub_116890.cpp`](text/sub_116890.cpp) | a lookup | `0x116890` | - | 40 | **byte-exact on the disc** |
+| [`text/unit_116890.cpp`](text/unit_116890.cpp) | two functions of one source file | `0x116890`, `0x1168B8` | - | 192 | joined on the European disc; US gate not run |
 | [`text/sub_117AE8.cpp`](text/sub_117AE8.cpp) | a lookup | `0x117AE8` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_118328.cpp`](text/sub_118328.cpp) | a lookup | `0x118328` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_118768.cpp`](text/sub_118768.cpp) | a wrapper | `0x118768` | - | 44 | **byte-exact on the disc** |
@@ -879,7 +899,7 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_13E018.cpp`](text/sub_13E018.cpp) | a wrapper | `0x13E018` | - | 60 | **byte-exact on the disc** |
 | [`text/sub_1406A8.cpp`](text/sub_1406A8.cpp) | a wrapper | `0x1406A8` | - | 36 | **byte-exact on the disc** |
 | [`text/sub_1406D0.cpp`](text/sub_1406D0.cpp) | a wrapper | `0x1406D0` | - | 36 | **byte-exact on the disc** |
-| [`text/sub_141960.cpp`](text/sub_141960.cpp) | a lookup | `0x141960` | - | 40 | **byte-exact on the disc** |
+| [`text/unit_141960.cpp`](text/unit_141960.cpp) | two functions of one source file | `0x141960`, `0x141988` | - | 192 | joined on the European disc; US gate not run |
 | [`text/sub_142A18.cpp`](text/sub_142A18.cpp) | a lookup | `0x142A18` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_144B28.cpp`](text/sub_144B28.cpp) | a lookup | `0x144B28` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_147D18.cpp`](text/sub_147D18.cpp) | a lookup | `0x147D18` | - | 40 | **byte-exact on the disc** |
@@ -1024,8 +1044,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_222FA8.cpp`](text/sub_222FA8.cpp) | a test | `0x222FA8` | - | 28 | **byte-exact on the disc** |
 | [`text/sub_222FC8.cpp`](text/sub_222FC8.cpp) | a setter | `0x222FC8` | - | 12 | **byte-exact on the disc** |
 | [`text/sub_22A2A8.cpp`](text/sub_22A2A8.cpp) | a routine of two calls | `0x22A2A8` | - | 72 | **byte-exact on the disc** |
-| [`text/sub_22B398.cpp`](text/sub_22B398.cpp) | a routine of two calls | `0x22B398` | - | 84 | **byte-exact on the disc** |
-| [`text/sub_22C3C8.cpp`](text/sub_22C3C8.cpp) | a routine of two calls | `0x22C3C8` | - | 84 | **byte-exact on the disc** |
 | [`text/sub_22EAA0.cpp`](text/sub_22EAA0.cpp) | a wrapper | `0x22EAA0` | - | 48 | **byte-exact on the disc** |
 | [`text/sub_234D60.cpp`](text/sub_234D60.cpp) | a wrapper | `0x234D60` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_236280.cpp`](text/sub_236280.cpp) | a setter | `0x236280` | - | 24 | **byte-exact on the disc** |
@@ -1062,7 +1080,7 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_2FFD50.cpp`](text/sub_2FFD50.cpp) | a setter | `0x2FFD50` | `0x31B878` | 20 | **byte-exact on both** |
 | [`text/sub_3073F0.cpp`](text/sub_3073F0.cpp) | a wrapper | `0x3073F0` | - | 40 | **byte-exact on the disc** |
 | [`text/sub_30D3B0.cpp`](text/sub_30D3B0.cpp) | a setter | `0x30D3B0` | - | 16 | **byte-exact on the disc** |
-| [`text/sub_30E470.cpp`](text/sub_30E470.cpp) | a setter | `0x30E470` | - | 16 | **byte-exact on the disc** |
+| [`text/unit_30E470.cpp`](text/unit_30E470.cpp) | two functions of one source file | `0x30E470`, `0x30EE58` | - | 208 | joined on the European disc; US gate not run |
 | [`text/sub_3153C0.cpp`](text/sub_3153C0.cpp) | a setter | `0x3153C0` | `0x334200` | 12 | **byte-exact on both** |
 | [`text/sub_3153D0.cpp`](text/sub_3153D0.cpp) | a setter | `0x3153D0` | - | 12 | **byte-exact on the disc** |
 | [`text/sub_3192D8.cpp`](text/sub_3192D8.cpp) | a setter | `0x3192D8` | `0x338A2C` | 12 | **byte-exact on both** |
@@ -9000,7 +9018,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_2E3AB0.cpp`](text/sub_2E3AB0.cpp) | a routine of two calls | `0x2E3AB0` | - | 144 | **byte-exact on the disc** |
 | [`text/sub_2E3B40.cpp`](text/sub_2E3B40.cpp) | a routine of two calls | `0x2E3B40` | - | 96 | **byte-exact on the disc** |
 | [`text/sub_2E64B0.cpp`](text/sub_2E64B0.cpp) | a routine with two tests | `0x2E64B0` | - | 240 | **byte-exact on the disc** |
-| [`text/sub_2EC3C0.cpp`](text/sub_2EC3C0.cpp) | a setter with one test | `0x2EC3C0` | - | 96 | **byte-exact on the disc** |
 | [`text/sub_2EFE08.cpp`](text/sub_2EFE08.cpp) | a routine with two tests | `0x2EFE08` | - | 168 | **byte-exact on the disc** |
 | [`text/sub_2F1E80.cpp`](text/sub_2F1E80.cpp) | a routine with three tests | `0x2F1E80` | - | 180 | **byte-exact on the disc** |
 | [`text/sub_2F2190.cpp`](text/sub_2F2190.cpp) | a setter with one test | `0x2F2190` | - | 60 | **byte-exact on the disc** |
@@ -10691,7 +10708,7 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_163020.cpp`](text/unit_163020.cpp) | five functions of one source file | `0x163020`, `0x1630A0`, `0x163DB0`, `0x163E68`, `0x163F88` | - | 1088 | **byte-exact on the disc** |
 | [`text/sub_1CCAD0.cpp`](text/sub_1CCAD0.cpp) | one functions of one source file | `0x1CCAD0` | - | 184 | **byte-exact on the disc** |
 
-**13,840 byte-exact bodies on the disc, the target; 780 of them matched in
+**13,898 byte-exact bodies on the disc, the target; 780 of them matched in
 the package too.**  Since 2026-12-08 the target is the disc's build
 (`BCUS98127` v02.00).  The first 100 bodies are matched at their address
 in each of the two builds, the package's (`NPUA80965` v01.00) included,
