@@ -28,7 +28,9 @@ struct Unit {
     struct UnitTable *table;
     char pad4[16];
     Entry *entry;
-    char pad18[0x240];
+    char pad18[0x50];
+    char channel[1];
+    char pad69[0x1ef];
     union { Handle handle; HandleRef ref; };
     char pad260[0x2f0];
     Word f550;
@@ -51,6 +53,8 @@ typedef struct State {
 struct UnitTable {
     char pad[36];
     State *(*get)(Unit *, int);
+    char pad28[0x30];
+    int (*select)(Unit *, int);
 };
 
 typedef struct Phase {

@@ -46,6 +46,9 @@ not a MIPS one, and the retail build is stripped.
    raw instruction words, no artificial assembly barriers, and no edits to
    compiler output. A file-scope assembler-name label on a declaration is
    allowed solely to name a reference symbol; it must emit no instructions.
+   A function that calls a routine of its own file stands in the same
+   source file as that routine: a `visibility("hidden")` declaration
+   does not stand in for it.
 9. **Authored form, not steered codegen.** When the compiled bytes do not
    match, the answer is the *source*, not the compiler's mood. Recover the
    authentic form of the routine: where the values live, how many are live at
@@ -53,6 +56,11 @@ not a MIPS one, and the retail build is stripped.
    to move a value into a different register is not accepted.  The language
    is part of the form: C++ where the disc shows the studio's file was C++,
    C where it was C (docs/COMPILER.md, the language of the game's files).
+   On the disc the game's code, `0x14BF0` to `0x692C60`, is C++; Lua
+   (`0x667290` to `0x690440`) and the libraries (`0x6D8F50` to
+   `0x7DE27C`) are C.  A game function stays in C only when no known C++
+   form gives the disc's bytes, and its file says so.
+   `tools/ppu_language.py` gives the language of an address.
 10. **One writer in the clone.** Only the root integrates. Agents write in
     their own directory under `work/drafts/`.
 

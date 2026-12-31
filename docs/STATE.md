@@ -1354,7 +1354,34 @@
 > no C++ form of one of their functions that gives the disc's bytes is
 > known.  The gate refuses a changed copy of each function.  The bodies
 > are 1,643,040 bytes of the disc's 8,510,696 of code, 19.3 %.
-> The project has **13,747 byte-exact bodies** on the disc, 780 of them
+> **Bodies from the European build** (29 December 2026): 79 functions,
+> 20,600 bytes, in 67 files, matched on BCES00052 and written here with the
+> US disc's addresses; the gate has not been run on them on the US disc.
+> With them the bodies are 1,663,640 bytes.
+> **Callers joined with their routines, from the European build**
+> (29 December 2026): 14 functions, 3,116 bytes, each in one file with the
+> routine it calls, matched on BCES00052; the gate has not been run on
+> these files on the US disc.  The bodies are 1,666,756 bytes.
+> **Further callers joined with their routines, from the European build**
+> (30 December 2026): 6 functions, 808 bytes, each in one file with the
+> routine it calls, matched on BCES00052; the gate has not been run on
+> these files on the US disc.  The bodies are 1,667,564 bytes.
+> **Routines written with their callers, from the European build**
+> (30 December 2026): 52 functions, 4,692 bytes, matched on BCES00052; the
+> gate has not been run on these files on the US disc.  Three bodies that
+> had files of their own are now in the file of the routine or of the
+> callers they share it with.  The bodies are 1,672,256 bytes.
+> **More routines written with their callers** (30 December 2026):
+> 30 functions, 6,068 bytes, matched on BCES00052; the gate has not been
+> run on these files on the US disc.  Four bodies that had files of their
+> own are now in the file of the callers they share it with.  The bodies
+> are 1,678,324 bytes.
+> **Missing routines written with their callers** (31 December 2026):
+> 128 functions, 40,240 bytes, matched on BCES00052; the gate has not
+> been run on these files on the US disc.  Ten bodies that had files of
+> their own are now in the file of the routines they share it with.  The
+> bodies are 1,718,564 bytes.
+> The project has **14,056 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >
 > Current reconciliation: [24 November 2026](STATUS-2026-11-24.md).
