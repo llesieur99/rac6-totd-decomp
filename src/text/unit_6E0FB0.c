@@ -11,14 +11,25 @@
  * Symbol   : `sub_6E0FB0`
  * Address  : 0x006E0FB0
  * Extent   : 0x006E0FB0 .. 0x006E1068 (184 bytes, 46 instructions)
+ * Symbol   : `sub_6E1148`
+ * Address  : 0x006E1148
+ * Extent   : 0x006E1148 .. 0x006E14E4 (924 bytes, 231 instructions)
+ * Symbol   : `sub_6E14E4`
+ * Address  : 0x006E14E4
+ * Extent   : 0x006E14E4 .. 0x006E14E8 (4 bytes, 1 instruction)
  * Symbol   : `sub_6E2734`
  * Address  : 0x006E2734
  * Extent   : 0x006E2734 .. 0x006E2738 (4 bytes, 1 instruction)
+ * Callee   : `sub_6E0854`, at 0x006E0854 (disc)
  * Callee   : `sub_6E474C`, at 0x006E474C (disc)
  * TOC      : 0x008AFE5C (disc)
- * Slots    : 0x008AAFF8, 0x008AB000 (disc)
+ * Slots    : 0x008AAFC0, 0x008AAFDC, 0x008AAFF8, 0x008AB000,
+ *            0x008AB004 (disc)
+ * Global   : `g_100E7564`, at 0x100E7564 (disc)
+ * Global   : `g_1088BD58`, at 0x1088BD58 (disc)
  * Global   : `g_10887210`, at 0x10887210 (disc)
  * Global   : `g_10734EC0`, at 0x10734EC0 (disc)
+ * Global   : `g_10887108`, at 0x10887108 (disc)
  * Compiler : SCEI PPC GCC 4.0.2 (CELL 4.1.28, $Rev: 1757 $)
  * Flags    : -O2 -falign-functions=4 -ffunction-sections
  * Result   : matched on the European disc, BCES00052 v01.00. The
@@ -30,16 +41,20 @@
  * The file is compiled once, each function in a section of its own, and
  * linked once with the functions, the callees, the globals and any TOC
  * entries at their European addresses; each function matched the bytes
- * of the European disc, 188 bytes in all. Where this header says "the
+ * of the European disc, 1116 bytes in all. Where this header says "the
  * disc" of a comparison or of a measure of the flags, it was taken on
  * that disc.
  *
  * What the code does
  * ------------------
- * * `sub_6E0FB0`. Calls `sub_6E474C(p0)`, clears fields at 0x8 and 0xC of
- *   entry `p0` in `g_10887210`, and unlinks it from the singly linked list
- *   rooted at `g_10734EC0`.
- * * `sub_6E2734`. Tail-calls `sub_6E0FB0(p0)`.
+ * * `sub_6E0FB0`. Calls `sub_6E474C(p0)`, clears fields of entry `p0` in
+ *   `g_10887210` and unlinks it from the list rooted at `g_10734EC0`.
+ * * `sub_6E1148`. Takes a free entry in the range of group `p0`, or
+ *   evicts the one of lowest priority and oldest time.  Returns the
+ *   index, or -1 when that one has flag bit 0 set, a priority above `p1`
+ *   or above 125, or state 3.
+ * * `sub_6E14E4`. Tail-calls `sub_6E1148`.
+ * * `sub_6E2734`. Tail-calls `sub_6E0FB0`.
  *
  * What is still a hypothesis
  * --------------------------
@@ -66,16 +81,34 @@
 struct node_6E0D30 {
     struct node_6E0D30 *next;
     int f_4;
-    int f_8;
-    int f_c;
-    char pad_10[0x64 - 0x10];
+    unsigned int state;
+    void *arg;
+    void (*callback)(int, void *, int);
+    char pad_14[0x1a - 0x14];
+    unsigned char priority;
+    unsigned char group;
+    unsigned int time;
+    char pad_20[0x4c - 0x20];
+    int flags;
+    char pad_50[0x64 - 0x50];
+};
+
+struct range_6E0EC8 {
+    short first;
+    short last;
 };
 
 extern struct node_6E0D30 g_10887210[];
 extern struct node_6E0D30 *g_10734EC0;
+extern struct range_6E0EC8 g_100E7564[];
+extern unsigned int g_1088BD58[];
+extern unsigned char g_10887108[];
 extern void sub_6E474C(int);
+extern unsigned int sub_6E0854(void);
 
 void sub_6E0FB0(int p0);
+int sub_6E1148(int p0, int p1, int p2);
+int sub_6E14E4(int p0, int p1, int p2);
 void sub_6E2734(int p0);
 
 void sub_6E0FB0(int p0)
@@ -85,8 +118,8 @@ void sub_6E0FB0(int p0)
 
     sub_6E474C(p0);
     entry = &g_10887210[p0];
-    entry->f_8 = 0;
-    entry->f_c = 0;
+    entry->state = 0;
+    entry->arg = 0;
     if (entry == g_10734EC0) {
         g_10734EC0 = entry->next;
         return;
@@ -99,6 +132,73 @@ void sub_6E0FB0(int p0)
         }
         cur = cur->next;
     }
+}
+
+int sub_6E1148(int p0, int p1, int p2)
+{
+    int i;
+    int best;
+    int first;
+    int end;
+
+    if (p0 > 15)
+        p0 = 15;
+    first = g_100E7564[p0].first;
+    end = g_100E7564[p0].last + 1;
+    for (i = first; i < end; i++) {
+        if (g_10887210[i].state == 0) {
+            g_10887210[i].state = 2;
+            g_10887210[i].time = sub_6E0854();
+            g_10887210[i].priority = p1;
+            g_10887210[i].group = p0;
+            if (p2)
+                g_10887210[i].flags = 1;
+            else
+                g_10887210[i].flags = 0;
+            g_10887108[i] = 4;
+            return i;
+        }
+    }
+    best = first;
+    for (i = first + 1; i < end; i++) {
+        if (g_10887210[i].state == 3)
+            continue;
+        if (g_10887210[i].flags & 1)
+            continue;
+        if (g_10887210[i].priority < g_10887210[best].priority)
+            best = i;
+        else if (g_10887210[i].priority == g_10887210[best].priority
+                 && g_10887210[i].time < g_10887210[best].time)
+            best = i;
+    }
+    if (g_10887210[best].flags & 1)
+        return -1;
+    if (g_10887210[best].priority > p1)
+        return -1;
+    if (g_10887210[best].priority > 125)
+        return -1;
+    if (g_10887210[best].state == 3)
+        return -1;
+    if (g_10887210[best].callback)
+        g_10887210[best].callback(best, g_10887210[best].arg, 1);
+    g_10887210[best].callback = 0;
+    g_1088BD58[best / 32] &= ~(1 << (best % 32));
+    sub_6E0FB0(best);
+    g_10887210[best].state = 2;
+    g_10887210[best].time = sub_6E0854();
+    g_10887210[best].priority = p1;
+    if (p2)
+        g_10887210[best].flags = 1;
+    else
+        g_10887210[best].flags = 0;
+    g_10887210[best].group = p0;
+    g_10887108[best] = 4;
+    return best;
+}
+
+int sub_6E14E4(int p0, int p1, int p2)
+{
+    return sub_6E1148(p0, p1, p2);
 }
 
 void sub_6E2734(int p0)
