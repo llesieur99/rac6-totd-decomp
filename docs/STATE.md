@@ -1377,10 +1377,10 @@
 > own are now in the file of the callers they share it with.  The bodies
 > are 1,678,324 bytes.
 > **Missing routines written with their callers** (31 December 2026):
-> 128 functions, 41,120 bytes, matched on BCES00052; the gate has not
+> 128 functions, 40,240 bytes, matched on BCES00052; the gate has not
 > been run on these files on the US disc.  Ten bodies that had files of
 > their own are now in the file of the routines they share it with.  The
-> bodies are 1,719,444 bytes.
+> bodies are 1,718,564 bytes.
 > The project has **14,056 byte-exact bodies** on the disc, 780 of them
 > matched in the package too.
 >

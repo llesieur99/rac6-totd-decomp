@@ -56,7 +56,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/unit_3A0268.cpp`](text/unit_3A0268.cpp) | three functions of one source file | `0x3A0268`, `0x3A0518`, `0x3A0520` | - | 552 | matched on the European disc; US gate not run |
 | [`text/unit_3C8B28.cpp`](text/unit_3C8B28.cpp) | one function of one source file | `0x3C8B28` | - | 656 | matched on the European disc; US gate not run |
 | [`text/unit_3CAEB8.cpp`](text/unit_3CAEB8.cpp) | two functions of one source file | `0x3CAEB8`, `0x3CB018` | - | 556 | matched on the European disc; US gate not run |
-| [`text/unit_45AB20.cpp`](text/unit_45AB20.cpp) | two functions of one source file | `0x45AB20`, `0x45AE50` | - | 708 | matched on the European disc; US gate not run |
 | [`text/unit_45B908.cpp`](text/unit_45B908.cpp) | one function of one source file | `0x45B908` | - | 368 | matched on the European disc; US gate not run |
 | [`text/unit_45BA78.cpp`](text/unit_45BA78.cpp) | two functions of one source file | `0x45BA78`, `0x45BB78` | - | 432 | matched on the European disc; US gate not run |
 | [`text/unit_45DF68.cpp`](text/unit_45DF68.cpp) | three functions of one source file | `0x45DF68`, `0x45DF88`, `0x45E128` | - | 304 | matched on the European disc; US gate not run |
@@ -112,10 +111,12 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_787600.c`](text/sub_787600.c) | a wrapper | `0x75C1C4` | `0x787600` | 36 | **byte-exact on both** |
 | [`text/sub_787624.c`](text/sub_787624.c) | a wrapper | `0x75C1E8` | `0x787624` | 36 | **byte-exact on both** |
 | [`text/sub_787648.c`](text/sub_787648.c) | a wrapper | `0x75C20C` | `0x787648` | 36 | **byte-exact on both** |
+| [`text/unit_760D1C.cpp`](text/unit_760D1C.cpp) | two functions of one source file | `0x760D1C`, `0x760EC4` | - | 448 | matched on the European disc; US gate not run |
 | [`text/unit_761550.cpp`](text/unit_761550.cpp) | three functions of one source file | `0x761550`, `0x7616B4`, `0x7616C4` | - | 388 | matched on the European disc; US gate not run |
 | [`text/unit_76D58C.cpp`](text/unit_76D58C.cpp) | two functions of one source file | `0x76D58C`, `0x76D610` | - | 148 | matched on the European disc; US gate not run |
 | [`text/unit_76F05C.cpp`](text/unit_76F05C.cpp) | two functions of one source file | `0x76F05C`, `0x76F110` | - | 196 | matched on the European disc; US gate not run |
 | [`text/unit_76F878.cpp`](text/unit_76F878.cpp) | two functions of one source file | `0x76F878`, `0x76F94C` | - | 228 | matched on the European disc; US gate not run |
+| [`text/unit_7726B8.cpp`](text/unit_7726B8.cpp) | two functions of one source file | `0x7726B8`, `0x772784` | - | 220 | matched on the European disc; US gate not run |
 | [`text/sub_79F654.c`](text/sub_79F654.c) | a wrapper | `0x774218` | `0x79F654` | 36 | **byte-exact on both** |
 | [`text/sub_79F678.c`](text/sub_79F678.c) | a wrapper | `0x77423C` | `0x79F678` | 36 | **byte-exact on both** |
 | [`text/sub_79F69C.c`](text/sub_79F69C.c) | a wrapper | `0x774260` | `0x79F69C` | 36 | **byte-exact on both** |
@@ -518,7 +519,6 @@ again, on each build it names (see [docs/GATES.md](../docs/GATES.md)).
 | [`text/sub_7F9F90.c`](text/sub_7F9F90.c) | an accessor: a 32-bit field | `0x7F9F90` | `0x8253C8` | 8 | **byte-exact on both** |
 | [`text/sub_817178.c`](text/sub_817178.c) | a routine | `0x817178` | - | 112 | matched on the European disc; US gate not run |
 | [`text/unit_81C818.c`](text/unit_81C818.c) | 7 functions of one source file | `0x81C818`, `0x81C9B8`, `0x81CB08`, `0x81CCE0`, `0x81CE40`, `0x81CF40`, `0x81D538` | - | 3376 | matched on the European disc; US gate not run |
-| [`text/unit_824368.c`](text/unit_824368.c) | two functions of one source file | `0x824368`, `0x8246A8` | - | 840 | matched on the European disc; US gate not run |
 | [`text/sub_828E88.c`](text/sub_828E88.c) | returns a constant | `0x828E88` | `0x854388` | 8 | **byte-exact on both** |
 | [`text/unit_82D9C8.c`](text/unit_82D9C8.c) | two functions of one source file | `0x82D9C8`, `0x82DBB0` | - | 496 | matched on the European disc; US gate not run |
 | [`text/unit_82E4D0.c`](text/unit_82E4D0.c) | two functions of one source file | `0x82E4D0`, `0x82E6D8` | - | 528 | matched on the European disc; US gate not run |
